@@ -1026,7 +1026,7 @@ const StateTab: React.FC<{
                                     <div className="grid grid-cols-2 gap-2" style={{ color: theme.sub }}>
                                         <div>Sesiones: {v.metrics.totalSessions}</div>
                                         <div>Ratio Imp: {(v.metrics.impostorRatio * 100).toFixed(0)}%</div>
-                                        <div>Victorias Imp: {v.metrics.totalImpostorWins}</div>
+                                        <div>Veces impostor: {Math.round(v.metrics.impostorRatio * v.metrics.totalSessions)}</div>
                                         <div>Cuarentenas: {v.metrics.quarantineRounds}</div>
                                     </div>
                                 </div>

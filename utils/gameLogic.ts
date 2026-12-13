@@ -1,5 +1,5 @@
-import { CATEGORIES_DATA } from '../categories';
-import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, MatchLog, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData } from '../types';
+import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound } from '../types';
 import { assignPartyRoles } from './partyLogic';
 import { generateMemoryWords } from './memoryWordGenerator';
 
@@ -119,13 +119,18 @@ const calculatePandoraProbability = (
     return prob;
 };
 
-export const generateGameData = (config: GameConfig): { 
-    players: GamePlayer[]; 
+/**
+ * Genera una ronda SIN confirmar nada (Fase 2): devuelve los jugadores
+ * y una PendingRound. El historial solo cambia en confirmRound, al
+ * completar el revelado con el estado final de los protocolos.
+ */
+export const generateGameData = (config: GameConfig): {
+    players: GamePlayer[];
     isTrollEvent: boolean;
     trollScenario: TrollScenario | null;
-    isArchitectTriggered: boolean; 
-    designatedStarter: string; 
-    newHistory: GameState['history'];
+    isArchitectTriggered: boolean;
+    designatedStarter: string;
+    pendingRound: PendingRound;
     oracleSetup?: OracleSetupData;
     renunciaData?: RenunciaData;
     sifonData?: SifonData;
@@ -214,11 +219,12 @@ export const generateGameData = (config: GameConfig): {
     }
 
     // --- STEP 2: SELECT CATEGORY & WORD ---
-    const { 
-        categoryName: catName, 
-        wordPair, 
-        updatedHistory: historyWithWordTracking, 
-        telemetry: categoryTelemetry 
+    const {
+        categoryName: catName,
+        wordPair,
+        telemetry: categoryTelemetry,
+        rotationIndexAfter,
+        explorerDeckAfter
     } = selectLexiconWord(
         selectedCats, 
         history,
@@ -242,7 +248,8 @@ export const generateGameData = (config: GameConfig): {
         }
 
         const catDataList = CATEGORIES_DATA[catName];
-        const trollBasePair = catDataList[Math.floor(Math.random() * catDataList.length)];
+        // La palabra troll es la seleccionada respetando exhaustión.
+        const trollBasePair = wordPair;
         const noiseIndex = Math.floor(Math.random() * players.length);
 
         const generateBabylonHint = (playerIndex: number, specificPair?: CategoryData): string => {
@@ -255,7 +262,7 @@ export const generateGameData = (config: GameConfig): {
                 return `PISTA: ${noiseHint} (RUIDO)`;
             }
             const pairToUse = specificPair || catDataList[Math.floor(Math.random() * catDataList.length)];
-            return Math.random() > 0.5 ? `PISTA: ${catName}` : `PISTA: ${generateSmartHint(pairToUse)}`;
+            return Math.random() > 0.5 ? `PISTA: ${categoryDisplayName(catName)}` : `PISTA: ${generateSmartHint(pairToUse)}`;
         };
 
         let localUsedTrollHints = history.usedTrollHints ? [...history.usedTrollHints] : [];
@@ -308,61 +315,67 @@ export const generateGameData = (config: GameConfig): {
         }
 
         const vocalisStarter = runVocalisProtocol(players, history, false);
-        const newStartingPlayers = [vocalisStarter.id, ...history.lastStartingPlayers].slice(0, 10);
 
+        let bartenderId: string | undefined;
         if (isPartyMode) {
             trollPlayers = assignPartyRoles(trollPlayers, history, history.playerStats);
+            bartenderId = trollPlayers.find(p => p.partyRole === 'bartender')?.id;
         }
 
-        const exhaustionData = historyWithWordTracking.categoryExhaustion?.[catName];
-        const exhaustionRate = exhaustionData?.totalWords
-            ? exhaustionData.usedWords.length / exhaustionData.totalWords
-            : 0;
-
-        const newLog: MatchLog = {
+        const pendingRound: PendingRound = {
             id: createPlayerId(),
-            timestamp: Date.now(),
-            round: currentRound,
-            category: catName,
-            word: trollBasePair.civ,
-            impostors: trollPlayers.filter(p => p.isImp).map(p => p.name),
-            civilians: trollPlayers.filter(p => !p.isImp).map(p => p.name),
-            isTroll: true,
-            trollScenario: trollScenario,
-            paranoiaLevel: 0,
-            breakProtocol: null,
-            architect: null,
+            roundNumber: currentRound,
+            createdAt: Date.now(),
+            categoryId: catName,
+            wordPair: trollBasePair,
+            initialCategoryId: catName,
+            initialWordPair: trollBasePair,
+            isTrollEvent: true,
+            trollScenario,
+            breakProtocol: breakProtocolType || 'manual',
             leteoGrade: 0,
             entropyLevel: 0,
-            affectsINFINITUM: false,
-            categoryExhaustionRate: exhaustionRate,
-            exhaustionWarning: exhaustionRate > 0.95 ? 'critical' : exhaustionRate > 0.8 ? 'high' : exhaustionRate > 0.6 ? 'medium' : 'none'
+            paranoiaLevel: 0,
+            coolingDownRounds: 2,
+            designatedStarterId: vocalisStarter.id,
+            designatedStarterName: vocalisStarter.name,
+            bartenderId,
+            categorySelectionTelemetry: categoryTelemetry,
+            nexusMode: !!useNexusMode,
+            hintMode: !!useHintMode,
+            memoryModeConfig,
+            rotationMode: !!categorySettings?.rotationMode,
+            explorerMode: !!categorySettings?.explorerMode,
+            rotationIndexAfter,
+            explorerDeckAfter,
+            usedTrollHintsAfter: localUsedTrollHints,
+            roundStartTime: Date.now(),
+            architectOptions: null,
+            architectRegenCount: 0,
+            architectOfferedWords: [],
+            protocols: [
+                ...(useHintMode ? ['hints'] : []),
+                'troll',
+                ...(isPartyMode ? ['party'] : []),
+                ...(memoryModeConfig?.enabled ? ['memory'] : []),
+            ],
+            confirmed: false,
         };
-        const currentLogs = history.matchLogs || [];
-        const updatedLogs = [newLog, ...currentLogs].slice(0, 100);
 
-        return { 
-            players: trollPlayers, isTrollEvent: true, trollScenario: trollScenario, isArchitectTriggered: false, designatedStarter: vocalisStarter.name,
-            newHistory: { 
-                ...historyWithWordTracking, 
-                roundCounter: currentRound, 
-                lastTrollRound: currentRound, 
-                lastStartingPlayers: newStartingPlayers,
-                playerStats: history.playerStats,
-                pastImpostorIds: history.pastImpostorIds || [],
-                paranoiaLevel: 0,
-                coolingDownRounds: 2,
-                lastBreakProtocol: breakProtocolType || 'manual',
-                usedTrollHints: localUsedTrollHints,
-                matchLogs: updatedLogs
-            },
+        return {
+            players: trollPlayers,
+            isTrollEvent: true,
+            trollScenario,
+            isArchitectTriggered: false,
+            designatedStarter: vocalisStarter.name,
+            pendingRound,
             wordPair: trollBasePair
         };
     }
-    
+
     // --- STEP 4: NORMAL GAME LOGIC ---
-    const workingHistory = historyWithWordTracking;
-    const currentStats = { ...workingHistory.playerStats };
+    const workingHistory = history;
+    const currentStats = history.playerStats;
     const shuffledPlayers = shuffleArray(players);
 
     let calculationStats: Record<string, InfinityVault> = currentStats;
@@ -499,57 +512,16 @@ export const generateGameData = (config: GameConfig): {
         selectedIds.push(chosen.player.id);
     }
 
-    const newPlayerStats = { ...currentStats };
-    const newPastImpostorIds = [...pastImpostorIds];
-
-    players.forEach(p => {
-        const key = statsKeyForName(p.name);
-        const originalVault = getVault(key, newPlayerStats);
-        const isImp = selectedIds.includes(p.id);
-        const vault: InfinityVault = JSON.parse(JSON.stringify(originalVault));
-
-        vault.metrics.totalSessions += 1;
-        
-        if (vault.metrics.quarantineRounds > 0) {
-            vault.metrics.quarantineRounds -= 1;
-        }
-
-        if (isImp) {
-            vault.metrics.civilStreak = 0;
-            newPastImpostorIds.unshift(p.id); 
-            vault.metrics.quarantineRounds = breakProtocolType ? 4 : 2;
-        } else {
-            if (vault.metrics.quarantineRounds === 0) {
-                vault.metrics.civilStreak += 1;
-            }
-        }
-
-        const currentImpostorCount = (vault.metrics.impostorRatio * (vault.metrics.totalSessions - 1)) + (isImp ? 1 : 0);
-        vault.metrics.impostorRatio = currentImpostorCount / vault.metrics.totalSessions;
-
-        if (!vault.categoryDNA[catName]) {
-            vault.categoryDNA[catName] = { timesAsImpostor: 0, lastTimeAsImpostor: 0, affinityScore: 1 };
-        }
-        if (isImp) {
-            vault.categoryDNA[catName].timesAsImpostor += 1;
-            vault.categoryDNA[catName].lastTimeAsImpostor = Date.now();
-        }
-
-        vault.sequenceAnalytics.roleSequence.unshift(isImp);
-        if (vault.sequenceAnalytics.roleSequence.length > 20) {
-            vault.sequenceAnalytics.roleSequence.pop();
-        }
-        if (isImp) {
-            vault.sequenceAnalytics.lastImpostorPartners = selectedIds.filter(id => id !== p.id);
-        }
-        newPlayerStats[key] = vault;
-    });
+    // Fase 2: las estadísticas NO se actualizan al generar. Todo el
+    // reparto lee el historial previo; confirmRound aplica el estado
+    // final tras los protocolos.
+    const priorStats = currentStats;
 
     let magistradoData: MagistradoData | undefined;
     let alcaldePlayer: Player | null = null;
 
     if (useMagistradoMode && players.length >= magistradoMinPlayers) {
-        alcaldePlayer = selectAlcalde(players, selectedImpostors.map(i => i.id), newPlayerStats);
+        alcaldePlayer = selectAlcalde(players, selectedImpostors.map(i => i.id), priorStats);
         
         if (alcaldePlayer) {
             magistradoData = {
@@ -560,60 +532,42 @@ export const generateGameData = (config: GameConfig): {
                     wasRevealed: false
                 }
             };
-            
-            const alcaldeKey = statsKeyForName(alcaldePlayer.name);
-            const originalAlcaldeVault = getVault(alcaldeKey, newPlayerStats);
-            newPlayerStats[alcaldeKey] = {
-                ...originalAlcaldeVault,
-                metrics: {
-                    ...originalAlcaldeVault.metrics,
-                    timesAsAlcalde: (originalAlcaldeVault.metrics.timesAsAlcalde || 0) + 1
-                }
-            };
         }
     }
 
-    const newHistoryWords = [wordPair.civ, ...workingHistory.lastWords].slice(0, 15);
-    const newHistoryCategories = [catName, ...workingHistory.lastCategories].slice(0, 3);
-    const newGlobalWordUsage = { ...workingHistory.globalWordUsage };
-    newGlobalWordUsage[wordPair.civ] = (newGlobalWordUsage[wordPair.civ] || 0) + 1;
-
-    const newTemporaryBlacklist: Record<string, number> = {};
-    if (workingHistory.temporaryBlacklist) {
-        Object.entries(workingHistory.temporaryBlacklist).forEach(([cat, rounds]) => {
-            if (rounds > 1) {
-                newTemporaryBlacklist[cat] = rounds - 1;
-            }
-        });
-    }
-
-    // --- PROTOCOLO ARQUITECTO v1.1 ---
+    // --- PROTOCOLO ARQUITECTO (Fase 2: selección justa) ---
+    // Antes solo podía ser players[0] si era civil. Ahora el candidato
+    // se elige entre todos los civiles elegibles (sin alcalde si hay
+    // alternativa) con peso por racha civil previa, y el Arquitecto
+    // revela primero (reordenado más abajo) para que su elección de
+    // palabra sea coherente para el resto.
     let isArchitectTriggered = false;
     let architectId: string | undefined;
 
-    if (debugOverrides?.forceArchitect) {
-        if (players.length > 0) {
-            const firstCivil = players.find(p => !selectedIds.includes(p.id));
-            if (firstCivil) {
-                isArchitectTriggered = true;
-                architectId = firstCivil.id;
-            }
+    if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0) {
+        let eligible = players.filter(p =>
+            !selectedIds.includes(p.id) && p.id !== alcaldePlayer?.id
+        );
+        if (eligible.length === 0) {
+            eligible = players.filter(p => !selectedIds.includes(p.id));
         }
-    } else if (useArchitectMode && players.length > 0) {
-        const primerJugador = players[0];
-        const primerJugadorKey = statsKeyForName(primerJugador.name);
-        
-        if (!selectedIds.includes(primerJugador.id)) {
-            const vault = newPlayerStats[primerJugadorKey];
-            const streak = vault?.metrics?.civilStreak || 0;
-            
-            if (calculateArchitectTrigger(history, streak)) {
-                isArchitectTriggered = true;
-                architectId = primerJugador.id;
+        if (eligible.length > 0) {
+            const weighted = eligible.map(p => ({
+                player: p,
+                weight: 1 + getVault(statsKeyForName(p.name), priorStats).metrics.civilStreak,
+            }));
+            const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
+            let ticket = Math.random() * totalWeight;
+            let candidate = weighted[weighted.length - 1].player;
+            for (const item of weighted) {
+                ticket -= item.weight;
+                if (ticket <= 0) { candidate = item.player; break; }
             }
-        } else {
-            isArchitectTriggered = false;
-            architectId = undefined;
+            const streak = getVault(statsKeyForName(candidate.name), priorStats).metrics.civilStreak;
+            if (debugOverrides?.forceArchitect || calculateArchitectTrigger(history, streak)) {
+                isArchitectTriggered = true;
+                architectId = candidate.id;
+            }
         }
     }
 
@@ -636,7 +590,7 @@ export const generateGameData = (config: GameConfig): {
             if (potentialOracles.length > 0) {
                 const oracleWeights = potentialOracles.map(p => {
                     const key = statsKeyForName(p.name);
-                    const vault = getVault(key, newPlayerStats);
+                    const vault = getVault(key, priorStats);
                     return {
                         player: p,
                         weight: Math.max(1, vault.metrics.civilStreak)
@@ -675,7 +629,6 @@ export const generateGameData = (config: GameConfig): {
     }
 
     const vocalisStarter = runVocalisProtocol(players, history, false, architectId);
-    const newStartingPlayers = [vocalisStarter.id, ...history.lastStartingPlayers].slice(0, 10);
 
     let gamePlayers: GamePlayer[] = players.map(p => {
         const isImp = selectedIds.includes(p.id);
@@ -723,6 +676,8 @@ export const generateGameData = (config: GameConfig): {
         return {
             id: p.id,
             name: p.name,
+            avatarIdx: p.avatarIdx,
+            profileId: p.profileId,
             role: isImp ? 'Impostor' : 'Civil',
             word: displayWord,
             realWord: wordPair.civ,
@@ -750,6 +705,16 @@ export const generateGameData = (config: GameConfig): {
         });
     }
 
+    // El Arquitecto revela primero: elige la palabra antes de que
+    // nadie más vea su carta, así el cambio es coherente para todos.
+    if (architectId) {
+        const architectIndex = gamePlayers.findIndex(p => p.id === architectId);
+        if (architectIndex > 0) {
+            const [architect] = gamePlayers.splice(architectIndex, 1);
+            gamePlayers.unshift(architect);
+        }
+    }
+
     let renunciaData: RenunciaData | undefined;
     let renunciaTelemetry: any | undefined;
 
@@ -763,12 +728,19 @@ export const generateGameData = (config: GameConfig): {
 
     if (shouldTryRenuncia) {
         const eligibleCandidates = selectedImpostors.filter(impostor => {
+            // Debe existir un civil posterior que pueda recibir la
+            // transferencia; si no, el protocolo no tiene sentido.
+            const revealIndex = gamePlayers.findIndex(p => p.id === impostor.id);
+            const hasTransferTarget = gamePlayers.some((p, idx) =>
+                idx > revealIndex && !p.isImp && p.id !== architectId && p.id !== oracleId
+            );
+            if (!hasTransferTarget) return false;
             if (debugOverrides?.forceRenuncia) return true;
-            
-            const impostorIndex = players.findIndex(p => p.id === impostor.id);
+
+            const impostorIndex = gamePlayers.findIndex(p => p.id === impostor.id);
             if (impostorIndex === -1) return false;
-            
-            const civiliansBeforeCount = players.slice(0, impostorIndex).filter(p =>
+
+            const civiliansBeforeCount = gamePlayers.slice(0, impostorIndex).filter(p =>
                 !selectedIds.includes(p.id)
             ).length;
             
@@ -779,8 +751,8 @@ export const generateGameData = (config: GameConfig): {
             const candidateIndex = Math.floor(Math.random() * eligibleCandidates.length);
             const candidate = eligibleCandidates[candidateIndex];
             
-            // Stats PREVIAS a la ronda: newPlayerStats ya reseteó la
-            // racha civil del candidato al salir impostor (bug Fase 1).
+            // Stats PREVIAS a la ronda (la racha civil del candidato
+            // aún no se ha reseteado: eso ocurre al confirmar).
             const { probability, telemetry } = calculateRenunciaProbability(
                 candidate,
                 currentRound,
@@ -854,57 +826,42 @@ export const generateGameData = (config: GameConfig): {
                 isLite: liteModeActive
             };
 
-            // Registrar activación en la Bóveda de Infinitum
-            const impKey = statsKeyForName(impostorPlayer.name);
-            const originalImpVault = getVault(impKey, newPlayerStats);
-            newPlayerStats[impKey] = {
-                ...originalImpVault,
-                metrics: {
-                    ...originalImpVault.metrics,
-                    prismaActiveCount: (originalImpVault.metrics.prismaActiveCount || 0) + 1
-                }
-            };
+            // La activación se registra en la bóveda al confirmar.
         }
     }
 
-    if (newPastImpostorIds.length > 20) newPastImpostorIds.length = 20;
-    
-    const lastBartenders = history.lastBartenders || [];
-    let newBartenderId: string | null = null;
-    
+    let bartenderId: string | undefined;
     if (isPartyMode) {
-        gamePlayers = assignPartyRoles(gamePlayers, history, newPlayerStats);
-        const bartender = gamePlayers.find(p => p.partyRole === 'bartender');
-        if (bartender) newBartenderId = bartender.id;
+        gamePlayers = assignPartyRoles(gamePlayers, history, priorStats);
+        bartenderId = gamePlayers.find(p => p.partyRole === 'bartender')?.id;
     }
-    
-    const newLastBartenders = newBartenderId 
-        ? [newBartenderId, ...lastBartenders].slice(0, 10) 
-        : lastBartenders;
 
-    const exhaustionData = workingHistory.categoryExhaustion?.[catName];
-    const exhaustionRate = exhaustionData?.totalWords
-        ? exhaustionData.usedWords.length / exhaustionData.totalWords
-        : 0;
+    const finalCoolingRounds = (breakProtocolType === 'leteo' && leteoGrade === 3)
+        ? 4
+        : (breakProtocolType ? 3 : Math.max(0, coolingRounds - 1));
 
-    const newLog: MatchLog = {
+    const pendingRound: PendingRound = {
         id: createPlayerId(),
-        timestamp: Date.now(),
-        round: currentRound,
-        category: catName,
-        word: wordPair.civ,
-        impostors: gamePlayers.filter(p => p.isImp).map(p => p.name),
-        civilians: gamePlayers.filter(p => !p.isImp).map(p => p.name),
-        isTroll: false,
+        roundNumber: currentRound,
+        createdAt: Date.now(),
+        categoryId: catName,
+        wordPair,
+        initialCategoryId: catName,
+        initialWordPair: wordPair,
+        isTrollEvent: false,
         trollScenario: null,
-        paranoiaLevel: breakProtocolType ? 0 : paranoiaLevel,
         breakProtocol: breakProtocolType,
-        architect: architectId ? players.find(p => p.id === architectId)?.name || "Unknown" : null,
-        oracle: oracleId ? players.find(p => p.id === oracleId)?.name || "Unknown" : null,
-        leteoGrade: leteoGrade,
-        entropyLevel: entropyLevel,
+        leteoGrade,
+        entropyLevel,
+        paranoiaLevel: breakProtocolType ? 0 : paranoiaLevel,
+        coolingDownRounds: finalCoolingRounds,
+        designatedStarterId: vocalisStarter.id,
+        designatedStarterName: vocalisStarter.name,
+        architectId,
+        oracleId,
+        alcaldeId: alcaldePlayer?.id,
+        bartenderId,
         telemetry: telemetryData,
-        renunciaTriggered: !!renunciaData,
         renunciaTelemetry: renunciaTelemetry ? {
             finalProbability: renunciaTelemetry.finalProb,
             karmaBonus: renunciaTelemetry.vectorKarma,
@@ -912,57 +869,46 @@ export const generateGameData = (config: GameConfig): {
             failureBonus: renunciaTelemetry.vectorFailure,
             candidateStreak: renunciaTelemetry.candidateStreak
         } : undefined,
-        magistrado: alcaldePlayer?.name,
-        sifonTriggered: !!sifonData,
-        sifonDecision: sifonData ? 'pending' : undefined,
-        sifonSiphoner: sifonData ? players.find(p => p.id === sifonData!.activePlayerId)?.name : undefined,
-        prismaTriggered: !!prismaData,
-        prismaDecision: prismaData ? 'pending' : undefined,
         categorySelectionTelemetry: categoryTelemetry,
-        categoryExhaustionRate: exhaustionRate,
-        exhaustionWarning: exhaustionRate > 0.95 ? 'critical' : exhaustionRate > 0.8 ? 'high' : exhaustionRate > 0.6 ? 'medium' : 'none'
+        nexusMode: !!useNexusMode,
+        hintMode: !!useHintMode,
+        memoryModeConfig,
+        rotationMode: !!categorySettings?.rotationMode,
+        explorerMode: !!categorySettings?.explorerMode,
+        rotationIndexAfter,
+        explorerDeckAfter,
+        roundStartTime: Date.now(),
+        architectOptions: null,
+        architectRegenCount: 0,
+        architectOfferedWords: [],
+        protocols: [
+            ...(useHintMode ? ['hints'] : []),
+            ...(isPartyMode ? ['party'] : []),
+            ...(memoryModeConfig?.enabled ? ['memory'] : []),
+            ...(oracleId ? ['oracle'] : []),
+            ...(architectId ? ['architect'] : []),
+            ...(magistradoData ? ['magistrado'] : []),
+            ...(renunciaData ? ['renuncia'] : []),
+            ...(sifonData ? ['sifon'] : []),
+            ...(prismaData ? [prismaData.isLite ? 'prismaLite' : 'prisma'] : []),
+            ...(useNexusMode && impostorCount > 1 ? ['nexus'] : []),
+            ...(useVanguardiaMode && useHintMode ? ['vanguardia'] : []),
+        ],
+        confirmed: false,
     };
-    const currentLogs = history.matchLogs || [];
-    const updatedLogs = [newLog, ...currentLogs].slice(0, 100);
 
-    const finalCoolingRounds = (breakProtocolType === 'leteo' && leteoGrade === 3) 
-        ? 4 
-        : (breakProtocolType ? 3 : Math.max(0, coolingRounds - 1));
-
-    return { 
-        players: gamePlayers, 
-        isTrollEvent: isTrollEvent, 
-        trollScenario: trollScenario,
-        isArchitectTriggered: isArchitectTriggered,
+    return {
+        players: gamePlayers,
+        isTrollEvent,
+        trollScenario,
+        isArchitectTriggered,
         designatedStarter: vocalisStarter.name,
-        oracleSetup: oracleSetup, 
-        renunciaData: renunciaData,
-        sifonData: sifonData,
-        magistradoData: magistradoData,
-        prismaData: prismaData,
-        newHistory: {
-            roundCounter: currentRound, 
-            lastWords: newHistoryWords,
-            lastCategories: newHistoryCategories,
-            globalWordUsage: newGlobalWordUsage,
-            categoryExhaustion: workingHistory.categoryExhaustion,
-            categoryUsageStats: workingHistory.categoryUsageStats,
-            playerStats: newPlayerStats,
-            lastTrollRound: isTrollEvent ? currentRound : workingHistory.lastTrollRound,
-            lastArchitectRound: isArchitectTriggered ? currentRound : workingHistory.lastArchitectRound,
-            lastStartingPlayers: newStartingPlayers,
-            lastBartenders: newLastBartenders, 
-            pastImpostorIds: newPastImpostorIds,
-            paranoiaLevel: breakProtocolType ? 0 : paranoiaLevel, 
-            coolingDownRounds: finalCoolingRounds,
-            lastBreakProtocol: breakProtocolType,
-            matchLogs: updatedLogs,
-            lastLeteoRound: breakProtocolType === 'leteo' ? currentRound : workingHistory.lastLeteoRound,
-            rotationIndex: workingHistory.rotationIndex,
-            temporaryBlacklist: newTemporaryBlacklist,
-            explorerDeck: workingHistory.explorerDeck,
-            usedTrollHints: workingHistory.usedTrollHints
-        },
+        oracleSetup,
+        renunciaData,
+        sifonData,
+        magistradoData,
+        prismaData,
+        pendingRound,
         wordPair
     };
 };

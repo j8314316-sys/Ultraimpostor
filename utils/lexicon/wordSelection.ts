@@ -4,7 +4,8 @@ import { CATEGORIES_DATA } from '../../categories';
 import { CategoryData, GameState } from '../../types';
 import { shuffleArray } from '../utils/helpers';
 import { CATEGORY_AFFINITY_GROUPS } from '../../constants';
-import { sanitizeCategoryList } from '../identity';
+import { resolveCategoryIds } from '../categoryId';
+import { CATEGORY_ID_SET } from '../../categories';
 
 interface LexiconSelection {
     categoryName: string;
@@ -24,127 +25,83 @@ export interface CategorySelectionTelemetry {
     selectionReason: string;
 }
 
-export const generateArchitectOptions = (selectedCats: string[]): [LexiconSelection, LexiconSelection] => {
+/**
+ * Opciones del Arquitecto (Fase 2): respetan las mismas reglas que la
+ * selección normal —categorías seleccionadas, blacklist temporal,
+ * anti-repetición de últimas categorías, exhaustión de palabras y
+ * últimas palabras— y no repiten palabras ya ofrecidas al regenerar.
+ * No marca nada como usado: solo la palabra finalmente elegida se
+ * quema al confirmar la ronda.
+ */
+export const generateArchitectOptions = (
+    selectedCats: string[],
+    history?: GameState['history'],
+    excludeWords: string[] = []
+): [LexiconSelection, LexiconSelection] => {
     const allCategories = Object.keys(CATEGORIES_DATA);
-    // Categorías persistidas que ya no existen se descartan (Fase 1).
-    const validSelected = sanitizeCategoryList(selectedCats, new Set(allCategories));
+    const validSelected = resolveCategoryIds(selectedCats, CATEGORY_ID_SET);
     let pool = validSelected.length > 0 ? validSelected : allCategories;
-    if (pool.length === 0) pool = allCategories;
 
-    const getOption = (): LexiconSelection => {
-        const categoryName = pool[Math.floor(Math.random() * pool.length)];
-        const catWords = CATEGORIES_DATA[categoryName];
-        const wordPair = catWords[Math.floor(Math.random() * catWords.length)];
-        return { categoryName, wordPair };
-    };
-
-    const option1 = getOption();
-    let option2 = getOption();
-
-    let attempts = 0;
-    while (option1.wordPair.civ === option2.wordPair.civ && attempts < 10) {
-        option2 = getOption();
-        attempts++;
+    if (history) {
+        const blacklist = history.temporaryBlacklist || {};
+        const notBlocked = pool.filter(cat => !blacklist[cat] || blacklist[cat] <= 0);
+        if (notBlocked.length > 0) pool = notBlocked;
+        const recent = (history.lastCategories || []).slice(0, 2);
+        const notRecent = pool.filter(cat => !recent.includes(cat));
+        if (notRecent.length > 0) pool = notRecent;
     }
 
-    return [option1, option2];
-};
+    const excluded = new Set(excludeWords);
+    const usedInCategory = (cat: string): Set<string> =>
+        new Set(history?.categoryExhaustion?.[cat]?.usedWords || []);
+    const recentWords = new Set(history?.lastWords || []);
 
-/**
- * Inicializa el tracking de exhaustión para una categoría si no existe
- */
-const initializeCategoryExhaustion = (
-    categoryName: string,
-    _history: GameState['history']
-): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
-    const totalWords = CATEGORIES_DATA[categoryName]?.length || 0;
-    
-    return {
-        usedWords: [],
-        totalWords: totalWords,
-        lastReset: Date.now(),
-        cycleCount: 0
+    const pickFrom = (cat: string, taken: Set<string>): CategoryData | null => {
+        const words = CATEGORIES_DATA[cat] || [];
+        const used = usedInCategory(cat);
+        let candidates = words.filter(w =>
+            !taken.has(w.civ) && !excluded.has(w.civ) && !used.has(w.civ) && !recentWords.has(w.civ)
+        );
+        if (candidates.length === 0) {
+            // Relajar solo anti-repetición reciente, nunca la exhaustión.
+            candidates = words.filter(w =>
+                !taken.has(w.civ) && !excluded.has(w.civ) && !used.has(w.civ)
+            );
+        }
+        if (candidates.length === 0) return null;
+        // Peso inverso al uso global, como la selección normal.
+        const weighted = candidates.map(w => ({
+            word: w,
+            weight: 1 / ((history?.globalWordUsage?.[w.civ] || 0) + 1),
+        }));
+        const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+        let ticket = Math.random() * total;
+        for (const item of weighted) {
+            ticket -= item.weight;
+            if (ticket <= 0) return item.word;
+        }
+        return weighted[weighted.length - 1].word;
     };
-};
 
-/**
- * Verifica si una categoría necesita resetear su pool
- */
-const shouldResetCategory = (
-    categoryName: string,
-    history: GameState['history']
-): boolean => {
-    const exhaustion = history.categoryExhaustion?.[categoryName];
-    
-    if (!exhaustion) return false;
-    
-    const categoryWords = CATEGORIES_DATA[categoryName] || [];
-    const totalAvailable = categoryWords.length;
-    
-    // Si todas las palabras han sido usadas, resetear
-    // También resetear si > 95% usadas para evitar repetir las mismas pocas palabras al final
-    return exhaustion.usedWords.length >= totalAvailable || (exhaustion.usedWords.length / totalAvailable) > 0.95;
-};
-
-/**
- * Resetea el pool de palabras usadas de una categoría
- */
-const resetCategoryPool = (
-    categoryName: string,
-    history: GameState['history']
-): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
-    const existing = history.categoryExhaustion?.[categoryName];
-    console.log(`Resetting exhaustion for category: ${categoryName}`);
-    
-    return {
-        usedWords: [],
-        totalWords: CATEGORIES_DATA[categoryName]?.length || 0,
-        lastReset: Date.now(),
-        cycleCount: (existing?.cycleCount || 0) + 1
-    };
-};
-
-/**
- * 🆕 FUNCIÓN DE VALIDACIÓN Y SINCRONIZACIÓN
- * Detecta y corrige cambios en el número de palabras de una categoría
- */
-const validateAndSyncCategoryExhaustion = (
-    categoryName: string,
-    history: GameState['history']
-): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
-    const exhaustion = history.categoryExhaustion?.[categoryName];
-    const currentTotalWords = CATEGORIES_DATA[categoryName]?.length || 0;
-    
-    // Caso 1: No existe exhaustion → Inicializar
-    if (!exhaustion) {
-        return initializeCategoryExhaustion(categoryName, history);
+    const shuffledPool = shuffleArray(pool);
+    const options: LexiconSelection[] = [];
+    const taken = new Set<string>();
+    // Preferir categorías distintas si el pool lo permite.
+    for (const cat of shuffledPool) {
+        if (options.length >= 2) break;
+        const wordPair = pickFrom(cat, taken);
+        if (wordPair) {
+            options.push({ categoryName: cat, wordPair });
+            taken.add(wordPair.civ);
+        }
     }
-    
-    // Caso 2: El número de palabras NO ha cambiado → Retornar tal cual
-    if (exhaustion.totalWords === currentTotalWords) {
-        return exhaustion;
+    while (options.length < 2) {
+        const cat = pool[Math.floor(Math.random() * pool.length)];
+        const wordPair = pickFrom(cat, taken) || CATEGORIES_DATA[cat][0];
+        options.push({ categoryName: cat, wordPair });
+        taken.add(wordPair.civ);
     }
-    
-    // Caso 3: El número de palabras CAMBIÓ → Sincronizar
-    console.warn(
-        `⚠️ Category "${categoryName}" word count changed: ${exhaustion.totalWords} → ${currentTotalWords}`
-    );
-    
-    // Obtener todas las palabras actuales de la categoría
-    const currentWords = CATEGORIES_DATA[categoryName] || [];
-    const currentWordCivs = currentWords.map(w => w.civ);
-    
-    // Filtrar palabras usadas que aún existen en la categoría
-    const validUsedWords = exhaustion.usedWords.filter(word => 
-        currentWordCivs.includes(word)
-    );
-    
-    return {
-        usedWords: validUsedWords,           // ✅ Solo palabras válidas
-        totalWords: currentTotalWords,        // ✅ Sincronizado
-        lastReset: exhaustion.lastReset,      // ✅ Mantener fecha original
-        cycleCount: exhaustion.cycleCount     // ✅ Mantener ciclo
-    };
+    return [options[0], options[1]];
 };
 
 // --- NEW SMART SELECTION LOGIC ---
@@ -348,38 +305,6 @@ const applyDynamicCooldown = (
 };
 
 /**
- * 🆕 Función para actualizar stats de uso de categoría
- */
-const updateCategoryStats = (
-    categoryName: string,
-    currentRound: number,
-    history: GameState['history']
-): GameState['history']['categoryUsageStats'] => {
-    const stats = history.categoryUsageStats || {};
-    const current = stats[categoryName] || {
-        totalTimesSelected: 0,
-        lastSelectedRound: 0,
-        averageWordsPerSelection: 0,
-        exhaustionRate: 0
-    };
-    
-    const exhaustion = history.categoryExhaustion?.[categoryName];
-    const exhaustionRate = exhaustion && exhaustion.totalWords > 0
-        ? exhaustion.usedWords.length / exhaustion.totalWords 
-        : 0;
-    
-    return {
-        ...stats,
-        [categoryName]: {
-            totalTimesSelected: current.totalTimesSelected + 1,
-            lastSelectedRound: currentRound,
-            averageWordsPerSelection: 0, // Placeholder
-            exhaustionRate: exhaustionRate
-        }
-    };
-};
-
-/**
  * 🆕 NUEVA FUNCIÓN: Selección exhaustiva e inteligente de palabras
  */
 export const selectLexiconWord = (
@@ -392,13 +317,21 @@ export const selectLexiconWord = (
         favorites?: string[]; // v12.4 New
         explorerMode?: boolean; // v12.4 New
     }
-): LexiconSelection & { updatedHistory: GameState['history'], telemetry: CategorySelectionTelemetry } => {
+): LexiconSelection & {
+    telemetry: CategorySelectionTelemetry;
+    rotationIndexAfter?: number;
+    explorerDeckAfter?: string[];
+} => {
+    // Fase 2 (ronda transaccional): seleccionar NO muta el historial.
+    // Exhaustión, uso de categoría, rotación y deck explorador se
+    // aplican al confirmar la ronda (utils/roundTransaction.ts).
     const allCategories = Object.keys(CATEGORIES_DATA);
     // Categorías persistidas que ya no existen se descartan (Fase 1);
     // si no queda ninguna válida se usa el pool completo.
-    selectedCats = sanitizeCategoryList(selectedCats, new Set(allCategories));
+    selectedCats = resolveCategoryIds(selectedCats, CATEGORY_ID_SET);
     let activePoolCategories: string[] = [];
-    let updatedHistory = { ...history };
+    let rotationIndexAfter: number | undefined;
+    let explorerDeckAfter: string[] | undefined;
     let chosenCategoryName = "";
     let selectionReason = "standard_weighted";
 
@@ -425,7 +358,7 @@ export const selectLexiconWord = (
         chosenCategoryName = workingPool[index % workingPool.length];
         
         // Update Rotation Index for next time
-        updatedHistory.rotationIndex = index + 1;
+        rotationIndexAfter = index + 1;
         selectionReason = "rotation_mode";
         
         // Mock weights for telemetry
@@ -442,7 +375,7 @@ export const selectLexiconWord = (
         // Si no quedan candidatos (se completó el ciclo), reiniciar deck
         if (candidates.length === 0) {
             candidates = workingPool;
-            updatedHistory.explorerDeck = []; // Reset deck
+            explorerDeckAfter = []; // Reset deck (se aplica al confirmar)
             selectionReason = "explorer_mode_reset";
         } else {
             selectionReason = "explorer_mode";
@@ -507,7 +440,7 @@ export const selectLexiconWord = (
     
     // ✨ NUEVO: Actualizar Explorer Deck
     if (settings?.explorerMode) {
-        updatedHistory.explorerDeck = [...(updatedHistory.explorerDeck || []), chosenCategoryName];
+        explorerDeckAfter = [...(explorerDeckAfter ?? history.explorerDeck ?? []), chosenCategoryName];
     }
     
     // --- TELEMETRY GENERATION ---
@@ -521,68 +454,27 @@ export const selectLexiconWord = (
         selectionReason: selectionReason
     };
     
-    // --- LÓGICA DE PALABRAS (WORD EXHAUSTION) ---
+    // --- LÓGICA DE PALABRAS (sin mutar historial) ---
     const categoryWords = CATEGORIES_DATA[chosenCategoryName] || [];
-    
-    // 🆕 Inicializar tracking si no existe
-    if (!updatedHistory.categoryExhaustion) {
-        updatedHistory.categoryExhaustion = {};
-    }
-    
-    // ✅ Validar y sincronizar
-    updatedHistory.categoryExhaustion[chosenCategoryName] = 
-        validateAndSyncCategoryExhaustion(chosenCategoryName, updatedHistory);
+    const exhaustion = history.categoryExhaustion?.[chosenCategoryName];
+    const usedWords = new Set(exhaustion?.usedWords || []);
+    // Si la categoría está agotada (>95%), el pool se considera
+    // reiniciado a efectos de selección; el reset se materializa al
+    // confirmar (confirmRound), no aquí.
+    const exhausted = categoryWords.length > 0 &&
+        usedWords.size / categoryWords.length > 0.95;
+    let availableWords = exhausted
+        ? categoryWords
+        : categoryWords.filter(w => !usedWords.has(w.civ));
+    if (availableWords.length === 0) availableWords = categoryWords;
 
-    // 🆕 Verificar si necesita reset (100% or >95% exhausted)
-    if (shouldResetCategory(chosenCategoryName, updatedHistory)) {
-        updatedHistory.categoryExhaustion[chosenCategoryName] = 
-            resetCategoryPool(chosenCategoryName, updatedHistory);
-    }
-
-    const exhaustion = updatedHistory.categoryExhaustion[chosenCategoryName];
-    
-    // 🆕 LÓGICA EXHAUSTIVA: Solo palabras NO usadas
-    const availableWords = categoryWords.filter(w => 
-        !exhaustion.usedWords.includes(w.civ)
-    );
-
-    // Fallback: Si no hay palabras disponibles (error de lógica), resetear
-    if (availableWords.length === 0) {
-        updatedHistory.categoryExhaustion[chosenCategoryName] = 
-            resetCategoryPool(chosenCategoryName, updatedHistory);
-        
-        // Reintentar recursivamente con pool limpio (ojo con stack overflow si bug grave)
-        // Simplificación: Elegir aleatoria del pool completo
-        const randomFallback = categoryWords[Math.floor(Math.random() * categoryWords.length)];
-        
-        // Update stats anyway
-        updatedHistory.categoryUsageStats = updateCategoryStats(
-            chosenCategoryName,
-            updatedHistory.roundCounter + 1,
-            updatedHistory
-        );
-
-        return { 
-            categoryName: chosenCategoryName, 
-            wordPair: randomFallback,
-            updatedHistory: updatedHistory,
-            telemetry: telemetry
-        };
-    }
-
-    // 🆕 Aplicar peso SECUNDARIO basado en globalWordUsage (entre palabras no usadas)
     const weightedPool = availableWords.map(w => {
-        const globalUsage = updatedHistory.globalWordUsage[w.civ] || 0;
-        // Palabras menos usadas históricamente tienen más peso
-        const weight = 1 / (globalUsage + 1);
-        return { word: w, weight };
+        const globalUsage = history.globalWordUsage[w.civ] || 0;
+        return { word: w, weight: 1 / (globalUsage + 1) };
     });
-
-    // Selección ponderada de palabra
     const totalWordWeight = weightedPool.reduce((sum, item) => sum + item.weight, 0);
     let randomTicket = Math.random() * totalWordWeight;
     let selectedPair: CategoryData = weightedPool[0].word;
-
     for (const item of weightedPool) {
         randomTicket -= item.weight;
         if (randomTicket <= 0) {
@@ -591,21 +483,12 @@ export const selectLexiconWord = (
         }
     }
 
-    // 🆕 Marcar palabra como usada
-    updatedHistory.categoryExhaustion[chosenCategoryName].usedWords.push(selectedPair.civ);
-
-    // 🆕 Actualizar estadísticas de uso de categoría
-    updatedHistory.categoryUsageStats = updateCategoryStats(
-        chosenCategoryName,
-        updatedHistory.roundCounter + 1,
-        updatedHistory
-    );
-
-    return { 
-        categoryName: chosenCategoryName, 
+    return {
+        categoryName: chosenCategoryName,
         wordPair: selectedPair,
-        updatedHistory: updatedHistory,
-        telemetry: telemetry
+        telemetry: telemetry,
+        rotationIndexAfter,
+        explorerDeckAfter
     };
 };
 

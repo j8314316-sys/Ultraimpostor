@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CategoryData, GamePlayer, ThemeConfig } from '../types';
 import { RefreshCw, EyeOff, MousePointerClick, Check } from 'lucide-react';
+import { categoryDisplayName } from '../categories';
 
 interface Props {
     architect: GamePlayer;
@@ -71,7 +72,7 @@ export const ArchitectCuration: React.FC<Props> = ({ currentOptions, onRegenerat
                             </div>
                             <div className="space-y-1">
                                 <p style={{ color: isSelected ? theme.accent : theme.sub }} className="text-xs font-bold uppercase tracking-wide opacity-90">
-                                    {option.categoryName}
+                                    {categoryDisplayName(option.categoryName)}
                                 </p>
                                 <h3
                                     className="text-3xl font-black uppercase tracking-tight transition-colors"

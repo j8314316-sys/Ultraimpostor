@@ -4,6 +4,7 @@ import React from 'react';
 import { GamePlayer, ThemeConfig } from '../types';
 import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Smile, Gavel, UserMinus, Sparkles, Fingerprint } from 'lucide-react';
 import { RenunciaResultBadge } from './RenunciaResultBadge';
+import { categoryDisplayName } from '../categories';
 
 interface RoleContentProps {
     player: GamePlayer;
@@ -249,7 +250,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                     className="text-xs font-black uppercase tracking-[0.2em]"
                     aria-hidden={player.isImp}
                 >
-                    CATEGORÍA: {player.isImp ? '—' : player.category}
+                    CATEGORÍA: {player.isImp ? '—' : categoryDisplayName(player.category)}
                 </p>
 
                 <div className={`w-2/3 h-px my-2 ${discreetMode ? 'bg-white/20' : (player.isImp ? 'bg-red-500/50 animate-pulse' : (player.isOracle ? 'bg-violet-500/50' : 'bg-white/20'))}`} />

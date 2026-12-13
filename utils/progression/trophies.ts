@@ -52,7 +52,7 @@ export const TROPHIES: TrophyDef[] = [
     { id: 't34', name: 'VANGUARDIA ÉLITE', series: 'Protocolos', xpReward: 250, evaluate: (c) => c.vanguardiaCount >= 10 },
     { id: 't35', name: 'SIFONADOR EXPERTO', series: 'Protocolos', xpReward: 250, evaluate: (c) => c.sifonInitiatorCount >= 10 },
     { id: 't36', name: 'SIFÓN TOTAL', series: 'Protocolos', xpReward: 200, evaluate: (c) => c.sifonVictimCount >= 1 },
-    { id: 't37', name: 'INTEGRIDAD ABSOLUTA', series: 'Protocolos', xpReward: 150, evaluate: () => false }, // Tracked in-game
+    { id: 't37', name: 'INTEGRIDAD ABSOLUTA', series: 'Protocolos', xpReward: 150, evaluate: (c) => c.sifonIntegrityCount >= 1 },
     { id: 't38', name: 'RENUNCIA ÉPICA', series: 'Protocolos', xpReward: 250, evaluate: (c) => c.renunciaRejectCount >= 1 },
     { id: 't39', name: 'LA TRANSFERENCIA', series: 'Protocolos', xpReward: 200, evaluate: (c) => c.renunciaTransferReceivedCount >= 1 },
     { id: 't40', name: 'MEMORIA DE HIERRO', series: 'Protocolos', xpReward: 300, evaluate: (c) => c.memoryHardCount >= 10 },

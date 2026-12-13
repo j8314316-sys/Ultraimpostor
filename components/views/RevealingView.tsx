@@ -25,6 +25,7 @@ interface Props {
     onSifonDecision: (decision: SifonDecision, expectedActivePlayerId?: string) => void;
     onPrismaDecision: (decision: PrismaDecision, expectedActivePlayerId?: string) => void;
     architectOptions: [{ categoryName: string, wordPair: CategoryData }, { categoryName: string, wordPair: CategoryData }] | null;
+    onAbandonRound?: () => void;
     architectRegenCount: number;
     isExiting: boolean;
     transitionName?: string | null;
@@ -44,6 +45,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     onPrismaDecision,
     architectOptions,
     architectRegenCount,
+    onAbandonRound,
     isExiting,
     transitionName
 }) => {
@@ -56,6 +58,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const [showPrismaSelection, setShowPrismaSelection] = useState(false);
     const [isRenunciaTransitioning, setIsRenunciaTransitioning] = useState(false);
     const [showRenunciaSelection, setShowRenunciaSelection] = useState(false);
+    const [confirmAbandon, setConfirmAbandon] = useState(false);
 
     useEffect(() => {
         setHasSeenCurrentCard(false);
@@ -71,7 +74,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const isParty = gameState.settings.partyMode;
     const isMemoryMode = gameState.settings.memoryModeConfig?.enabled;
     const currentPlayer = gameState.gameData[gameState.currentPlayerIndex];
-    const isLastPlayer = gameState.currentPlayerIndex === gameState.players.length - 1;
+    const isLastPlayer = gameState.currentPlayerIndex === gameState.gameData.length - 1;
 
     // --- RENUNCIA LOGIC ---
     const isRenunciaPhase1 = gameState.renunciaData &&
@@ -150,6 +153,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             isParty={isParty}
             partyIntensity={gameState.partyState.intensity}
             isRenunciaPending={isRenunciaPhase1}
+            onOracleConfirm={onOracleConfirm}
         />
     ) : (
         <IdentityCard
@@ -486,10 +490,10 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         className="text-[9px] font-mono tracking-[0.3em] uppercase opacity-30"
                         style={{ color: theme.sub }}
                     >
-                        {gameState.currentPlayerIndex + 1}/{gameState.players.length}
+                        {gameState.currentPlayerIndex + 1}/{gameState.gameData.length}
                     </span>
                     <div className="flex items-center gap-2">
-                        {gameState.players.map((_, i) => {
+                        {gameState.gameData.map((_, i) => {
                             const isActive = i === gameState.currentPlayerIndex;
                             const isPast = i < gameState.currentPlayerIndex;
                             const playerColor = PLAYER_COLORS[i % PLAYER_COLORS.length];
@@ -525,6 +529,22 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         })}
                     </div>
                 </div>
+            )}
+
+            {onAbandonRound && !transitionName && (
+                <button
+                    onClick={() => {
+                        if (confirmAbandon) onAbandonRound();
+                        else {
+                            setConfirmAbandon(true);
+                            setTimeout(() => setConfirmAbandon(false), 3000);
+                        }
+                    }}
+                    className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-4 z-20 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
+                    style={{ color: confirmAbandon ? '#f87171' : theme.sub }}
+                >
+                    {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
+                </button>
             )}
 
             <style>{`

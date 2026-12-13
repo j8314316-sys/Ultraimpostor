@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { GamePlayer, ThemeConfig, PartyIntensity } from '../types';
 import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick, RefreshCw } from 'lucide-react';
-import { CATEGORIES_DATA } from '../categories';
+import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
 
@@ -92,7 +92,7 @@ export const IdentityCard: React.FC<Props> = ({
         setDragPosition({ x: 0, y: 0 });
         totalViewTime.current = 0;
         isPointerDown.current = false;
-        setOracleSelectionMade(false);
+        setOracleSelectionMade(!!player.oracleHintChosen);
         setIsTransmitting(false);
         
         // Activar animación cinematográfica inicial
@@ -104,7 +104,7 @@ export const IdentityCard: React.FC<Props> = ({
         if (player.isOracle && !player.isImp) {
             const catDataList = CATEGORIES_DATA[player.category];
             const pair = catDataList.find(c => c.civ === player.realWord);
-            if (pair) setOracleOptions(pair.hints || [player.category, "Sin Pista", "Ruido"]);
+            if (pair) setOracleOptions(pair.hints || [categoryDisplayName(player.category), "Sin Pista", "Ruido"]);
         }
 
         return () => clearTimeout(timer);

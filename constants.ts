@@ -1,6 +1,7 @@
 
 
 import { ThemeConfig, ThemeName, CuratedCollection } from './types';
+import { slugifyCategory } from './utils/categoryId';
 
 export const GAME_LIMITS = {
     MIN_PLAYERS: 3,
@@ -11,7 +12,12 @@ export const GAME_LIMITS = {
     MAX_IMPOSTORS: 5
 } as const;
 
-export const CATEGORY_AFFINITY_GROUPS: Record<string, string[]> = {
+// Fase 2: los grupos y colecciones se escriben con nombres visibles por
+// legibilidad, pero se exportan con IDs canónicos (slug), que es lo que
+// guarda el estado. Así «Comidas y bebidas» resuelve a la categoría
+// fusionada «comidas-y-bebidas» aunque el nombre visible difiera en
+// capitalización.
+const CATEGORY_AFFINITY_GROUPS_BY_NAME: Record<string, string[]> = {
     'entertainment': [
         "Películas y series", "Series de Éxito", "Dibujos Animados Retro", "Iconos del Pop",
         "Cine de Terror", "Mundo Gamer", "Universo Marvel/DC", "Videojuegos", "Música y bandas",
@@ -42,6 +48,13 @@ export const CATEGORY_AFFINITY_GROUPS: Record<string, string[]> = {
         "Animales"
     ]
 };
+
+export const CATEGORY_AFFINITY_GROUPS: Record<string, string[]> = Object.fromEntries(
+    Object.entries(CATEGORY_AFFINITY_GROUPS_BY_NAME).map(([group, names]) => [
+        group,
+        names.map(slugifyCategory),
+    ])
+);
 
 export const THEMES: Record<ThemeName, ThemeConfig> = {
     aura: {
@@ -483,7 +496,7 @@ export const PLAYER_COLORS = [
     "#14b8a6", // Teal
 ];
 
-export const CURATED_COLLECTIONS: CuratedCollection[] = [
+const CURATED_COLLECTIONS_BY_NAME: CuratedCollection[] = [
     {
         id: "impostor_original",
         name: "Impostor Original",
@@ -588,3 +601,8 @@ export const CURATED_COLLECTIONS: CuratedCollection[] = [
         categories: ["Objetos cotidianos", "Electrodomésticos Pequeños", "Papelería y Oficina", "Supermercados Locales"]
     }
 ];
+/** Colecciones con categorías ya resueltas a IDs canónicos. */
+export const CURATED_COLLECTIONS: CuratedCollection[] = CURATED_COLLECTIONS_BY_NAME.map(collection => ({
+    ...collection,
+    categories: [...new Set(collection.categories.map(slugifyCategory))],
+}));

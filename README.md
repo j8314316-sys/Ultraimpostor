@@ -32,7 +32,7 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 * Al revelar la carta, el color, el borde, el aura, la vibración y los efectos son **idénticos para todos los roles**: nadie puede deducir quién es el impostor mirando de reojo o notando la vibración en la mesa. Se puede desactivar en Ajustes → Método de Revelación si el grupo prefiere el espectáculo rojo/verde clásico.
 
 ### 🏆 Sistema de Progresión y Logros (XP & Prestige)
-* **XP System**: Gana puntos de experiencia al jugar partidas, detectar al impostor o ganar como infiltrado.
+* **XP System**: Gana puntos de experiencia por presencia, variedad de categorías y protocolos vividos. La app no sabe quién ganó la partida —eso se decide en la vida real— y la progresión no finge victorias.
 * **Logros y Coleccionables**: Desbloquea medallas de bronce/plata/oro, títulos legendarios y coleccionables temáticos.
 * **Prestigio**: Sube de rango y desbloquea cosméticos visuales premium para tu interfaz.
 * **Perfiles & Leaderboard**: Consulta estadísticas detalladas de cada agente y clasificaciones locales en tiempo real.
@@ -52,6 +52,12 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 * **Time to Reveal**: Ajustado a 1.0 segundo exacto con visibilidad inactiva (glassmorphism al 8% de opacidad y bordes nítidos).
 
 ---
+
+### 🧾 Integridad de datos (Fase 2)
+* **Ronda transaccional**: generar una ronda no confirma nada; estadísticas, historial y exhaustión de palabra se aplican una sola vez al completar el revelado, con el estado final de los protocolos. Abandonar antes no quema la palabra.
+* **Persistencia versionada**: datos saneados al cargar, migraciones desde formatos antiguos, respaldo de claves corruptas y poda si se llena el almacenamiento.
+* **Categorías canónicas**: 52 categorías con ID estable; duplicadas por mayúsculas/acentos fusionadas y pares repetidos deduplicados (`npm run validate:categories`).
+* **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol.
 
 ## 🎮 Modos de Juego
 

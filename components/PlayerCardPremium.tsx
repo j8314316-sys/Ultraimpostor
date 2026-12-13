@@ -12,7 +12,7 @@ interface PlayerCardPremiumProps {
   onMove: (index: number, direction: -1 | 1) => void;
   isEditing: boolean;
   className?: string;
-  stats?: { games: number; wins: number; civilStreak: number } | null;
+  stats?: { games: number; impostorTimes: number; civilStreak: number } | null;
   onCycleColor: (id: string) => void;
 }
 
@@ -117,8 +117,8 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
               </div>
               <div>
                 <div className="flex items-center justify-center mb-1"><Crown size={12} className="text-yellow-400" /></div>
-                <p className="text-lg font-black" style={{ color: theme.text }}>{stats.wins}</p>
-                <p className="text-[8px] font-bold uppercase opacity-60" style={{ color: theme.sub }}>Victorias</p>
+                <p className="text-lg font-black" style={{ color: theme.text }}>{stats.impostorTimes}</p>
+                <p className="text-[8px] font-bold uppercase opacity-60" style={{ color: theme.sub }}>Impostor</p>
               </div>
               <div>
                 <div className="flex items-center justify-center mb-1"><Shield size={12} className="text-green-400" /></div>

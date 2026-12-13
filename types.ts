@@ -46,6 +46,21 @@ export interface Player {
     id: string;
     name: string;
     avatarIdx?: number;
+    /**
+     * ID estable de perfil entre sesiones (Fase 2): vincula al jugador
+     * con su banco y sus estadísticas aunque cambie el nombre visible.
+     * Ausente en datos antiguos; se migra desde el nombre normalizado.
+     */
+    profileId?: string;
+}
+
+/** Perfil del banco de jugadores: identidad estable entre sesiones. */
+export interface PlayerProfile {
+    profileId: string;
+    name: string;
+    avatarIdx?: number;
+    createdAt: number;
+    lastSeenAt: number;
 }
 
 export type SocialRole = 'civil' | 'bartender' | 'vip' | 'alguacil' | 'bufon';
@@ -63,6 +78,8 @@ export interface GamePlayer extends Player {
     isVanguardia?: boolean;
     oracleChosen?: boolean;
     oracleTriggered?: boolean;
+    /** El Oráculo ya eligió pista (fase previa o en su carta): no re-preguntar. */
+    oracleHintChosen?: boolean;
     partyRole?: SocialRole;
     isArchitect?: boolean;
     isAlcalde?: boolean;
@@ -138,6 +155,8 @@ export interface SifonData {
     leakedHints: string[];
     siphonedImpostorsIds: string[];
     timestamp?: number;
+    /** Jugadores que eligieron integridad en la cascada (Fase 2). */
+    integrityPlayerIds?: string[];
 }
 
 export interface PrismaData {
@@ -163,6 +182,7 @@ export interface MatchLog {
     timestamp: number;
     round: number;
     category: string;
+    /** @deprecated La app no conoce el ganador (se decide en la vida real); no se escribe desde Fase 2 y se sanea al cargar. */
     winner?: 'civilians' | 'impostors';
     word: string;
     impostors: string[];
@@ -180,6 +200,12 @@ export interface MatchLog {
     renunciaTriggered?: boolean;
     renunciaDecision?: RenunciaDecision;
     renunciaWitness?: string;
+    renunciaTransferredTo?: string;
+    /** ID canónico de la categoría finalmente jugada (Fase 2). */
+    categoryId?: string;
+    /** Palabra provisional descartada por el Arquitecto, si la hubo. */
+    architectDiscardedWord?: string;
+    oracleHint?: string;
     renunciaTelemetry?: {
         finalProbability: number;
         karmaBonus: number;
@@ -204,6 +230,8 @@ export interface MatchLog {
     prismaDecision?: PrismaDecision;
     prismaExposureCount?: number;
     prismaWitness?: string;
+    /** Protocolos activos en ESTA ronda (XP por ronda actual, Fase 2). */
+    protocols?: string[];
 }
 
 export type TrollScenario = 'espejo_total' | 'civil_solitario' | 'falsa_alarma';
@@ -230,6 +258,73 @@ export interface CategoryUsageStats {
     lastSelectedRound: number;
     averageWordsPerSelection: number;
     exhaustionRate: number;
+}
+
+
+/**
+ * Ronda pendiente de confirmación (Fase 2, ronda transaccional).
+ *
+ * Generar una ronda NO confirma nada: ni estadísticas, ni historial,
+ * ni exhaustión de palabra/categoría, ni log. Todo eso se aplica una
+ * sola vez en `confirmRound` cuando el revelado se completa, con el
+ * estado final tras las decisiones de protocolo (Renuncia, Sifón,
+ * Prisma, Arquitecto, Oráculo). Abandonar antes no quema la palabra
+ * ni mueve rachas, cuarentena o sesiones.
+ */
+export interface PendingRound {
+    /** ID único de la ronda; clave de idempotencia de confirmación y XP. */
+    id: string;
+    /** Número de ronda propuesto (history.roundCounter + 1 al generar). */
+    roundNumber: number;
+    createdAt: number;
+    /** Categoría/palabra vigentes (el Arquitecto puede cambiarlas). */
+    categoryId: string;
+    wordPair: CategoryData;
+    /** Categoría/palabra provisionales al generar (para el log). */
+    initialCategoryId: string;
+    initialWordPair: CategoryData;
+    isTrollEvent: boolean;
+    trollScenario: TrollScenario | null;
+    breakProtocol: string | null;
+    leteoGrade: 0 | 1 | 2 | 3;
+    entropyLevel: number;
+    paranoiaLevel: number;
+    /** Enfriamiento a aplicar al confirmar. */
+    coolingDownRounds: number;
+    designatedStarterId: string;
+    designatedStarterName: string;
+    architectId?: string;
+    oracleId?: string;
+    alcaldeId?: string;
+    bartenderId?: string;
+    telemetry?: SelectionTelemetry[];
+    renunciaTelemetry?: MatchLog['renunciaTelemetry'];
+    categorySelectionTelemetry?: MatchLog['categorySelectionTelemetry'];
+    /** Ajustes de la ronda que afectan a la confirmación. */
+    nexusMode: boolean;
+    hintMode: boolean;
+    memoryModeConfig?: MemoryModeConfig;
+    rotationMode: boolean;
+    explorerMode: boolean;
+    /** Avances de rotación/explorador a aplicar solo al confirmar. */
+    rotationIndexAfter?: number;
+    explorerDeckAfter?: string[];
+    usedTrollHintsAfter?: string[];
+    setupDurationSeconds?: number;
+    roundStartTime: number;
+    /** Opciones del Arquitecto ofrecidas (para restaurar tras recarga). */
+    architectOptions?: [
+        { categoryName: string; wordPair: CategoryData },
+        { categoryName: string; wordPair: CategoryData }
+    ] | null;
+    architectRegenCount: number;
+    /** Palabras ya ofrecidas al Arquitecto (no repetir al regenerar). */
+    architectOfferedWords: string[];
+    oracleHint?: string;
+    /** Protocolos activos en esta ronda (para XP/log al confirmar). */
+    protocols: string[];
+    /** true tras confirmar: una ronda confirmada nunca se resucita. */
+    confirmed: boolean;
 }
 
 export interface GameState {
@@ -270,6 +365,8 @@ export interface GameState {
         lastSetupDuration?: number;
         consecutiveNormalRounds?: number;
         usedTrollHints?: string[];
+        /** IDs de rondas ya confirmadas (idempotencia, tope 200). */
+        confirmedRoundIds?: string[];
     };
     settings: {
         hintMode: boolean;
@@ -334,6 +431,8 @@ export interface GameState {
     currentDrinkingPrompt: string;
     theme: ThemeName;
     oracleSetup?: OracleSetupData;
+    /** Ronda en curso sin confirmar (null en setup o tras confirmar y salir). */
+    pendingRound?: PendingRound | null;
     renunciaData?: RenunciaData;
     sifonData?: SifonData;
     magistradoData?: MagistradoData;
@@ -392,6 +491,8 @@ export interface PlayerProgression {
     collectibles: string[];
     supremoTitle?: string;
     legacyPoints?: number;
+    /** Rondas cuya XP ya se aplicó a este perfil (idempotencia, tope 200). */
+    appliedRoundIds?: string[];
     firstSeenAt: number;
     lastSeenAt: number;
     xpLog: XPLogEntry[];
@@ -481,6 +582,17 @@ export interface ProgressionCounters {
     completedCollectionIds: string[];
     favoriteCategoryMaxCount: number;
     diversityInSessionMax: number;
+    // F — Sesión/día e integridad (Fase 2)
+    /** ID de la sesión (arranque) en la que se contó por última vez. */
+    lastSessionId: string;
+    /** Día natural local (YYYY-MM-DD) del último conteo diario. */
+    lastDayKey: string;
+    maxRoundsInDay: number;
+    civilStreakMax: number;
+    sifonIntegrityCount: number;
+    sifonSilenceCount: number;
+    prismaOverloadCount: number;
+    prismaEclipseCount: number;
 }
 
 export interface ProgressionUnlockEvent {
