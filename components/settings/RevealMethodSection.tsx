@@ -1,5 +1,5 @@
 import React from 'react';
-import { MousePointer2, ChevronUp, Hand, Smartphone, Eye, Turtle, PersonStanding, Zap } from 'lucide-react';
+import { MousePointer2, ChevronUp, Hand, Smartphone, Eye, EyeOff, Turtle, PersonStanding, Zap } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
     SectionContainer, SectionHeader, ContentCard,
@@ -37,7 +37,7 @@ const SPEED_ICONS = {
 };
 
 export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
-    if (searchQuery && !'revelacion cartas hold swipe sensibilidad velocidad pulsar deslizar consulta de rol re-reveal'.includes(searchQuery.toLowerCase())) return null;
+    if (searchQuery && !'revelacion cartas hold swipe sensibilidad velocidad pulsar deslizar consulta de rol re-reveal discreto secreto'.includes(searchQuery.toLowerCase())) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -145,6 +145,24 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                     </div>
                 </ContentCard>
             )}
+
+        {/* Modo discreto — mismo color/vibración/efectos para todos los roles */}
+        <ContentCard theme={theme} variant="glass">
+            <SettingRow
+                icon={<EyeOff size={14} />}
+                title="Modo Discreto"
+                subtitle="Color, vibración y efectos idénticos para todos los roles al revelar"
+                action={
+                    <PremiumToggle
+                        active={gameState.settings.discreetRevealMode ?? true}
+                        onClick={() => onUpdateSettings({ discreetRevealMode: !(gameState.settings.discreetRevealMode ?? true) })}
+                        theme={theme}
+                    />
+                }
+                theme={theme}
+                noBorder
+            />
+        </ContentCard>
 
         {/* Consulta de Rol — siempre visible, independiente del método */}
         <ContentCard theme={theme} variant="glass">

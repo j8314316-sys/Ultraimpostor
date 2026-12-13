@@ -11,8 +11,6 @@ interface Props {
 }
 
 export const RenunciaDecisionView: React.FC<Props> = ({
-  candidatePlayer,
-  otherPlayers,
   theme,
   canTransfer,
   onDecision

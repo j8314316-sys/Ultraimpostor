@@ -1,15 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GameState, ThemeConfig, RenunciaDecision, PlayerProgression } from '../../types';
-import { Fingerprint, Unlock, Lock, Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, Smartphone, ArrowRight, Flame, Shield, Activity, FileText, Sparkles, Gamepad2, Compass } from 'lucide-react';
+import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ArrowRight, Flame, Activity, FileText, Sparkles, Compass } from 'lucide-react';
 import { PLAYER_COLORS } from '../../constants';
-import { RenunciaDecisionView } from '../RenunciaDecisionView';
-import { PartyNotification } from '../PartyNotification';
-import { SwipeRevealCard } from '../SwipeRevealCard';
-import { MemoryRevealCard } from '../MemoryRevealCard';
+
 import { IdentityCard } from '../IdentityCard';
 import { getVault } from '../../utils/core/vault';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
+import { statsKeyForName } from '../../utils/identity';
 
 interface Props {
     gameState: GameState;
@@ -180,6 +178,8 @@ const ReRevealModal: React.FC<{
                                 debugMode={false}
                                 onOracleConfirm={() => {}}
                                 impostorEffectsEnabled={gameState.settings.impostorEffects}
+                                discreetMode={gameState.settings.discreetRevealMode ?? true}
+                                hapticEnabled={gameState.settings.hapticFeedback}
                                 revealSpeed={gameState.settings.holdRevealSpeed}
                             />
                         </div>
@@ -240,7 +240,7 @@ const ReRevealModal: React.FC<{
     );
 };
 
-export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, currentPlayerColor, onNextPlayer, onOracleConfirm, onRenunciaDecision, onRenunciaRoleSeen, isExiting, transitionName, getPlayerProgression, onRoundComplete }) => {
+export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete }) => {
     const impostors = gameState.gameData.filter(p => p.isImp);
     const civilWord = gameState.gameData.find(p => !p.isImp)?.realWord || "???";
     const isTroll = gameState.isTrollEvent;
@@ -743,7 +743,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         const isImp = player.isImp;
                         const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
                         const isExpanded = expandedPlayerId === player.id;
-                        const key = player.name.trim().toLowerCase();
+                        const key = statsKeyForName(player.name);
                         const vault = getVault(key, gameState.history.playerStats);
                         const totalSessions = vault.metrics.totalSessions;
                         const impostorSessions = Math.round(vault.metrics.impostorRatio * totalSessions);

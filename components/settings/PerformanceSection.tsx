@@ -2,7 +2,7 @@ import React from 'react';
 import { Gauge, Sparkles, Layers, Smartphone, Wind, Zap } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
-    SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle
+    SectionContainer, SectionHeader, ContentCard, PremiumToggle
 } from './SettingsComponents';
 
 interface Props {

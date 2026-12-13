@@ -31,7 +31,7 @@ const ERA_MESSAGES: Record<ProgressionEra, { title: string; subtitle: string; ic
     },
 };
 
-export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestigeCount, theme, onComplete }) => {
+export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestigeCount, onComplete }) => {
     const [phase, setPhase] = useState<'flash' | 'reveal' | 'done'>('flash');
     const msg = ERA_MESSAGES[newEra];
 

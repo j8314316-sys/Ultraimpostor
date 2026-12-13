@@ -1,4 +1,6 @@
 import { GamePlayer, CategoryData, PrismaData, PrismaDecision, InfinityVault, MatchLog } from '../../types';
+import { statsKeyForName } from '../identity';
+import { shouldApplyDecision } from './decisionGuard';
 
 /**
  * PROTOCOLO PRISMA: El Dilema del Infiltrado Solitario
@@ -31,8 +33,13 @@ export const applyPrismaDecision = (
     playerStats?: Record<string, InfinityVault>,
     designatedStarter?: string,
     paranoiaLevel?: number,
-    last3Logs?: MatchLog[]
+    last3Logs?: MatchLog[],
+    expectedActivePlayerId?: string
 ): { updatedGameData: GamePlayer[]; updatedPrismaData: PrismaData } => {
+    // Idempotencia: una decisión ya resuelta no se reaplica.
+    if (!shouldApplyDecision(prismaData.decision, prismaData.activePlayerId, expectedActivePlayerId)) {
+        return { updatedGameData: gameData, updatedPrismaData: prismaData };
+    }
     const updatedPrismaData: PrismaData = {
         ...prismaData,
         leakedHints: [...prismaData.leakedHints],
@@ -72,7 +79,7 @@ export const applyPrismaDecision = (
                 // Algoritmo ISD v2.0
                 let totalWeight = 0;
                 const candidatesWithWeight = civiliansAfter.map(candidate => {
-                    const civilKey = candidate.p.name.trim().toLowerCase();
+                    const civilKey = statsKeyForName(candidate.p.name);
                     const vault = playerStats?.[civilKey];
                     
                     const rachaCivil = vault?.metrics?.civilStreak || 0;

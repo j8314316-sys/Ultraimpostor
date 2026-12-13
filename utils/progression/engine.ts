@@ -6,9 +6,9 @@ import { MEDALS, evaluateMedal } from './medals';
 import { TROPHIES } from './trophies';
 import { COLLECTIBLES, SETS } from './collectibles';
 import { calculateRoundXP, UNLOCK_XP } from './xpCalculator';
-import { calculateLevel, xpToNextLevel, getRank, getMaxLevel } from './xpCurves';
-import { getProgression, createDefaultCounters } from './storage';
+import { calculateLevel, getRank, getMaxLevel } from './xpCurves';
 import { getVault } from '../core/vault';
+import { statsKeyForName } from '../identity';
 
 // ============================================================
 // COUNTER UPDATER — Maps game data → progression counters
@@ -180,7 +180,7 @@ export function updateCounters(
     if (gameState.debugState.easterEggUnlocked) c.konamiActivated = true;
 
     // Quarantine
-    const vault = getVault(player.name.trim().toLowerCase(), gameState.history.playerStats);
+    const vault = getVault(statsKeyForName(player.name), gameState.history.playerStats);
     if (vault.metrics.quarantineRounds > 0) {
         c.quarantineCount += 1;
         c.roundsWithoutQuarantine = 0;
@@ -195,7 +195,7 @@ export function updateCounters(
 // MAIN EVALUATION ENGINE
 // ============================================================
 export function evaluateProgression(
-    playerName: string,
+    _playerName: string,
     currentProg: PlayerProgression,
     vault: InfinityVault,
     matchLog: MatchLog,

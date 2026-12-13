@@ -7,7 +7,7 @@ interface Props {
     theme: ThemeConfig;
 }
 
-export const PartyNotification: React.FC<Props> = ({ prompt, theme }) => {
+export const PartyNotification: React.FC<Props> = ({ prompt }) => {
     
     // Text-to-Speech Effect & Sound Simulation
     useEffect(() => {

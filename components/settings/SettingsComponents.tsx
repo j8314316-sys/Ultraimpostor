@@ -4,7 +4,6 @@
  */
 import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
-import { Volume2, VolumeX } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // SectionContainer

@@ -1,6 +1,9 @@
 import { Player, InfinityVault, RenunciaData, RenunciaDecision, GamePlayer, CategoryData, GameState } from '../../types';
 import { getVault } from '../core/vault';
 import { generateSmartHint } from '../lexicon/wordSelection';
+import { statsKeyForName } from '../identity';
+import { calculateRenunciaProbabilityValue } from '../core/balance';
+import { shouldApplyDecision } from './decisionGuard';
 
 interface RenunciaTelemetry {
     baseProb: number;
@@ -12,61 +15,40 @@ interface RenunciaTelemetry {
     impostorLosses: number;
 }
 
+/**
+ * Probabilidad de ofrecer Renuncia. IMPORTANTE: `stats` debe ser el
+ * historial PREVIO a la ronda; si se pasan las estadísticas ya
+ * actualizadas, la racha civil del candidato vale 0 (acaba de salir
+ * impostor) y el karma sale siempre máximo (bug corregido en Fase 1).
+ */
 export const calculateRenunciaProbability = (
     candidatePlayer: Player,
     currentRound: number,
     stats: Record<string, InfinityVault>,
-    history: GameState['history']
+    _history: GameState['history']
 ): { probability: number; telemetry: RenunciaTelemetry } => {
-    
-    // Especificación v2.0 - Ecuación: Probabilidad Base (10%)
-    const BASE_PROB = 0.10; 
-    
-    const candidateKey = candidatePlayer.name.trim().toLowerCase();
-    const candidateVault = getVault(candidateKey, stats);
+    const candidateVault = getVault(statsKeyForName(candidatePlayer.name), stats);
     const candidateStreak = candidateVault.metrics.civilStreak;
-    
-    // VECTOR B: Intensidad de Karma (Ik)
-    let vectorKarma = 0;
-    if (candidateStreak <= 1) {
-        vectorKarma = 0.40; // Especificación 2.B: sube un 40% para "Impostor Reincidente"
-    } else if (candidateStreak >= 8) {
-        vectorKarma = -0.15; // Especificación 2.B: "Justicia del Civil", baja al mínimo
-    } else {
-        vectorKarma = 0.05; // Valor neutro base
-    }
-    
-    // VECTOR A: Longevidad de Sesión (Ls)
-    // Especificación 3: Bonus de Sesión: +2% por cada ronda total jugada
-    const vectorSession = currentRound * 0.02; 
-    
-    // VECTOR C: Fatiga Acumulada (Adaptación del "Fracaso Acumulado")
-    // Como la app no registra victorias/derrotas, evaluamos si el jugador 
-    // ya ha tenido que ser impostor 3 o más veces en el histórico general.
-    let vectorFailure = 0;
-    // No existe un contador directo: se estima desde sesiones × ratio histórico.
-    const totalImpostorTimes = Math.round(candidateVault.metrics.totalSessions * candidateVault.metrics.impostorRatio);
-    
-    if (totalImpostorTimes >= 3) {
-        vectorFailure = 0.15; // Válvula de escape activada por fatiga de rol
-    }
-    
-    // Cálculo final: Probabilidad Base + Bonus de Racha + Bonus de Sesión + Fracaso/Fatiga
-    // Ampliamos un poco el techo de probabilidad a 0.85 para permitir el pico del 40% de racha + sesión.
-    const finalProb = Math.max(0.05, Math.min(0.85, 
-        BASE_PROB + vectorKarma + vectorSession + vectorFailure
-    ));
-    
+    const totalImpostorTimes = Math.round(
+        candidateVault.metrics.totalSessions * candidateVault.metrics.impostorRatio
+    );
+
+    const result = calculateRenunciaProbabilityValue({
+        priorCivilStreak: candidateStreak,
+        currentRound,
+        totalImpostorTimes,
+    });
+
     return {
-        probability: finalProb,
+        probability: result.probability,
         telemetry: {
-            baseProb: BASE_PROB,
-            vectorKarma,
-            vectorSession,
-            vectorFailure,
-            finalProb,
+            baseProb: result.baseProb,
+            vectorKarma: result.vectorKarma,
+            vectorSession: result.vectorSession,
+            vectorFailure: result.vectorFailure,
+            finalProb: result.probability,
             candidateStreak,
-            impostorLosses: totalImpostorTimes // Reutilizamos la variable de telemetría para debug técnico
+            impostorLosses: totalImpostorTimes
         }
     };
 };
@@ -88,7 +70,16 @@ export const applyRenunciaDecision = (
 } => {
     
     const candidateId = renunciaData.candidatePlayerId;
-    
+
+    // Idempotencia: una decisión ya resuelta no se reaplica.
+    if (!shouldApplyDecision(renunciaData.decision, candidateId)) {
+        return {
+            updatedGameData: gameData,
+            updatedRenunciaData: renunciaData,
+            actualImpostorCount: gameData.filter(p => p.isImp).length
+        };
+    }
+
     switch (decision) {
         case 'accept': {
             return {
@@ -169,8 +160,8 @@ export const applyRenunciaDecision = (
             }
             
             const sortedByKarma = [...eligiblePlayers].sort((a, b) => {
-                const vaultA = getVault(a.name.trim().toLowerCase(), stats);
-                const vaultB = getVault(b.name.trim().toLowerCase(), stats);
+                const vaultA = getVault(statsKeyForName(a.name), stats);
+                const vaultB = getVault(statsKeyForName(b.name), stats);
                 return (vaultB?.metrics.civilStreak || 0) - (vaultA?.metrics.civilStreak || 0);
             });
             

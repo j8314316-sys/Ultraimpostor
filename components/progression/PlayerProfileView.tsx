@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ThemeConfig, PlayerProgression, MedalTier } from '../../types';
-import { X, Trophy, Award, Package, Star, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Trophy, Award, Package, Star } from 'lucide-react';
 import { xpToNextLevel } from '../../utils/progression/xpCurves';
 import { MEDALS } from '../../utils/progression/medals';
 import { TROPHIES } from '../../utils/progression/trophies';

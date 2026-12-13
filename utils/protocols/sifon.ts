@@ -1,4 +1,5 @@
 import { GamePlayer, CategoryData, SifonData, SifonDecision } from '../../types';
+import { shouldApplyDecision } from './decisionGuard';
 
 /**
  * PROTOCOLO SIFÓN
@@ -44,8 +45,15 @@ export const applySifonDecision = (
     decision: SifonDecision,
     gameData: GamePlayer[],
     sifonData: SifonData,
-    wordPair: CategoryData
+    wordPair: CategoryData,
+    expectedActivePlayerId?: string
 ): { updatedGameData: GamePlayer[]; updatedSifonData: SifonData } => {
+
+    // Idempotencia: resuelta o dirigida a otro candidato (doble toque
+    // tras la cascada de integrity) no se reaplica.
+    if (!shouldApplyDecision(sifonData.decision, sifonData.activePlayerId, expectedActivePlayerId)) {
+        return { updatedGameData: gameData, updatedSifonData: sifonData };
+    }
 
     // Clonar para no mutar el estado original
     const updatedSifonData: SifonData = {
@@ -114,6 +122,8 @@ export const applySifonDecision = (
         }
         // Si no hay siguiente candidato (todos pasaron la cascada),
         // el Sifón se resuelve sin efecto — el juego continúa normalmente.
+        // La decisión queda 'integrity' (no 'pending') para no reabrir
+        // el dilema en bucle para el mismo jugador.
     }
 
     // Eliminar ids duplicados en siphonedImpostorsIds (por si hubo mutación previa)

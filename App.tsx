@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense, useMemo, useCallback, startTransition } from 'react';
-import { THEMES, PLAYER_COLORS, getTheme } from './constants';
+import { PLAYER_COLORS, getTheme } from './constants';
 import { ThemeName } from './types';
 import { useGameState } from './hooks/useGameState';
 import { useAudioSystem } from './hooks/useAudioSystem';
@@ -72,9 +72,9 @@ function App() {
 
     useAudioSystem(gameState.settings.soundEnabled, volume, actions.updateSettings);
     const { triggerPartyMessage } = usePartyPrompts(gameState, setGameState, batteryLevel, setBatteryLevel);
-    const { pendingUnlocks, progressions, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
+    const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
 
-    const [konamiSequence, setKonamiSequence] = useState<string[]>([]);
+    const [, setKonamiSequence] = useState<string[]>([]);
     const [konamiActivated, setKonamiActivated] = useState(false);
 
     useEffect(() => {

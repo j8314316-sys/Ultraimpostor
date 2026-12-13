@@ -1,4 +1,5 @@
 import { PlayerProgression, ProgressionCounters } from '../../types';
+import { rekeyByNormalizedName } from '../identity';
 
 const STORAGE_KEY = 'impostor_progression_v1';
 
@@ -55,7 +56,13 @@ export function loadAllProgressions(): Record<string, PlayerProgression> {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
             const parsed = JSON.parse(stored);
-            if (parsed && typeof parsed === 'object') return parsed;
+            if (parsed && typeof parsed === 'object') {
+                // Migración suave a clave normalizada (sin acentos).
+                return rekeyByNormalizedName<PlayerProgression>(
+                    parsed,
+                    (prog) => prog?.totalXpAllTime || 0
+                );
+            }
         }
     } catch (e) {
         console.error('Error loading progressions:', e);

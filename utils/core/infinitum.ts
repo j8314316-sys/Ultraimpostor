@@ -2,6 +2,12 @@
 
 import { Player, InfinityVault, GameState } from '../../types';
 import { getVault } from './vault';
+import { statsKeyForName } from '../identity';
+import {
+    calculateInfinitumWeightValue,
+    capWeightsRelative,
+    smoothedImpostorRatio,
+} from './balance';
 
 /**
  * 🆕 Calcula boost basado en la rareza de la categoría seleccionada (Sinergia Categoría-Impostor)
@@ -39,58 +45,48 @@ export const calculateCategoryAffinityFactor = (
 };
 
 export const calculateInfinitumWeight = (
-    player: Player, 
+    _player: Player, 
     vault: InfinityVault, 
-    category: string, 
-    currentRound: number,
+    category: string,
+    _currentRound: number,
     coolingDownFactor: number = 1.0, 
     averageWeightEstimate: number = 100,
     entropyLevel: number = 0,
-    categoryUsageStats?: GameState['history']['categoryUsageStats'] // NEW PARAM
+    categoryUsageStats?: GameState['history']['categoryUsageStats'],
+    groupSize: number = 6
 ): number => {
-    
     if (vault.metrics.quarantineRounds > 0) {
-        return 0.01; 
+        return 0.01;
     }
 
-    // A. Motor de Frecuencia y Karma (V_fk)
-    const base = 100;
-    const ratio = Math.max(vault.metrics.impostorRatio, 0.01); 
-    const effectiveStreak = vault.metrics.civilStreak * coolingDownFactor; 
-    const v_fk = base * Math.log(effectiveStreak + 2) * (1 / ratio);
-
-    // B. Motor de Recencia y Secuencia (V_rs)
-    let v_rs = 1.0;
-    const history = vault.sequenceAnalytics.roleSequence; 
-    
-    if (history[0]) v_rs *= 0.05;      
-    else if (history[1]) v_rs *= 0.30; 
-    else if (history[2]) v_rs *= 0.60; 
-    else if (history[3]) v_rs *= 1.0;  
-
-    // C. Motor de Afinidad de Categoría (V_ac) - Lógica Clásica
-    let v_ac = 1.0;
+    // Afinidad de categoría clásica + sinergia avanzada.
+    let categoryFactor = 1.0;
     const catDNA = vault.categoryDNA[category];
     if (catDNA && catDNA.timesAsImpostor > 0) {
-        v_ac *= 0.8; 
+        categoryFactor *= 0.8;
     }
-
-    // D. NEW: Sinergia Avanzada de Categoría
-    let v_synergy = 1.0;
+    let synergyFactor = 1.0;
     if (categoryUsageStats) {
-        v_synergy = calculateCategoryAffinityFactor(vault, category, categoryUsageStats);
+        synergyFactor = calculateCategoryAffinityFactor(vault, category, categoryUsageStats);
     }
 
-    // E. Cálculo Ponderado Estándar
-    const calculatedWeight = (v_fk * v_rs * v_ac * v_synergy);
+    // Ratio suavizado con prior bayesiano (Fase 1): un jugador nuevo
+    // tras una ronda civil ya no pesa ~11.000 ni es casi determinista.
+    const sessions = vault.metrics.totalSessions;
+    const impostorTimes = Math.round(vault.metrics.impostorRatio * sessions);
+    const ratio = smoothedImpostorRatio(impostorTimes, sessions, groupSize);
 
-    // F. Ruido Cuántico
-    const noise = Math.random() * (averageWeightEstimate * 0.3);
-
-    // G. LETEO Integration
-    const finalWeight = (calculatedWeight * (1 - entropyLevel)) + (100 * entropyLevel);
-
-    return finalWeight + noise;
+    return calculateInfinitumWeightValue({
+        civilStreak: vault.metrics.civilStreak,
+        impostorRatio: ratio,
+        roleSequence: vault.sequenceAnalytics.roleSequence,
+        coolingDownFactor,
+        categoryFactor,
+        synergyFactor,
+        entropyLevel,
+        noise: Math.random() * (averageWeightEstimate * 0.3),
+        quarantineRounds: vault.metrics.quarantineRounds,
+    });
 };
 
 export const applySynergyFactor = (
@@ -119,14 +115,16 @@ export const getDebugPlayerStats = (
     const dummyCat = "General"; 
     
     const playerWeights = players.map(p => {
-        const key = p.name.trim().toLowerCase();
+        const key = statsKeyForName(p.name);
         const vault = getVault(key, stats);
-        const w = calculateInfinitumWeight(p, vault, dummyCat, round, 1.0, 100, 0);
+        const w = calculateInfinitumWeight(p, vault, dummyCat, round, 1.0, 100, 0, undefined, players.length);
         weights.push(w);
         return { p, w, v: vault };
     });
 
-    const totalW = weights.reduce((a, b) => a + b, 0);
+    const capped = capWeightsRelative(weights);
+    playerWeights.forEach((item, i) => { item.w = capped[i]; });
+    const totalW = capped.reduce((a, b) => a + b, 0);
 
     return playerWeights.map(item => ({
         name: item.p.name,

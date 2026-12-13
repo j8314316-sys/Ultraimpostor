@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ThemeConfig, CategoryPreset } from '../types';
 import { CATEGORIES_DATA } from '../categories';
-import { CURATED_COLLECTIONS } from '../constants';
 import {
     X, CheckCheck, Library, List, Shuffle, Save,
-    Search, LayoutGrid, Grid3x3, ArrowUp
+    Search, LayoutGrid, Grid3x3
 } from 'lucide-react';
 import { CategoryGrid } from './categorySelector/CategoryGrid';
 import { CollectionGrid } from './categorySelector/CollectionGrid';

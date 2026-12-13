@@ -3,6 +3,7 @@ import { GameState, PlayerProgression, ProgressionUnlockEvent } from '../types';
 import { evaluateProgression } from '../utils/progression/engine';
 import { loadAllProgressions, saveAllProgressions, getProgression } from '../utils/progression/storage';
 import { getVault } from '../utils/core/vault';
+import { statsKeyForName } from '../utils/identity';
 
 export function useProgression(gameState: GameState) {
     const [progressions, setProgressions] = useState<Record<string, PlayerProgression>>(() => loadAllProgressions());
@@ -23,7 +24,7 @@ export function useProgression(gameState: GameState) {
         const updatedProgressions = { ...currentProgressions };
 
         for (const player of gameState.gameData) {
-            const uid = player.name.trim().toLowerCase();
+            const uid = statsKeyForName(player.name);
             const prog = getProgression(uid, currentProgressions);
             const vault = getVault(uid, gameState.history.playerStats);
 
@@ -54,7 +55,7 @@ export function useProgression(gameState: GameState) {
     }, []);
 
     const getPlayerProgression = useCallback((playerName: string): PlayerProgression => {
-        const uid = playerName.trim().toLowerCase();
+        const uid = statsKeyForName(playerName);
         return progressions[uid] || getProgression(uid);
     }, [progressions]);
 
