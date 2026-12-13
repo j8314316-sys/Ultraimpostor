@@ -403,14 +403,14 @@ export const confirmRound = (
         lastBartenders: pending.bartenderId
             ? [pending.bartenderId, ...history.lastBartenders].slice(0, HISTORY_CAPS.lastBartenders)
             : history.lastBartenders,
-        // Anti-repetición de los 4 roles Fiesta: solo al confirmar,
+        // Anti-repetición de los roles Fiesta: solo al confirmar,
         // como el resto del historial. Migración: sin campo previo,
         // el Camarero parte de lastBartenders.
         partyRoleHistory: (() => {
             const prev = history.partyRoleHistory ?? { bartender: history.lastBartenders };
             if (!pending.partyRoleIds) return prev;
             const next = { ...prev };
-            for (const role of ['bartender', 'vip', 'alguacil', 'bufon'] as const) {
+            for (const role of ['bartender', 'vip', 'alguacil', 'bufon', 'cronista', 'anfitrion'] as const) {
                 const ids = pending.partyRoleIds[role];
                 if (ids && ids.length > 0) {
                     next[role] = [...ids, ...(prev[role] ?? [])]

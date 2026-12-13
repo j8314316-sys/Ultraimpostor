@@ -1,11 +1,16 @@
-import { GameState, PartyIntensity, GamePlayer, SocialRole } from '../types';
+import {
+    GameState, PartyIntensity, PartyIntensitySetting, PartyMessageFrequency,
+    GamePlayer, SocialRole,
+} from '../types';
 
 /**
- * Modo Fiesta (Fase 1): roles sociales y mensajes de ambiente.
+ * Modo Fiesta (fases 1-3): roles sociales y mensajes de ambiente.
  * Principio de la app: reparte y ambienta, nunca arbitra ni asume
  * quién ganó. Por eso no hay «tribunal» por resultado: al llegar a
  * resultados solo hay un brindis de cierre neutro, y durante el
  * revelado ningún mensaje nombra roles, palabra ni estadísticas.
+ * La bebida es opt-in (partyMode) y puede apagarse del todo con
+ * partyAlcoholFree: entonces los retos son sociales, sin alcohol.
  * La lógica es pura y el azar es inyectable para testear sin
  * flakiness (scripts/test-fiesta.mjs).
  */
@@ -13,23 +18,66 @@ import { GameState, PartyIntensity, GamePlayer, SocialRole } from '../types';
 export type PartyRoleId = Exclude<SocialRole, 'civil'>;
 export type PartyRoleHistory = Partial<Record<PartyRoleId, string[]>>;
 
-export const PARTY_ROLE_INFO: Record<PartyRoleId, { name: string; power: string }> = {
+export const PARTY_ROLE_IDS: PartyRoleId[] = [
+    'bartender', 'vip', 'alguacil', 'bufon', 'cronista', 'anfitrion',
+];
+
+export interface PartyRoleInfo {
+    name: string;
+    power: string;
+    /** Poder equivalente cuando la mesa juega sin alcohol. */
+    powerAlcoholFree: string;
+}
+
+export const PARTY_ROLE_INFO: Record<PartyRoleId, PartyRoleInfo> = {
     bartender: {
         name: 'Camarero',
         power: 'Una vez por ronda puedes mandar un trago a quien quieras.',
+        powerAlcoholFree: 'Una vez por ronda puedes encargar un reto social a quien quieras.',
     },
     vip: {
         name: 'VIP',
         power: 'Una vez por ronda puedes librarte de un reto y pasarlo a otra persona.',
+        powerAlcoholFree: 'Una vez por ronda puedes librarte de un reto y pasarlo a otra persona.',
     },
     alguacil: {
         name: 'Alguacil',
         power: 'Una vez por ronda puedes imponer silencio de brindis: quien hable antes de brindar, bebe.',
+        powerAlcoholFree: 'Una vez por ronda puedes imponer silencio de brindis con agua: quien hable antes, hace mímica.',
     },
     bufon: {
         name: 'Bufón',
         power: 'Si haces reír a la mesa antes del debate, eliges quién brinda contigo.',
+        powerAlcoholFree: 'Si haces reír a la mesa antes del debate, eliges quién hace el reto contigo.',
     },
+    cronista: {
+        name: 'Cronista',
+        power: 'Al cerrar la ronda, cuentas la anécdota de la noche en una frase. Si la mesa aplaude, eliges quién brinda contigo.',
+        powerAlcoholFree: 'Al cerrar la ronda, cuentas la anécdota de la noche en una frase. Si la mesa aplaude, eliges quién hace el reto contigo.',
+    },
+    anfitrion: {
+        name: 'Anfitrión',
+        power: 'Una vez por ronda puedes declarar «pausa de agua»: todo el mundo brinda con agua y respira.',
+        powerAlcoholFree: 'Una vez por ronda puedes declarar «pausa de agua»: todo el mundo brinda con agua y respira.',
+    },
+};
+
+export const partyRolePower = (role: PartyRoleId, alcoholFree: boolean): string =>
+    alcoholFree ? PARTY_ROLE_INFO[role].powerAlcoholFree : PARTY_ROLE_INFO[role].power;
+
+/**
+ * Roles que entran según tamaño de mesa (fase 3): la proporción de
+ * especiales se mantiene entre un tercio y algo más de la mitad.
+ * 3: solo Camarero · 4-7: los cuatro clásicos · 8-11: +Cronista ·
+ * 12-15: +Anfitrión · 16-20: segundo Bufón.
+ */
+export const partyRolesForTable = (playerCount: number): PartyRoleId[] => {
+    if (playerCount < 4) return ['bartender'];
+    const roles: PartyRoleId[] = ['bartender', 'vip', 'alguacil', 'bufon'];
+    if (playerCount >= 8) roles.push('cronista');
+    if (playerCount >= 12) roles.push('anfitrion');
+    if (playerCount >= 16) roles.push('bufon');
+    return roles;
 };
 
 // --- INTENSIDAD ---
@@ -38,24 +86,48 @@ const INTENSITY_THRESHOLDS = {
     hora_punta: 6, // 3-6; desde la 7, after_hours
 };
 
+export const PARTY_INTENSITY_LABELS: Record<PartyIntensity, string> = {
+    aperitivo: 'Aperitivo',
+    hora_punta: 'Hora punta',
+    after_hours: 'After hours',
+    resaca: 'Resaca',
+};
+
 /**
- * Intensidad según rondas Fiesta de la sesión (no el contador
- * global: una sesión nueva vuelve a aperitivo). La franja 04-11 h
- * impone resaca por seguridad.
+ * Intensidad de la noche. En manual manda el ajuste, sea la hora
+ * que sea. En automático sube con las rondas Fiesta de la sesión
+ * (una sesión nueva vuelve a aperitivo) y la franja 04-11 h solo
+ * sugiere resaca si la sesión ya lleva al menos 3 rondas Fiesta:
+ * desayunar jugando no es resaca.
  */
-export const calculatePartyIntensity = (sessionPartyRound: number, now: Date = new Date()): PartyIntensity => {
+export const calculatePartyIntensity = (
+    sessionPartyRound: number,
+    now: Date = new Date(),
+    setting: PartyIntensitySetting = 'auto'
+): PartyIntensity => {
+    if (setting !== 'auto') return setting;
     const hour = now.getHours();
-    if (hour >= 4 && hour < 11) return 'resaca';
+    if (hour >= 4 && hour < 11 && sessionPartyRound >= 3) return 'resaca';
     if (sessionPartyRound <= INTENSITY_THRESHOLDS.aperitivo) return 'aperitivo';
     if (sessionPartyRound <= INTENSITY_THRESHOLDS.hora_punta) return 'hora_punta';
     return 'after_hours';
+};
+
+/** Intervalo de mensajes periódicos en setup según frecuencia. */
+export const partyMessageIntervalMs = (frequency: PartyMessageFrequency): number | null => {
+    switch (frequency) {
+        case 'off': return null;
+        case 'low': return 240_000;
+        case 'high': return 60_000;
+        default: return 120_000;
+    }
 };
 
 // --- ROLES SOCIALES: sorteo ponderado anti-repetición ---
 /**
  * Pesos por recencia en ESE rol: quien lo tuvo en la ronda anterior
  * casi nunca repite; quien nunca lo ha tenido, favorecido. Igual
- * para los cuatro roles (antes VIP/Alguacil eran deterministas por
+ * para todos los roles (antes VIP/Alguacil eran deterministas por
  * estadísticas: siempre la misma persona y filtraba datos).
  */
 const RECENCY_WEIGHTS = [0.001, 0.1, 0.3];
@@ -95,11 +167,10 @@ export const assignPartyRoles = (
         bartender: history.lastBartenders ?? [],
     };
     const assigned = new Map<string, PartyRoleId>();
-    const rolesToAssign: PartyRoleId[] = players.length < 4
-        ? ['bartender']
-        : ['bartender', 'vip', 'alguacil', 'bufon'];
-    for (const role of rolesToAssign) {
+    for (const role of partyRolesForTable(players.length)) {
         const candidates = players.filter(p => !assigned.has(p.id));
+        // El segundo Bufón tampoco repite al primero de esta ronda:
+        // ya está en `assigned` y queda fuera de candidatos.
         const picked = weightedPick(candidates, roleHistory[role], rng);
         if (picked) assigned.set(picked.id, role);
     }
@@ -110,17 +181,14 @@ export const assignPartyRoles = (
 export const partyRoleIdsFrom = (players: GamePlayer[]): PartyRoleHistory => {
     const ids: PartyRoleHistory = {};
     for (const p of players) {
-        if (p.partyRole && p.partyRole !== 'civil') ids[p.partyRole] = [p.id];
+        if (p.partyRole && p.partyRole !== 'civil') {
+            ids[p.partyRole] = [...(ids[p.partyRole] ?? []), p.id];
+        }
     }
     return ids;
 };
 
 // --- OBJETIVO DE RETO: sorteo con memoria, sin datos de la ronda ---
-/**
- * Antes {TARGET} salía de viewTime y ratio de impostor (determinista
- * y delataba comportamiento). Ahora es sorteo entre jugadores
- * evitando a los últimos objetivos de la sesión.
- */
 export const pickPartyTarget = (
     players: Array<{ id: string; name: string }>,
     recentTargetIds: string[] = [],
@@ -154,7 +222,36 @@ export interface PartyMessageOptions {
     /** Se llama con el objetivo elegido para guardarlo en sesión. */
     onTargetPicked?: (playerId: string) => void;
     now?: Date;
+    /** Retos sociales sin alcohol (ajuste partyAlcoholFree). */
+    alcoholFree?: boolean;
+    /**
+     * Bolsa anti-repetición por pool (clave → plantillas restantes).
+     * Vive en el hook (sesión); cada plantilla sale una vez antes de
+     * rebarajar el pool.
+     */
+    bags?: Map<string, string[]>;
+    /** Nombre público de la categoría en juego, si se conoce sin delatar. */
+    categoryName?: string;
 }
+
+/** Saca una plantilla de la bolsa del pool, rebarajando al agotarla. */
+export const drawFromBag = (
+    poolKey: string,
+    pool: string[],
+    bags: Map<string, string[]>,
+    rng: () => number
+): string => {
+    let bag = bags.get(poolKey);
+    if (!bag || bag.length === 0) {
+        bag = [...pool];
+        for (let i = bag.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+        bags.set(poolKey, bag);
+    }
+    return bag.pop() as string;
+};
 
 const injectVariables = (
     template: string,
@@ -194,6 +291,9 @@ const injectVariables = (
         const barman = gameState.gameData.find(p => p.partyRole === 'bartender');
         result = result.replace(/{BARTENDER}/g, barman ? barman.name : 'el Camarero');
     }
+    // {CATEGORY}: nombre público de la categoría; nunca la palabra.
+    result = result.replace(/{CATEGORY}/g, options.categoryName || 'la categoría de la ronda');
+    result = result.replace(/{NIGHT_ROUNDS}/g, String(gameState.partyState.sessionPartyRounds ?? 0));
     result = result.replace(/{BATTERY}/g, battery.toString());
     result = result.replace(/{TIME}/g, timeString);
     return result;
@@ -206,6 +306,9 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'DATOS: {PLAYER_1}, eres el primero en la lista. Bebe por liderazgo.',
         'Batería al {BATTERY}%. Si tienes menos energía que el móvil, bebe un trago.',
         'MODO CALENTAMIENTO: {BARTENDER}, manda un trago a quien veas más sobrio.',
+        'APERITIVO: {TARGET}, brinda por la categoría que viene: {CATEGORY}. Trago corto y a repartir.',
+        'BRINDIS DE MESA: a las {TIME} empieza la noche. Quien no brinde, bebe.',
+        'CALENTAMIENTO: {RANDOM_PLAYER}, imita el sonido de abrir una botella o bebe un trago.',
     ],
     hora_punta: [
         'KARMA: {TARGET}, el sorteo te ha elegido. La mesa exige un sacrificio etílico.',
@@ -214,6 +317,9 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'Silencio incómodo detectado. El último en hablar bebe.',
         'Atención: Si llevas ropa blanca, el sistema te ha marcado. Bebe un trago.',
         'INMUNIDAD VIP: El VIP puede mandar un trago a quien quiera. Si no hay VIP, beben todos.',
+        'HORA PUNTA: llevamos {NIGHT_ROUNDS} rondas Fiesta. {TARGET}, trago de celebración.',
+        'CATEGORÍA EN JUEGO: quien no sepa decir algo de {CATEGORY} en cinco segundos, bebe.',
+        'RELOJ: son las {TIME}. {RANDOM_PLAYER}, bebe por cada hora que llevéis despiertos… solo un trago, no exageremos.',
     ],
     after_hours: [
         'CAOS TOTAL: {TARGET}, el sorteo no admite discusiones: trago largo.',
@@ -221,19 +327,70 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'BORRACHERA VISUAL: Si puedes leer esto sin cerrar un ojo, bebe un trago.',
         'El Camarero ({BARTENDER}) es la ley. Si dice que bebas, bebes.',
         'BUFÓN: El Bufón debe contar una historia vergonzosa o todos beben un trago por pena.',
+        'AFTER HOURS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis general, trago corto.',
+        'DUELO DE MIRADAS: {TARGET} contra {RANDOM_PLAYER}. Quien ría primero, bebe.',
+        'ÚLTIMA CATEGORÍA: {CATEGORY} manda. Quien falle al nombrarla de memoria, bebe.',
     ],
     resaca: [
         'PROTOCOLO SEGURIDAD: Todos beben un trago de AGUA. Ahora.',
         'Silencio. Bajad el volumen. {RANDOM_PLAYER}, susurra tu defensa.',
         'La luz molesta. El primero en quejarse del brillo, bebe agua.',
+        'RESACA: {TARGET}, reparte agua como si fuera oro. La mesa te lo agradecerá mañana.',
+        'MODO SUAVE: brindis con agua y a bajar el ritmo. Son las {TIME}.',
+    ],
+};
+
+/**
+ * Pool sin alcohol: retos sociales equivalentes por intensidad.
+ * Ningún mensaje menciona alcohol ni beberlo; el agua sí puede
+ * aparecer como brindis. Lo garantiza scripts/test-fiesta.mjs.
+ */
+const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
+    aperitivo: [
+        'ROMPHIELO: {RANDOM_PLAYER}, cuenta un chiste malo o haz mímica de un animal durante diez segundos.',
+        'CALIBRACIÓN: {TARGET}, preséntate como si fueras un personaje de {CATEGORY}.',
+        'DATOS: {PLAYER_1}, eres el primero en la lista. Elige el saludo oficial de la mesa.',
+        'Batería al {BATTERY}%. Si tienes menos energía que el móvil, haz cinco sentadillas.',
+        'MODO CALENTAMIENTO: {BARTENDER}, encarga un reto social a quien veas más dormido.',
+        'BRINDIS CON AGUA: a las {TIME} empieza la noche. Todo el mundo brinda con agua.',
+        'CONFESIÓN LIGERA: {TARGET}, di tu placer culpable más inofensivo o imita a un presentador de teletienda.',
+        'CALENTAMIENTO: {RANDOM_PLAYER}, di el abecedario al revés hasta donde llegues. La mesa cuenta.',
+    ],
+    hora_punta: [
+        'KARMA SOCIAL: {TARGET}, el sorteo te ha elegido: mímica de {CATEGORY} hasta que alguien acierte.',
+        'DUELO TÁCTICO: {RANDOM_PLAYER} elige a un rival. El primero en parpadear hace una imitación.',
+        'CAMARERO: {BARTENDER} elige a la persona más sospechosa. Esa persona cuenta una anécdota vergonzosa.',
+        'Silencio incómodo detectado. El último en hablar hace mímica de una película.',
+        'Atención: si llevas ropa blanca, el sistema te ha marcado. Baila diez segundos.',
+        'INMUNIDAD VIP: el VIP puede pasar su reto a quien quiera. Si no hay VIP, reto para todos.',
+        'HORA PUNTA: llevamos {NIGHT_ROUNDS} rondas Fiesta. {TARGET}, elige la canción mental de la mesa y tararéala.',
+        'CATEGORÍA EN JUEGO: quien no sepa decir algo de {CATEGORY} en cinco segundos, hace mímica.',
+        'RELOJ: son las {TIME}. {RANDOM_PLAYER}, cuenta qué harías con una hora extra esta noche.',
+    ],
+    after_hours: [
+        'CAOS TOTAL: {TARGET}, el sorteo no admite discusiones: mímica imposible, la mesa juzga.',
+        'CADENA: {RANDOM_PLAYER} empieza una historia con una frase. Cada jugador añade otra.',
+        'VISIÓN NOCTURNA: si puedes leer esto sin cerrar un ojo, guiña a la mesa y haz una reverencia.',
+        'El Camarero ({BARTENDER}) es la ley. Si te encarga un reto social, lo haces.',
+        'BUFÓN: el Bufón debe contar una historia vergonzosa o todos hacen mímica por pena.',
+        'AFTER HOURS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis con agua y foto mental de la mesa.',
+        'DUELO DE MIRADAS: {TARGET} contra {RANDOM_PLAYER}. Quien ría primero, imita al otro.',
+        'ÚLTIMA CATEGORÍA: {CATEGORY} manda. Quien falle al nombrarla de memoria, hace mímica.',
+    ],
+    resaca: [
+        'PROTOCOLO SEGURIDAD: brindis con agua para todos. Ahora.',
+        'Silencio. Bajad el volumen. {RANDOM_PLAYER}, susurra tu defensa.',
+        'La luz molesta. El primero en quejarse del brillo, reparte agua.',
+        'RESACA: {TARGET}, reparte agua como si fuera oro. La mesa te lo agradecerá mañana.',
+        'MODO SUAVE: brindis con agua y a bajar el ritmo. Son las {TIME}.',
     ],
 };
 
 /**
  * Durante el revelado, prompts neutros: nada de roles (Camarero,
- * VIP, Bufón), objetivos con datos ni instrucciones sobre la
- * palabra. Solo fiesta genérica y, como mucho, el nombre público
- * de quien tiene el móvil.
+ * VIP, Bufón, Cronista, Anfitrión), objetivos con datos ni
+ * instrucciones sobre la palabra. Solo fiesta genérica y, como
+ * mucho, el nombre público de quien tiene el móvil.
  */
 const REVEALING_PROMPTS = [
     'Móvil entregado. {CURRENT_PLAYER}, si llevas algo rojo, bebe un trago antes de pasar el móvil.',
@@ -242,6 +399,15 @@ const REVEALING_PROMPTS = [
     'Silencio incómodo detectado. El último en hablar bebe un trago.',
     'Si puedes leer esto sin cerrar un ojo, bebe un trago.',
     'Cadena: quien tenga el móvil bebe, y el jugador a su derecha también.',
+];
+
+const REVEALING_PROMPTS_ALCOHOL_FREE = [
+    'Móvil entregado. {CURRENT_PLAYER}, si llevas algo rojo, saluda a la mesa como una estrella antes de pasar el móvil.',
+    '¡STOP! Antes de pasar el móvil, brindis con agua de toda la mesa.',
+    'Batería al {BATTERY}%. Si tienes menos energía que el móvil, estírate como un gato.',
+    'Silencio incómodo detectado. El último en hablar hace mímica de un aplauso.',
+    'Si puedes leer esto sin cerrar un ojo, guiña a quien tengas enfrente.',
+    'Cadena: quien tenga el móvil choca los cinco con el jugador a su derecha.',
 ];
 
 /**
@@ -255,7 +421,26 @@ const CLOSING_PROMPTS = [
     'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis. El Camarero ({BARTENDER}) sirve.',
     'CIERRE FIESTA: un trago por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
+    'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis por {CATEGORY} y a la siguiente.',
 ];
+
+const CLOSING_PROMPTS_ALCOHOL_FREE = [
+    'BRINDIS DE CIERRE: sea quien sea el impostor, la mesa brinda con agua. {TARGET}, tú marcas el ritmo.',
+    'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis con agua. El Camarero ({BARTENDER}) reparte los retos.',
+    'CIERRE FIESTA: una ovación por la palabra que fue y por la que vendrá.',
+    'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
+    'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis con agua por {CATEGORY} y a la siguiente.',
+];
+
+/** Pools exportados para tests (sin alcohol / no delación). */
+export const PARTY_PROMPT_POOLS = {
+    alcohol: PROMPTS,
+    alcoholFree: PROMPTS_ALCOHOL_FREE,
+    revealing: REVEALING_PROMPTS,
+    revealingAlcoholFree: REVEALING_PROMPTS_ALCOHOL_FREE,
+    closing: CLOSING_PROMPTS,
+    closingAlcoholFree: CLOSING_PROMPTS_ALCOHOL_FREE,
+};
 
 export type PartyMessagePhase = 'setup' | 'revealing' | 'results';
 
@@ -267,12 +452,24 @@ export const getPartyMessage = (
     options: PartyMessageOptions = {}
 ): string => {
     const rng = options.rng ?? Math.random;
+    const alcoholFree = options.alcoholFree ?? gameState.settings.partyAlcoholFree ?? false;
+    const sessionRounds = gameState.partyState.sessionPartyRounds ?? 0;
+    // En setup el mensaje anuncia la ronda que viene; en revelado y
+    // resultados, la que se está jugando.
+    const intensity = calculatePartyIntensity(
+        phase === 'setup' ? sessionRounds + 1 : Math.max(1, sessionRounds),
+        options.now ?? new Date(),
+        gameState.settings.partyIntensity ?? 'auto'
+    );
     const pool = phase === 'revealing'
-        ? REVEALING_PROMPTS
+        ? (alcoholFree ? REVEALING_PROMPTS_ALCOHOL_FREE : REVEALING_PROMPTS)
         : phase === 'results'
-            ? CLOSING_PROMPTS
-            : PROMPTS[gameState.partyState.intensity];
+            ? (alcoholFree ? CLOSING_PROMPTS_ALCOHOL_FREE : CLOSING_PROMPTS)
+            : (alcoholFree ? PROMPTS_ALCOHOL_FREE[intensity] : PROMPTS[intensity]);
     if (!pool || pool.length === 0) return '';
-    const template = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+    const poolKey = `${phase}:${intensity}:${alcoholFree ? 'sin' : 'con'}`;
+    const template = options.bags
+        ? drawFromBag(poolKey, pool, options.bags, rng)
+        : pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
     return injectVariables(template, gameState, battery, currentPlayerIndexOverride, options);
 };

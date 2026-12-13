@@ -39,7 +39,7 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
         id: 'party',
         name: 'Fiesta',
         short: 'Roles sociales y retos suaves entre rondas.',
-        detail: 'Roles sociales con poder en la carta (Camarero, VIP, Alguacil, Bufón), sorteados sin repetir, y pausa de agua cada 5 rondas. Es opcional y editable en Protocolos; nada de lo que proponga la app es obligatorio para nadie.',
+        detail: 'Roles sociales con poder en la carta (Camarero, VIP, Alguacil, Bufón y, en mesas grandes, Cronista y Anfitrión), sorteados sin repetir, y pausa de agua cada 5 rondas. Intensidad, retos sin alcohol, voz y altavoz se ajustan en Ajustes → Modo Fiesta. Nada de lo que proponga la app es obligatorio para nadie.',
     },
     memory: {
         id: 'memory',

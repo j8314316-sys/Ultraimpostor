@@ -63,7 +63,7 @@ export interface PlayerProfile {
     lastSeenAt: number;
 }
 
-export type SocialRole = 'civil' | 'bartender' | 'vip' | 'alguacil' | 'bufon';
+export type SocialRole = 'civil' | 'bartender' | 'vip' | 'alguacil' | 'bufon' | 'cronista' | 'anfitrion';
 
 export interface GamePlayer extends Player {
     role: 'Impostor' | 'Civil';
@@ -103,6 +103,10 @@ export interface GamePlayer extends Player {
 }
 
 export type PartyIntensity = 'aperitivo' | 'hora_punta' | 'after_hours' | 'resaca';
+/** Intensidad Fiesta: automática por rondas de sesión o manual. */
+export type PartyIntensitySetting = 'auto' | PartyIntensity;
+/** Frecuencia de mensajes periódicos Fiesta en setup. */
+export type PartyMessageFrequency = 'off' | 'low' | 'normal' | 'high';
 
 export interface InfinityVault {
     uid: string;
@@ -358,7 +362,7 @@ export interface PendingRound {
     alcaldeId?: string;
     bartenderId?: string;
     /** IDs por rol social Fiesta, para anti-repetición al confirmar. */
-    partyRoleIds?: Partial<Record<'bartender' | 'vip' | 'alguacil' | 'bufon', string[]>>;
+    partyRoleIds?: Partial<Record<Exclude<SocialRole, 'civil'>, string[]>>;
     telemetry?: SelectionTelemetry[];
     renunciaTelemetry?: MatchLog['renunciaTelemetry'];
     categorySelectionTelemetry?: MatchLog['categorySelectionTelemetry'];
@@ -412,7 +416,7 @@ export interface GameState {
         lastStartingPlayers: string[];
         lastBartenders: string[];
         /** Historial por rol social Fiesta (recencia, tope 10 por rol). */
-        partyRoleHistory?: Partial<Record<'bartender' | 'vip' | 'alguacil' | 'bufon', string[]>>;
+        partyRoleHistory?: Partial<Record<Exclude<SocialRole, 'civil'>, string[]>>;
         pastImpostorIds: string[];
         paranoiaLevel: number;
         coolingDownRounds: number;
@@ -440,6 +444,16 @@ export interface GameState {
         hintMode: boolean;
         trollMode: boolean;
         partyMode: boolean;
+        /** Fiesta fase 2: intensidad automática o manual. */
+        partyIntensity: PartyIntensitySetting;
+        /** Fiesta fase 2: mensajes periódicos en setup. */
+        partyMessageFrequency: PartyMessageFrequency;
+        /** Fiesta fase 2: retos sociales sin alcohol. */
+        partyAlcoholFree: boolean;
+        /** Fiesta fase 2: voz de mensajes (opt-in, además exige sonido). */
+        partyVoiceEnabled: boolean;
+        /** Fiesta fase 3: mensajes a pantalla grande en momentos seguros. */
+        partySpeakerMode: boolean;
         architectMode: boolean;
         oracleMode: boolean;
         vanguardiaMode: boolean;
@@ -510,7 +524,6 @@ export interface GameState {
         /** Rondas Fiesta confirmadas en esta sesión (intensidad e hidratación). */
         sessionPartyRounds?: number;
     };
-    currentDrinkingPrompt: string;
     theme: ThemeName;
     oracleSetup?: OracleSetupData;
     /** Ronda en curso sin confirmar (null en setup o tras confirmar y salir). */

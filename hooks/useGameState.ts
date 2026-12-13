@@ -90,6 +90,11 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     hintMode: false,
     trollMode: false,
     partyMode: false,
+    partyIntensity: 'auto',
+    partyMessageFrequency: 'normal',
+    partyAlcoholFree: false,
+    partyVoiceEnabled: false,
+    partySpeakerMode: false,
     architectMode: false,
     oracleMode: false,
     vanguardiaMode: false,
@@ -327,7 +332,6 @@ const INITIAL_STATE: GameState = {
         godModeAssignments: {},
     },
     partyState: { intensity: 'aperitivo', consecutiveHardcoreRounds: 0, isHydrationLocked: false, sessionPartyRounds: 0 },
-    currentDrinkingPrompt: '',
     theme: 'luminous',
     pendingRound: null,
 };
@@ -831,7 +835,11 @@ export const useGameState = () => {
             // El historial NO cambia al generar.
             partyState: {
                 ...prev.partyState,
-                intensity: calculatePartyIntensity((prev.partyState.sessionPartyRounds ?? 0) + 1),
+                intensity: calculatePartyIntensity(
+                    (prev.partyState.sessionPartyRounds ?? 0) + 1,
+                    new Date(),
+                    prev.settings.partyIntensity ?? 'auto'
+                ),
             },
             oracleSetup: result.oracleSetup,
             renunciaData: result.renunciaData,
@@ -1076,7 +1084,6 @@ export const useGameState = () => {
             history: result.history,
             pendingRound: { ...pending, confirmed: true },
             phase: 'results',
-            currentDrinkingPrompt: '',
             partyState: {
                 ...prev.partyState,
                 sessionPartyRounds,
@@ -1105,7 +1112,6 @@ export const useGameState = () => {
             isArchitectRound: false,
             isTrollEvent: false,
             trollScenario: null,
-            currentDrinkingPrompt: '',
             history: { ...prev.history, setupStartTime: Date.now() },
         });
     }, [setGameState]);

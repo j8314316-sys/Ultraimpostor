@@ -158,6 +158,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             onMemorized={(time) => handleNext(time)}
             onRevealStart={() => setHasSeenCurrentCard(true)}
+            partyAlcoholFree={gameState.settings.partyAlcoholFree}
         />
     ) : (gameState.settings.revealMethod === 'swipe' && !isArchitectCard && !isSifonCard && !isPrismaCard && !isRenunciaCard) ? (
         <SwipeRevealCard
@@ -211,6 +212,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             readyForNext={(isArchitectCard || isSifonCard || isPrismaCard || isRenunciaCard) ? false : hasSeenCurrentCard}
             isLastPlayer={isLastPlayer}
             isParty={gameState.settings.partyMode}
+            partyAlcoholFree={gameState.settings.partyAlcoholFree}
             partyIntensity={gameState.partyState.intensity}
             debugMode={false}
             isRenunciaPending={!!(isRenunciaPhase1 || isRenunciaPhase2)}

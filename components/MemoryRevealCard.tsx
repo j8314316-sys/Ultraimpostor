@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
 import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
-import { PARTY_ROLE_INFO } from '../utils/partyLogic';
+import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
 
 interface Props {
     player: GamePlayer;
@@ -9,6 +9,7 @@ interface Props {
     theme: ThemeConfig;
     onMemorized: (viewTime: number) => void;
     onRevealStart?: () => void;
+    partyAlcoholFree?: boolean;
 }
 
 export const MemoryRevealCard: React.FC<Props> = ({
@@ -16,7 +17,8 @@ export const MemoryRevealCard: React.FC<Props> = ({
     memoryConfig,
     theme,
     onMemorized,
-    onRevealStart
+    onRevealStart,
+    partyAlcoholFree = false
 }) => {
     const [step, setStep] = useState<'hold' | 'reveal' | 'done'>('hold');
     const [timeLeft, setTimeLeft] = useState(memoryConfig.displayTime);
@@ -35,7 +37,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
     }
     if (player.isAlcalde) badges.push({ label: 'Alcalde', icon: <Crown size={12} /> });
     if (player.partyRole && player.partyRole !== 'civil') {
-        badges.push({ label: `Fiesta: ${PARTY_ROLE_INFO[player.partyRole].name} — ${PARTY_ROLE_INFO[player.partyRole].power}`, icon: <Beer size={12} /> });
+        badges.push({ label: `Fiesta: ${PARTY_ROLE_INFO[player.partyRole].name} — ${partyRolePower(player.partyRole, partyAlcoholFree)}`, icon: <Beer size={12} /> });
     }
     if (player.isVanguardia) {
         badges.push({

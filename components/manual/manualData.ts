@@ -172,7 +172,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Roles de Fiesta',
-        content: 'El modo Fiesta reparte papeles sociales encima del rol normal (pueden caer en civiles o impostores). Se sortean evitando repetir a quien los tuvo en rondas recientes, y cada carta dice su poder:\n\n• Camarero: siempre hay uno; una vez por ronda puede mandar un trago a quien quiera.\n• VIP (4+ jugadores): una vez por ronda puede librarse de un reto y pasarlo a otra persona.\n• Alguacil (4+ jugadores): una vez por ronda puede imponer silencio de brindis.\n• Bufón (4+ jugadores): si hace reír a la mesa antes del debate, elige quién brinda con él.\n\nCon menos de 4 jugadores solo se reparte el Camarero. Cada 5 rondas Fiesta de la sesión, la app impone una pausa de hidratación con agua antes de seguir. Son papeles para animar la mesa; cualquier reto asociado es una propuesta, nunca una obligación.',
+        content: 'El modo Fiesta reparte papeles sociales encima del rol normal (pueden caer en civiles o impostores). Se sortean evitando repetir a quien los tuvo en rondas recientes, y cada carta dice su poder:\n\n• Camarero: siempre hay uno; una vez por ronda puede mandar un trago (o un reto social, sin alcohol) a quien quiera.\n• VIP (4+ jugadores): una vez por ronda puede librarse de un reto y pasarlo a otra persona.\n• Alguacil (4+ jugadores): una vez por ronda puede imponer silencio de brindis.\n• Bufón (4+ jugadores; dos Bufones con 16+): si hace reír a la mesa antes del debate, elige quién brinda o hace el reto con él.\n• Cronista (8+ jugadores): al cerrar la ronda cuenta la anécdota de la noche en una frase; si la mesa aplaude, elige compañía de brindis o reto.\n• Anfitrión (12+ jugadores): una vez por ronda puede declarar pausa de agua para toda la mesa.\n\nCon menos de 4 jugadores solo se reparte el Camarero. En la pantalla principal se ve qué roles entran con vuestra mesa y la intensidad de la noche. Cada 5 rondas Fiesta de la sesión, la app impone una pausa de hidratación con agua antes de seguir. Son papeles para animar la mesa; cualquier reto asociado es una propuesta, nunca una obligación.',
       }
     ]
   },
@@ -212,7 +212,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Fiesta',
-        content: 'Roles sociales (Camarero, VIP, Alguacil y Bufón, sorteados sin repetir), propuestas de retos entre rondas, brindis de cierre al llegar a resultados y pausa de hidratación cada 5 rondas Fiesta. El preset «Fiesta» no lo activa: la bebida es opt-in y se enciende a mano en Protocolos si la mesa quiere. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
+        content: 'Roles sociales sorteados sin repetir (escalan con la mesa: Cronista desde 8 jugadores, Anfitrión desde 12 y segundo Bufón desde 16), propuestas de retos entre rondas, brindis de cierre al llegar a resultados y pausa de hidratación cada 5 rondas Fiesta. El preset «Fiesta» no lo activa: la bebida es opt-in y se enciende a mano en Protocolos si la mesa quiere. En Ajustes → Juego → Modo Fiesta podéis elegir intensidad automática o manual (Aperitivo, Hora punta, After hours, Resaca), frecuencia de mensajes, retos sin alcohol, voz de los mensajes y modo altavoz. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
       },
       {
         title: 'Renuncia',
@@ -309,6 +309,10 @@ export const manualSections: ManualSection[] = [
       {
         title: 'Modo ligero y rendimiento',
         content: 'El modo ligero reduce la carga gráfica (sin desenfoques ni animaciones continuas) para que el móvil no se caliente. En Automático se activa solo si el dispositivo va lento de forma sostenida; en Siempre queda fijo hasta que lo cambies, y al salir se restauran los sub-ajustes (partículas, barajado, vibración y reveal) a como los tenías. Está en Ajustes → Sistema → Rendimiento, y se encuentra buscando «ligero».',
+      },
+      {
+        title: 'Ajustes de Fiesta: intensidad, sin alcohol y altavoz',
+        content: 'En Ajustes → Juego → Modo Fiesta (buscable por «fiesta», «alcohol», «intensidad», «retos», «voz» o «altavoz»):\n\n• Intensidad automática o manual: Aperitivo, Hora punta, After hours o Resaca. En automática sube con las rondas Fiesta de la sesión y solo sugiere Resaca de madrugada si la sesión ya va larga; en manual manda vuestra elección sea la hora que sea. La intensidad actual se ve en la pantalla principal.\n• Frecuencia de mensajes periódicos en la pantalla principal: sin, poca, normal o mucha. «Sin» no apaga el brindis de cierre.\n• Sin alcohol: los retos pasan a ser sociales (mímica, confesiones ligeras, duelos y brindis con agua) y los poderes de rol se adaptan.\n• Voz de los mensajes: la app los lee en voz alta solo si además el sonido general está activado.\n• Modo altavoz: mensajes a pantalla grande para leerlos entre todos, solo en la pantalla principal y en resultados, nunca tapando una carta secreta. También podéis ampliar un mensaje concreto con el botón de ampliar.',
       },
       {
         title: 'Reloj ambiental',

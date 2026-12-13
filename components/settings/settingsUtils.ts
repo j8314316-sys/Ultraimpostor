@@ -63,6 +63,8 @@ export const matchesSearch = (query: string, keywords: string): boolean => {
 export const SECTION_KEYWORDS = {
     categorias:
         'categorias logica repeticion anti-repeticion modo rotacion modo explorador mazo rareza boost seleccion manual',
+    fiesta:
+        'fiesta party alcohol sin alcohol intensidad retos voz altavoz mensajes frecuencia aperitivo hora punta after hours resaca camarero vip alguacil bufon cronista anfitrion roles sociales brindis',
     magistrado:
         'magistrado alcalde minimo jugadores protocolo desempate mesa',
     revelacion:

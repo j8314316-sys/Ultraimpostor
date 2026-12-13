@@ -450,11 +450,11 @@ export const emptyHistory = (): GameState['history'] => ({
 });
 
 
-/** Historial por rol Fiesta saneado (solo los 4 roles, tope por rol). */
+/** Historial por rol Fiesta saneado (roles conocidos, tope por rol). */
 const sanitizePartyRoleHistory = (raw: unknown, fallbackBartenders: string[]) => {
     const record = asRecord(raw);
     const out: NonNullable<GameState['history']['partyRoleHistory']> = {};
-    for (const role of ['bartender', 'vip', 'alguacil', 'bufon'] as const) {
+    for (const role of ['bartender', 'vip', 'alguacil', 'bufon', 'cronista', 'anfitrion'] as const) {
         const ids = asStringArray(record[role], HISTORY_CAPS.partyRoleHistory);
         if (ids.length > 0) out[role] = ids;
     }
@@ -660,6 +660,19 @@ export const sanitizeSettings = (
         hintMode: bool('hintMode'),
         trollMode: bool('trollMode'),
         partyMode: bool('partyMode'),
+        partyIntensity: asEnum(
+            s.partyIntensity,
+            ['auto', 'aperitivo', 'hora_punta', 'after_hours', 'resaca'] as const,
+            defaults.partyIntensity ?? 'auto'
+        ),
+        partyMessageFrequency: asEnum(
+            s.partyMessageFrequency,
+            ['off', 'low', 'normal', 'high'] as const,
+            defaults.partyMessageFrequency ?? 'normal'
+        ),
+        partyAlcoholFree: asBool(s.partyAlcoholFree, defaults.partyAlcoholFree ?? false),
+        partyVoiceEnabled: asBool(s.partyVoiceEnabled, defaults.partyVoiceEnabled ?? false),
+        partySpeakerMode: asBool(s.partySpeakerMode, defaults.partySpeakerMode ?? false),
         architectMode: bool('architectMode'),
         oracleMode: bool('oracleMode'),
         vanguardiaMode: bool('vanguardiaMode'),

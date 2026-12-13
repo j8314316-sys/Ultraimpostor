@@ -370,6 +370,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                     theme={theme}
                                     color={color}
                                     isParty={isParty}
+                                    partyAlcoholFree={settings.partyAlcoholFree}
                                     isHighIntensity={isHighIntensity}
                                     isOracleSelectionMade={oracleSelectionMade}
                                     oracleOptions={oracleOptions}

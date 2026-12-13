@@ -16,6 +16,7 @@ interface Props {
     readyForNext: boolean;
     isLastPlayer: boolean;
     isParty?: boolean;
+    partyAlcoholFree?: boolean;
     partyIntensity?: PartyIntensity; 
     debugMode?: boolean; 
     onOracleConfirm?: (hint: string) => void;
@@ -39,6 +40,7 @@ export const IdentityCard: React.FC<Props> = ({
     readyForNext, 
     isLastPlayer, 
     isParty, 
+    partyAlcoholFree = false,
     partyIntensity, 
     onOracleConfirm,
     isRenunciaPending,
@@ -436,6 +438,7 @@ export const IdentityCard: React.FC<Props> = ({
                                 theme={theme} 
                                 color={roleColor} 
                                 isParty={isParty} 
+                                partyAlcoholFree={partyAlcoholFree}
                                 isHighIntensity={isHighIntensity} 
                                 isOracleSelectionMade={oracleSelectionMade} 
                                 oracleOptions={oracleOptions} 
@@ -477,8 +480,8 @@ export const IdentityCard: React.FC<Props> = ({
                     )}
                     <div className="absolute inset-[2px] rounded-full z-0" style={{ backgroundColor: color }} />
                     <span className="relative z-10 tracking-widest">
-                        {isLastPlayer ? (isParty ? 'EMPEZAR EL BOTELLÓN' : 'EMPEZAR PARTIDA') : (
-                            isRenunciaPending ? 'CONTINUAR' : (isParty ? 'SIGUIENTE BORRACHO' : 'SIGUIENTE JUGADOR')
+                        {isLastPlayer ? (isParty && !partyAlcoholFree ? 'EMPEZAR EL BOTELLÓN' : 'EMPEZAR PARTIDA') : (
+                            isRenunciaPending ? 'CONTINUAR' : (isParty && !partyAlcoholFree ? 'SIGUIENTE BORRACHO' : 'SIGUIENTE JUGADOR')
                         )}
                     </span>
                     {isLastPlayer ? <Play size={20} fill="currentColor" className="relative z-10"/> : <ArrowRight size={20} className="relative z-10"/>}
