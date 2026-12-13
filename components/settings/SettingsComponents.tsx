@@ -4,6 +4,7 @@
  */
 import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
+import { vibrate } from '../../utils/haptics';
 
 // ---------------------------------------------------------------------------
 // SectionContainer
@@ -160,7 +161,7 @@ export const PremiumToggle: React.FC<{
     const handleClick = () => {
         if (disabled) return;
         if (needsConfirmation && !confirming) {
-            if (hapticEnabled && navigator.vibrate) navigator.vibrate(20);
+            if (hapticEnabled) vibrate(20);
             setConfirming(true);
         } else {
             setConfirming(false);

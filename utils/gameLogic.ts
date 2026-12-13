@@ -34,8 +34,6 @@ interface GameConfig {
     usePrismaMode: boolean;
     usePrismaLiteMode: boolean;
     magistradoMinPlayers?: number;
-    /** Baraja de verdad el orden de revelado al generar (no solo la animación). */
-    shuffleEnabled?: boolean;
     selectedCats: string[];
     history: GameState['history'];
     debugOverrides?: {
@@ -141,7 +139,7 @@ export const generateGameData = (config: GameConfig): {
     prismaData?: PrismaData;
     wordPair: CategoryData;
 } => {
-    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings, shuffleEnabled } = config;
+    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
 
     // Validación de entrada (Fase 1): identidad por id, sin duplicados
     // por nombre normalizado, rangos acotados. La UI ya impide llegar
@@ -176,7 +174,10 @@ export const generateGameData = (config: GameConfig): {
     const pastImpostorIds = history.pastImpostorIds || [];
     const paranoiaLevel = calculateParanoiaScore(pastImpostorIds, players, currentRound);
     
-    let coolingRounds = history.coolingDownRounds || 0;
+    // Acotado a 0-4: un historial importado/corrupto con un valor
+    // enorme dejaría el factor negativo y bloquearía las rupturas
+    // durante cientos de rondas.
+    const coolingRounds = Math.min(4, Math.max(0, Math.floor(history.coolingDownRounds || 0)));
     const coolingFactor = coolingRounds > 0 ? (1 - (coolingRounds * 0.25)) : 1.0;
 
     let breakProtocolType: 'pandora' | 'mirror' | 'blind' | 'leteo' | null = null;
@@ -333,10 +334,9 @@ export const generateGameData = (config: GameConfig): {
                 return { ...p, memoryWords: mem.displayWords, memoryCorrectIndex: mem.correctIndex };
             });
         }
-        if (shuffleEnabled) {
-            trollPlayers = shuffleArray(trollPlayers);
-        }
-
+        // Orden de paso = orden de setup, siempre (decisión de Jose,
+        // 2026-12-13): ningún modo baraja el orden de revelado. La
+        // animación de barajado es solo visual.
         const vocalisStarter = runVocalisProtocol(players, history, false);
 
         let bartenderId: string | undefined;
@@ -412,7 +412,7 @@ export const generateGameData = (config: GameConfig): {
             Object.values(calculationStats).forEach(v => { v.sequenceAnalytics.roleSequence = []; });
         }
         if (leteoGrade >= 2) {
-            const allStreaks = Object.values(calculationStats).map(v => v.metrics.civilStreak);
+            const allStreaks = players.map(p => getVault(statsKeyForName(p.name), calculationStats).metrics.civilStreak);
             const avgStreak = allStreaks.reduce((a, b) => a + b, 0) / (allStreaks.length || 1);
             Object.values(calculationStats).forEach(v => { v.metrics.civilStreak = avgStreak; });
         }
@@ -422,7 +422,7 @@ export const generateGameData = (config: GameConfig): {
     shuffledPlayers.forEach(p => {
         const key = statsKeyForName(p.name);
         const vault = getVault(key, calculationStats);
-        totalEstimatedWeight += calculateInfinitumWeight(p, vault, catName, currentRound, coolingFactor, 0, 0, workingHistory.categoryUsageStats, players.length); 
+        totalEstimatedWeight += calculateInfinitumWeight(p, vault, catName, currentRound, coolingFactor, 0, 0, workingHistory.categoryUsageStats, players.length, impostorCount); 
     });
     const avgWeight = totalEstimatedWeight / (shuffledPlayers.length || 1);
 
@@ -447,7 +447,8 @@ export const generateGameData = (config: GameConfig): {
                 avgWeight,
                 entropyLevel,
                 workingHistory.categoryUsageStats,
-                players.length
+                players.length,
+                impostorCount
             );
         }
         
@@ -568,9 +569,9 @@ export const generateGameData = (config: GameConfig): {
     // --- PROTOCOLO ARQUITECTO (Fase 2: selección justa) ---
     // Antes solo podía ser players[0] si era civil. Ahora el candidato
     // se elige entre todos los civiles elegibles (sin alcalde si hay
-    // alternativa) con peso por racha civil previa, y el Arquitecto
-    // revela primero (reordenado más abajo) para que su elección de
-    // palabra sea coherente para el resto.
+    // alternativa) con peso por racha civil previa. Elige la palabra
+    // en una fase previa de decisión y revela su carta en su turno de
+    // setup, sin reordenar el paso del móvil.
     let isArchitectTriggered = false;
     let architectId: string | undefined;
 
@@ -604,7 +605,7 @@ export const generateGameData = (config: GameConfig): {
     let oracleId: string | undefined;
     let oracleSetup: OracleSetupData | undefined;
     
-    if (useOracleMode && useHintMode && players.length > 2) {
+    if (useOracleMode && useHintMode && !memoryModeConfig?.enabled && players.length > 2) {
         let firstImpIndex = -1;
         
         for (let i = 0; i < players.length; i++) {
@@ -614,12 +615,11 @@ export const generateGameData = (config: GameConfig): {
             }
         }
 
-        // Con orden barajado, la posición en la lista de setup no dice
-        // nada del orden de revelado: cualquier civil puede ser Oráculo
-        // (su fase es previa al revelado). Sin barajar se mantiene la
-        // regla histórica de ir antes que el primer impostor.
-        if (shuffleEnabled || firstImpIndex > 0) {
-            const potentialOracles = (shuffleEnabled ? players : players.slice(0, firstImpIndex))
+        // El orden de revelado es el de setup: el Oráculo debe revelar
+        // antes que el primer impostor para que su elección de pista
+        // llegue a tiempo a la carta del impostor.
+        if (firstImpIndex > 0) {
+            const potentialOracles = players.slice(0, firstImpIndex)
                 .filter(p => !selectedIds.includes(p.id) && p.id !== architectId && p.id !== alcaldePlayer?.id);
             
             if (potentialOracles.length > 0) {
@@ -677,7 +677,7 @@ export const generateGameData = (config: GameConfig): {
         const isAlcalde = p.id === alcaldePlayer?.id;
 
         let isVanguardia = false;
-        if (useVanguardiaMode && useHintMode && isImp) {
+        if (useVanguardiaMode && useHintMode && !memoryModeConfig?.enabled && isImp) {
             if (p.id === vocalisStarter.id) {
                 isVanguardia = true;
             }
@@ -740,29 +740,13 @@ export const generateGameData = (config: GameConfig): {
         });
     }
 
-    // Orden de revelado barajado de verdad al generar si el grupo lo
-    // activó; la animación de mezcla ya no es solo teatro. Se baraja
-    // ANTES de decidir Renuncia/Sifón/Prisma para que su elegibilidad
-    // (receptor posterior, último impostor, etc.) se calcule sobre el
-    // orden final.
-    if (shuffleEnabled) {
-        gamePlayers = shuffleArray(gamePlayers);
-    }
-
-    // El Arquitecto revela primero: elige la palabra antes de que
-    // nadie más vea su carta, así el cambio es coherente para todos.
-    // Delación residual asumida: si el Arquitecto se dispara, quien
-    // revela primero es él (civil); como el disparo es probabilístico,
-    // ver a alguien revelar primero no lo confirma. Barajar también
-    // tras su elección exigiría revalidar Renuncia/Sifón/Prisma sobre
-    // el nuevo orden a mitad de revelado.
-    if (architectId) {
-        const architectIndex = gamePlayers.findIndex(p => p.id === architectId);
-        if (architectIndex > 0) {
-            const [architect] = gamePlayers.splice(architectIndex, 1);
-            gamePlayers.unshift(architect);
-        }
-    }
+    // Orden de paso = orden de setup, siempre (decisión de Jose,
+    // 2026-12-13): gamePlayers conserva el orden de `players` y ningún
+    // protocolo lo reordena. Renuncia/Sifón/Prisma calculan su
+    // elegibilidad (receptor posterior, último impostor…) sobre ese
+    // orden fijo. El Arquitecto elige la palabra en una fase previa
+    // de decisión (como el Oráculo) y después revela su carta en su
+    // turno de setup, igual que todos.
 
     let renunciaData: RenunciaData | undefined;
     let renunciaTelemetry: any | undefined;
@@ -847,7 +831,13 @@ export const generateGameData = (config: GameConfig): {
     // entre los dos no suman un 100 % de dilema garantizado.
     if (shouldTrySifon && (debugOverrides?.forceSifon || Math.random() < SIFON_TRIGGER_PROBABILITY)) {
         const firstCandidateId = getNextSifonCandidate(gamePlayers, -1);
-        if (firstCandidateId) {
+        // Sin civiles posteriores al activo, sifonar sería gratis:
+        // la filtración no llegaría a nadie.
+        const candidateIndex = firstCandidateId
+            ? gamePlayers.findIndex(p => p.id === firstCandidateId) : -1;
+        const hasCivilAfter = candidateIndex >= 0 &&
+            gamePlayers.some((p, idx) => idx > candidateIndex && !p.isImp);
+        if (firstCandidateId && hasCivilAfter) {
             sifonData = {
                 activePlayerId: firstCandidateId,
                 decision: 'pending',
@@ -864,6 +854,7 @@ export const generateGameData = (config: GameConfig): {
 
     const shouldTryPrisma = (
         (usePrismaMode || usePrismaLiteMode || debugOverrides?.forcePrisma || debugOverrides?.forcePrismaLite) &&
+        useHintMode &&
         impostorCount === 1 &&
         !isTrollEvent
     );
@@ -952,7 +943,7 @@ export const generateGameData = (config: GameConfig): {
             ...(sifonData ? ['sifon'] : []),
             ...(prismaData ? [prismaData.isLite ? 'prismaLite' : 'prisma'] : []),
             ...(useNexusMode && impostorCount > 1 ? ['nexus'] : []),
-            ...(useVanguardiaMode && useHintMode ? ['vanguardia'] : []),
+            ...(useVanguardiaMode && useHintMode && !memoryModeConfig?.enabled ? ['vanguardia'] : []),
         ],
         confirmed: false,
     };

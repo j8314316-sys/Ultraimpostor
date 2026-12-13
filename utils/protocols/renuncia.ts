@@ -228,13 +228,20 @@ export const applyRenunciaDecision = (
                 return applyRenunciaDecision('reject', gameData, renunciaData, wordPair, stats, useHintMode, candidateRevealIndex, architectId, oracleId);
             }
             
-            const sortedByKarma = [...eligiblePlayers].sort((a, b) => {
-                const vaultA = getVault(statsKeyForName(a.name), stats);
-                const vaultB = getVault(statsKeyForName(b.name), stats);
-                return (vaultB?.metrics.civilStreak || 0) - (vaultA?.metrics.civilStreak || 0);
-            });
-            
-            const newImpostor = sortedByKarma[0];
+            // Sorteo ponderado por racha civil (no argmax): el
+            // candidato no debe poder predecir al receptor mirando
+            // las estadísticas de la mesa.
+            const weighted = eligiblePlayers.map(p => ({
+                player: p,
+                weight: 1 + (getVault(statsKeyForName(p.name), stats)?.metrics.civilStreak || 0),
+            }));
+            const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
+            let ticket = Math.random() * totalWeight;
+            let newImpostor = weighted[weighted.length - 1].player;
+            for (const item of weighted) {
+                ticket -= item.weight;
+                if (ticket <= 0) { newImpostor = item.player; break; }
+            }
             
             const candidate = gameData[candidateIndex];
             const updatedGameData = gameData.map(p => {

@@ -90,7 +90,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                     <button
                         onClick={onClose}
                         aria-label="Cerrar resumen"
-                        className="p-2 rounded-full border active:scale-95 transition-transform"
+                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full border active:scale-95 transition-transform"
                         style={{ borderColor: theme.border, color: theme.sub }}
                     >
                         <X size={16} />

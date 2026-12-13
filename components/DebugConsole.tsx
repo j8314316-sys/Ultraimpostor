@@ -126,7 +126,7 @@ export const DebugConsole: React.FC<Props> = ({
             style={{
                 left: `${position.x}px`,
                 top: `${position.y}px`,
-                maxHeight: isMinimized ? 'auto' : '80vh'
+                maxHeight: isMinimized ? 'auto' : '80dvh'
             }}>
             
             {/* Header - Draggable */}
@@ -1213,7 +1213,7 @@ const ToolsTab: React.FC<{
                     className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
                     onClick={() => setShowSimulator(false)}>
                     <div 
-                        className="w-full max-w-lg rounded-2xl border-2 p-6 max-h-[80vh] overflow-y-auto"
+                        className="w-full max-w-lg rounded-2xl border-2 p-6 max-h-[80dvh] overflow-y-auto"
                         style={{
                             backgroundColor: theme.cardBg,
                             borderColor: theme.accent

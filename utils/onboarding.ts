@@ -69,13 +69,13 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
         id: 'renuncia',
         name: 'Renuncia',
         short: 'Un impostor puede aceptar, rechazar o transferir su rol.',
-        detail: 'Si te toca decidir: aceptar te deja como impostor; rechazar te pasa a civil sin que nadie sea testigo; transferir te pasa a civil y testigo —sabes que hubo cambio, pero no a quién fue el rol, que recae en un civil que aún no ha revelado—. Solo se ofrece con 2 o más impostores.',
+        detail: 'Si te toca decidir: aceptar te deja como impostor; rechazar te pasa a civil y un sustituto forzado ocupa tu plaza; transferir te pasa a civil y testigo —sabes que hubo cambio, pero no a quién fue el rol, que recae en un civil que aún no ha revelado—. Solo se ofrece con 2 o más impostores.',
     },
     sifon: {
         id: 'sifon',
         name: 'Sifón',
         short: 'Un impostor puede quedarse dos pistas a costa de los suyos.',
-        detail: 'Si te toca decidir: sifonar te da dos pistas, deja a tus compañeros impostores sin ninguna y filtra esas pistas a los civiles que revelen después de ti; el silencio te deja sin pistas y no cambia nada más; la integridad conserva tu pista y pasa el dilema al siguiente impostor elegible.',
+        detail: 'Si te toca decidir: sifonar te da dos pistas, deja sin ninguna a tus compañeros impostores que aún no han revelado y filtra esas pistas a los civiles que revelen después de ti; el silencio te deja sin pistas y no cambia nada más; la integridad conserva tu pista (con más de 2 impostores pasa el dilema al siguiente elegible; con 2, cooperáis).',
     },
     prisma: {
         id: 'prisma',

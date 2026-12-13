@@ -52,7 +52,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Gestos',
-        content: 'Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nSi activáis «pasar el teléfono», entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales.',
+        content: 'El móvil se pasa siempre en el orden de jugadores del menú principal, en todos los modos: ningún protocolo baraja ese orden (la animación de barajado es solo visual). Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nSi activáis «pasar el teléfono», entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales. Única excepción al orden: si salen Arquitecto u Oráculo, antes del revelado el móvil va a quien debe decidir la palabra o la pista; después, el revelado empieza por el primer jugador de la lista y sigue ese orden.',
         cards: [
           {
             type: 'warning',
@@ -106,7 +106,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Renuncia con transferencia (6 jugadores, 2 impostores)',
-        content: 'Renuncia exige al menos 2 impostores. A uno de ellos, al ver su carta, se le ofrece en secreto: aceptar el rol, rechazarlo o transferirlo.\n\nSi transfiere, pasa a ser civil y testigo: sabe que el rol cambió de manos, pero no a quién. El nuevo impostor será un civil que aún no ha revelado su carta, elegido por la app sin anunciarlo. El otro impostor original sigue siéndolo.\n\nSi en cambio rechaza, pasa a civil sin que nadie sea testigo de ello; la ronda continúa con el otro impostor.',
+        content: 'Renuncia exige al menos 2 impostores. A uno de ellos, al ver su carta, se le ofrece en secreto: aceptar el rol, rechazarlo o transferirlo.\n\nSi transfiere, pasa a ser civil y testigo: sabe que el rol cambió de manos, pero no a quién. El nuevo impostor será un civil que aún no ha revelado su carta, elegido por la app sin anunciarlo. El otro impostor original sigue siéndolo.\n\nSi en cambio rechaza, pasa a civil y su plaza la ocupa un sustituto forzado entre los civiles que aún no han revelado: el número de impostores no baja, y el sustituto sabrá en su carta que recibió el rol.',
         cards: [
           {
             type: 'info',
@@ -137,11 +137,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Arquitecto',
-        content: 'Un civil que, antes que nadie, elige la palabra de la ronda entre dos opciones. Nadie más sabe quién es ni qué palabra descartó. Aunque el modo esté activo, el Arquitecto no aparece en todas las rondas: su aparición es probabilística.',
+        content: 'Un civil que, antes del revelado, elige la palabra de la ronda entre dos opciones; después revela su carta en su turno, como todos. Nadie más sabe qué palabra descartó. Aunque el modo esté activo, el Arquitecto no aparece en todas las rondas: su aparición es probabilística.',
       },
       {
         title: 'Oráculo',
-        content: 'Un civil que elige en secreto qué pista recibirá el impostor. Al revelar su carta ve la palabra y tres pistas candidatas, y escoge una: una generosa ayuda al impostor a disimular; una críptica lo deja más vendido.\n\nRequiere el modo Pistas y un civil elegible que revele antes que el primer impostor; si no lo hay, esa ronda no hay Oráculo. La elección no se anuncia a la mesa.',
+        content: 'Un civil que elige en secreto qué pista recibirá el impostor. Al revelar su carta ve la palabra y tres pistas candidatas, y escoge una: una generosa ayuda al impostor a disimular; una críptica lo deja más vendido.\n\nRequiere el modo Pistas y un civil elegible que revele antes que el primer impostor; si no lo hay, esa ronda no hay Oráculo. La mesa verá que esa persona recibe el móvil antes del revelado y puede sospechar que es un civil especial; qué pista eligió no se anuncia.',
       },
       {
         title: 'Magistrado (alcalde)',
@@ -216,15 +216,15 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Renuncia',
-        content: 'Con 2 o más impostores y al menos 4 jugadores, a un impostor puede ofrecérsele en secreto aceptar su rol, rechazarlo (pasa a civil, sin testigo) o transferirlo a un civil que aún no ha revelado (pasa a civil y testigo, sin saber a quién fue el rol).\n\nLa oferta es probabilística y depende, entre otras cosas, de su racha previa de civil. No aparece en todas las rondas ni para cualquier impostor.',
+        content: 'Con 2 o más impostores y al menos 5 jugadores, a un impostor puede ofrecérsele en secreto aceptar su rol, rechazarlo (pasa a civil y un sustituto forzado ocupa su plaza) o transferirlo a un civil que aún no ha revelado (pasa a civil y testigo, sin saber a quién fue el rol).\n\nLa oferta es probabilística y depende, entre otras cosas, de su racha previa de civil. No aparece en todas las rondas ni para cualquier impostor.',
       },
       {
         title: 'Sifón',
-        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores quedan sin pista y las pistas se filtran a los civiles que revelen después de él.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal y el dilema pasa al siguiente impostor elegible.',
+        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores que aún no han revelado quedan sin pista y las pistas se filtran a los civiles que revelen después de él.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal; con más de 2 impostores el dilema pasa al siguiente elegible y con 2 se cierra cooperando.',
       },
       {
         title: 'Prisma y Prisma Lite',
-        content: 'Dilema del impostor solitario: exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él. En Prisma Lite, la filtración llega a un solo civil de los posteriores.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
+        content: 'Dilema del impostor solitario: requiere Pistas, exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él. En Prisma Lite, la filtración llega a un solo civil de los posteriores.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
       },
       {
         title: 'Magistrado',
@@ -352,7 +352,7 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'No es un fallo',
-        content: '• «Siempre me toca a mí»: INFINITUM corrige desequilibrios; no es azar puro, pero tampoco hay garantía.\n• «Activé un protocolo y no apareció»: varios son probabilísticos o necesitan condiciones del reparto (número de impostores, orden de revelado, Pistas activas).\n• «No hay ninguna categoría marcada»: eso significa «Todas (sin filtro)».\n• «El reloj sigue contando»: es ambiental; pausadlo o ignoradlo.\n• «No salió ganador»: la app no lo sabe ni lo registra; lo decide la mesa.',
+        content: '• «Siempre me toca a mí»: INFINITUM corrige desequilibrios; no es azar puro, pero tampoco hay garantía.\n• «Activé un protocolo y no apareció»: varios son probabilísticos o necesitan condiciones del reparto (número de impostores, orden de revelado, Pistas activas).\n• «No hay ninguna categoría marcada»: eso significa «Todas (sin filtro)».\n• «El reloj sigue contando»: es ambiental; pausadlo o ignoradlo.\n• «No salió ganador»: la app no lo sabe ni lo registra; lo decide la mesa.\n• Consejo de mesa: como el móvil se pasa en el orden de la lista, algunos protocolos dependen del asiento (por ejemplo, el último nunca tiene Prisma). Rotad el orden de jugadores entre sesiones para repartir también eso.',
       },
       {
         title: 'Si algo no carga o no guarda',
@@ -372,7 +372,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Sobre los protocolos',
-        content: '¿Saben los demás que renuncié? Al rechazar, nadie es testigo. Al transferir, tú eres el testigo y no sabes a quién fue el rol.\n¿El alcalde se esconde? No: se anuncia en público y su voto solo desempata.\n¿La pista del Oráculo se anuncia? No: el Oráculo elige en secreto la pista del impostor.\n¿Prisma deja testigo en Eclipse? No: sin pistas, sin filtración y sin testigo.',
+        content: '¿Saben los demás que renuncié? Al rechazar o transferir, quien recibe tu plaza lo sabe por su carta; el resto no. Al transferir, tú además eres testigo del cambio sin saber a quién fue el rol.\n¿El alcalde se esconde? No: se anuncia en público y su voto solo desempata.\n¿La pista del Oráculo se anuncia? No: el Oráculo elige en secreto la pista del impostor.\n¿Prisma deja testigo en Eclipse? No: sin pistas, sin filtración y sin testigo.',
       },
       {
         title: 'Sobre el reparto',

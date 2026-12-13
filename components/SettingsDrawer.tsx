@@ -70,7 +70,7 @@ export const SettingsDrawer: React.FC<Props> = ({
             // Fondo sólido siempre: el translúcido premium dejaba textos
             // fantasma de la pantalla principal tras el diálogo (QA),
             // sobre todo en ligero, donde el blur se apaga.
-            style={{ backgroundColor: isInline ? 'transparent' : theme.bg }}
+            style={{ background: isInline ? 'transparent' : theme.bg }}
         >
             {!isInline && (
                 <div
@@ -129,7 +129,9 @@ export const SettingsDrawer: React.FC<Props> = ({
                             <Search size={16} style={{ color: theme.sub }} className="group-focus-within:text-white transition-colors" />
                         </div>
                         <input
-                            type="text"
+                            type="search"
+                            enterKeyHint="search"
+                            autoComplete="off"
                             placeholder="Buscar ajustes..."
                             aria-label="Buscar ajustes"
                             value={searchQuery}

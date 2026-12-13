@@ -428,7 +428,8 @@ export const useGameState = () => {
     useEffect(() => {
         const pending = gameState.pendingRound;
         const inProgress = pending && !pending.confirmed &&
-            (gameState.phase === 'revealing' || gameState.phase === 'oracle');
+            (gameState.phase === 'revealing' || gameState.phase === 'oracle' ||
+                gameState.phase === 'architect');
         if (!inProgress) {
             if (gameState.phase === 'setup' || gameState.phase === 'results') {
                 try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
@@ -438,7 +439,8 @@ export const useGameState = () => {
         const snapshot: InProgressRound = {
             schemaVersion: 2,
             savedAt: Date.now(),
-            phase: gameState.phase === 'oracle' ? 'oracle' : 'revealing',
+            phase: gameState.phase === 'oracle' ? 'oracle'
+                : gameState.phase === 'architect' ? 'architect' : 'revealing',
             players: gameState.players,
             gameData: gameState.gameData,
             impostorCount: gameState.impostorCount,
@@ -752,11 +754,11 @@ export const useGameState = () => {
      */
     const runGameGeneration = useCallback(() => {
         const prev = stateRef.current;
-        if (prev.players.length < 3) return { hydrationTimer: 0 };
+        if (prev.players.length < 3) return { hydrationTimer: 0, startsRevealing: false };
         // Doble toque / doble invocación: si ya hay ronda en curso, no regenerar.
         if (prev.pendingRound && !prev.pendingRound.confirmed &&
-            (prev.phase === 'revealing' || prev.phase === 'oracle')) {
-            return { hydrationTimer: 0 };
+            (prev.phase === 'revealing' || prev.phase === 'oracle' || prev.phase === 'architect')) {
+            return { hydrationTimer: 0, startsRevealing: false };
         }
 
         const result = generateGameData({
@@ -771,7 +773,6 @@ export const useGameState = () => {
             useRenunciaMode: prev.settings.renunciaMode,
             useMagistradoMode: prev.settings.protocolMagistrado,
             magistradoMinPlayers: prev.settings.magistradoMinPlayers,
-            shuffleEnabled: prev.settings.shuffleEnabled,
             useSifonMode: prev.settings.useSifonMode,
             usePrismaMode: prev.settings.usePrismaMode,
             usePrismaLiteMode: prev.settings.usePrismaLiteMode,
@@ -821,17 +822,22 @@ export const useGameState = () => {
 
         setGameState({
             ...prev,
-            // Con Arquitecto, primero revela él y elige palabra; el
-            // Oráculo elige pista después sobre la palabra final.
+            // Arquitecto y Oráculo deciden en fases previas (el móvil
+            // va a quien decide, con puerta que lo nombra, igual que
+            // siempre hizo el Oráculo); el revelado de cartas empieza
+            // después por el primer jugador de setup y sigue ese orden
+            // sin excepciones.
             phase: result.isArchitectTriggered
-                ? 'revealing'
+                ? 'architect'
                 : result.oracleSetup ? 'oracle' : 'revealing',
             gameData: result.players,
             isTrollEvent: result.isTrollEvent,
             trollScenario: result.trollScenario,
             isArchitectRound: result.isArchitectTriggered,
             startingPlayer: result.designatedStarter,
-            currentPlayerIndex: 0,
+            currentPlayerIndex: result.isArchitectTriggered
+                ? Math.max(0, result.players.findIndex(p => p.isArchitect))
+                : 0,
             // El historial NO cambia al generar.
             partyState: {
                 ...prev.partyState,
@@ -849,7 +855,10 @@ export const useGameState = () => {
             pendingRound,
         });
 
-        return { hydrationTimer: 0 };
+        return {
+            hydrationTimer: 0,
+            startsRevealing: !result.isArchitectTriggered && !result.oracleSetup,
+        };
     }, [setGameState]);
 
     const handleArchitectRegenerate = useCallback(() => {
@@ -914,9 +923,10 @@ export const useGameState = () => {
                 wordPair: selection.wordPair,
                 architectOptions: null,
             },
-            // El Arquitecto revela primero: tras elegir, sigue el segundo.
+            // Tras elegir palabra, el revelado empieza por el primer
+            // jugador de setup; el Arquitecto verá su carta en su turno.
             phase: oracleSetup ? 'oracle' : 'revealing',
-            currentPlayerIndex: oracleSetup ? 0 : Math.min(1, gameData.length - 1),
+            currentPlayerIndex: 0,
         });
     }, [claimDecision, setGameState]);
 
@@ -950,15 +960,11 @@ export const useGameState = () => {
             }
             return;
         }
-        // Si el Arquitecto ya reveló y eligió palabra, se sigue por el segundo.
-        const architectAlreadyRevealed = !!next.pendingRound?.architectId &&
-            !next.pendingRound.architectOptions;
+        // El revelado empieza siempre por el primer jugador de setup.
         setGameState({
             ...next,
             phase: 'revealing',
-            currentPlayerIndex: architectAlreadyRevealed
-                ? Math.min(1, next.gameData.length - 1)
-                : 0,
+            currentPlayerIndex: 0,
             oracleSetup: undefined,
         });
     }, [applyOracleHint, setGameState]);
@@ -996,7 +1002,9 @@ export const useGameState = () => {
             result.updatedGameData,
             pending.categoryId,
             pending.wordPair,
-            pending.memoryModeConfig
+            pending.memoryModeConfig,
+            [prev.renunciaData.candidatePlayerId, result.updatedRenunciaData.transferredToId]
+                .filter((id): id is string => !!id)
         );
         const gameData = recomputeNexusPartners(withMemory, pending.nexusMode);
         setGameState({

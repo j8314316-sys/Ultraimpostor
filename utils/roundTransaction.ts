@@ -64,10 +64,12 @@ export const regenerateMemoryWords = (
     gameData: GamePlayer[],
     categoryId: string,
     wordPair: CategoryData,
-    memoryModeConfig?: MemoryModeConfig
+    memoryModeConfig?: MemoryModeConfig,
+    onlyPlayerIds?: string[]
 ): GamePlayer[] => {
     if (!memoryModeConfig?.enabled) return gameData;
     return gameData.map(p => {
+        if (onlyPlayerIds && !onlyPlayerIds.includes(p.id)) return p;
         const mem = generateMemoryWords(
             categoryId,
             wordPair.civ,
@@ -214,7 +216,7 @@ const applyFinalPlayerStats = (
 
         if (player.isImp) {
             vault.metrics.civilStreak = 0;
-            vault.metrics.quarantineRounds = pending.breakProtocol ? 4 : 2;
+            vault.metrics.quarantineRounds = pending.breakProtocol ? 2 : 1;
         } else if (vault.metrics.quarantineRounds === 0) {
             vault.metrics.civilStreak += 1;
         }

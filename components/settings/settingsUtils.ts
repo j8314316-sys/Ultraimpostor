@@ -72,13 +72,13 @@ export const SECTION_KEYWORDS = {
     memoria:
         'memoria dificultad recordar palabras fugaces retencion',
     visual:
-        'visual tema temas motor grafico colores estetica apariencia fondo exclusivo sensorial oscuro vibrante retro estatico premium',
+        'visual tema temas motor grafico colores estetica apariencia fondo brillo exclusivo sensorial oscuro vibrante retro estatico premium',
     interfaz:
-        'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste',
+        'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste letra fuente tamano zoom',
     sensorial:
-        'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores',
+        'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores orden jugadores rotar',
     rendimiento:
-        'rendimiento performance bateria fps lag optimizacion modo ligero adaptativo automatico',
+        'rendimiento performance bateria fps lag optimizacion modo ligero adaptativo automatico calor calentamiento fluidez',
     perfiles:
         'perfiles presets configuracion guardar cargar perfil',
     sistema:

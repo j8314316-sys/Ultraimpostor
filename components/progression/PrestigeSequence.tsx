@@ -36,14 +36,21 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
     const msg = ERA_MESSAGES[newEra];
 
     useEffect(() => {
-        const t1 = setTimeout(() => setPhase('reveal'), 800);
-        const t2 = setTimeout(() => setPhase('done'), 5000);
+        // Movimiento reducido: sin destello a pantalla completa y
+        // se puede continuar enseguida.
+        const reduced = typeof window !== 'undefined' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const t1 = setTimeout(() => setPhase('reveal'), reduced ? 0 : 800);
+        const t2 = setTimeout(() => setPhase('done'), reduced ? 300 : 5000);
         return () => { clearTimeout(t1); clearTimeout(t2); };
     }, []);
 
     return (
         <div
-            className="fixed inset-0 z-[350] flex flex-col items-center justify-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${msg.title}: ${playerName}`}
+            className="fixed inset-0 z-[350] flex flex-col items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{ backgroundColor: '#000' }}
             onClick={() => { if (phase === 'done') onComplete(); }}
         >
@@ -93,9 +100,15 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
                 )}
 
                 {phase === 'done' && (
-                    <span className="text-[8px] font-mono uppercase tracking-widest opacity-30 animate-pulse mt-8" style={{ color: '#fff' }}>
-                        Toca para continuar
-                    </span>
+                    <button
+                        type="button"
+                        autoFocus
+                        onClick={(e) => { e.stopPropagation(); onComplete(); }}
+                        className="mt-8 px-6 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+                        style={{ color: '#fff', borderColor: `${msg.color}80` }}
+                    >
+                        Continuar
+                    </button>
                 )}
             </div>
         </div>

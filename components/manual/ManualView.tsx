@@ -90,7 +90,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
       aria-modal="true"
       aria-label="Manual de Entrevelo"
       className="fixed inset-0 z-[200] flex flex-col animate-in slide-in-from-bottom duration-500"
-      style={{ backgroundColor: theme.bg, color: theme.text }}
+      style={{ background: theme.bg, color: theme.text }}
     >
       {/* HEADER */}
       <div
@@ -133,7 +133,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         {/* Title */}
         <div className="flex items-center gap-3 flex-1 justify-center lg:justify-start lg:pl-4">
           <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center shadow-lg"
+            className="w-11 h-11 rounded-lg flex items-center justify-center shadow-lg"
             style={{ backgroundColor: theme.accent }}
           >
             <span className="text-white font-black text-sm" aria-hidden="true">E</span>
@@ -156,6 +156,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           <input
             id="manual-search-desktop"
             type="search"
+            enterKeyHint="search"
+            autoComplete="off"
             placeholder="Buscar..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -178,7 +180,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         <button
           type="button" aria-label="Cerrar manual"
           onClick={onClose}
-          className="w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95 hover:bg-white/10 border"
+          className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-95 hover:bg-white/10 border"
           style={{
             color: theme.text,
             backgroundColor: 'rgba(255,255,255,0.05)',
@@ -203,6 +205,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           <input
             id="manual-search-mobile"
             type="search"
+            enterKeyHint="search"
+            autoComplete="off"
             placeholder="Buscar en el manual..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}

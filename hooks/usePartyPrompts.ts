@@ -5,6 +5,8 @@ import {
     getPartyMessage, getBatteryLevel, partyMessageIntervalMs,
     type PartyMessagePhase,
 } from '../utils/partyLogic';
+import { vibrate } from '../utils/haptics';
+
 
 export interface PartyPrompt {
     text: string;
@@ -66,10 +68,11 @@ export const usePartyPrompts = (gameState: GameState) => {
 
         // Categoría pública sin delatar: la de la ronda en curso o,
         // en setup, la única seleccionada si hay filtro de una.
-        const categoryId = freshState.pendingRound?.categoryId
-            ?? (freshState.settings.selectedCategories.length === 1
-                ? freshState.settings.selectedCategories[0]
-                : undefined);
+        // Solo en setup: en revelado/resultados la categoría es
+        // secreta para el impostor hasta descifrar.
+        const categoryId = phase === 'setup' && freshState.settings.selectedCategories.length === 1
+            ? freshState.settings.selectedCategories[0]
+            : undefined;
         const msg = getPartyMessage(phase, freshState, batteryRef.current, currentPlayerIndexOverride, {
             recentTargetIds: recentTargetIdsRef.current,
             onTargetPicked: (id) => {
@@ -94,6 +97,7 @@ export const usePartyPrompts = (gameState: GameState) => {
     // estable de 5 s: no se reinicia con cada render ni cambio de
     // dependencias; la vibración respeta el ajuste de háptica.
     useEffect(() => {
+        if (!partyMode) return;
         const tick = setInterval(() => {
             const fresh = gameStateRef.current;
             if (!fresh.settings.partyMode || fresh.phase !== 'setup') return;
@@ -102,12 +106,15 @@ export const usePartyPrompts = (gameState: GameState) => {
             if (Date.now() - lastPeriodicRef.current < intervalMs) return;
             lastPeriodicRef.current = Date.now();
             triggerPartyMessage('setup');
-            if (fresh.settings.hapticFeedback && navigator.vibrate) {
-                navigator.vibrate([100, 50, 100]);
-            }
+            vibrate([100, 50, 100]);
         }, 5000);
         return () => clearInterval(tick);
-    }, [triggerPartyMessage]);
+    }, [triggerPartyMessage, partyMode]);
+
+    // Limpieza al desmontar: ningún timeout huérfano.
+    useEffect(() => () => {
+        if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
+    }, []);
 
     // Apagar Fiesta limpia cualquier mensaje en pantalla.
     useEffect(() => {

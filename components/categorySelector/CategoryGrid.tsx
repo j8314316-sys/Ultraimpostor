@@ -133,7 +133,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                     aria-label={`Ver ejemplos de ${displayName}`}
                                     onClick={e => { e.stopPropagation(); onPreviewCategory(cat); }}
                                     onKeyDown={e => e.stopPropagation()}
-                                    className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                    className="flex-1 max-w-[44px] h-11 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                 >
                                     <Eye size={15} className="text-white" aria-hidden="true" />
                                 </button>
@@ -144,7 +144,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                         aria-label={isFavorite ? `Quitar ${displayName} de favoritas` : `Marcar ${displayName} como favorita`}
                                         onClick={e => { e.stopPropagation(); onToggleFavoriteCategory(cat); }}
                                         onKeyDown={e => e.stopPropagation()}
-                                        className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                        className="flex-1 max-w-[44px] h-11 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                     >
                                         <Heart size={15} aria-hidden="true" className={isFavorite ? 'text-red-500 fill-red-500' : 'text-white'} />
                                     </button>
@@ -155,7 +155,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                         aria-label={`Bloquear ${displayName} temporalmente`}
                                         onClick={e => { e.stopPropagation(); onBlockCategory(cat); }}
                                         onKeyDown={e => e.stopPropagation()}
-                                        className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                        className="flex-1 max-w-[44px] h-11 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                     >
                                         <Ban size={15} aria-hidden="true" className="text-red-400" />
                                     </button>

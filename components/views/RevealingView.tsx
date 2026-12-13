@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GameState, ThemeConfig, RenunciaDecision, CategoryData, SifonDecision, PrismaDecision } from '../../types';
 import { IdentityCard } from '../IdentityCard';
 import { SwipeRevealCard } from '../SwipeRevealCard';
@@ -74,8 +74,21 @@ export const RevealingView: React.FC<Props> = React.memo(({
     // entre jugadores vía transitionName en App): al montar el
     // revelado se muestra «Pasa el móvil a X» y se entra tocando.
     const [firstGateOpen, setFirstGateOpen] = useState(
-        () => gameState.settings.passPhoneMode
+        // En la fase previa del Arquitecto la puerta es obligatoria:
+        // sin ella, quien pulsa EMPEZAR vería la carta del Arquitecto.
+        () => gameState.settings.passPhoneMode || gameState.phase === 'architect'
     );
+
+    // Timeouts de transición/abandono: se cancelan al cambiar de
+    // jugador o desmontar, sin setState huérfanos.
+    const timeoutsRef = useRef<number[]>([]);
+    const later = (fn: () => void, ms: number) => {
+        timeoutsRef.current.push(window.setTimeout(fn, ms));
+    };
+    useEffect(() => () => {
+        timeoutsRef.current.forEach(id => clearTimeout(id));
+        timeoutsRef.current = [];
+    }, [gameState.currentPlayerIndex]);
 
     useEffect(() => {
         setHasSeenCurrentCard(false);
@@ -182,25 +195,25 @@ export const RevealingView: React.FC<Props> = React.memo(({
             onRevealEnd={() => {
                 if (isArchitectCard) {
                     setIsArchitectTransitioning(true);
-                    setTimeout(() => {
+                    later(() => {
                         setShowArchitectSelection(true);
                         setIsArchitectTransitioning(false);
                     }, 150);
                 } else if (isSifonCard) {
                     setIsSifonTransitioning(true);
-                    setTimeout(() => {
+                    later(() => {
                         setShowSifonSelection(true);
                         setIsSifonTransitioning(false);
                     }, 150);
                 } else if (isPrismaCard) {
                     setIsPrismaTransitioning(true);
-                    setTimeout(() => {
+                    later(() => {
                         setShowPrismaSelection(true);
                         setIsPrismaTransitioning(false);
                     }, 150);
                 } else if (isRenunciaCard) {
                     setIsRenunciaTransitioning(true);
-                    setTimeout(() => {
+                    later(() => {
                         setShowRenunciaSelection(true);
                         setIsRenunciaTransitioning(false);
                     }, 150);
@@ -308,7 +321,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     ) : null;
 
     return (
-        <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] relative z-10">
+        <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] relative z-10 overflow-y-auto">
             {auraExplosion}
 
             {/* PartyNotification vive solo en App (una instancia): aquí
@@ -318,7 +331,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 key={gameState.currentPlayerIndex + (transitionName || '')}
                 className={`w-full max-w-sm flex flex-col items-center ${isExiting ? 'card-exit' : 'card-enter'}`}
             >
-                {(transitionName || (firstGateOpen && gameState.currentPlayerIndex === 0)) ? (
+                {(transitionName || firstGateOpen) ? (
                     <div className="w-full aspect-[3/4] flex flex-col items-center justify-center relative animate-in zoom-in-95 duration-500">
                         <div
                             className="absolute inset-0 rounded-[3rem] border border-white/10 backdrop-blur-xl"
@@ -593,10 +606,10 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         if (confirmAbandon) onAbandonRound();
                         else {
                             setConfirmAbandon(true);
-                            setTimeout(() => setConfirmAbandon(false), 3000);
+                            later(() => setConfirmAbandon(false), 3000);
                         }
                     }}
-                    className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-4 z-20 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
+                    className="absolute bottom-[calc(0.25rem+env(safe-area-inset-bottom))] right-2 z-20 min-h-[44px] px-3 py-3 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
                     style={{ color: confirmAbandon ? '#f87171' : theme.sub }}
                 >
                     {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}

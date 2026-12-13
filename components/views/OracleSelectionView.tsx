@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GamePlayer, ThemeConfig } from '../../types';
 import { Eye, Check, AlertTriangle, Fingerprint, Smartphone } from 'lucide-react';
+import { vibrate } from '../../utils/haptics';
 
 interface Props {
     oraclePlayerId: string;
@@ -22,7 +23,8 @@ export const OracleSelectionView: React.FC<Props> = ({
     onHintSelected,
     onAbandonRound
 }) => {
-    const [selectedHint, setSelectedHint] = useState<string | null>(null);
+    const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+    const selectedHint = selectedIndex === null ? null : availableHints[selectedIndex];
     // Puerta neutra: hasta que quien recibe el móvil mantiene pulsado,
     // no se monta ni el rol, ni la palabra, ni las pistas. Antes esta
     // pantalla aparecía directamente con todo visible para la mesa.
@@ -45,7 +47,7 @@ export const OracleSelectionView: React.FC<Props> = ({
         gateTimerRef.current = window.setTimeout(() => {
             setGateOpen(true);
             setIsHoldingGate(false);
-            if (navigator.vibrate) navigator.vibrate(40);
+            vibrate(40);
         }, 700);
     };
     const endGateHold = () => {
@@ -66,7 +68,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                     setTimeout(() => setConfirmAbandon(false), 3000);
                 }
             }}
-            className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-4 z-20 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
+            className="absolute bottom-[calc(0.25rem+env(safe-area-inset-bottom))] right-2 z-20 min-h-[44px] px-3 py-3 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
             style={{ color: confirmAbandon ? '#f87171' : theme.sub }}
         >
             {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
@@ -107,7 +109,7 @@ export const OracleSelectionView: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] relative z-10 animate-in fade-in duration-500">
+        <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in fade-in duration-500">
             {/* Header */}
             <div className="text-center mb-8">
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-violet-500/10 border border-violet-500/30 mb-4 animate-pulse">
@@ -144,22 +146,22 @@ export const OracleSelectionView: React.FC<Props> = ({
                 {availableHints.map((hint, idx) => (
                     <button
                         key={idx}
-                        onClick={() => setSelectedHint(hint)}
+                        onClick={() => setSelectedIndex(idx)} aria-pressed={selectedIndex === idx}
                         className={`w-full p-5 rounded-2xl border transition-all text-left group relative overflow-hidden ${
-                            selectedHint === hint 
+                            selectedIndex === idx 
                                 ? 'scale-[1.02] shadow-xl' 
                                 : 'hover:scale-[1.01] opacity-80 hover:opacity-100'
                         }`}
                         style={{
-                            backgroundColor: selectedHint === hint 
+                            backgroundColor: selectedIndex === idx 
                                 ? `${theme.accent}20` 
                                 : theme.cardBg,
-                            borderColor: selectedHint === hint 
+                            borderColor: selectedIndex === idx 
                                 ? theme.accent 
                                 : theme.border
                         }}
                     >
-                         {selectedHint === hint && (
+                         {selectedIndex === idx && (
                             <div className="absolute inset-0 bg-white/5 animate-pulse" />
                         )}
                         
@@ -168,7 +170,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                                 {hint}
                             </span>
                             <div 
-                                className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${selectedHint === hint ? 'scale-100 opacity-100' : 'scale-0 opacity-0'}`}
+                                className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${selectedIndex === idx ? 'scale-100 opacity-100' : 'scale-0 opacity-0'}`}
                                 style={{ backgroundColor: theme.accent }}
                             >
                                 <Check size={14} className="text-white" strokeWidth={4} />

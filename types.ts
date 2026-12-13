@@ -99,7 +99,6 @@ export interface GamePlayer extends Player {
     leakedPrismaHints?: string[];
     // PANDORA v2.0
     isGlitchy?: boolean;
-    hasFakeNexus?: boolean;
 }
 
 export type PartyIntensity = 'aperitivo' | 'hora_punta' | 'after_hours' | 'resaca';

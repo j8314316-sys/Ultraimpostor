@@ -363,7 +363,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                              </p>
                         )}
 
-                        {((player.isImp && player.nexusPartners && player.nexusPartners.length > 0) || (player.hasFakeNexus && player.nexusPartners && player.nexusPartners.length > 0)) && (
+                        {player.isImp && player.nexusPartners && player.nexusPartners.length > 0 && (
                             <div className={`mt-3 w-full bg-black/60 border ${discreetMode ? 'border-white/30' : (player.isImp ? 'border-red-500/60' : 'border-green-500/60')} rounded-xl p-2.5 backdrop-blur-md animate-in fade-in slide-in-from-bottom duration-500 shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`}>
                                 <div className={`flex items-center gap-2 mb-1.5 border-b ${discreetMode ? 'border-white/20' : (player.isImp ? 'border-red-500/30' : 'border-green-500/30')} pb-1.5`}>
                                     <Network size={14} className={`${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')} animate-pulse`} />

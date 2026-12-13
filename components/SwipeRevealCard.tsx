@@ -7,6 +7,7 @@ import { buildOracleOptions } from '../utils/oracleHints';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
 import { prefersReducedMotion } from '../hooks/useDialog';
+import { vibrate } from '../utils/haptics';
 
 interface SwipeRevealCardProps {
     player: GamePlayer;
@@ -168,13 +169,13 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         if (maskRef.current) {
             maskRef.current.style.opacity = progress < 95 ? '1' : '0';
         }
-        if (settings.hapticFeedback && navigator.vibrate) {
+        {
             if (progress >= 30 && !lastHapticAt.current.threshold30) {
-                navigator.vibrate(5);
+                vibrate(5);
                 lastHapticAt.current.threshold30 = true;
             }
             if (progress >= 70 && !lastHapticAt.current.threshold70) {
-                navigator.vibrate(15);
+                vibrate(15);
                 lastHapticAt.current.threshold70 = true;
             }
             if (progress < 30) lastHapticAt.current.threshold30 = false;
@@ -231,8 +232,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             dragYRef.current = 0;
             progressRef.current = 0;
             applyDrag();
-            if (settings.hapticFeedback && navigator.vibrate) {
-                navigator.vibrate([10, 5, 10]);
+            {
+                vibrate([10, 5, 10]);
             }
             setTimeout(() => setIsBouncing(false), 500); // Reset after animation
         }
@@ -244,8 +245,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         onRevealStart?.();
         // Sonido neutro idéntico para todos los roles.
         playSoundEffect('reveal');
-        if (settings.hapticFeedback && navigator.vibrate) {
-            navigator.vibrate([50, 20, 100]);
+        {
+            vibrate([50, 20, 100]);
         }
         if (viewStartTime.current > 0) {
             totalViewTime.current += Date.now() - viewStartTime.current;
@@ -270,7 +271,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         // (antes el swipe la descartaba y nunca llegaba).
         onOracleConfirm?.(hint);
         setIsTransmitting(true);
-        if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
+        vibrate([50, 100, 50]);
         setTimeout(() => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);

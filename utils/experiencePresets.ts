@@ -273,7 +273,7 @@ const FIELD_LABELS: Partial<Record<keyof ExperienceConfigSnapshot, string>> = {
     vanguardiaMode: 'Vanguardia',
     nexusMode: 'Nexus',
     passPhoneMode: 'pasar el móvil',
-    shuffleEnabled: 'mezcla inicial',
+    shuffleEnabled: 'animación de barajado',
     discreetRevealMode: 'modo discreto',
     renunciaMode: 'Renuncia',
     protocolMagistrado: 'Magistrado',

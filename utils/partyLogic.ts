@@ -421,7 +421,7 @@ const CLOSING_PROMPTS = [
     'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis. El Camarero ({BARTENDER}) sirve.',
     'CIERRE FIESTA: un trago por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
-    'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis por {CATEGORY} y a la siguiente.',
+    'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis por la ronda y a la siguiente.',
 ];
 
 const CLOSING_PROMPTS_ALCOHOL_FREE = [
@@ -429,7 +429,7 @@ const CLOSING_PROMPTS_ALCOHOL_FREE = [
     'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis con agua. El Camarero ({BARTENDER}) reparte los retos.',
     'CIERRE FIESTA: una ovación por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
-    'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis con agua por {CATEGORY} y a la siguiente.',
+    'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis con agua por la ronda y a la siguiente.',
 ];
 
 /** Pools exportados para tests (sin alcohol / no delación). */

@@ -874,7 +874,7 @@ export const profileForName = (
 export interface InProgressRound {
     schemaVersion: number;
     savedAt: number;
-    phase: 'revealing' | 'oracle';
+    phase: 'revealing' | 'oracle' | 'architect';
     players: Player[];
     gameData: GamePlayer[];
     impostorCount: number;
@@ -897,7 +897,8 @@ export interface InProgressRound {
  */
 export const resumePromptFor = (round: InProgressRound): { nextPlayerName: string; index: number; total: number } => {
     // En fase Oráculo el móvil va al Oráculo, no a quien toque en el
-    // orden de revelado (currentPlayerIndex puede ser 0 u otro).
+    // orden de revelado (currentPlayerIndex puede ser 0 u otro). En
+    // fase Arquitecto, currentPlayerIndex ya es el Arquitecto.
     const oracleName = round.phase === 'oracle' && round.oracleSetup
         ? round.gameData.find(p => p.id === round.oracleSetup!.oraclePlayerId)?.name
         : undefined;
@@ -1015,7 +1016,8 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
     return {
         schemaVersion: SCHEMA_VERSION,
         savedAt: asNumber(data.savedAt, Date.now(), 0),
-        phase: data.phase === 'oracle' ? 'oracle' : 'revealing',
+        phase: data.phase === 'oracle' ? 'oracle'
+            : data.phase === 'architect' ? 'architect' : 'revealing',
         players: players.length >= 3 ? players : gameData.map(p => ({
             id: p.id, name: p.name, avatarIdx: p.avatarIdx, profileId: p.profileId,
         })),
