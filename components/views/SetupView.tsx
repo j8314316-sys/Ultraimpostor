@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { GameState, ThemeConfig, ThemeName, SettingsPreset } from '../../types';
+import { GameState, ThemeConfig, ThemeName, SettingsPreset, UserCategory } from '../../types';
 import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronDown, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy } from 'lucide-react';
 import { GameModeWithTabs, GameModeItem } from '../GameModeWithTabs';
 import { CategorySelector } from '../CategorySelector';
@@ -16,6 +16,14 @@ import confetti from 'canvas-confetti';
 import { PlayerBank } from '../PlayerBank';
 import { PlayerCardPremium } from '../PlayerCardPremium';
 import { clampImpostorCount, findDuplicatePlayer, normalizePlayerName, statsKeyForName } from '../../utils/identity';
+import { ExperiencePresets } from '../ExperiencePresets';
+import { NightSummary } from '../NightSummary';
+import { ProtocolExplanationCard } from '../Onboarding';
+import { ExperiencePresetId } from '../../utils/experiencePresets';
+import { OnboardingState, activeProtocolIds, shouldExplainProtocol } from '../../utils/onboarding';
+import { deriveNightRecords } from '../../utils/nightSummary';
+import { UserCategoryInput, MergeReport, ImportEntryError } from '../../utils/userCategories';
+import { Moon } from 'lucide-react';
 
 interface Props {
     gameState: GameState;
@@ -49,6 +57,25 @@ interface Props {
     onSaveSettingsPreset?: (name: string) => void;
     onLoadSettingsPreset?: (id: string) => void;
     onDeleteSettingsPreset?: (id: string) => void;
+    // Fase 3: presets de experiencia, categorías propias, onboarding
+    activeExperiencePreset?: ExperiencePresetId | 'personalizado' | null;
+    canUndoPreset?: boolean;
+    onApplyPreset?: (presetId: ExperiencePresetId) => string[];
+    onUndoPreset?: () => string[] | null;
+    userCategories?: UserCategory[];
+    onUpsertUserCategory?: (
+        input: UserCategoryInput,
+        editingId?: string
+    ) => { ok: boolean; errors: string[]; warnings: string[]; id?: string };
+    onDeleteUserCategory?: (id: string) => void;
+    onImportUserCategories?: (text: string) => {
+        report: MergeReport;
+        errors: ImportEntryError[];
+        warnings: string[];
+    };
+    onExportUserCategoriesText?: () => string;
+    onboarding?: OnboardingState;
+    onProtocolExplained?: (protocolId: string) => void;
 }
 
 export const SetupView: React.FC<Props> = ({
@@ -58,7 +85,11 @@ export const SetupView: React.FC<Props> = ({
     onToggleCategory, onToggleCollection, onToggleAllCategories, onSetCategories,
     onToggleFavoriteCategory, onBlockCategory, themeName, setThemeName,
     volume, setVolume, onOpenHowToPlay,
-    settingsPresets, onSaveSettingsPreset, onLoadSettingsPreset, onDeleteSettingsPreset
+    settingsPresets, onSaveSettingsPreset, onLoadSettingsPreset, onDeleteSettingsPreset,
+    activeExperiencePreset, canUndoPreset, onApplyPreset, onUndoPreset,
+    userCategories, onUpsertUserCategory, onDeleteUserCategory,
+    onImportUserCategories, onExportUserCategoriesText,
+    onboarding, onProtocolExplained
 }) => {
     const [newPlayerName, setNewPlayerName] = useState('');
     const [showAutocomplete, setShowAutocomplete] = useState(false);
@@ -67,6 +98,7 @@ export const SetupView: React.FC<Props> = ({
     const [showBank, setShowBank] = useState(false);
     const [isEditingPlayers, setIsEditingPlayers] = useState(false);
     const [showProgressionModal, setShowProgressionModal] = useState(false);
+    const [showNightSummary, setShowNightSummary] = useState(false);
     // Mejora 4: mostrar botón Save expandido dentro del área de Database
     const [showSaveInBank, setShowSaveInBank] = useState(false);
     const [activeTab, setActiveTab] = useState<'players' | 'protocols' | 'progression' | 'categories' | 'settings'>('players');
@@ -277,6 +309,59 @@ export const SetupView: React.FC<Props> = ({
         { id: 'vanguardia', name: 'Vanguardia', description: 'Ventaja al inicio.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode && gameState.settings.hintMode, isDisabled: !gameState.settings.hintMode },
     ];
 
+    const nightRoundsCount = deriveNightRecords(gameState.history).records.length;
+    const unseenActiveProtocols = onboarding
+        ? activeProtocolIds(gameState.settings).filter(id => shouldExplainProtocol(onboarding, id))
+        : [];
+
+    const experiencePresetsBlock = onApplyPreset && onUndoPreset ? (
+        <ExperiencePresets
+            theme={theme}
+            playerCount={gameState.players.length}
+            activePreset={activeExperiencePreset ?? null}
+            canUndo={!!canUndoPreset}
+            onApply={onApplyPreset}
+            onUndo={onUndoPreset}
+        />
+    ) : null;
+
+    const nightSummaryButton = nightRoundsCount > 0 ? (
+        <button
+            onClick={() => setShowNightSummary(true)}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-[24px] border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+            style={{
+                backgroundColor: `${theme.cardBg}F5`,
+                borderColor: theme.border,
+                color: theme.text,
+            }}
+        >
+            <Moon size={15} style={{ color: theme.accent }} />
+            Resumen de la noche · {nightRoundsCount} ronda{nightRoundsCount === 1 ? '' : 's'}
+        </button>
+    ) : null;
+
+    const protocolNoticesBlock = unseenActiveProtocols.length > 0 && onProtocolExplained ? (
+        <div className="space-y-2">
+            {unseenActiveProtocols.slice(0, 2).map(protocolId => (
+                <ProtocolExplanationCard
+                    key={protocolId}
+                    protocolId={protocolId}
+                    theme={theme}
+                    onUnderstood={onProtocolExplained}
+                    onOpenManual={onOpenHowToPlay}
+                />
+            ))}
+        </div>
+    ) : null;
+
+    const nightSummaryModal = showNightSummary ? (
+        <NightSummary
+            gameState={gameState}
+            theme={theme}
+            onClose={() => setShowNightSummary(false)}
+        />
+    ) : null;
+
     // Mejora 5: etiqueta del contador de impostores con clave para transición
     const impostorLabel = gameState.impostorCount === 1 ? 'Clásico' : 'Caos múltiple';
 
@@ -322,6 +407,9 @@ export const SetupView: React.FC<Props> = ({
                                     Gestión del escuadrón y roles
                                 </p>
                             </div>
+
+                            {experiencePresetsBlock}
+                            {nightSummaryButton}
 
                             {/* Impostores Count selector */}
                             <div 
@@ -639,6 +727,7 @@ export const SetupView: React.FC<Props> = ({
                                 </p>
                             </div>
 
+                            {protocolNoticesBlock}
                             <div className="space-y-4">
                                 {modes.map(mode => {
                                     const isMemory = mode.id === 'memory';
@@ -785,6 +874,11 @@ export const SetupView: React.FC<Props> = ({
                                 temporaryBlacklist={gameState.history.temporaryBlacklist}
                                 onSetCategories={onSetCategories}
                                 isInline={true}
+                                userCategories={userCategories}
+                                onUpsertUserCategory={onUpsertUserCategory}
+                                onDeleteUserCategory={onDeleteUserCategory}
+                                onImportUserCategories={onImportUserCategories}
+                                onExportUserCategoriesText={onExportUserCategoriesText}
                             />
                         </div>
                     )}
@@ -958,6 +1052,7 @@ export const SetupView: React.FC<Props> = ({
                     onRemoveFromBank={onDeleteFromBank}
                     theme={theme}
                 />
+                {nightSummaryModal}
             </div>
         );
     }
@@ -1412,6 +1507,10 @@ export const SetupView: React.FC<Props> = ({
                     </div>
                 </div>
 
+                {experiencePresetsBlock}
+                {nightSummaryButton}
+                {protocolNoticesBlock}
+
                 {/* ─── MODOS ───────────────────────────────────────────── */}
                 <div
                     className="p-5 border backdrop-blur-2xl relative overflow-hidden"
@@ -1550,6 +1649,8 @@ export const SetupView: React.FC<Props> = ({
                 onRemoveFromBank={onDeleteFromBank}
                 theme={theme}
             />
+
+            {nightSummaryModal}
 
             {/* FULLSCREEN PROGRESSION MODAL */}
             {showProgressionModal && (

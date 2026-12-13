@@ -11,6 +11,12 @@ import { PrismaDecisionView } from '../PrismaDecisionView';
 import { PLAYER_COLORS } from '../../constants';
 import { Smartphone, ArrowRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
+import { ProtocolExplanationCard } from '../Onboarding';
+import {
+    OnboardingState,
+    protocolsForPlayer,
+    shouldExplainProtocol,
+} from '../../utils/onboarding';
 
 interface Props {
     gameState: GameState;
@@ -29,6 +35,9 @@ interface Props {
     architectRegenCount: number;
     isExiting: boolean;
     transitionName?: string | null;
+    onboarding?: OnboardingState;
+    onProtocolExplained?: (protocolId: string) => void;
+    onOpenManual?: () => void;
 }
 
 export const RevealingView: React.FC<Props> = React.memo(({
@@ -47,7 +56,10 @@ export const RevealingView: React.FC<Props> = React.memo(({
     architectRegenCount,
     onAbandonRound,
     isExiting,
-    transitionName
+    transitionName,
+    onboarding,
+    onProtocolExplained,
+    onOpenManual
 }) => {
     const [hasSeenCurrentCard, setHasSeenCurrentCard] = useState(false);
     const [isArchitectTransitioning, setIsArchitectTransitioning] = useState(false);
@@ -241,6 +253,32 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     const impostorCount = gameState.gameData.filter(p => p.isImp).length;
 
+    // Onboarding contextual: primera vez que un protocolo le toca a
+    // quien tiene el móvil. Solo lo suyo, tras revelar su carta o
+    // antes de su decisión; nunca delata a otro.
+    const unseenProtocolForPlayer = onboarding && onProtocolExplained
+        ? protocolsForPlayer(currentPlayer, {
+            renunciaCandidateId: gameState.renunciaData?.candidatePlayerId,
+            sifonActiveId: gameState.sifonData?.activePlayerId,
+            prismaActiveId: gameState.prismaData?.activePlayerId,
+            prismaLite: gameState.prismaData?.isLite,
+            memoryEnabled: gameState.settings.memoryModeConfig?.enabled,
+        // Memoria se explica en setup: durante la memorización no se
+        // interrumpe con texto.
+        }).filter(id => id !== 'memory')
+            .find(id => shouldExplainProtocol(onboarding, id))
+        : undefined;
+    const protocolExplanation = unseenProtocolForPlayer && onProtocolExplained ? (
+        <div className="mt-3 w-full">
+            <ProtocolExplanationCard
+                protocolId={unseenProtocolForPlayer}
+                theme={theme}
+                onUnderstood={onProtocolExplained}
+                onOpenManual={onOpenManual}
+            />
+        </div>
+    ) : null;
+
     const sifonSelection = sifonPending ? (
         <SifonDecisionView
             player={currentPlayer}
@@ -324,6 +362,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 ) : isArchitectCard && architectSelection ? (
                     showArchitectSelection ? (
                         <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
+                            {protocolExplanation}
                             {architectSelection}
                         </div>
                     ) : (
@@ -341,6 +380,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 ) : isSifonCard && sifonSelection ? (
                     showSifonSelection ? (
                         <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
+                            {protocolExplanation}
                             {sifonSelection}
                         </div>
                     ) : (
@@ -358,6 +398,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 ) : isPrismaCard && prismaSelection ? (
                     showPrismaSelection ? (
                         <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
+                            {protocolExplanation}
                             {prismaSelection}
                         </div>
                     ) : (
@@ -375,6 +416,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 ) : isRenunciaCard && renunciaBack ? (
                     showRenunciaSelection ? (
                         <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
+                            {protocolExplanation}
                             {renunciaBack}
                         </div>
                     ) : (
@@ -393,6 +435,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     // Tarjeta estándar + badge de filtración si el civil recibió las pistas del sifonador
                     <div className="relative w-full">
                         {standardCard}
+                        {hasSeenCurrentCard && protocolExplanation}
                         {hasSeenCurrentCard && hasSifonLeak && (
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500"

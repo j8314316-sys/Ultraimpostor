@@ -33,7 +33,7 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 
 ### 🏆 Sistema de Progresión y Logros (XP & Prestige)
 * **XP System**: Gana puntos de experiencia por presencia, variedad de categorías y protocolos vividos. La app no sabe quién ganó la partida —eso se decide en la vida real— y la progresión no finge victorias.
-* **Logros y Coleccionables**: Desbloquea medallas de bronce/plata/oro, títulos legendarios y coleccionables temáticos.
+* **Logros y Coleccionables**: Desbloquea medallas de bronce/plata/oro, títulos de presencia y coleccionables temáticos.
 * **Prestigio**: Sube de rango y desbloquea cosméticos visuales premium para tu interfaz.
 * **Perfiles & Leaderboard**: Consulta estadísticas detalladas de cada agente y clasificaciones locales en tiempo real.
 * **Control de Notificaciones**: Opción en los Ajustes de Interfaz para desactivar los popups de subida de nivel y desbloqueos para partidas fluidas.
@@ -58,6 +58,13 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 * **Persistencia versionada**: datos saneados al cargar, migraciones desde formatos antiguos, respaldo de claves corruptas y poda si se llena el almacenamiento.
 * **Categorías canónicas**: 52 categorías con ID estable; duplicadas por mayúsculas/acentos fusionadas y pares repetidos deduplicados (`npm run validate:categories`).
 * **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol.
+
+### 🌙 Reparto memorable (Fase 3)
+* **Presets de experiencia**: Primera vez, Clásico, Fiesta y Paranoia configuran protocolos, categorías e impostores de un toque, respetando elegibilidades y con modo discreto siempre. Fiesta no activa bebida ni castigos por defecto. Tocar algo después pasa a «Personalizado» y siempre se puede deshacer.
+* **Categorías propias**: crea temas de tu mesa con pares civil/impostor/pista, con validación, e impórtalos/exporta en JSON para compartirlos. Entran en selector, favoritos, bloqueos, presets y exhaustión como una categoría más.
+* **Resumen de la noche**: rondas repartidas, categorías y protocolos vividos, sin ganadores. Palabras e impostores solo tras confirmación anti-spoiler; compartir sin spoilers por defecto.
+* **Onboarding contextual**: cada protocolo se explica la primera vez que le toca a alguien, en su carta o en setup, con acceso al manual. Intro inicial de tres pasos, saltable.
+* **Progresión reorientada**: nombres y criterios de presencia, variedad y protocolos; ningún logro depende de ganar y lo ya ganado nunca se quita.
 
 ## 🎮 Modos de Juego
 

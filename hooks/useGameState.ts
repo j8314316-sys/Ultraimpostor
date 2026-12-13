@@ -7,7 +7,8 @@ import {
     SifonDecision,
     PrismaDecision,
     SettingsPreset,
-    PendingRound
+    PendingRound,
+    UserCategory
 } from '../types';
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
 import { generateGameData } from '../utils/gameLogic';
@@ -15,7 +16,38 @@ import { generateArchitectOptions } from '../utils/lexicon/wordSelection';
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
-import { CATEGORY_ID_SET } from '../categories';
+import {
+    CANONICAL_CATEGORIES_DATA,
+    CANONICAL_CATEGORY_NAMES,
+    CATEGORY_ID_SET,
+    registerUserCategories,
+} from '../categories';
+import { normalizeCategoryKey, wordPairKey } from '../utils/categoryId';
+import {
+    MAX_USER_CATEGORIES,
+    USER_CATEGORIES_STORAGE_KEY,
+    createUserCategoryId,
+    exportUserCategories,
+    mergeUserCategories,
+    parseUserCategoriesImport,
+    sanitizeUserCategories,
+    validateUserCategory,
+    UserCategoryInput,
+} from '../utils/userCategories';
+import {
+    ONBOARDING_STORAGE_KEY,
+    OnboardingState,
+    emptyOnboarding,
+    markIntroSeen,
+    markProtocolSeen,
+    sanitizeOnboarding,
+} from '../utils/onboarding';
+import {
+    ExperiencePresetId,
+    applyExperiencePreset,
+    detectActivePreset,
+    undoExperiencePreset,
+} from '../utils/experiencePresets';
 import { resolveCategoryId, resolveCategoryIds } from '../utils/categoryId';
 import { calculatePartyIntensity } from '../utils/partyLogic';
 import { shuffleArray } from '../utils/utils/helpers';
@@ -100,6 +132,21 @@ const STORAGE_KEY_PROFILES = 'impostor_player_profiles_v1';
 const STORAGE_KEY_PRESETS = 'impostor_settings_presets';
 export const STORAGE_KEY_IN_PROGRESS = 'impostor_in_progress_round_v1';
 
+const CANONICAL_NAMES = Object.values(CANONICAL_CATEGORY_NAMES);
+const CANONICAL_PAIR_KEYS: ReadonlySet<string> = new Set(
+    Object.values(CANONICAL_CATEGORIES_DATA).flatMap(pairs =>
+        pairs.map(pair => wordPairKey(pair.civ, pair.imp))
+    )
+);
+
+const loadInitialUserCategories = (): UserCategory[] => {
+    const { data } = loadVersioned<unknown>(USER_CATEGORIES_STORAGE_KEY);
+    return sanitizeUserCategories(data, CANONICAL_NAMES);
+};
+
+const initialUserCategories = loadInitialUserCategories();
+registerUserCategories(initialUserCategories);
+
 const loadInitialHistory = (): GameState['history'] => {
     const { data } = loadVersioned<unknown>(STORAGE_KEY_HISTORY);
     return data === null ? emptyHistory() : sanitizeHistory(data);
@@ -148,6 +195,17 @@ const loadInitialSession = (): { players: Player[]; impostorCount: number } => {
 
 const initialHistory = loadInitialHistory();
 const initialSession = loadInitialSession();
+
+const loadInitialOnboarding = (): OnboardingState => {
+    const { data } = loadVersioned<unknown>(ONBOARDING_STORAGE_KEY);
+    const state = data === null ? emptyOnboarding() : sanitizeOnboarding(data);
+    // Quien ya ha jugado no necesita la intro de primera vez.
+    return initialHistory.roundCounter > 0 && !state.introSeen
+        ? { ...state, introSeen: true }
+        : state;
+};
+
+const initialOnboarding = loadInitialOnboarding();
 
 const loadInitialProfiles = (): StoredPlayerProfile[] => {
     const { data: profilesData } = loadVersioned<unknown>(STORAGE_KEY_PROFILES);
@@ -224,6 +282,8 @@ export const useGameState = () => {
         const { data } = loadVersioned<unknown>(STORAGE_KEY_PRESETS);
         return sanitizeSettingsPresets(data, DEFAULT_SETTINGS);
     });
+    const [userCategories, setUserCategories] = useState<UserCategory[]>(initialUserCategories);
+    const [onboarding, setOnboarding] = useState<OnboardingState>(initialOnboarding);
     const [gameState, setGameStateRaw] = useState<GameState>(INITIAL_STATE);
     const [restoredRound, setRestoredRound] = useState<InProgressRound | null>(() => loadRestoredRound());
 
@@ -265,6 +325,15 @@ export const useGameState = () => {
     const currentWordPair: CategoryData | null = gameState.pendingRound?.wordPair ?? null;
 
     // --- Persistencia versionada ---
+    useEffect(() => {
+        registerUserCategories(userCategories);
+        saveVersioned(USER_CATEGORIES_STORAGE_KEY, userCategories);
+    }, [userCategories]);
+
+    useEffect(() => {
+        saveVersioned(ONBOARDING_STORAGE_KEY, onboarding);
+    }, [onboarding]);
+
     useEffect(() => {
         saveVersioned(STORAGE_KEY_PROFILES, playerProfiles);
         saveVersioned(
@@ -979,12 +1048,168 @@ export const useGameState = () => {
         // Compatibilidad: el contador vive en pendingRound.
     }, []);
 
+    // --- Presets de experiencia (Fase 3) ---
+    const activeExperiencePreset = detectActivePreset(
+        gameState.settings,
+        gameState.impostorCount
+    );
+
+    const applyPreset = useCallback((presetId: ExperiencePresetId): string[] => {
+        const prev = stateRef.current;
+        const result = applyExperiencePreset(prev.settings, prev.impostorCount, presetId, {
+            playerCount: prev.players.length,
+            magistradoMinPlayers: prev.settings.magistradoMinPlayers,
+            userCategoryIds: userCategories.map(c => c.id),
+        });
+        setGameState({
+            ...prev,
+            settings: sanitizeSettings(result.settings, DEFAULT_SETTINGS),
+            impostorCount: clampImpostorCount(result.impostorCount, prev.players.length),
+        });
+        return result.changes;
+    }, [setGameState, userCategories]);
+
+    const undoPreset = useCallback((): string[] | null => {
+        const prev = stateRef.current;
+        const result = undoExperiencePreset(prev.settings, prev.impostorCount);
+        if (!result) return null;
+        setGameState({
+            ...prev,
+            settings: sanitizeSettings(result.settings, DEFAULT_SETTINGS),
+            impostorCount: clampImpostorCount(result.impostorCount, prev.players.length),
+        });
+        return result.changes;
+    }, [setGameState]);
+
+    // --- Categorías propias (Fase 3) ---
+    const userCategoryContext = useCallback((editingId?: string) => ({
+        canonicalNames: CANONICAL_NAMES,
+        canonicalPairKeys: CANONICAL_PAIR_KEYS,
+        existing: userCategories,
+        editingId,
+    }), [userCategories]);
+
+    /** Crea o edita una categoría propia. Devuelve errores/avisos. */
+    const upsertUserCategory = useCallback((
+        input: UserCategoryInput,
+        editingId?: string
+    ): { ok: boolean; errors: string[]; warnings: string[]; id?: string } => {
+        const validation = validateUserCategory(input, userCategoryContext(editingId));
+        if (!validation.value) {
+            return { ok: false, errors: validation.errors, warnings: validation.warnings };
+        }
+        if (!editingId && userCategories.length >= MAX_USER_CATEGORIES) {
+            return {
+                ok: false,
+                errors: [`Ya tienes ${MAX_USER_CATEGORIES} categorías propias (el máximo).`],
+                warnings: validation.warnings,
+            };
+        }
+        const now = Date.now();
+        let id = editingId;
+        if (editingId) {
+            setUserCategories(prev => prev.map(c => c.id === editingId
+                ? { ...c, name: validation.value!.name, pairs: validation.value!.pairs, updatedAt: now }
+                : c));
+        } else {
+            id = createUserCategoryId(
+                validation.value.name,
+                new Set(userCategories.map(c => c.id))
+            );
+            const created: UserCategory = {
+                id,
+                name: validation.value.name,
+                pairs: validation.value.pairs,
+                createdAt: now,
+                updatedAt: now,
+            };
+            setUserCategories(prev => [...prev, created]);
+            // Si hay una selección parcial, la nueva categoría entra en
+            // juego; con selección vacía ya entra (vacío = todas).
+            const prev = stateRef.current;
+            if (prev.settings.selectedCategories.length > 0 &&
+                !prev.settings.selectedCategories.includes(id)) {
+                setGameState({
+                    ...prev,
+                    settings: {
+                        ...prev.settings,
+                        selectedCategories: [...prev.settings.selectedCategories, id],
+                    },
+                });
+            }
+        }
+        return { ok: true, errors: [], warnings: validation.warnings, id };
+    }, [setGameState, userCategories, userCategoryContext]);
+
+    const deleteUserCategory = useCallback((id: string) => {
+        setUserCategories(prev => prev.filter(c => c.id !== id));
+        const prev = stateRef.current;
+        const blacklist = { ...(prev.history.temporaryBlacklist || {}) };
+        delete blacklist[id];
+        setGameState({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                selectedCategories: prev.settings.selectedCategories.filter(c => c !== id),
+                favoriteCategories: (prev.settings.favoriteCategories || []).filter(c => c !== id),
+            },
+            history: { ...prev.history, temporaryBlacklist: blacklist },
+        });
+    }, [setGameState]);
+
+    const importUserCategories = useCallback((text: string) => {
+        const parsed = parseUserCategoriesImport(text, userCategoryContext());
+        const { categories, report } = mergeUserCategories(userCategories, parsed.inputs);
+        if (parsed.inputs.length > 0) {
+            setUserCategories(categories);
+            const prev = stateRef.current;
+            if (prev.settings.selectedCategories.length > 0) {
+                const importedIds = categories
+                    .filter(c => parsed.inputs.some(
+                        i => normalizeCategoryKey(i.name) === normalizeCategoryKey(c.name)
+                    ))
+                    .map(c => c.id)
+                    .filter(id => !prev.settings.selectedCategories.includes(id));
+                if (importedIds.length > 0) {
+                    setGameState({
+                        ...prev,
+                        settings: {
+                            ...prev.settings,
+                            selectedCategories: [
+                                ...prev.settings.selectedCategories,
+                                ...importedIds,
+                            ],
+                        },
+                    });
+                }
+            }
+        }
+        return { report, errors: parsed.errors, warnings: parsed.warnings };
+    }, [setGameState, userCategories, userCategoryContext]);
+
+    const exportUserCategoriesText = useCallback(
+        (): string => exportUserCategories(userCategories),
+        [userCategories]
+    );
+
+    // --- Onboarding contextual (Fase 3) ---
+    const markProtocolExplained = useCallback((protocolId: string) => {
+        setOnboarding(prev => markProtocolSeen(prev, protocolId));
+    }, []);
+
+    const dismissIntro = useCallback(() => {
+        setOnboarding(prev => markIntroSeen(prev));
+    }, []);
+
     return {
         gameState,
         setGameState,
         savedPlayers,
         playerProfiles,
         settingsPresets,
+        userCategories,
+        onboarding,
+        activeExperiencePreset,
         architectOptions,
         architectRegenCount,
         currentWordPair,
@@ -1020,6 +1245,14 @@ export const useGameState = () => {
             abandonRound,
             resumeRestoredRound,
             discardRestoredRound,
+            applyPreset,
+            undoPreset,
+            upsertUserCategory,
+            deleteUserCategory,
+            importUserCategories,
+            exportUserCategoriesText,
+            markProtocolExplained,
+            dismissIntro,
         },
     };
 };

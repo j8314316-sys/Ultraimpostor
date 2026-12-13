@@ -1,5 +1,10 @@
 import { ProgressionCounters, InfinityVault, MedalTier } from '../../types';
 
+// Fase 3: la progresión premia presencia, variedad y protocolos
+// vividos — hechos que la app conoce al repartir. Ningún criterio
+// depende de ganar: la partida se decide en la mesa, no aquí. Las
+// medallas ya ganadas nunca bajan (el motor solo sube de tier).
+
 export interface MedalDef {
     id: string;
     name: string;
@@ -37,7 +42,7 @@ export const MEDALS: MedalDef[] = [
     { id: 'a09', name: 'Sesión Épica', block: 'A', bronze: 8, silver: 15, gold: 25, getValue: (c) => c.maxRoundsInDay },
     { id: 'a10', name: 'Ritmo de Partida', block: 'A', bronze: 5, silver: 15, gold: 40, getValue: (c) => c.fastRevealCount },
     { id: 'a11', name: 'Reflexivo', block: 'A', bronze: 5, silver: 15, gold: 40, getValue: (c) => c.slowRevealCount },
-    { id: 'a12', name: 'Invicto en Debates', block: 'A', bronze: 10, silver: 25, gold: 60, getValue: (c) => c.timesNotStarter },
+    { id: 'a12', name: 'Escucha Atenta', block: 'A', bronze: 10, silver: 25, gold: 60, getValue: (c) => c.timesNotStarter },
     { id: 'a13', name: 'Portavoz', block: 'A', bronze: 5, silver: 20, gold: 60, getValue: (c) => c.timesStarter },
     { id: 'a14', name: 'Bienvenido al Caos', block: 'A', bronze: 1, silver: 3, gold: 7, getValue: (c) => c.protocolsSeenDistinct.length },
     { id: 'a15', name: 'Explorador', block: 'A', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.explorerModeCount },
@@ -49,7 +54,7 @@ export const MEDALS: MedalDef[] = [
     { id: 'b02', name: 'Presencia Oscura', block: 'B', bronze: 3, silver: 10, gold: 25, getValue: (_c, v) => Object.values(v.categoryDNA).filter(d => d.timesAsImpostor > 0).length },
     { id: 'b03', name: 'Doble Juego', block: 'B', bronze: 2, silver: 3, gold: 5, getValue: (c) => c.impStreakMax },
     { id: 'b04', name: 'La Pareja Perfecta', block: 'B', bronze: 3, silver: 8, gold: 20, getValue: (c) => Math.max(0, ...Object.values(c.coImpostorPairs)) },
-    { id: 'b05', name: 'Solo contra Todos', block: 'B', bronze: 6, silver: 8, gold: 10, getValue: (c) => Math.max(0, ...c.soloImpostorWithNPlayers, 0) },
+    { id: 'b05', name: 'Sombra Solitaria', block: 'B', bronze: 6, silver: 8, gold: 10, getValue: (c) => Math.max(0, ...c.soloImpostorWithNPlayers, 0) },
     { id: 'b06', name: 'El Trío Oscuro', block: 'B', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.tripleImpostorCount },
     { id: 'b07', name: 'Especialista en Fauna', block: 'B', bronze: 5, silver: 15, gold: 40, getValue: (_c, v) => v.categoryDNA['animales']?.timesAsImpostor || 0 },
     { id: 'b08', name: 'Carta de Impostor Rápida', block: 'B', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.impFastRevealCount },
@@ -65,7 +70,7 @@ export const MEDALS: MedalDef[] = [
     // BLOQUE C — Rol Civil (15)
     // ============================================================
     { id: 'c01', name: 'La Fachada', block: 'C', bronze: 5, silver: 12, gold: 30, getValue: (_c, v) => v.metrics.civilStreak },
-    { id: 'c02', name: 'Racha Limpia', block: 'C', bronze: 5, silver: 10, gold: 20, getValue: (c, v) => Math.max(c.civilStreakMax || 0, v.metrics.civilStreak) },
+    { id: 'c02', name: 'Civil Constante', block: 'C', bronze: 5, silver: 10, gold: 20, getValue: (c, v) => Math.max(c.civilStreakMax || 0, v.metrics.civilStreak) },
     { id: 'c03', name: 'Confiable', block: 'C', bronze: 3, silver: 7, gold: 18, getValue: (c) => c.sameGroupStreakCount },
     { id: 'c04', name: 'Oráculo Designado', block: 'C', bronze: 1, silver: 3, gold: 10, getValue: (c) => c.oracleCount },
     { id: 'c05', name: 'Pista Valiosa', block: 'C', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.oracleConfirmedCount },

@@ -1073,10 +1073,72 @@ export const CATEGORY_NAMES: Record<string, string> = canonical.names;
 /** IDs canónicos en orden de aparición (base primero). */
 export const CATEGORY_IDS: string[] = Object.keys(canonical.data);
 
-export const CATEGORY_ID_SET: ReadonlySet<string> = new Set(CATEGORY_IDS);
+const categoryIdSet = new Set(CATEGORY_IDS);
+export const CATEGORY_ID_SET: ReadonlySet<string> = categoryIdSet;
 
 export const CATEGORY_MERGE_STATS: CategoryMergeStats = canonical.stats;
 
 /** Nombre visible de una categoría por ID (o el propio ID si no existe). */
 export const categoryDisplayName = (categoryId: string): string =>
     CATEGORY_NAMES[categoryId] ?? categoryId;
+
+// ---------------------------------------------------------------------------
+// Categorías propias del usuario (Fase 3)
+// ---------------------------------------------------------------------------
+//
+// Las categorías del usuario se registran EN el catálogo (mutando los
+// contenedores exportados, nunca las entradas canónicas) para que todo
+// el sistema existente —selector, búsqueda, favoritos, bloqueos,
+// presets de categorías, selección de palabra, Arquitecto, memoria,
+// exhaustión, historial y progresión— las trate como una categoría
+// más sin rutas paralelas. Su ID lleva prefijo `custom:` y nunca
+// colisiona con un slug canónico. La foto canónica de abajo permite
+// validar nombres/pares contra el catálogo original aunque haya
+// categorías propias registradas.
+
+export const CUSTOM_CATEGORY_PREFIX = 'custom:';
+
+export const isCustomCategoryId = (id: string): boolean =>
+    typeof id === 'string' && id.startsWith(CUSTOM_CATEGORY_PREFIX);
+
+/** Foto inmutable del catálogo canónico (sin categorías del usuario). */
+export const CANONICAL_CATEGORY_IDS: readonly string[] = [...CATEGORY_IDS];
+export const CANONICAL_CATEGORY_NAMES: Readonly<Record<string, string>> = { ...CATEGORY_NAMES };
+export const CANONICAL_CATEGORIES_DATA: Readonly<Record<string, CategoryData[]>> =
+    Object.fromEntries(
+        Object.entries(CATEGORIES_DATA).map(([id, pairs]) => [id, [...pairs]])
+    );
+
+let registeredCustomIds: string[] = [];
+
+/**
+ * Sustituye el conjunto de categorías propias registradas. Idempotente:
+ * registrar la misma lista dos veces deja el catálogo igual. Las
+ * entradas canónicas jamás se tocan.
+ */
+export const registerUserCategories = (
+    categories: Array<{ id: string; name: string; pairs: CategoryData[] }>
+): void => {
+    for (const id of registeredCustomIds) {
+        delete CATEGORIES_DATA[id];
+        delete CATEGORY_NAMES[id];
+        categoryIdSet.delete(id);
+        const index = CATEGORY_IDS.indexOf(id);
+        if (index >= 0) CATEGORY_IDS.splice(index, 1);
+    }
+    registeredCustomIds = [];
+    for (const category of categories) {
+        if (!isCustomCategoryId(category.id) || !category.pairs.length) continue;
+        if (CANONICAL_CATEGORY_IDS.includes(category.id)) continue;
+        CATEGORIES_DATA[category.id] = category.pairs;
+        CATEGORY_NAMES[category.id] = category.name;
+        if (!categoryIdSet.has(category.id)) {
+            categoryIdSet.add(category.id);
+            CATEGORY_IDS.push(category.id);
+        }
+        registeredCustomIds.push(category.id);
+    }
+};
+
+/** IDs de categorías propias actualmente registradas. */
+export const registeredUserCategoryIds = (): string[] => [...registeredCustomIds];

@@ -104,7 +104,9 @@ export function updateCounters(
     c.sameGroupExact15Count = Math.max(c.sameGroupExact15Count, c.sameGroupStreakCount);
 
     // Category
-    const cat = matchLog.category;
+    // Fase 3: contadores por ID de categoría (canónica o propia),
+    // no por nombre visible: las medallas por categoría cuentan en sesión.
+    const cat = matchLog.categoryId || matchLog.category;
     c.categoryRoundCounts = { ...c.categoryRoundCounts };
     c.categoryRoundCounts[cat] = (c.categoryRoundCounts[cat] || 0) + 1;
     c.favoriteCategoryMaxCount = Math.max(c.favoriteCategoryMaxCount, c.categoryRoundCounts[cat]);
@@ -301,7 +303,7 @@ export function evaluateProgression(
     );
 
     // 2. Calculate round XP
-    const isNewCategory = !currentProg.counters.distinctCategoriesPlayed.includes(matchLog.category);
+    const isNewCategory = !currentProg.counters.distinctCategoriesPlayed.includes(matchLog.categoryId || matchLog.category);
     const { total: roundXP, breakdown } = calculateRoundXP({
         participated: true,
         wasImpostor: player.isImp,
@@ -437,7 +439,7 @@ export function evaluateProgression(
                 type: 'prestige', id: `prestige_${newPrestige}`, name: `Prestidigitación ${newPrestige === 1 ? '' : newPrestige === 2 ? 'Élite' : 'Suprema'}`,
                 description: newEra === 'supremo'
                     ? 'Ya no hay más engaños que descubrir. Eres la máscara. Eres el sistema.'
-                    : 'Has dominado la era. El verdadero engaño comienza ahora.',
+                    : 'Has recorrido la era entera, ronda a ronda. El verdadero engaño comienza ahora.',
                 xpGained: 0, icon: '✦'
             });
             if (newEra !== 'supremo') {

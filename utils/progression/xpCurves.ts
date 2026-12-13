@@ -63,7 +63,7 @@ const BASE_RANKS: { maxLevel: number; title: string; icon: string; color: string
     { maxLevel: 56, title: 'DIRECTOR DE OPERACIONES', icon: '🟠', color: '#ea580c' },
     { maxLevel: 60, title: 'MANIPULADOR DE SISTEMAS', icon: '🔴', color: '#f87171' },
     { maxLevel: 64, title: 'MAESTRO DEL ENGAÑO', icon: '🔴', color: '#ef4444' },
-    { maxLevel: 68, title: 'LEYENDA URBANA', icon: '🔴', color: '#dc2626' },
+    { maxLevel: 68, title: 'PRESENCIA NOCTURNA', icon: '🔴', color: '#dc2626' },
     { maxLevel: 72, title: 'ENTIDAD SIN CLASIFICAR', icon: '🟣', color: '#c084fc' },
     { maxLevel: 76, title: 'ANOMALÍA CONFIRMADA', icon: '🟣', color: '#a855f7' },
     { maxLevel: 80, title: 'PROTOCOLO FANTASMA', icon: '🟣', color: '#9333ea' },

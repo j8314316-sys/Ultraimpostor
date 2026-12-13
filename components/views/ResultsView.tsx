@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GameState, ThemeConfig, RenunciaDecision, PlayerProgression } from '../../types';
-import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ArrowRight, Flame, Activity, FileText, Sparkles, Compass } from 'lucide-react';
+import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ArrowRight, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play } from 'lucide-react';
 import { PLAYER_COLORS } from '../../constants';
 
 import { IdentityCard } from '../IdentityCard';
@@ -8,6 +8,7 @@ import { getVault } from '../../utils/core/vault';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
 import { statsKeyForName } from '../../utils/identity';
+import { NightSummary } from '../NightSummary';
 
 interface Props {
     gameState: GameState;
@@ -23,6 +24,8 @@ interface Props {
     transitionName?: string | null;
     getPlayerProgression?: (name: string) => PlayerProgression;
     onRoundComplete?: (duration: number) => void;
+    /** Pausa el reloj ambiental (p. ej. anuncio del Magistrado abierto). */
+    timerPaused?: boolean;
 }
 
 // --- SUB-COMPONENT: DIGIT FLIP TIMER ---
@@ -213,7 +216,7 @@ const ReRevealModal: React.FC<{
     );
 };
 
-export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete }) => {
+export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete, timerPaused = false }) => {
     const impostors = gameState.gameData.filter(p => p.isImp);
     const civilWord = gameState.gameData.find(p => !p.isImp)?.realWord || "???";
     const isTroll = gameState.isTrollEvent;
@@ -261,6 +264,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
     const [showReReveal, setShowReReveal] = useState(false);
     const [profileViewPlayer, setProfileViewPlayer] = useState<string | null>(null);
+    const [showNightSummary, setShowNightSummary] = useState(false);
+    const [timerManuallyPaused, setTimerManuallyPaused] = useState(false);
 
     const holdTimeoutRef = useRef<number | null>(null);
 
@@ -287,8 +292,10 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         }
     };
 
+    // Reloj ambiental opcional: no dirige la partida y no arranca
+    // mientras el anuncio del Magistrado sigue abierto (Fase 3).
     useEffect(() => {
-        if (isDecrypted) return;
+        if (isDecrypted || timerPaused || timerManuallyPaused) return;
         const interval = setInterval(() => {
             setTimerSeconds(s => {
                 frozenTimerRef.current = s + 1;
@@ -296,7 +303,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             });
         }, 1000);
         return () => clearInterval(interval);
-    }, [isDecrypted]);
+    }, [isDecrypted, timerPaused, timerManuallyPaused]);
 
     const handleMenuClick = (e: React.MouseEvent | React.PointerEvent) => {
         e.preventDefault();
@@ -411,6 +418,15 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         <p className="text-[10px] sm:text-xs opacity-60 uppercase tracking-widest mt-5 text-center" style={{ color: theme.sub }}>
                             Describe la palabra sin mencionarla
                         </p>
+                        <button
+                            onClick={() => setTimerManuallyPaused(paused => !paused)}
+                            className="mt-4 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[9px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+                            style={{ borderColor: theme.border, color: theme.sub }}
+                            aria-pressed={timerManuallyPaused}
+                        >
+                            {timerManuallyPaused ? <Play size={11} /> : <Pause size={11} />}
+                            Reloj ambiental {timerManuallyPaused ? 'pausado' : 'en marcha'} · opcional
+                        </button>
                         {isParty && (
                             <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300">
                                 <Beer size={14} className="text-pink-400" />
@@ -880,6 +896,14 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 </div>
             </div>
 
+            {showNightSummary && (
+                <NightSummary
+                    gameState={gameState}
+                    theme={theme}
+                    onClose={() => setShowNightSummary(false)}
+                />
+            )}
+
             {/* PLAYER PROFILE OVERLAY */}
             {profileViewPlayer && getPlayerProgression && (
                 <PlayerProfileView
@@ -913,6 +937,20 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             >
                 <RotateCcw size={15} />
                 Nueva partida
+            </button>
+
+            <button
+                onClick={() => setShowNightSummary(true)}
+                className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all active:scale-[0.97] border"
+                style={{
+                    backgroundColor: 'rgba(255,255,255,0.05)',
+                    borderColor: `${theme.border}80`,
+                    color: theme.sub
+                }}
+                aria-label="Resumen de la noche"
+            >
+                <Moon size={15} />
+                Noche
             </button>
 
             <button

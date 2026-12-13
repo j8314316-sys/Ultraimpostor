@@ -40,8 +40,8 @@ export const TROPHIES: TrophyDef[] = [
     { id: 't24', name: 'EL ETERNO RIVAL', series: 'Compañeros', xpReward: 250, evaluate: (c) => Object.values(c.coImpostorPairs).some(v => v >= 10) },
     { id: 't25', name: 'GRUPO DE CINCO', series: 'Compañeros', xpReward: 100, evaluate: (c) => c.maxPlayersInRound >= 5 },
     { id: 't26', name: 'GRUPO MÁXIMO', series: 'Compañeros', xpReward: 200, evaluate: (c) => c.maxPlayersInRound >= 12 },
-    { id: 't27', name: 'SOLO ANTE EL PELIGRO', series: 'Compañeros', xpReward: 200, evaluate: (c) => c.soloImpostorWithNPlayers.some(n => n >= 8) },
-    { id: 't28', name: 'TODOS CONTRA MÍ', series: 'Compañeros', xpReward: 300, evaluate: (c) => c.soloImpostorWithNPlayers.some(n => n >= 10) },
+    { id: 't27', name: 'UNA SOMBRA ENTRE OCHO', series: 'Compañeros', xpReward: 200, evaluate: (c) => c.soloImpostorWithNPlayers.some(n => n >= 8) },
+    { id: 't28', name: 'MESA LLENA, UNA SOMBRA', series: 'Compañeros', xpReward: 300, evaluate: (c) => c.soloImpostorWithNPlayers.some(n => n >= 10) },
 
     // --- Serie "Protocolos Especiales" (15) ---
     { id: 't29', name: 'TRIPLE PROTOCOLO', series: 'Protocolos', xpReward: 200, evaluate: (c) => c.simultaneousProtocolsMax >= 3 },
@@ -80,7 +80,7 @@ export const TROPHIES: TrophyDef[] = [
     { id: 't58', name: 'CREDENCIALES DE ESPECIALISTA', series: 'Rangos', xpReward: 150, evaluate: (_c, _v, p) => p.level >= 45 && p.era === 'base' },
     { id: 't59', name: 'DISTINCIÓN ÉLITE', series: 'Rangos', xpReward: 200, evaluate: (_c, _v, p) => p.level >= 61 && p.era === 'base' },
     { id: 't60', name: 'LA HUELLA DEL FANTASMA', series: 'Rangos', xpReward: 250, evaluate: (_c, _v, p) => p.level >= 77 && p.era === 'base' },
-    { id: 't61', name: 'LEYENDA CONFIRMADA', series: 'Rangos', xpReward: 300, evaluate: (_c, _v, p) => p.level >= 89 && p.era === 'base' },
+    { id: 't61', name: 'PRESENCIA CONFIRMADA', series: 'Rangos', xpReward: 300, evaluate: (_c, _v, p) => p.level >= 89 && p.era === 'base' },
     { id: 't62', name: 'ANOMALÍA CERTIFICADA', series: 'Rangos', xpReward: 400, evaluate: (_c, _v, p) => p.level >= 97 && p.era === 'base' },
     { id: 't63', name: 'RANGO MÁXIMO MANTENIDO', series: 'Rangos', xpReward: 500, evaluate: (_c, v, p) => p.level >= 97 && v.metrics.totalSessions >= 50 },
 
