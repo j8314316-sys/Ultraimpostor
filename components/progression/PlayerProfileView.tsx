@@ -226,19 +226,22 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                 {activeSection === 'medals' && (
                     <div className="space-y-3 animate-in fade-in duration-200">
                         <div className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
-                            {(['all', 'bronze', 'silver', 'gold'] as const).map(f => (
+                            {(['all', 'bronze', 'silver', 'gold'] as const).map(f => {
+                                const filterColor = f === 'all' ? theme.accent : TIER_COLORS[f];
+                                return (
                                 <button
                                     key={f}
                                     onClick={() => setMedalFilter(f)}
                                     className="flex-1 py-1.5 rounded-md text-[8px] font-black uppercase tracking-wider transition-all"
                                     style={{
-                                        backgroundColor: medalFilter === f ? `${f === 'all' ? theme.accent : TIER_COLORS[f === 'all' ? 'locked' : f]}20` : 'transparent',
-                                        color: medalFilter === f ? (f === 'all' ? theme.accent : TIER_COLORS[f]) : theme.sub,
+                                        backgroundColor: medalFilter === f ? `${filterColor}20` : 'transparent',
+                                        color: medalFilter === f ? filterColor : theme.sub,
                                     }}
                                 >
                                     {f === 'all' ? `Todas (${medalStats.unlocked})` : f === 'bronze' ? `🥉 ${medalStats.bronze}` : f === 'silver' ? `🥈 ${medalStats.silver}` : `🥇 ${medalStats.gold}`}
                                 </button>
-                            ))}
+                                );
+                            })}
                         </div>
 
                         <div className="grid grid-cols-3 gap-2">

@@ -53,7 +53,7 @@ export const generateArchitectOptions = (selectedCats: string[]): [LexiconSelect
 const initializeCategoryExhaustion = (
     categoryName: string,
     history: GameState['history']
-): GameState['history']['categoryExhaustion'][string] => {
+): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
     const totalWords = CATEGORIES_DATA[categoryName]?.length || 0;
     
     return {
@@ -89,7 +89,7 @@ const shouldResetCategory = (
 const resetCategoryPool = (
     categoryName: string,
     history: GameState['history']
-): GameState['history']['categoryExhaustion'][string] => {
+): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
     const existing = history.categoryExhaustion?.[categoryName];
     console.log(`Resetting exhaustion for category: ${categoryName}`);
     
@@ -108,7 +108,7 @@ const resetCategoryPool = (
 const validateAndSyncCategoryExhaustion = (
     categoryName: string,
     history: GameState['history']
-): GameState['history']['categoryExhaustion'][string] => {
+): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
     const exhaustion = history.categoryExhaustion?.[categoryName];
     const currentTotalWords = CATEGORIES_DATA[categoryName]?.length || 0;
     

@@ -44,7 +44,8 @@ export const calculateRenunciaProbability = (
     // Como la app no registra victorias/derrotas, evaluamos si el jugador 
     // ya ha tenido que ser impostor 3 o más veces en el histórico general.
     let vectorFailure = 0;
-    const totalImpostorTimes = candidateVault.metrics.totalImpostor || 0;
+    // No existe un contador directo: se estima desde sesiones × ratio histórico.
+    const totalImpostorTimes = Math.round(candidateVault.metrics.totalSessions * candidateVault.metrics.impostorRatio);
     
     if (totalImpostorTimes >= 3) {
         vectorFailure = 0.15; // Válvula de escape activada por fatiga de rol

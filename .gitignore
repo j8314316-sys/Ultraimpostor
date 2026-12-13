@@ -1,2 +1,9 @@
 node_modules/
 dist/
+
+# Iconos PWA generados por scripts/generate-icons.mjs (prebuild/predev)
+public/icon-192.png
+public/icon-512.png
+public/icon-maskable-512.png
+public/apple-touch-icon.png
+public/favicon.ico

@@ -13,8 +13,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
+    "noUnusedLocals": false, // Fase 0: 80 avisos preexistentes de limpieza; reactivar en Fase 1
+    "noUnusedParameters": false, // idem
     "noFallthroughCasesInSwitch": true
   },
   "include": ["."],

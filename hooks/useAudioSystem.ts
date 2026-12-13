@@ -15,9 +15,9 @@ export const useAudioSystem = (
             if (audioRef.current) return;
 
             const formats = [
-                '/background.mp3',
-                '/background.ogg',
-                '/background.m4a'
+                `${import.meta.env.BASE_URL}background.mp3`,
+                `${import.meta.env.BASE_URL}background.ogg`,
+                `${import.meta.env.BASE_URL}background.m4a`
             ];
             
             let audioInstance: HTMLAudioElement | null = null;

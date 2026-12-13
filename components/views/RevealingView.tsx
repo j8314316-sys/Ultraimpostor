@@ -345,7 +345,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
         <PrismaDecisionView
             player={currentPlayer}
             theme={theme}
-            isLite={gameState.prismaData.isLite}
+            isLite={gameState.prismaData?.isLite}
             onDecision={onPrismaDecision}
         />
     ) : null;

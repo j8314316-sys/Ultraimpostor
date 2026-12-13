@@ -39,6 +39,7 @@ interface GameConfig {
         forceRenuncia?: boolean;
         forceSifon?: boolean;
         forcePrisma?: boolean;
+        forcePrismaLite?: boolean;
         forceBreakProtocol?: 'pandora' | 'mirror' | 'blind' | 'leteo' | null;
     }
     isPartyMode?: boolean;
@@ -291,8 +292,10 @@ export const generateGameData = (config: GameConfig): {
             trollPlayers = assignPartyRoles(trollPlayers, history, history.playerStats);
         }
 
-        const exhaustionRate = historyWithWordTracking.categoryExhaustion?.[catName]?.usedWords.length /
-                               historyWithWordTracking.categoryExhaustion?.[catName]?.totalWords || 0;
+        const exhaustionData = historyWithWordTracking.categoryExhaustion?.[catName];
+        const exhaustionRate = exhaustionData?.totalWords
+            ? exhaustionData.usedWords.length / exhaustionData.totalWords
+            : 0;
 
         const newLog: MatchLog = {
             id: Date.now().toString(),
@@ -837,8 +840,10 @@ export const generateGameData = (config: GameConfig): {
         ? [newBartenderId, ...lastBartenders].slice(0, 10) 
         : lastBartenders;
 
-    const exhaustionRate = workingHistory.categoryExhaustion?.[catName]?.usedWords.length /
-                           workingHistory.categoryExhaustion?.[catName]?.totalWords || 0;
+    const exhaustionData = workingHistory.categoryExhaustion?.[catName];
+    const exhaustionRate = exhaustionData?.totalWords
+        ? exhaustionData.usedWords.length / exhaustionData.totalWords
+        : 0;
 
     const newLog: MatchLog = {
         id: Date.now().toString(),
