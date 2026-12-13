@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
+import {
+    adaptiveStep,
+    initialAdaptiveState,
+    type AdaptiveState,
+} from '../utils/performanceBudget';
 
 /**
- * Rendimiento adaptativo (Fase 4): mide el frame time con rAF en
- * ventanas cortas y activa el modo ligero si el dispositivo va
- * sostenidamente lento, con histéresis para no oscilar.
+ * Rendimiento adaptativo: mide el frame time con rAF en ventanas
+ * cortas y activa el modo ligero si el dispositivo va
+ * sostenidamente lento. La decisión (histéresis anti-oscilación,
+ * estancia mínima en ligero) vive en utils/performanceBudget.ts y
+ * está testeada en scripts/test-performance.mjs.
  *
  * - Solo mide cuando `enabled` (preferencia «auto»): en manual/off
  *   no hay bucle y no se gasta batería.
- * - Ventanas de ~2 s separadas por pausas de ~6 s; tras decidir
- *   «ligero» sigue comprobando de vez en cuando por si el
- *   dispositivo se recupera (p. ej. deja de estar caliente).
- * - Umbrales: entra en ligero si la mediana supera 26 ms en dos
- *   ventanas seguidas; sale si baja de 17 ms en dos seguidas.
+ * - Ventanas de ~2 s separadas por pausas de ~6 s; con la pestaña
+ *   oculta no se mide.
  */
 export function useAdaptivePerformance(enabled: boolean): boolean {
     const [low, setLow] = useState(false);
@@ -24,9 +28,7 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
         let cancelled = false;
         let raf = 0;
         let timer = 0;
-        let slowWindows = 0;
-        let fastWindows = 0;
-        let isLow = false;
+        let state: AdaptiveState = initialAdaptiveState();
 
         const measureWindow = () => {
             if (cancelled) return;
@@ -50,23 +52,15 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
                 const median = sorted.length
                     ? sorted[Math.floor(sorted.length / 2)]
                     : 16;
-                if (!isLow) {
-                    slowWindows = median > 26 ? slowWindows + 1 : 0;
-                    if (slowWindows >= 2) {
-                        isLow = true;
-                        slowWindows = 0;
-                        fastWindows = 0;
-                        setLow(true);
-                    }
-                } else {
-                    fastWindows = median < 17 ? fastWindows + 1 : 0;
-                    if (fastWindows >= 2) {
-                        isLow = false;
-                        fastWindows = 0;
-                        slowWindows = 0;
-                        setLow(false);
-                    }
-                }
+                // Baseline de refresco (p10): umbrales relativos,
+                // ver performanceBudget.ts. Sin esto, a 120 Hz el
+                // automático nunca entraba pese al calor.
+                const baseline = sorted.length
+                    ? sorted[Math.floor(sorted.length * 0.1)]
+                    : 1000 / 60;
+                const next = adaptiveStep(state, median, now, baseline);
+                if (next.low !== state.low) setLow(next.low);
+                state = next;
                 timer = window.setTimeout(measureWindow, 6000);
             };
             raf = requestAnimationFrame(tick);

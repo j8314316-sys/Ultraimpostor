@@ -61,7 +61,7 @@ function App() {
         } catch { return 'luminous'; }
     });
 
-    const [volume, setVolume] = useState<number>(() => {
+    const [volume, setVolumeState] = useState<number>(() => {
         try {
             const parsed = parseFloat(localStorage.getItem('impostor_volume_v1') || '0.15');
             return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.15;
@@ -69,6 +69,21 @@ function App() {
     });
 
     const theme = useMemo(() => getTheme(themeName), [themeName]);
+
+    // Volumen siempre finito y entre 0 y 1, venga de donde venga
+    // (waveform, importación de configuración, restablecimiento).
+    const setVolume = useCallback((next: number) => {
+        if (Number.isFinite(next)) {
+            setVolumeState(Math.min(1, Math.max(0, next)));
+        }
+    }, []);
+
+    // El tema llega a progresión: gameState.theme es lo que lee el
+    // motor de XP para contar rondas por tema, así que se sincroniza
+    // con el tema visible en vez de quedarse en el inicial.
+    useEffect(() => {
+        setGameState(prev => prev.theme === themeName ? prev : { ...prev, theme: themeName });
+    }, [themeName, setGameState]);
 
     const currentPlayerColor = useMemo(() => {
         const player = gameState.gameData[gameState.currentPlayerIndex] || gameState.players[gameState.currentPlayerIndex];
@@ -116,6 +131,15 @@ function App() {
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
     const { triggerPartyMessage } = usePartyPrompts(gameState, setGameState, batteryLevel, setBatteryLevel);
     const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
+    // Desbloqueos diferidos: se generan al confirmar la ronda, pero no
+    // se muestran durante el debate (delatarían roles/logros de la
+    // ronda). Solo tras descifrar resultados o al volver a setup.
+    const [resultsDecrypted, setResultsDecrypted] = useState(false);
+    useEffect(() => {
+        if (gameState.phase !== 'results') setResultsDecrypted(false);
+    }, [gameState.phase]);
+    const unlocksVisible = gameState.phase === 'setup' ||
+        (gameState.phase === 'results' && resultsDecrypted);
 
     const [, setKonamiSequence] = useState<string[]>([]);
     const [konamiActivated, setKonamiActivated] = useState(false);
@@ -137,7 +161,8 @@ function App() {
     }, [gameState.phase]);
 
     useEffect(() => {
-        if (konamiActivated) return;
+        // Debug solo en setup: el Konami no se escucha en revelado/debate.
+        if (konamiActivated || gameState.phase !== 'setup') return;
         const handleKeyDown = (e: KeyboardEvent) => {
             setKonamiSequence(prev => {
                 const newSeq = [...prev, e.code].slice(-10);
@@ -149,7 +174,7 @@ function App() {
                     }));
                     void fireConfetti({ particleCount: performanceLow ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
                     if (navigator.vibrate) navigator.vibrate([100,50,100,50,200]);
-                    setTimeout(() => alert('\uD83C\uDFAE KONAMI CODE ACTIVATED!\n\nModo Centinela Legendary desbloqueado.'), 100);
+                    setTimeout(() => alert('🎮 Código Konami activado.\n\nTema Centinela desbloqueado.'), 100);
                     return [];
                 }
                 return newSeq;
@@ -157,10 +182,14 @@ function App() {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [konamiActivated, performanceLow]);
+    }, [konamiActivated, performanceLow, gameState.phase]);
 
-    useEffect(() => { localStorage.setItem('impostor_theme_v1', themeName); }, [themeName]);
-    useEffect(() => { localStorage.setItem('impostor_volume_v1', String(volume)); }, [volume]);
+    useEffect(() => {
+        try { localStorage.setItem('impostor_theme_v1', themeName); } catch { /* sin almacenamiento */ }
+    }, [themeName]);
+    useEffect(() => {
+        try { localStorage.setItem('impostor_volume_v1', String(volume)); } catch { /* sin almacenamiento */ }
+    }, [volume]);
 
     useEffect(() => {
         let interval: number | undefined;
@@ -191,7 +220,7 @@ function App() {
             setIsExiting(false);
             setIsPixelating(false);
             setTransitionName(null);
-            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing'), 300);
+            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', undefined, 0), 300);
         }
     };
 
@@ -204,7 +233,7 @@ function App() {
         setIsExiting(false);
         setIsPixelating(false);
         setTransitionName(null);
-        if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing'), 300);
+        if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', undefined, 0), 300);
     };
 
     const handleNextPlayer = useCallback((viewTime: number) => {
@@ -251,7 +280,8 @@ function App() {
                     }
 
                     if (prev.settings.partyMode) {
-                        setTimeout(() => triggerPartyMessage('revealing'), 50);
+                        // El prompt es para quien recibe el móvil ahora.
+                        setTimeout(() => triggerPartyMessage('revealing', undefined, nextIndex), 50);
                     }
 
                     if (prev.settings.passPhoneMode) {
@@ -335,7 +365,11 @@ function App() {
             {gameState.settings.partyMode && gameState.currentDrinkingPrompt && (
                 <div className="absolute top-20 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
                     <Suspense fallback={null}>
-                        <PartyNotification prompt={gameState.currentDrinkingPrompt} theme={theme} />
+                        <PartyNotification
+                            prompt={gameState.currentDrinkingPrompt}
+                            theme={theme}
+                            soundEnabled={gameState.settings.soundEnabled}
+                        />
                     </Suspense>
                 </div>
             )}
@@ -354,7 +388,8 @@ function App() {
                 </Suspense>
             )}
 
-            {gameState.debugState.isEnabled && (
+            {/* Debug solo en setup: nunca accesible durante revelado/debate. */}
+            {gameState.debugState.isEnabled && gameState.phase === 'setup' && (
                 <Suspense fallback={null}>
                     <DebugConsole
                         gameState={gameState}
@@ -368,7 +403,20 @@ function App() {
                         onForcePrismaLite={(force) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forcePrismaLite: force } }))}
                         onForceBreakProtocol={(protocol) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forceBreakProtocol: protocol } }))}
                         onExportState={() => {
-                            const state = JSON.stringify(gameState, null, 2);
+                            // Nunca exportar una ronda en curso: fuera
+                            // gameData, pendingRound y datos de protocolo.
+                            const {
+                                gameData: _gameData,
+                                pendingRound: _pendingRound,
+                                oracleSetup: _oracleSetup,
+                                renunciaData: _renunciaData,
+                                sifonData: _sifonData,
+                                prismaData: _prismaData,
+                                magistradoData: _magistradoData,
+                                currentDrinkingPrompt: _prompt,
+                                ...exportableState
+                            } = gameState;
+                            const state = JSON.stringify(exportableState, null, 2);
                             const blob = new Blob([state], { type: 'application/json' });
                             const url = URL.createObjectURL(blob);
                             const a = document.createElement('a');
@@ -469,6 +517,7 @@ function App() {
                         civilWord={gameState.oracleSetup.civilWord}
                         theme={theme}
                         onHintSelected={actions.handleOracleSelection}
+                        onAbandonRound={actions.abandonRound}
                     />
                 )}
 
@@ -511,6 +560,7 @@ function App() {
                         transitionName={transitionName}
                         getPlayerProgression={getPlayerProgression}
                         onRoundComplete={actions.recordRoundDuration}
+                        onDecrypted={() => setResultsDecrypted(true)}
                         timerPaused={showMagistradoAnnouncement}
                     />
                 )}
@@ -562,13 +612,14 @@ function App() {
                 shouldShowIntro(onboarding, gameState.history.roundCounter) && (
                 <IntroOverlay
                     theme={theme}
+                    hintMode={gameState.settings.hintMode}
                     onDone={actions.dismissIntro}
                     onOpenManual={() => { actions.dismissIntro(); setHowToPlayOpen(true); }}
                 />
             )}
 
             {/* Progression Unlock Overlay */}
-            {pendingUnlocks.length > 0 && (
+            {pendingUnlocks.length > 0 && unlocksVisible && (
                 <Suspense fallback={null}>
                     <UnlockNotification
                         unlocks={pendingUnlocks}
@@ -588,7 +639,6 @@ function App() {
                     gameState={gameState}
                     onUpdateSettings={actions.updateSettings}
                     onOpenHowToPlay={openManual}
-                    onBackToHome={() => { setSettingsOpen(false); handleBackToSetup(); }}
                     volume={volume}
                     setVolume={setVolume}
                     settingsPresets={settingsPresets}

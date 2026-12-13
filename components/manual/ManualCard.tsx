@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react';
 import { Check, X, AlertTriangle, Info, Zap } from 'lucide-react';
 import { ThemeConfig } from '../../types';
+import { HighlightedText } from './manualSearch';
 
 export interface CardData {
   type: 'success' | 'warning' | 'danger' | 'info' | 'highlight';
@@ -13,6 +14,7 @@ export interface CardData {
 interface Props {
   card: CardData;
   theme: ThemeConfig;
+  searchQuery?: string;
 }
 
 const cardStyles = {
@@ -48,7 +50,7 @@ const cardStyles = {
   },
 };
 
-export const ManualCard: React.FC<Props> = ({ card, theme }) => {
+export const ManualCard: React.FC<Props> = ({ card, theme, searchQuery }) => {
   const style = cardStyles[card.type];
   const content = Array.isArray(card.content) ? card.content : [card.content];
   
@@ -111,18 +113,18 @@ export const ManualCard: React.FC<Props> = ({ card, theme }) => {
         <div className="flex-1">
           {/* Title */}
           {card.title && (
-            <p className="font-bold text-sm sm:text-base mb-2 uppercase tracking-wide"
+            <p className="font-bold text-sm sm:text-base mb-2 uppercase tracking-wide whitespace-pre-line"
               style={{ color: style.iconColor }}>
-              {card.title}
+              <HighlightedText text={card.title} query={searchQuery} />
             </p>
           )}
 
           {/* Content */}
           <div className="space-y-1">
             {content.map((text, idx) => (
-                <p key={idx} className="text-xs sm:text-sm leading-relaxed opacity-90"
+                <p key={idx} className="text-xs sm:text-sm leading-relaxed opacity-90 whitespace-pre-line"
                 style={{ color: theme.text }}>
-                {text}
+                <HighlightedText text={text} query={searchQuery} />
                 </p>
             ))}
           </div>

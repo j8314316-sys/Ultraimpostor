@@ -25,7 +25,7 @@ La app **solo reparte y revela roles en secreto**. La partida —pistas, debate,
 - **Modo discreto (activado por defecto)**: al revelar, color, borde, aura, vibración y sonido son idénticos para todos los roles; nadie deduce nada mirando de reojo ni notando la mesa. El contenido secreto no se monta en el DOM hasta completar el gesto de revelado.
 - Dos métodos de revelado: mantener pulsado o deslizar, con alternativa de teclado (mantener Enter/Espacio) y botón explícito «Mostrar carta» en el método swipe.
 - **INFINITUM**: selección de impostor con memoria (paranoia, cuarentena, sinergias) para repartos equilibrados a lo largo de la noche, sin que la app dirija la partida.
-- 52 categorías canónicas con ID estable, banco de palabras deduplicado y anti-repetición configurable; favoritos, bloqueos temporales, presets de categorías y colecciones.
+- 52 categorías canónicas con ID estable y 3.045 pares civil/impostor (ninguna baja de 25 pares; el validador lo exige), sin palabras civiles duplicadas dentro de una categoría ni pares exactos repetidos entre categorías (también lo exige el validador), y anti-repetición configurable; favoritos, bloqueos temporales, presets de categorías y colecciones.
 
 ### Protocolos (opcionales, combinables)
 Renuncia, Nexus, Magistrado, Arquitecto, Oráculo, Sifón, Prisma (y Prisma Lite), Vanguardia, modo Memoria, eventos troll y modo fiesta. Cada protocolo se explica la primera vez que le toca a alguien, en su carta o en la configuración, con acceso al manual integrado.
@@ -52,11 +52,12 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 - Revelado por teclado y lector de pantalla sin filtrar el secreto antes de revelar (anuncio `aria-live` solo tras revelar).
 - Diálogos y drawers con `role="dialog"`, trampa de foco, Escape para cerrar, restauración del foco y contenido cerrado fuera de tabulación (`inert`).
 - Switches, tabs, steppers y slider de volumen con roles ARIA; sin botones anidados.
-- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual.
+- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. Los 28 temas cumplen AA (texto ≥4,5:1 sobre la tarjeta) y un test lo vigila (`npm run test:contrast`).
 - `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
 ### Rendimiento y sonido
 - Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; categorías en chunk de datos propio.
+- Bundle medido (tercera oleada): arranque ~200 KB gzip de JS (React 45, categorías 77, progresión 33, app 33, iconos 10) y precache de 54 entradas (~1,6 MB con fuentes). Categorías y progresión entran en el arranque a propósito: el saneado de datos guardados y la primera pantalla los necesitan síncronos, y al ser PWA precacheada el coste es solo de primera visita; hacerlos asíncronos complicaría la restauración anti-spoiler sin beneficio en mesa.
 - Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
 - **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.
 - Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin, pesos usados por los temas) y precacheadas: sin dependencia de Google Fonts en la primera carga ni sin conexión.
@@ -78,13 +79,13 @@ Requisitos: Node.js 18+ y npm.
 npm install
 npm run dev        # servidor de desarrollo (genera iconos PWA antes)
 npm run typecheck  # tsc --noEmit
-npm test           # balance + categorías + integridad + fases 3 y 4
+npm test           # balance + categorías + integridad + fases 3/4 + revisión + flujos + contraste
 npm run build      # typecheck + build de producción con PWA
 npm run preview    # sirve el build de producción
 npm run simulate   # solo la simulación de balance
 ```
 
-Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`.
+Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`.
 
 Stack: React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + vite-plugin-pwa. Iconos Lucide. Los iconos PWA se generan en build (`scripts/generate-icons.mjs`), no se versionan binarios.
 

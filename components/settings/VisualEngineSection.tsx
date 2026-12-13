@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Monitor } from 'lucide-react';
 import { ThemeConfig, ThemeName } from '../../types';
 import { THEMES } from '../../constants';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
-import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory } from './settingsUtils';
+import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
 export const VisualEngineSection: React.FC<{
     themeName: ThemeName;
@@ -11,12 +11,19 @@ export const VisualEngineSection: React.FC<{
     theme: ThemeConfig;
     searchQuery?: string;
 }> = ({ themeName, setThemeName, theme, searchQuery = '' }) => {
-    if (searchQuery && !'visual tema motor grafico colores estetica'.includes(searchQuery.toLowerCase())) return null;
-
+    // Hooks SIEMPRE antes de cualquier retorno: si no, buscar (y dejar
+    // de coincidir) cambia el número de hooks y React rompe la pantalla.
     const [activeTab, setActiveTab] = useState<ThemeCategory>(() => getThemeCategory(themeName));
-
     const totalThemes = useMemo(() => Object.keys(THEMES).length, []);
     const isPremium = PREMIUM_THEMES.includes(themeName);
+
+    // La categoría visible se deriva del tema actual: si el tema cambia
+    // fuera de esta sección, la pestaña lo sigue.
+    useEffect(() => {
+        setActiveTab(getThemeCategory(themeName));
+    }, [themeName]);
+
+    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.visual)) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -37,8 +44,11 @@ export const VisualEngineSection: React.FC<{
                     {(Object.keys(THEME_CATEGORIES) as ThemeCategory[]).map(cat => (
                         <button
                             key={cat}
+                            type="button"
+                            aria-pressed={activeTab === cat}
+                            aria-label={`Categoría de temas ${cat}`}
                             onClick={() => setActiveTab(cat)}
-                            className="flex-1 min-w-[80px] py-2.5 px-4 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-300 relative overflow-hidden"
+                            className="flex-1 min-w-[80px] min-h-[44px] py-2.5 px-4 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-300 relative overflow-hidden"
                             style={{
                                 backgroundColor: activeTab === cat ? `${theme.accent}20` : 'transparent',
                                 color: activeTab === cat ? theme.accent : theme.sub
@@ -67,6 +77,9 @@ export const VisualEngineSection: React.FC<{
                         return (
                             <button
                                 key={t}
+                                type="button"
+                                aria-pressed={isActive}
+                                aria-label={`Tema ${tConfig.name}${isActive ? ' (activo)' : ''}`}
                                 onClick={() => setThemeName(t)}
                                 className={`relative group h-24 rounded-2xl border overflow-hidden transition-all duration-500 ${
                                     isActive

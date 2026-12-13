@@ -30,6 +30,28 @@ export const PARANOIA_BREAK_THRESHOLD = 65;
 export const PARANOIA_PANDORA_THRESHOLD = 55;
 
 /**
+ * Probabilidad de que Sifón se ofrezca cuando es elegible (≥2
+ * impostores, Pistas, sin Renuncia activa). Antes era 100 %: activar
+ * el modo garantizaba el dilema y lo volvía predecible. El force de
+ * debug sigue saltándose el sorteo.
+ */
+export const SIFON_TRIGGER_PROBABILITY = 0.6;
+
+/**
+ * Probabilidad de que Prisma/Prisma Lite se ofrezca cuando es
+ * elegible (1 impostor que no revela el último). Antes era 100 %.
+ * El force de debug sigue saltándose el sorteo.
+ */
+export const PRISMA_TRIGGER_PROBABILITY = 0.6;
+
+/**
+ * Tope de la probabilidad de Pandora/Troll, en porcentaje, fiesta
+ * tardía incluida. Sin tope, los bonus acumulados (rondas normales
+ * seguidas + fiesta desde la ronda 6) podían acercarla al 50 %.
+ */
+export const PANDORA_MAX_PROBABILITY_PERCENT = 35;
+
+/**
  * Puntuación de paranoia 0-100 a partir de los índices (en la lista
  * actual de jugadores) de los últimos impostores, del más reciente al
  * más antiguo. `pastCount` es el total de impostores pasados conocidos

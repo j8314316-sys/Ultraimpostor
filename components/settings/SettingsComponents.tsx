@@ -30,12 +30,12 @@ export const SectionHeader: React.FC<{
             >
                 {icon}
             </div>
-            <div className="flex flex-col">
-                <h3 className="text-xs font-black uppercase tracking-wider" style={{ color: theme.text }}>
+            <div className="flex flex-col min-w-0">
+                <h3 className="text-xs font-black uppercase tracking-wider break-words" style={{ color: theme.text }}>
                     {title}
                 </h3>
                 {subtitle && (
-                    <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
+                    <span className="text-[9px] font-mono opacity-60 leading-snug break-words" style={{ color: theme.sub }}>
                         {subtitle}
                     </span>
                 )}
@@ -103,12 +103,12 @@ export const SettingRow: React.FC<{
                 </div>
             )}
             <div className="flex flex-col flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold truncate" style={{ color: theme.text }}>{title}</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-bold break-words" style={{ color: theme.text }}>{title}</span>
                     {badge}
                 </div>
                 {subtitle && (
-                    <span className="text-[10px] font-medium opacity-60 truncate" style={{ color: theme.sub }}>
+                    <span className="text-[10px] font-medium opacity-60 leading-snug break-words" style={{ color: theme.sub }}>
                         {subtitle}
                     </span>
                 )}
@@ -130,9 +130,18 @@ export const PremiumToggle: React.FC<{
     onClick: () => void;
     theme: ThemeConfig;
     requiresConfirmation?: boolean;
+    /** Pide confirmación solo al apagar (p. ej. Modo Discreto). */
+    confirmBeforeTurningOff?: boolean;
+    /** Si es false, la confirmación no vibra (respeta el ajuste háptico). */
+    hapticEnabled?: boolean;
+    disabled?: boolean;
     /** Nombre accesible; SettingRow lo inyecta desde su título. */
     label?: string;
-}> = ({ active, onClick, theme, requiresConfirmation = false, label }) => {
+}> = ({
+    active, onClick, theme, requiresConfirmation = false,
+    confirmBeforeTurningOff = false, hapticEnabled = true,
+    disabled = false, label
+}) => {
     const [confirming, setConfirming] = useState(false);
 
     useEffect(() => {
@@ -143,9 +152,15 @@ export const PremiumToggle: React.FC<{
         return () => clearTimeout(t);
     }, [confirming]);
 
+    // Si el estado cambia por otra vía, la confirmación pendiente caduca.
+    useEffect(() => { setConfirming(false); }, [active, disabled]);
+
+    const needsConfirmation = requiresConfirmation || (confirmBeforeTurningOff && active);
+
     const handleClick = () => {
-        if (requiresConfirmation && !confirming) {
-            if (navigator.vibrate) navigator.vibrate(20);
+        if (disabled) return;
+        if (needsConfirmation && !confirming) {
+            if (hapticEnabled && navigator.vibrate) navigator.vibrate(20);
             setConfirming(true);
         } else {
             setConfirming(false);
@@ -165,8 +180,9 @@ export const PremiumToggle: React.FC<{
                 role="switch"
                 aria-checked={active}
                 aria-label={label ? `${label}${confirming ? ' (pulsa otra vez para confirmar)' : ''}` : undefined}
+                disabled={disabled}
                 onClick={handleClick}
-                className={`relative w-12 h-10 rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''}`}
+                className={`relative w-12 h-10 min-h-[40px] rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                 style={{
                     backgroundColor: active ? theme.accent : 'rgba(255,255,255,0.1)',
                     boxShadow: active
@@ -193,27 +209,9 @@ export const ConfirmToggle: React.FC<{
     active: boolean;
     onClick: () => void;
     theme: ThemeConfig;
+    hapticEnabled?: boolean;
+    label?: string;
 }> = (props) => <PremiumToggle {...props} requiresConfirmation={true} />;
-
-// ---------------------------------------------------------------------------
-// DifficultyBadge
-// ---------------------------------------------------------------------------
-export const DifficultyBadge: React.FC<{
-    label: string;
-    icon?: React.ReactNode;
-    level?: 'info' | 'warning' | 'danger';
-}> = ({ label, icon, level = 'info' }) => {
-    let colors = 'bg-blue-500/10 text-blue-400 border-blue-500/30';
-    if (level === 'warning') colors = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-    if (level === 'danger') colors = 'bg-red-500/10 text-red-400 border-red-500/30';
-
-    return (
-        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-wider ${colors}`}>
-            {icon && <span className="opacity-80">{icon}</span>}
-            {label}
-        </span>
-    );
-};
 
 // ---------------------------------------------------------------------------
 // AudioWaveform  — fixed: supports touch events for mobile
@@ -282,16 +280,18 @@ export const AudioWaveform: React.FC<{
 // SegmentedControl  — reusable pill selector
 // ---------------------------------------------------------------------------
 export const SegmentedControl = <T extends string>({
-    options, value, onChange, labels, theme
+    options, value, onChange, labels, theme, ariaLabel
 }: {
     options: readonly T[];
     value: T;
     onChange: (v: T) => void;
     labels: Record<string, string>;
     theme: ThemeConfig;
+    ariaLabel?: string;
 }) => (
     <div
         role="radiogroup"
+        aria-label={ariaLabel}
         className="flex gap-1.5 p-1.5 rounded-xl border"
         style={{ backgroundColor: `${theme.bg}40`, borderColor: `${theme.border}40` }}
     >
@@ -301,8 +301,9 @@ export const SegmentedControl = <T extends string>({
                 type="button"
                 role="radio"
                 aria-checked={value === opt}
+                aria-label={labels[opt] ?? opt}
                 onClick={() => onChange(opt)}
-                className="flex-1 py-2.5 rounded-lg text-[9px] font-black uppercase transition-all duration-200"
+                className="flex-1 min-h-[40px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
                     color: value === opt ? theme.accent : theme.sub,
@@ -316,19 +317,23 @@ export const SegmentedControl = <T extends string>({
 );
 
 // ---------------------------------------------------------------------------
-// IconSegmentedControl
+// IconSegmentedControl — icono + etiqueta visible en español
 // ---------------------------------------------------------------------------
 export const IconSegmentedControl = <T extends string>({
-    options, value, onChange, icons, theme
+    options, value, onChange, icons, labels, theme, ariaLabel
 }: {
     options: readonly T[];
     value: T;
     onChange: (v: T) => void;
     icons: Record<string, React.ReactNode>;
+    /** Etiquetas visibles/accesibles por opción (p. ej. Lenta/Media/Rápida). */
+    labels?: Record<string, string>;
     theme: ThemeConfig;
+    ariaLabel?: string;
 }) => (
     <div
         role="radiogroup"
+        aria-label={ariaLabel}
         className="flex gap-1 p-1 rounded-xl border"
         style={{ backgroundColor: `${theme.bg}40`, borderColor: `${theme.border}40` }}
     >
@@ -339,15 +344,20 @@ export const IconSegmentedControl = <T extends string>({
                 role="radio"
                 aria-checked={value === opt}
                 onClick={() => onChange(opt)}
-                className="flex-1 py-2 flex items-center justify-center rounded-lg transition-all duration-200"
+                className="flex-1 min-h-[44px] py-2 px-1 flex flex-col items-center justify-center gap-1 rounded-lg transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
                     color: value === opt ? theme.accent : theme.sub,
                     boxShadow: value === opt ? `0 4px 12px -4px ${theme.accent}40` : 'none'
                 }}
-                aria-label={opt}
+                aria-label={labels?.[opt] ?? opt}
             >
                 {icons[opt]}
+                {labels?.[opt] && (
+                    <span className="text-[9px] font-black uppercase leading-none">
+                        {labels[opt]}
+                    </span>
+                )}
             </button>
         ))}
     </div>

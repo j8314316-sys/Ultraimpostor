@@ -15,50 +15,85 @@ const shuffleArray = <T>(array: T[]): T[] => {
     return arr;
 };
 
+/** Palabras civiles únicas de una categoría (hay civ repetidas con otro imp). */
+const uniqueCivs = (category: string, exclude: string): string[] => {
+    const seen = new Set<string>();
+    const words: string[] = [];
+    for (const item of CATEGORIES_DATA[category] || []) {
+        if (item.civ === exclude || seen.has(item.civ)) continue;
+        seen.add(item.civ);
+        words.push(item.civ);
+    }
+    return words;
+};
+
+/**
+ * Genera el conjunto de memoria sin cuelgues ni duplicados.
+ *
+ * - Los distractores son ÚNICOS y nunca incluyen la palabra real.
+ * - Categorías pequeñas (propias de 1-5 pares o stubs canónicos de 5):
+ *   si no hay distractores suficientes en la categoría se rellena con
+ *   palabras de OTRAS categorías; si ni así se llega (catálogo vacío),
+ *   se reduce el tamaño del conjunto. Nunca hay bucle de relleno.
+ * - La dificultad tiene efecto real sobre el origen de los
+ *   distractores, además del tiempo/número de `getMemoryConfigForDifficulty`:
+ *   easy = distractores de otras categorías primero (la real destaca
+ *   por tema); normal = mitad de la categoría y mitad de fuera;
+ *   hard/extreme = de la misma categoría (se parecen a la real) y
+ *   solo se sale fuera si la categoría no da para más.
+ */
 export const generateMemoryWords = (
     category: string,
     realWord: string,
     isImpostor: boolean,
-    _difficulty: MemoryDifficulty,
+    difficulty: MemoryDifficulty,
     wordCount: number
 ): MemoryWordSet => {
-    const categoryItems = CATEGORIES_DATA[category] || [];
-    // Extract all civilian words from the category
-    const allWords = categoryItems.map(item => item.civ);
-    
-    // Remove the real word from the pool of potential distractors
-    const availableDistractors = allWords.filter(w => w !== realWord);
-    
-    // Ensure we have enough distractors
-    // If not enough words in category, we might duplicate some or pull from related (simplification: duplicate)
-    let pool = [...availableDistractors];
-    while (pool.length < wordCount) {
-        pool = [...pool, ...availableDistractors];
+    const wanted = Math.max(1, Math.floor(wordCount) || 1);
+    const needed = isImpostor ? wanted : wanted - 1;
+
+    const sameCategory = shuffleArray(uniqueCivs(category, realWord));
+    const sameSet = new Set(sameCategory);
+    const otherCategories: string[] = [];
+    const seenOther = new Set<string>();
+    for (const other of Object.keys(CATEGORIES_DATA)) {
+        if (other === category) continue;
+        for (const word of uniqueCivs(other, realWord)) {
+            if (sameSet.has(word) || seenOther.has(word)) continue;
+            seenOther.add(word);
+            otherCategories.push(word);
+        }
     }
-    
-    const shuffledPool = shuffleArray(pool);
-    
-    if (!isImpostor) {
-        // CIVILIAN LOGIC: 1 Correct + (N-1) Distractors
-        const distractors = shuffledPool.slice(0, wordCount - 1);
-        const finalSet = [...distractors];
-        
-        // Insert real word at random position
-        const correctIndex = Math.floor(Math.random() * wordCount);
-        finalSet.splice(correctIndex, 0, realWord);
-        
-        return {
-            displayWords: finalSet,
-            correctIndex: correctIndex
-        };
+    const outside = shuffleArray(otherCategories);
+
+    let distractors: string[];
+    if (difficulty === 'easy') {
+        distractors = [...outside, ...sameCategory].slice(0, needed);
+    } else if (difficulty === 'normal') {
+        const fromSame = Math.ceil(needed / 2);
+        distractors = [
+            ...sameCategory.slice(0, fromSame),
+            ...outside.slice(0, needed - fromSame),
+        ];
+        if (distractors.length < needed) {
+            const used = new Set(distractors);
+            distractors = [
+                ...distractors,
+                ...[...sameCategory, ...outside].filter(w => !used.has(w)),
+            ].slice(0, needed);
+        }
     } else {
-        // IMPOSTOR LOGIC: N Distractors (None are correct)
-        const distractors = shuffledPool.slice(0, wordCount);
-        return {
-            displayWords: distractors,
-            correctIndex: -1
-        };
+        // hard / extreme: misma categoría primero.
+        distractors = [...sameCategory, ...outside].slice(0, needed);
     }
+
+    if (isImpostor) {
+        return { displayWords: distractors, correctIndex: -1 };
+    }
+    const finalSet = [...distractors];
+    const correctIndex = Math.floor(Math.random() * (finalSet.length + 1));
+    finalSet.splice(correctIndex, 0, realWord);
+    return { displayWords: finalSet, correctIndex };
 };
 
 export const getMemoryConfigForDifficulty = (difficulty: MemoryDifficulty) => {

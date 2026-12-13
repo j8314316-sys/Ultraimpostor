@@ -9,7 +9,7 @@ interface Props {
     onDecision: (decision: SifonDecision) => void;
 }
 
-export const SifonDecisionView: React.FC<Props> = ({ theme, impostorCount, onDecision }) => {
+export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, onDecision }) => {
     const [selected, setSelected] = useState<SifonDecision | null>(null);
 
     const handleConfirm = () => {
@@ -21,17 +21,21 @@ export const SifonDecisionView: React.FC<Props> = ({ theme, impostorCount, onDec
     const isOnlyOneOtherImpostor = impostorCount <= 2;
     const sifonTitle = isOnlyOneOtherImpostor ? "Robar pista al otro impostor" : "Robar pista a los otros impostores";
     const sifonDesc = isOnlyOneOtherImpostor
-        ? "Recibes 2 pistas pero tu compañero impostor no recibirá ninguna y los civiles conocerán las pistas."
-        : "Recibes 2 pistas pero tus compañeros impostores no recibirán ninguna y los civiles conocerán las pistas.";
+        ? "Recibes 2 pistas pero tu compañero impostor no recibirá ninguna y las pistas se filtrarán a los civiles que revelen después de ti."
+        : "Recibes 2 pistas pero tus compañeros impostores no recibirán ninguna y las pistas se filtrarán a los civiles que revelen después de ti.";
 
+    // Tras confirmar siempre vuelves a tu carta (también con
+    // integridad, que pasa el dilema al siguiente impostor elegible).
     const confirmText = selected === 'sifon' ? 'Confirmar y ver pistas' :
-                        selected === 'silence' ? 'Confirmar y ver tu tarjeta' :
-                        'Confirmar y pasar al siguiente jugador';
+                        'Confirmar y ver tu carta';
 
     return (
         <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+                    Carta de {player.name}
+                </span>
                 <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
                     Eres un Impostor
                 </span>
@@ -43,7 +47,7 @@ export const SifonDecisionView: React.FC<Props> = ({ theme, impostorCount, onDec
                     Protocolo Sifón
                 </h3>
                 <p style={{ color: theme.sub }} className="text-sm font-medium max-w-xs mx-auto leading-relaxed">
-                    Elige una opción y pasa el teléfono al siguiente jugador.
+                    Elige una opción. Después verás tu carta antes de pasar el móvil.
                 </p>
             </div>
 

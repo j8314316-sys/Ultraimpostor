@@ -15,6 +15,24 @@ import { GameState, MatchLog, NightRoundRecord } from '../types';
 import { protocolLabel } from './onboarding';
 
 export const NIGHT_ROUNDS_CAP = 60;
+/** Tolerancia de reloj al descartar timestamps futuros. */
+export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+
+/** Orden cronológico, sin duplicados y sin timestamps futuros. */
+export const sortNightRecords = (
+    records: NightRoundRecord[],
+    now = Date.now()
+): NightRoundRecord[] => {
+    const seen = new Set<string>();
+    return [...records]
+        .filter(r => r.timestamp <= now + FUTURE_TOLERANCE_MS)
+        .sort((a, b) => a.timestamp - b.timestamp || a.round - b.round)
+        .filter(r => {
+            if (seen.has(r.id)) return false;
+            seen.add(r.id);
+            return true;
+        });
+};
 /** Hueco sin jugar que separa una noche de la siguiente. */
 export const NIGHT_GAP_MS = 8 * 60 * 60 * 1000;
 
@@ -42,11 +60,31 @@ export const appendNightRecord = (
     cap = NIGHT_ROUNDS_CAP,
     gapMs = NIGHT_GAP_MS
 ): NightRoundRecord[] => {
-    const current = records || [];
-    if (current.some(r => r.id === record.id)) return current;
+    const current = sortNightRecords(records || [], record.timestamp);
+    if (current.some(r => r.id === record.id)) return current.slice(-cap);
     const last = current[current.length - 1];
     const base = last && record.timestamp - last.timestamp > gapMs ? [] : current;
-    return [...base, record].slice(-cap);
+    return sortNightRecords([...base, record], record.timestamp).slice(-cap);
+};
+
+/**
+ * Total de rondas de la noche, aparte del cap de registros: con más
+ * de 60 rondas el resumen sigue sabiendo cuántas hubo aunque solo
+ * conserve las últimas 60. Reinicia con el mismo hueco de sesión.
+ */
+export const nightTotalAfterAppend = (
+    records: NightRoundRecord[] | undefined,
+    record: NightRoundRecord,
+    previousTotal: number | undefined,
+    gapMs = NIGHT_GAP_MS
+): number => {
+    const current = sortNightRecords(records || [], record.timestamp);
+    if (current.some(r => r.id === record.id)) {
+        return Math.max(previousTotal || 0, current.length);
+    }
+    const last = current[current.length - 1];
+    if (!last || record.timestamp - last.timestamp > gapMs) return 1;
+    return Math.max(previousTotal || 0, current.length) + 1;
 };
 
 /**
@@ -58,21 +96,32 @@ export const appendNightRecord = (
 export const deriveNightRecords = (
     history: GameState['history'],
     now = Date.now()
-): { records: NightRoundRecord[]; legacyRounds: number } => {
-    if (history.nightRounds && history.nightRounds.length > 0) {
-        const last = history.nightRounds[history.nightRounds.length - 1];
+): { records: NightRoundRecord[]; legacyRounds: number; totalRounds: number } => {
+    const stored = sortNightRecords(history.nightRounds || [], now);
+    if (stored.length > 0) {
+        const last = stored[stored.length - 1];
         if (now - last.timestamp <= NIGHT_GAP_MS) {
-            return { records: history.nightRounds, legacyRounds: 0 };
+            return {
+                records: stored,
+                legacyRounds: 0,
+                totalRounds: Math.max(history.nightRoundsTotal || 0, stored.length),
+            };
         }
-        return { records: [], legacyRounds: history.nightRounds.length };
+        return { records: [], legacyRounds: stored.length, totalRounds: 0 };
     }
     const logs = history.matchLogs || [];
-    const recent = logs
-        .filter(log => now - log.timestamp <= 12 * 60 * 60 * 1000)
-        .slice()
-        .reverse()
-        .map(nightRecordFromLog);
-    return { records: recent, legacyRounds: logs.length - recent.length };
+    const recent = sortNightRecords(
+        logs
+            .filter(log => log.timestamp <= now + FUTURE_TOLERANCE_MS &&
+                now - log.timestamp <= 12 * 60 * 60 * 1000)
+            .map(nightRecordFromLog),
+        now
+    );
+    return {
+        records: recent,
+        legacyRounds: logs.length - recent.length,
+        totalRounds: recent.length,
+    };
 };
 
 export interface NightRoundView {
@@ -90,7 +139,10 @@ export interface NightRoundView {
 }
 
 export interface NightSummary {
+    /** Total real de la noche (puede superar los registros conservados). */
     totalRounds: number;
+    /** Registros incluidos en el detalle (≤ cap). */
+    shownRounds: number;
     startedAt: number | null;
     endedAt: number | null;
     categories: Array<{ name: string; count: number }>;
@@ -105,10 +157,14 @@ export const summarizeNight = (
         revealSpoilers?: boolean;
         /** Ronda en curso sin confirmar: se excluye siempre. */
         excludeRoundId?: string | null;
+        /** Total guardado aparte del cap (history.nightRoundsTotal). */
+        totalRounds?: number;
+        now?: number;
     } = {}
 ): NightSummary => {
     const revealSpoilers = options.revealSpoilers === true;
-    const included = records.filter(r => r.id !== options.excludeRoundId);
+    const included = sortNightRecords(records, options.now ?? Date.now())
+        .filter(r => r.id !== options.excludeRoundId);
     const categoryCounts = new Map<string, number>();
     const protocolCounts = new Map<string, number>();
     for (const record of included) {
@@ -117,9 +173,13 @@ export const summarizeNight = (
             protocolCounts.set(protocol, (protocolCounts.get(protocol) || 0) + 1);
         }
     }
-    const byCountThenName = <T extends { count: number }>(a: T, b: T) => b.count - a.count;
+    const byCountThenName = <T extends { count: number; name?: string; label?: string }>(
+        a: T, b: T
+    ) => b.count - a.count ||
+        String(a.name ?? a.label ?? '').localeCompare(String(b.name ?? b.label ?? ''), 'es');
     return {
-        totalRounds: included.length,
+        totalRounds: Math.max(options.totalRounds || 0, included.length),
+        shownRounds: included.length,
         startedAt: included[0]?.timestamp ?? null,
         endedAt: included[included.length - 1]?.timestamp ?? null,
         categories: [...categoryCounts.entries()]

@@ -1,38 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen, Users, Brain, Gamepad2,
   HelpCircle, FileText, ChevronRight, X,
   Library, Settings, Lightbulb, Book,
-  PlayCircle, Trophy, Wrench, History, Code, Key
+  PlayCircle, Trophy, Wrench, type LucideIcon
 } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 import { manualTheme } from './manualTheme';
+import { manualSections } from './manualData';
 
-interface Section {
-  id: string;
-  title: string;
-  icon: React.ReactNode;
-  color: string;
-}
+// Icono y color por sección; la lista sale de manualData para que el
+// índice nunca apunte a secciones que ya no existen.
+const SECTION_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
+  introduccion: { icon: BookOpen, color: manualTheme.icon.intro },
+  reglas: { icon: FileText, color: manualTheme.icon.rules },
+  ejemplos: { icon: PlayCircle, color: manualTheme.icon.examples },
+  roles: { icon: Users, color: manualTheme.icon.roles },
+  modos: { icon: Gamepad2, color: manualTheme.icon.modes },
+  infinitum: { icon: Brain, color: manualTheme.icon.infinitum },
+  progresion: { icon: Trophy, color: manualTheme.icon.achievements },
+  categorias: { icon: Library, color: manualTheme.icon.categories },
+  configuracion: { icon: Settings, color: manualTheme.icon.config },
+  estrategias: { icon: Lightbulb, color: manualTheme.icon.strategies },
+  troubleshooting: { icon: Wrench, color: manualTheme.icon.troubleshoot },
+  faq: { icon: HelpCircle, color: manualTheme.icon.faq },
+  glosario: { icon: Book, color: manualTheme.icon.glossary },
+};
 
-const sections: Section[] = [
-  { id: 'introduccion', title: 'Introducción',      icon: <BookOpen size={18} />,    color: manualTheme.icon.intro },
-  { id: 'reglas',       title: 'Reglas Básicas',    icon: <FileText size={18} />,    color: manualTheme.icon.rules },
-  { id: 'ejemplos',     title: 'Ejemplos Reales',   icon: <PlayCircle size={18} />,  color: manualTheme.icon.examples },
-  { id: 'roles',        title: 'Roles del Juego',   icon: <Users size={18} />,       color: manualTheme.icon.roles },
-  { id: 'infinitum',    title: 'Sistema INFINITUM', icon: <Brain size={18} />,       color: manualTheme.icon.infinitum },
-  { id: 'modos',        title: 'Modos de Juego',    icon: <Gamepad2 size={18} />,    color: manualTheme.icon.modes },
-  { id: 'logros',       title: 'Logros y Desafíos', icon: <Trophy size={18} />,      color: manualTheme.icon.achievements },
-  { id: 'categorias',   title: 'Categorías',        icon: <Library size={18} />,     color: manualTheme.icon.categories },
-  { id: 'configuracion',title: 'Configuración',     icon: <Settings size={18} />,    color: manualTheme.icon.config },
-  { id: 'estrategias',  title: 'Estrategias',       icon: <Lightbulb size={18} />,   color: manualTheme.icon.strategies },
-  { id: 'troubleshooting', title: 'Solución Problemas', icon: <Wrench size={18} />, color: manualTheme.icon.troubleshoot },
-  { id: 'faq',          title: 'Preguntas Frecuentes', icon: <HelpCircle size={18} />, color: manualTheme.icon.faq },
-  { id: 'changelog',    title: 'Versiones',         icon: <History size={18} />,     color: manualTheme.icon.changelog },
-  { id: 'dev-docs',     title: 'Para Devs',         icon: <Code size={18} />,        color: manualTheme.icon.dev },
-  { id: 'secretos',     title: 'Secretos',          icon: <Key size={18} />,         color: manualTheme.icon.secrets },
-  { id: 'glosario',     title: 'Glosario Técnico',  icon: <Book size={18} />,        color: manualTheme.icon.glossary },
-];
+const sections = manualSections.map(section => ({
+  id: section.id,
+  title: section.title,
+  ...(SECTION_ICONS[section.id] ?? { icon: BookOpen, color: manualTheme.icon.intro }),
+}));
 
 interface Props {
   theme: ThemeConfig;
@@ -60,6 +59,24 @@ export const ManualSidebar: React.FC<Props> = ({
 
   const progressPct = Math.round((visited.size / sections.length) * 100);
 
+  // Cerrado en móvil, el índice sale del orden de tabulación y del
+  // árbol de accesibilidad (inert); en escritorio siempre está visible.
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  const isHiddenOnMobile = !isOpen && !isDesktop;
+  useEffect(() => {
+    const el = sidebarRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (el) el.inert = isHiddenOnMobile;
+  }, [isHiddenOnMobile]);
+
   return (
     <>
       {/* Overlay for mobile */}
@@ -72,6 +89,9 @@ export const ManualSidebar: React.FC<Props> = ({
 
       {/* Sidebar */}
       <div
+        ref={sidebarRef}
+        id="manual-sidebar"
+        aria-hidden={isHiddenOnMobile || undefined}
         className={`
           fixed lg:relative top-0 left-0 h-full z-50
           w-72 border-r overflow-y-auto flex flex-col
@@ -115,6 +135,8 @@ export const ManualSidebar: React.FC<Props> = ({
             return (
               <button
                 key={section.id}
+                type="button"
+                aria-current={isActive ? 'true' : undefined}
                 onClick={() => handleSectionClick(section.id)}
                 className={`
                   w-full flex items-center gap-3 px-4 py-3 rounded-xl
@@ -130,8 +152,8 @@ export const ManualSidebar: React.FC<Props> = ({
                 }}
               >
                 {/* Icon */}
-                <div className="shrink-0" style={{ color: section.color }}>
-                  {section.icon}
+                <div className="shrink-0" style={{ color: section.color }} aria-hidden="true">
+                  <section.icon size={18} />
                 </div>
 
                 {/* Title */}

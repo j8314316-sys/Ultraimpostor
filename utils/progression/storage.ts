@@ -4,6 +4,7 @@ import {
     saveVersioned,
     sanitizeProgressions,
     MAX_XP_LOG,
+    MAX_PROGRESSION_PROFILES,
 } from '../persistence';
 
 const STORAGE_KEY = 'impostor_progression_v1';
@@ -69,7 +70,11 @@ export function loadAllProgressions(): Record<string, PlayerProgression> {
 
 export function saveAllProgressions(data: Record<string, PlayerProgression>): boolean {
     const trimmed: Record<string, PlayerProgression> = {};
-    for (const [uid, prog] of Object.entries(data)) {
+    // Tope de perfiles con poda por lastSeenAt (los más recientes).
+    const entries = Object.entries(data)
+        .sort((a, b) => (b[1].lastSeenAt || 0) - (a[1].lastSeenAt || 0))
+        .slice(0, MAX_PROGRESSION_PROFILES);
+    for (const [uid, prog] of entries) {
         trimmed[uid] = {
             ...prog,
             xpLog: (prog.xpLog || []).slice(0, MAX_XP_LOG),

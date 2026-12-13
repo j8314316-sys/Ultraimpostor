@@ -44,12 +44,20 @@ import {
     statsKeyForName,
 } from './identity';
 import { HISTORY_CAPS } from './roundTransaction';
+import { MEDALS } from './progression/medals';
+import { TROPHIES } from './progression/trophies';
+import { COLLECTIBLES, SETS } from './progression/collectibles';
+import { calculateLevel, getRank } from './progression/xpCurves';
+import { trimCategorySelectionTelemetry } from './lexicon/wordSelection';
+import { sortNightRecords } from './nightSummary';
 
 export const SCHEMA_VERSION = 2;
 export const MAX_CORRUPT_BACKUPS = 3;
 export const MAX_PROFILES = 200;
 export const MAX_PRESETS = 50;
 export const MAX_XP_LOG = 50;
+/** Tope de perfiles de progresión (poda por lastSeenAt). */
+export const MAX_PROGRESSION_PROFILES = 200;
 export const MAX_APPLIED_ROUND_IDS = 200;
 
 export interface StorageLike {
@@ -112,6 +120,12 @@ export interface LoadResult<T> {
     recoveredFromCorrupt: boolean;
     /** Versión detectada (1 = legado sin sobre). */
     fromVersion: number;
+    /**
+     * true si el sobre es de una versión FUTURA (app más nueva que
+     * esta): no se interpreta ni se toca; se arranca en memoria y
+     * saveVersioned se niega a sobrescribir esa clave.
+     */
+    futureVersion?: boolean;
 }
 
 const pruneCorruptBackups = (storage: StorageLike, key: string): void => {
@@ -163,17 +177,28 @@ export const loadVersioned = <T>(
     try {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && 'data' in parsed) {
+            const version = asInt(parsed.schemaVersion, 1, 1, 999);
+            if (version > SCHEMA_VERSION) {
+                // Datos de una versión futura: no se sanean con reglas
+                // viejas ni se sobrescriben; arranque en memoria.
+                return { data: null, recoveredFromCorrupt: false, fromVersion: version, futureVersion: true };
+            }
             return {
                 data: parsed.data as T,
                 recoveredFromCorrupt: false,
-                fromVersion: asInt(parsed.schemaVersion, 1, 1, 999),
+                fromVersion: version,
             };
         }
         // Formato legado (sin sobre): se acepta y se migra al guardar.
         return { data: parsed as T, recoveredFromCorrupt: false, fromVersion: 1 };
     } catch {
-        backupCorruptValue(storage, key, raw);
-        try { storage.removeItem(key); } catch { /* sin más */ }
+        // Solo se retira el original si el respaldo salió bien; si el
+        // respaldo falla (cuota), el corrupto se queda donde estaba
+        // en vez de perderlo para siempre.
+        const backupKey = backupCorruptValue(storage, key, raw);
+        if (backupKey) {
+            try { storage.removeItem(key); } catch { /* sin más */ }
+        }
         return { data: null, recoveredFromCorrupt: true, fromVersion: 1 };
     }
 };
@@ -181,7 +206,24 @@ export const loadVersioned = <T>(
 export interface SaveResult {
     ok: boolean;
     pruned: boolean;
+    /** true si se rechazó guardar sobre datos de versión futura. */
+    blockedFutureVersion?: boolean;
 }
+
+/** Versión del sobre actualmente guardado en una clave (null si no hay). */
+const storedSchemaVersion = (storage: StorageLike, key: string): number | null => {
+    try {
+        const raw = storage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed) {
+            return asInt(parsed.schemaVersion, 1, 1, 999);
+        }
+        return 1;
+    } catch {
+        return null;
+    }
+};
 
 const isQuotaError = (e: unknown): boolean =>
     e instanceof Error && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED');
@@ -208,6 +250,11 @@ export const saveVersioned = <T>(
 ): SaveResult => {
     const storage = options.storage === undefined ? defaultStorage() : options.storage;
     if (!storage) return { ok: false, pruned: false };
+    // Nunca pisar datos escritos por una versión más nueva de la app.
+    const existingVersion = storedSchemaVersion(storage, key);
+    if (existingVersion !== null && existingVersion > SCHEMA_VERSION) {
+        return { ok: false, pruned: false, blockedFutureVersion: true };
+    }
     const serialize = (value: T) => JSON.stringify({
         schemaVersion: SCHEMA_VERSION,
         savedAt: Date.now(),
@@ -314,8 +361,19 @@ const sanitizeMatchLog = (raw: unknown): MatchLog | null => {
         CATEGORY_ID_SET
     ) ?? undefined;
     const { winner: _winner, ...rest } = log as Record<string, unknown>;
+    const entropyRaw = asNumber(log.entropyLevel, 0, 0, 10);
     return {
         ...(rest as unknown as MatchLog),
+        // Telemetría capada también al sanear (logs antiguos con los
+        // pesos de las 52 categorías se recortan al cargar).
+        telemetry: Array.isArray(log.telemetry)
+            ? (log.telemetry as MatchLog['telemetry'])?.slice(0, 20)
+            : undefined,
+        categorySelectionTelemetry: trimCategorySelectionTelemetry(
+            log.categorySelectionTelemetry as MatchLog['categorySelectionTelemetry'],
+            categoryId
+        ),
+        entropyLevel: entropyRaw > 1 ? entropyRaw / 10 : entropyRaw,
         id: log.id,
         timestamp: asNumber(log.timestamp, Date.now(), 0),
         round: asInt(log.round, 0, 0, 1000000),
@@ -336,7 +394,10 @@ const sanitizeMatchLog = (raw: unknown): MatchLog | null => {
 };
 
 /** Sanea el registro de la noche (Fase 3): topes y tipos. */
-export const sanitizeNightRounds = (raw: unknown): NightRoundRecord[] => {
+export const sanitizeNightRounds = (
+    raw: unknown,
+    now = Date.now()
+): NightRoundRecord[] => {
     if (!Array.isArray(raw)) return [];
     const seen = new Set<string>();
     const records: NightRoundRecord[] = [];
@@ -358,7 +419,8 @@ export const sanitizeNightRounds = (raw: unknown): NightRoundRecord[] => {
             isTroll: asBool(record.isTroll),
         });
     }
-    return records.slice(-60);
+    // Ordenados, sin duplicados ni timestamps futuros, cap 60.
+    return sortNightRecords(records, now).slice(-60);
 };
 
 export const emptyHistory = (): GameState['history'] => ({
@@ -383,6 +445,7 @@ export const emptyHistory = (): GameState['history'] => ({
     explorerDeck: [],
     confirmedRoundIds: [],
     nightRounds: [],
+    nightRoundsTotal: 0,
 });
 
 /** Sanea/migra el historial (categorías a ID, topes, tipos). */
@@ -412,7 +475,7 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
             usedWords: existing
                 ? [...new Set([...existing.usedWords, ...usedWords])]
                 : usedWords,
-            totalWords: CATEGORIES_DATA[catId]?.length || 0,
+            totalWords: new Set((CATEGORIES_DATA[catId] || []).map(w => w.civ)).size,
             lastReset: Math.max(existing?.lastReset || 0, asNumber(entry.lastReset, 0, 0)),
             cycleCount: Math.max(existing?.cycleCount || 0, asInt(entry.cycleCount, 0, 0, 100000)),
         };
@@ -499,6 +562,10 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
         usedTrollHints: asStringArray(h.usedTrollHints, HISTORY_CAPS.usedTrollHints),
         confirmedRoundIds: asStringArray(h.confirmedRoundIds, HISTORY_CAPS.confirmedRoundIds),
         nightRounds: sanitizeNightRounds(h.nightRounds),
+        nightRoundsTotal: Math.max(
+            asInt(h.nightRoundsTotal, 0, 0, 1000000),
+            sanitizeNightRounds(h.nightRounds).length
+        ),
     };
 };
 
@@ -564,6 +631,16 @@ export const sanitizeSettings = (
     const memory = asRecord(s.memoryModeConfig);
     const bool = (key: keyof GameState['settings']) =>
         asBool(s[key as string], defaults[key] as boolean);
+    // Migración Fase 4: quien tenía el modo rendimiento manual
+    // activado pasa a 'on'; el resto, a adaptativo 'auto'.
+    const performancePreference = asEnum(
+        s.performancePreference, ['auto', 'on', 'off'] as const,
+        asBool(s.performanceMode, false) ? 'on' : 'auto'
+    );
+    // Rotación y Explorador son mutuamente excluyentes; si un dato
+    // antiguo trae ambos, manda Rotación (es la rama que se aplica
+    // primero al seleccionar categoría).
+    const rotationMode = asBool(s.rotationMode, false);
     return {
         hintMode: bool('hintMode'),
         trollMode: bool('trollMode'),
@@ -610,17 +687,20 @@ export const sanitizeSettings = (
             defaults.categoryRepetitionAvoidance
         ),
         rareCategoryBoost: bool('rareCategoryBoost'),
-        rotationMode: asBool(s.rotationMode, false),
+        rotationMode,
         favoriteCategories: resolveCategoryIds(s.favoriteCategories, CATEGORY_ID_SET),
-        explorerMode: asBool(s.explorerMode, false),
+        explorerMode: rotationMode ? false : asBool(s.explorerMode, false),
         allowReReveal: asBool(s.allowReReveal, false),
-        performanceMode: asBool(s.performanceMode, false),
-        // Migración Fase 4: quien tenía el modo rendimiento manual
-        // activado pasa a 'on'; el resto, a adaptativo 'auto'.
-        performancePreference: asEnum(
-            s.performancePreference, ['auto', 'on', 'off'] as const,
-            asBool(s.performanceMode, false) ? 'on' : 'auto'
-        ),
+        // Espejo derivado de la preferencia: 'on' => true, 'off' =>
+        // false. En 'auto' se conserva el espejo guardado (quien lo
+        // lea en automático debe tratarlo aparte; el ligero efectivo
+        // lo decide la medición de fps, no este espejo).
+        performanceMode: performancePreference === 'on'
+            ? true
+            : performancePreference === 'off'
+                ? false
+                : asBool(s.performanceMode, false),
+        performancePreference,
         largeText: asBool(s.largeText, false),
         highContrast: asBool(s.highContrast, false),
         useSifonMode: asBool(s.useSifonMode, false),
@@ -787,11 +867,18 @@ export interface InProgressRound {
  * Estado neutro de reanudación: lo único que se muestra al volver es
  * «pasa el móvil a X». No contiene rol ni palabra de nadie.
  */
-export const resumePromptFor = (round: InProgressRound): { nextPlayerName: string; index: number; total: number } => ({
-    nextPlayerName: round.gameData[round.currentPlayerIndex]?.name ?? '',
-    index: round.currentPlayerIndex,
-    total: round.gameData.length,
-});
+export const resumePromptFor = (round: InProgressRound): { nextPlayerName: string; index: number; total: number } => {
+    // En fase Oráculo el móvil va al Oráculo, no a quien toque en el
+    // orden de revelado (currentPlayerIndex puede ser 0 u otro).
+    const oracleName = round.phase === 'oracle' && round.oracleSetup
+        ? round.gameData.find(p => p.id === round.oracleSetup!.oraclePlayerId)?.name
+        : undefined;
+    return {
+        nextPlayerName: oracleName ?? round.gameData[round.currentPlayerIndex]?.name ?? '',
+        index: round.currentPlayerIndex,
+        total: round.gameData.length,
+    };
+};
 
 const sanitizeWordPair = (raw: unknown): PendingRound['wordPair'] | null => {
     const pair = asRecord(raw);
@@ -848,7 +935,9 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             : null,
         breakProtocol: typeof pendingRaw.breakProtocol === 'string' ? pendingRaw.breakProtocol : null,
         leteoGrade: asInt(pendingRaw.leteoGrade, 0, 0, 3) as PendingRound['leteoGrade'],
-        entropyLevel: asNumber(pendingRaw.entropyLevel, 0, 0, 10),
+        entropyLevel: Math.min(asNumber(pendingRaw.entropyLevel, 0, 0, 10), 1) === asNumber(pendingRaw.entropyLevel, 0, 0, 10)
+            ? asNumber(pendingRaw.entropyLevel, 0, 0, 1)
+            : asNumber(pendingRaw.entropyLevel, 0, 0, 10) / 10,
         paranoiaLevel: asNumber(pendingRaw.paranoiaLevel, 0, 0, 100),
         coolingDownRounds: asInt(pendingRaw.coolingDownRounds, 0, 0, 100),
         designatedStarterId: asString(pendingRaw.designatedStarterId),
@@ -861,8 +950,10 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             ? pendingRaw.telemetry as PendingRound['telemetry']
             : undefined,
         renunciaTelemetry: pendingRaw.renunciaTelemetry as PendingRound['renunciaTelemetry'],
-        categorySelectionTelemetry:
+        categorySelectionTelemetry: trimCategorySelectionTelemetry(
             pendingRaw.categorySelectionTelemetry as PendingRound['categorySelectionTelemetry'],
+            categoryId
+        ),
         nexusMode: asBool(pendingRaw.nexusMode),
         hintMode: asBool(pendingRaw.hintMode),
         memoryModeConfig: pendingRaw.memoryModeConfig as PendingRound['memoryModeConfig'],
@@ -948,7 +1039,8 @@ export const sanitizeProgression = (
     // Contadores por categoría: claves antiguas → ID canónico (sumando).
     const categoryRoundCounts: Record<string, number> = {};
     for (const [catRef, count] of Object.entries(asRecord(counters.categoryRoundCounts))) {
-        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET)
+            ?? (catRef.startsWith('custom:') ? catRef : null);
         if (catId) {
             categoryRoundCounts[catId] = (categoryRoundCounts[catId] || 0) +
                 asInt(count, 0, 0, 1000000);
@@ -974,10 +1066,55 @@ export const sanitizeProgression = (
         .map(v => asInt(v, 0, 0, 20))
         .filter(v => v > 0)
         .slice(0, 200);
+    // Contadores-objeto: valores siempre números (antes pasaba el
+    // objeto crudo: strings/objetos anidados rompían medallas).
+    const numericRecord = (raw: unknown, cap = 500): Record<string, number> => {
+        const result: Record<string, number> = {};
+        for (const [key, value] of Object.entries(asRecord(raw))) {
+            const n = asInt(value, 0, 0, 1000000);
+            if (key && n > 0) result[key] = n;
+            if (Object.keys(result).length >= cap) break;
+        }
+        return result;
+    };
+    counters.coImpostorPairs = numericRecord(counters.coImpostorPairs);
+    counters.themeRoundCounts = numericRecord(counters.themeRoundCounts, 100);
+    counters.categoryRoundCounts = numericRecord(counters.categoryRoundCounts);
+    // Categorías propias (custom:) se conservan aunque aún no estén
+    // registradas al cargar la progresión: son IDs estables.
+    const keepCustom = (ids: string[], raw: unknown): string[] => [
+        ...ids,
+        ...asStringArray(raw, 500).filter(id =>
+            id.startsWith('custom:') && !ids.includes(id)),
+    ];
+    counters.distinctCategoriesPlayed = keepCustom(
+        counters.distinctCategoriesPlayed as string[],
+        (countersRaw as Record<string, unknown>).distinctCategoriesPlayed
+    );
+    counters.distinctCategoriesInSession = keepCustom(
+        counters.distinctCategoriesInSession as string[],
+        (countersRaw as Record<string, unknown>).distinctCategoriesInSession
+    );
+    // Sets completados: lista blanca de IDs conocidos.
+    const knownSetIds = new Set(SETS.map(set => set.id));
+    counters.completedCollectionIds = [...new Set(
+        asStringArray(counters.completedCollectionIds, 100)
+            .filter(id => knownSetIds.has(id))
+    )];
+    // Ventana de viewTimes: segundos, sin ceros.
+    counters.viewTimesLast10 = (counters.viewTimesLast10 as number[])
+        .filter(t => t > 0);
 
+    // Listas blancas: IDs desconocidos (corrupción o versiones con
+    // otros catálogos) fuera; los conocidos ya ganados se conservan
+    // siempre, incluidos e13/col_50 con su criterio nuevo.
+    const knownMedalIds = new Set(MEDALS.map(m => m.id));
+    const knownTrophyIds = new Set(TROPHIES.map(t => t.id));
+    const knownCollectibleIds = new Set(COLLECTIBLES.map(c => c.id));
     const medals: PlayerProgression['medals'] = {};
     for (const [id, tier] of Object.entries(asRecord(prog.medals))) {
-        if (tier === 'bronze' || tier === 'silver' || tier === 'gold' || tier === 'locked') {
+        if (knownMedalIds.has(id) &&
+            (tier === 'bronze' || tier === 'silver' || tier === 'gold' || tier === 'locked')) {
             medals[id] = tier;
         }
     }
@@ -993,32 +1130,37 @@ export const sanitizeProgression = (
         })
         .slice(0, MAX_XP_LOG);
 
+    const xp = asNumber(prog.xp, 0, 0, 100000000);
+    const era = asEnum(
+        prog.era,
+        ['base', 'prestidigitacion', 'prestidigitacion_elite', 'supremo'] as const,
+        'base'
+    );
+    // Nivel y rango DERIVADOS de xp+era al cargar (la curva nueva es
+    // más barata: puede subir, nunca se toca era/prestigio ganados).
+    const level = era === 'supremo' ? 0 : calculateLevel(xp, era);
     return {
         ...fallback,
         uid,
-        xp: asNumber(prog.xp, 0, 0, 100000000),
-        totalXpAllTime: asNumber(prog.totalXpAllTime, 0, 0, 100000000),
-        level: asInt(prog.level, 1, 0, 1000),
-        era: asEnum(
-            prog.era,
-            ['base', 'prestidigitacion', 'prestidigitacion_elite', 'supremo'] as const,
-            'base'
-        ),
+        xp,
+        totalXpAllTime: Math.max(asNumber(prog.totalXpAllTime, 0, 0, 100000000), xp),
+        level,
+        era,
         prestigeCount: asInt(prog.prestigeCount, 0, 0, 100),
-        rank: prog.rank && typeof prog.rank === 'object'
-            ? { ...fallback.rank, ...(prog.rank as object) }
-            : fallback.rank,
+        rank: getRank(level, era),
         // Conservador: nunca se quitan medallas/trofeos ya ganados.
         medals,
-        trophies: [...new Set(asStringArray(prog.trophies, 500))],
-        collectibles: [...new Set(asStringArray(prog.collectibles, 500))],
+        trophies: [...new Set(asStringArray(prog.trophies, 500)
+            .filter(id => knownTrophyIds.has(id)))],
+        collectibles: [...new Set(asStringArray(prog.collectibles, 500)
+            .filter(id => knownCollectibleIds.has(id)))],
         supremoTitle: typeof prog.supremoTitle === 'string' ? prog.supremoTitle : undefined,
         legacyPoints: asNumber(prog.legacyPoints, 0, 0, 1000000),
         firstSeenAt: asNumber(prog.firstSeenAt, fallback.firstSeenAt, 0),
         lastSeenAt: asNumber(prog.lastSeenAt, fallback.lastSeenAt, 0),
         xpLog,
         counters: counters as unknown as PlayerProgression['counters'],
-        appliedRoundIds: asStringArray(prog.appliedRoundIds, MAX_APPLIED_ROUND_IDS),
+        appliedRoundIds: asStringArray(prog.appliedRoundIds, 10000).slice(-MAX_APPLIED_ROUND_IDS),
     };
 };
 
@@ -1030,10 +1172,13 @@ export const sanitizeProgressions = (
         asRecord(raw) as Record<string, unknown>,
         (prog) => asNumber(asRecord(prog).totalXpAllTime, 0, 0)
     );
+    const sanitized = Object.entries(rekeyed)
+        .map(([uid, prog]) => sanitizeProgression(prog, uid, createDefault))
+        // Tope de perfiles: se conservan los vistos más recientemente.
+        .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+        .slice(0, MAX_PROGRESSION_PROFILES);
     const result: Record<string, PlayerProgression> = {};
-    for (const [uid, prog] of Object.entries(rekeyed)) {
-        result[uid] = sanitizeProgression(prog, uid, createDefault);
-    }
+    for (const prog of sanitized) result[prog.uid] = prog;
     return result;
 };
 

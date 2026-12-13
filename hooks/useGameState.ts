@@ -30,6 +30,7 @@ import {
     exportUserCategories,
     mergeUserCategories,
     parseUserCategoriesImport,
+    pruneCategoryReferences,
     sanitizeUserCategories,
     validateUserCategory,
     UserCategoryInput,
@@ -81,7 +82,11 @@ import {
     saveVersioned,
 } from '../utils/persistence';
 
-const DEFAULT_SETTINGS: GameState['settings'] = {
+/**
+ * Ajustes de fábrica. Se exporta para que la sección Sistema
+ * (restablecer / importar) use la misma fuente que el arranque.
+ */
+export const DEFAULT_SETTINGS: GameState['settings'] = {
     hintMode: false,
     trollMode: false,
     partyMode: false,
@@ -134,6 +139,46 @@ const STORAGE_KEY_SAVED_PLAYERS = 'impostor_saved_players';
 const STORAGE_KEY_PROFILES = 'impostor_player_profiles_v1';
 const STORAGE_KEY_PRESETS = 'impostor_settings_presets';
 export const STORAGE_KEY_IN_PROGRESS = 'impostor_in_progress_round_v1';
+const STORAGE_KEY_PERF_SNAPSHOT = 'impostor_perf_snapshot_v1';
+export const STORAGE_KEY_REDUCED_MOTION = 'impostor_reduced_motion_v1';
+
+/** Campos que el Modo ligero «Siempre» fuerza mientras está activo. */
+type PerfSnapshot = Pick<
+    GameState['settings'],
+    'impostorEffects' | 'shuffleEnabled' | 'hapticFeedback' | 'holdRevealSpeed'
+>;
+const PERF_PRESET: PerfSnapshot = {
+    impostorEffects: false,
+    shuffleEnabled: false,
+    hapticFeedback: false,
+    holdRevealSpeed: 'high',
+};
+const perfSnapshotOf = (settings: GameState['settings']): PerfSnapshot => ({
+    impostorEffects: settings.impostorEffects,
+    shuffleEnabled: settings.shuffleEnabled,
+    hapticFeedback: settings.hapticFeedback,
+    holdRevealSpeed: settings.holdRevealSpeed,
+});
+const loadPerfSnapshot = (): PerfSnapshot | null => {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_PERF_SNAPSHOT);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as Partial<PerfSnapshot>;
+        if (typeof parsed.impostorEffects !== 'boolean' ||
+            typeof parsed.shuffleEnabled !== 'boolean' ||
+            typeof parsed.hapticFeedback !== 'boolean' ||
+            !['low', 'medium', 'high'].includes(parsed.holdRevealSpeed as string)) {
+            return null;
+        }
+        return parsed as PerfSnapshot;
+    } catch { return null; }
+};
+const savePerfSnapshot = (snapshot: PerfSnapshot | null): void => {
+    try {
+        if (snapshot) localStorage.setItem(STORAGE_KEY_PERF_SNAPSHOT, JSON.stringify(snapshot));
+        else localStorage.removeItem(STORAGE_KEY_PERF_SNAPSHOT);
+    } catch { /* almacenamiento no disponible: se sigue sin snapshot */ }
+};
 
 const CANONICAL_NAMES = Object.values(CANONICAL_CATEGORY_NAMES);
 const CANONICAL_PAIR_KEYS: ReadonlySet<string> = new Set(
@@ -160,12 +205,17 @@ const loadInitialSettings = (): GameState['settings'] => {
     return data === null ? DEFAULT_SETTINGS : sanitizeSettings(data, DEFAULT_SETTINGS);
 };
 
-// Modo rendimiento antes del primer render.
-(function applyPerfModeOnBoot() {
+// Modo rendimiento y movimiento reducido antes del primer render.
+// En «auto» el espejo performanceMode NO activa el ligero: lo decide
+// la medición adaptativa de fps en App.
+(function applyBootPreferences() {
     try {
         const boot = loadInitialSettings();
-        if (boot.performancePreference === 'on' || boot.performanceMode) {
+        if (boot.performancePreference === 'on') {
             document.documentElement.setAttribute('data-perf', 'low');
+        }
+        if (localStorage.getItem(STORAGE_KEY_REDUCED_MOTION) === '1') {
+            document.documentElement.setAttribute('data-motion', 'reduced');
         }
     } catch {
         // silencioso
@@ -510,33 +560,89 @@ export const useGameState = () => {
 
     const updateSettings = useCallback((newSettings: Partial<GameState['settings']>) => {
         const prev = stateRef.current;
+        const prevPreference = prev.settings.performancePreference
+            ?? (prev.settings.performanceMode ? 'on' : 'auto');
+        const nextPreference = newSettings.performancePreference ?? prevPreference;
+        let merged: GameState['settings'] = { ...prev.settings, ...newSettings };
+
+        // Reemplazo completo (restablecer a fábrica / importar
+        // configuración): trae todos los campos de rendimiento y la
+        // selección; manda tal cual y el snapshot se rehace desde él.
+        const isFullReplace = [
+            'performancePreference', 'impostorEffects', 'shuffleEnabled',
+            'hapticFeedback', 'holdRevealSpeed', 'selectedCategories',
+            'memoryModeConfig',
+        ].every(key => key in newSettings);
+
+        if (isFullReplace) {
+            savePerfSnapshot(nextPreference === 'on' ? perfSnapshotOf(merged) : null);
+        } else if (nextPreference === 'on' && prevPreference !== 'on') {
+            // Entrar en «Siempre»: guardar lo del usuario y aplicar el
+            // preset ligero encima.
+            savePerfSnapshot(perfSnapshotOf(prev.settings));
+            merged = { ...merged, ...PERF_PRESET };
+        } else if (prevPreference === 'on' && nextPreference !== 'on') {
+            // Salir de «Siempre»: restaurar el snapshot solo en los
+            // campos que siguen como los dejó el preset; lo que el
+            // usuario cambió a mano mientras tanto se respeta. Sin
+            // snapshot (datos anteriores a esta función) no se pisa nada.
+            const snapshot = loadPerfSnapshot();
+            if (snapshot) {
+                (Object.keys(PERF_PRESET) as Array<keyof PerfSnapshot>).forEach(key => {
+                    if (prev.settings[key] === PERF_PRESET[key]) {
+                        merged = { ...merged, [key]: snapshot[key] };
+                    }
+                });
+            }
+            savePerfSnapshot(null);
+        }
+
         setGameState({
             ...prev,
-            settings: sanitizeSettings(
-                { ...prev.settings, ...newSettings },
-                DEFAULT_SETTINGS
-            ),
+            settings: sanitizeSettings(merged, DEFAULT_SETTINGS),
         });
     }, [setGameState]);
 
-    const saveSettingsPreset = useCallback((name: string) => {
-        if (!name.trim()) return;
+    /**
+     * Guarda un perfil manual. Devuelve false sin guardar si el
+     * nombre está vacío, duplicado (sin acentos/mayúsculas) o ya hay
+     * 50 perfiles: nunca se borra el más antiguo en silencio.
+     */
+    const saveSettingsPreset = useCallback((name: string): boolean => {
+        const trimmed = name.trim().slice(0, 40);
+        if (!trimmed) return false;
+        if (settingsPresets.length >= 50) return false;
+        const key = normalizePlayerName(trimmed);
+        if (settingsPresets.some(preset => normalizePlayerName(preset.name) === key)) {
+            return false;
+        }
         setSettingsPresets(prev => [...prev, {
             id: createPlayerId(),
-            name: name.trim(),
+            name: trimmed,
             settings: stateRef.current.settings,
             createdAt: Date.now(),
-        }].slice(-50));
-    }, []);
+        }]);
+        return true;
+    }, [settingsPresets]);
 
     const loadSettingsPreset = useCallback((presetId: string) => {
         const preset = settingsPresets.find(p => p.id === presetId);
         if (!preset) return;
         const prev = stateRef.current;
-        setGameState({
-            ...prev,
-            settings: sanitizeSettings(preset.settings, DEFAULT_SETTINGS),
-        });
+        const loaded = sanitizeSettings(preset.settings, DEFAULT_SETTINGS);
+        // Un perfil manual no resucita un preset de experiencia: su
+        // foto de impostores/categorías puede no encajar con la mesa
+        // actual. La configuración cargada queda como personalizada.
+        const settings: GameState['settings'] = {
+            ...loaded,
+            experiencePresetId: null,
+            experiencePresetBackup: null,
+            experiencePresetApplied: null,
+        };
+        savePerfSnapshot(
+            settings.performancePreference === 'on' ? perfSnapshotOf(settings) : null
+        );
+        setGameState({ ...prev, settings });
     }, [settingsPresets, setGameState]);
 
     const deleteSettingsPreset = useCallback((presetId: string) => {
@@ -659,6 +765,7 @@ export const useGameState = () => {
             useRenunciaMode: prev.settings.renunciaMode,
             useMagistradoMode: prev.settings.protocolMagistrado,
             magistradoMinPlayers: prev.settings.magistradoMinPlayers,
+            shuffleEnabled: prev.settings.shuffleEnabled,
             useSifonMode: prev.settings.useSifonMode,
             usePrismaMode: prev.settings.usePrismaMode,
             usePrismaLiteMode: prev.settings.usePrismaLiteMode,
@@ -1029,15 +1136,14 @@ export const useGameState = () => {
         recordedDurationForRef.current = pending.id;
         const cappedDuration = Math.min(Math.max(0, durationSeconds), 3600);
         const newDurations = [...(prev.history.lastRoundDurations || []), cappedDuration].slice(-3);
-        const consecutiveNormal = prev.isTrollEvent
-            ? 0
-            : (prev.history.consecutiveNormalRounds || 0) + 1;
+        // consecutiveNormalRounds ya se actualizó al confirmar la ronda
+        // (confirmRound), no al descifrar: si el grupo vuelve a setup
+        // sin descifrar, el contador de Pandora no queda desfasado.
         setGameState({
             ...prev,
             history: {
                 ...prev.history,
                 lastRoundDurations: newDurations,
-                consecutiveNormalRounds: consecutiveNormal,
                 setupStartTime: Date.now(),
             },
         });
@@ -1143,16 +1249,24 @@ export const useGameState = () => {
     const deleteUserCategory = useCallback((id: string) => {
         setUserCategories(prev => prev.filter(c => c.id !== id));
         const prev = stateRef.current;
-        const blacklist = { ...(prev.history.temporaryBlacklist || {}) };
-        delete blacklist[id];
+        const refs = pruneCategoryReferences({
+            selectedCategories: prev.settings.selectedCategories,
+            favoriteCategories: prev.settings.favoriteCategories || [],
+            explorerDeck: prev.history.explorerDeck || [],
+            temporaryBlacklist: prev.history.temporaryBlacklist || {},
+        }, id);
         setGameState({
             ...prev,
             settings: {
                 ...prev.settings,
-                selectedCategories: prev.settings.selectedCategories.filter(c => c !== id),
-                favoriteCategories: (prev.settings.favoriteCategories || []).filter(c => c !== id),
+                selectedCategories: refs.selectedCategories,
+                favoriteCategories: refs.favoriteCategories,
             },
-            history: { ...prev.history, temporaryBlacklist: blacklist },
+            history: {
+                ...prev.history,
+                temporaryBlacklist: refs.temporaryBlacklist,
+                explorerDeck: refs.explorerDeck,
+            },
         });
     }, [setGameState]);
 

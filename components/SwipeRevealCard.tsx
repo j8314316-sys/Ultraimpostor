@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
-import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { buildOracleOptions } from '../utils/oracleHints';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
 import { prefersReducedMotion } from '../hooks/useDialog';
@@ -91,11 +91,13 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         setIsTransmitting(false);
         totalViewTime.current = 0;
 
-        if (player.isOracle && !player.isImp) {
-            const catDataList = CATEGORIES_DATA[player.category];
-            const pair = catDataList?.find(c => c.civ === player.realWord);
-            if (pair) setOracleOptions(pair.hints || [categoryDisplayName(player.category), "Sin Pista", "Ruido"]);
-        }
+        // Reset siempre: sin opciones heredadas del jugador anterior,
+        // y con fallback de 3 pistas si la palabra no da de sí.
+        setOracleOptions(
+            player.isOracle && !player.isImp
+                ? buildOracleOptions(player.category, player.realWord)
+                : []
+        );
 
         return () => {
             if (rafId.current !== null) {
@@ -247,7 +249,19 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         }
         if (viewStartTime.current > 0) {
             totalViewTime.current += Date.now() - viewStartTime.current;
+            viewStartTime.current = 0;
         }
+    };
+
+    // Ocultar tras revelar: la carta vuelve a taparse (p. ej. si
+    // alguien se acerca) sin avanzar de jugador. Se puede re-revelar.
+    const handleHide = () => {
+        setIsRevealed(false);
+        setIsDragging(false);
+        dragYRef.current = 0;
+        progressRef.current = 0;
+        viewStartTime.current = 0;
+        applyDrag();
     };
 
     const handleOracleOptionSelect = (hint: string) => {
@@ -417,15 +431,26 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             </div>
                         )}
 
-                        {isRevealed && (!player.isOracle || oracleSelectionMade) && (
-                            <div className="absolute bottom-8 left-0 w-full flex justify-center animate-in fade-in slide-in-from-bottom duration-500 px-6">
+                        {isRevealed && (
+                            <div className="absolute bottom-8 left-0 w-full flex justify-center gap-3 animate-in fade-in slide-in-from-bottom duration-500 px-6">
                                 <button
-                                    onClick={handleProceed}
-                                    style={{ backgroundColor: color }}
-                                    className="px-8 py-3 rounded-full text-white font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all"
+                                    type="button"
+                                    onClick={handleHide}
+                                    className="px-6 py-3 rounded-full border font-bold uppercase tracking-widest text-xs active:scale-95 transition-all"
+                                    style={{ borderColor: theme.border, color: theme.sub, backgroundColor: theme.cardBg }}
                                 >
-                                    {isRenunciaPending ? 'CONTINUAR' : 'SIGUIENTE'}
+                                    Ocultar
                                 </button>
+                                {(!player.isOracle || oracleSelectionMade) && (
+                                    <button
+                                        type="button"
+                                        onClick={handleProceed}
+                                        style={{ backgroundColor: color }}
+                                        className="px-8 py-3 rounded-full text-white font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all"
+                                    >
+                                        {isRenunciaPending ? 'CONTINUAR' : 'SIGUIENTE'}
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>

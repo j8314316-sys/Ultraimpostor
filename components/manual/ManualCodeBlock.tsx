@@ -38,6 +38,8 @@ export const ManualCodeBlock: React.FC<Props> = ({ code, theme }) => {
           {code.title || code.language || 'Ejemplo'}
         </span>
         <button
+          type="button"
+          aria-label={copied ? 'Copiado' : 'Copiar ejemplo'}
           onClick={handleCopy}
           className="p-1.5 rounded-lg transition-all hover:bg-white/10 active:scale-95"
           style={{ color: theme.text }}

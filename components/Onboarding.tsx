@@ -12,7 +12,9 @@ export const IntroOverlay: React.FC<{
     theme: ThemeConfig;
     onDone: () => void;
     onOpenManual: () => void;
-}> = ({ theme, onDone, onOpenManual }) => {
+    /** Solo con Pistas el impostor recibe una pista en su carta. */
+    hintMode?: boolean;
+}> = ({ theme, onDone, onOpenManual, hintMode = false }) => {
     const [step, setStep] = useState(0);
     const dialogRef = useDialogA11y(true, onDone);
     const steps = [
@@ -24,12 +26,14 @@ export const IntroOverlay: React.FC<{
         {
             icon: <Smartphone size={36} style={{ color: theme.accent }} />,
             title: 'Pasad el móvil',
-            text: 'Cada uno mira su carta en secreto: la palabra si es civil, una pista si es el impostor. Nadie más debe verla.',
+            text: hintMode
+                ? 'Cada uno mira su carta en secreto: la palabra si es civil, una pista si es el impostor. Nadie más debe verla.'
+                : 'Cada uno mira su carta en secreto: la palabra si es civil; el impostor solo sabrá que lo es, sin pista. Nadie más debe verla.',
         },
         {
             icon: <MessagesSquare size={36} style={{ color: theme.accent }} />,
             title: 'Jugad en la mesa',
-            text: 'Describid la palabra sin decirla, sospechad y votad en persona. La app no dirige la partida ni sabe quién gana.',
+            text: 'Describid la palabra sin decirla y sospechad en persona, con vuestras reglas. La app no dirige la partida ni sabe quién gana.',
         },
     ];
     const current = steps[step];

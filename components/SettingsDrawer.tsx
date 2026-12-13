@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialog';
 import { ThemeConfig, ThemeName, GameState, SettingsPreset } from '../types';
 import { X, BookOpen, ChevronRight, Search, Gamepad2, Layers, Palette, Settings2 } from 'lucide-react';
@@ -8,10 +8,11 @@ import { RevealMethodSection } from './settings/RevealMethodSection';
 import { CategoryLogicSection } from './settings/CategoryLogicSection';
 import { MemorySection } from './settings/MemorySection';
 import { PerformanceSection } from './settings/PerformanceSection';
-import { PREMIUM_THEMES } from './settings/settingsUtils';
+import { PREMIUM_THEMES, hasSearchResults } from './settings/settingsUtils';
 import { InterfaceSection } from './settings/InterfaceSection';
 import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
+import { MagistradoSection, SystemSection } from './settings/SystemSection';
 
 interface Props {
     isOpen: boolean;
@@ -22,12 +23,11 @@ interface Props {
     gameState: GameState;
     onUpdateSettings: (s: Partial<GameState['settings']>) => void;
     onOpenHowToPlay: () => void;
-    onBackToHome: () => void;
     volume?: number;
     setVolume?: (v: number) => void;
     isInline?: boolean;
     settingsPresets: SettingsPreset[];
-    onSaveSettingsPreset: (name: string) => void;
+    onSaveSettingsPreset: (name: string) => boolean | void;
     onLoadSettingsPreset: (id: string) => void;
     onDeleteSettingsPreset: (id: string) => void;
 }
@@ -51,6 +51,13 @@ export const SettingsDrawer: React.FC<Props> = ({
     const [activeTab, setActiveTab] = useState<TabId>('Juego');
     const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     const [searchQuery, setSearchQuery] = useState('');
+    const searching = searchQuery.trim().length > 0;
+    const searchHasResults = !searching || hasSearchResults(searchQuery);
+
+    // Al cerrar, la búsqueda se limpia: reabrir no debe seguir filtrando.
+    useEffect(() => {
+        if (!isOpen) setSearchQuery('');
+    }, [isOpen]);
 
     const content = (
         <div
@@ -124,19 +131,35 @@ export const SettingsDrawer: React.FC<Props> = ({
                             aria-label="Buscar ajustes"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-10 pr-4 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
-                            style={{ 
-                                backgroundColor: `${theme.cardBg}80`, 
-                                borderColor: `${theme.border}40`, 
+                            className="w-full min-h-[44px] pl-10 pr-12 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
+                            style={{
+                                backgroundColor: `${theme.cardBg}80`,
+                                borderColor: `${theme.border}40`,
                                 color: theme.text,
                                 '--tw-ring-color': `${theme.accent}50`
                             } as React.CSSProperties}
                         />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery('')}
+                                aria-label="Limpiar búsqueda"
+                                className="absolute inset-y-0 right-1 w-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl transition-all active:scale-90"
+                                style={{ color: theme.sub }}
+                            >
+                                <X size={16} strokeWidth={2.5} />
+                            </button>
+                        )}
                     </div>
+                    {searching && searchHasResults && (
+                        <p role="status" className="text-[10px] font-mono uppercase tracking-widest mt-3" style={{ color: theme.sub }}>
+                            Resultados para «{searchQuery.trim()}»
+                        </p>
+                    )}
                 </div>
 
                 {/* Tabs - Only show if not searching */}
-                {!searchQuery && (
+                {!searching && (
                     <div role="tablist" aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
                         {TABS.map(tab => (
                             <button
@@ -161,24 +184,21 @@ export const SettingsDrawer: React.FC<Props> = ({
                 )}
 
                 {/* Sections Rendering based on activeTab or Search */}
-                {(searchQuery || activeTab === 'Juego') && (
+                {(searching || activeTab === 'Juego') && (
                     <div className="space-y-6">
-                        {/* Here we would have Game Settings like Impostor Count, Modes... 
-                            Wait, where are the "Juego" settings? They are currently in SetupView.
-                            Ah, the prompt meant that CategoryLogicSection is part of System/Game?
-                            Let's map them properly based on previous architecture. */}
                         <CategoryLogicSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
+                        <MagistradoSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                     </div>
                 )}
 
-                {(searchQuery || activeTab === 'Cartas') && (
+                {(searching || activeTab === 'Cartas') && (
                     <div className="space-y-6">
                         <RevealMethodSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <MemorySection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                     </div>
                 )}
 
-                {(searchQuery || activeTab === 'Visual') && (
+                {(searching || activeTab === 'Visual') && (
                     <div className="space-y-6">
                         <VisualEngineSection themeName={themeName} setThemeName={setThemeName} theme={theme} searchQuery={searchQuery} />
                         <InterfaceSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
@@ -186,16 +206,40 @@ export const SettingsDrawer: React.FC<Props> = ({
                     </div>
                 )}
 
-                {(searchQuery || activeTab === 'Sistema') && (
+                {(searching || activeTab === 'Sistema') && (
                     <div className="space-y-6">
                         <PerformanceSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <PresetsSection presets={settingsPresets} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={searchQuery} />
+                        <PresetsSection presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={searchQuery} />
+                        <SystemSection gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <StatsSection gameState={gameState} theme={theme} searchQuery={searchQuery} />
                     </div>
                 )}
 
+                {searching && !searchHasResults && (
+                    <div
+                        role="status"
+                        className="p-6 rounded-3xl border text-center space-y-3"
+                        style={{ backgroundColor: `${theme.cardBg}80`, borderColor: `${theme.border}40` }}
+                    >
+                        <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
+                            Sin resultados para «{searchQuery.trim()}»
+                        </p>
+                        <p className="text-xs leading-relaxed" style={{ color: theme.sub }}>
+                            Prueba con «tema», «vibración», «perfiles» o «movimiento».
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="min-h-[44px] px-5 rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
+                            style={{ borderColor: `${theme.accent}40`, color: theme.accent, backgroundColor: `${theme.accent}12` }}
+                        >
+                            Limpiar búsqueda
+                        </button>
+                    </div>
+                )}
+
                 {/* Manual button - Always show at the bottom if not searching */}
-                {!searchQuery && (
+                {!searching && (
                     <button
                         onClick={onOpenHowToPlay}
                         className="w-full relative overflow-hidden p-6 rounded-3xl border transition-all duration-300 active:scale-[0.98] group"

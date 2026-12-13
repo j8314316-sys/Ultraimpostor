@@ -8,6 +8,16 @@
  * palabra (con excepciones justificadas) y referencias de
  * colecciones/grupos de afinidad existentes.
  *
+ * Criterio de duplicados (cuarta oleada, 2026-12-13): una civ solo
+ * puede aparecer una vez dentro de su categoría (con dos variantes
+ * la ronda se repite y la exhaustión miente) y un par exacto
+ * civ/imp solo puede vivir en una categoría, su hogar más
+ * específico (la misma ronda no debe salir por dos puertas). Ambas
+ * cosas rompen el build. La misma civ con distinto imp en otra
+ * categoría es legítima (polisemia o lente distinta: «Silla» en
+ * Objetos y en Deportes) y solo avisa; los hogares forzados se
+ * recortaron a mano en la cuarta oleada.
+ *
  * Pistas multipalabra permitidas: nombres propios o términos
  * compuestos cuyo significado se pierde al recortar (p. ej.
  * «Sistema Solar», «Semana Santa»). El resto se corrigió a una
@@ -44,6 +54,9 @@ const check = (name, cond, detail = '') => {
     console.log(`  ${cond ? 'OK  ' : 'FALLO'} ${name}${detail ? ` — ${detail}` : ''}`);
     if (!cond) failures++;
 };
+const warn = (name, detail = '') => {
+    console.log(`  AVISO ${name}${detail ? ` — ${detail}` : ''}`);
+};
 
 console.log('\n== CATEGORÍAS CANÓNICAS ==');
 console.log(
@@ -68,31 +81,81 @@ const dupPairs = [];
 const sameWord = [];
 const multiHints = [];
 const missingHints = [];
+const hintEqualsWord = [];
+const dupHintsInPair = [];
+const stubCategories = [];
+const dupCivInCategory = [];
+const civCategories = new Map(); // civ normalizada -> Set de categorías
+const pairCategories = new Map(); // par normalizado -> Set de categorías
 for (const id of CATEGORY_IDS) {
+    if (CATEGORIES_DATA[id].length < 25) {
+        stubCategories.push(`${id} (${CATEGORIES_DATA[id].length})`);
+    }
     const seen = new Set();
+    const seenCivs = new Set();
     for (const pair of CATEGORIES_DATA[id]) {
         totalPairs++;
         const key = categoryId.wordPairKey(pair.civ, pair.imp);
         if (seen.has(key)) dupPairs.push(`${id}: ${pair.civ}/${pair.imp}`);
         seen.add(key);
-        if (categoryId.normalizeCategoryKey(pair.civ) === categoryId.normalizeCategoryKey(pair.imp)) {
+        const civKey = categoryId.normalizeCategoryKey(pair.civ);
+        if (seenCivs.has(civKey)) dupCivInCategory.push(`${id}: ${pair.civ}`);
+        seenCivs.add(civKey);
+        if (!civCategories.has(civKey)) civCategories.set(civKey, new Set());
+        civCategories.get(civKey).add(id);
+        if (!pairCategories.has(key)) pairCategories.set(key, new Set());
+        pairCategories.get(key).add(id);
+        if (civKey === categoryId.normalizeCategoryKey(pair.imp)) {
             sameWord.push(`${id}: ${pair.civ}`);
         }
         const hints = [...(pair.hints || []), ...(pair.hint ? [pair.hint] : [])];
         if (hints.length === 0) missingHints.push(`${id}: ${pair.civ}`);
+        const hintKeys = hints.map(h => categoryId.normalizeCategoryKey(h));
+        if (new Set(hintKeys).size !== hintKeys.length) {
+            dupHintsInPair.push(`${id}: ${pair.civ}/${pair.imp} [${hints.join(', ')}]`);
+        }
         for (const hint of hints) {
             if (hint.trim().split(/\s+/).length > 1 && !ALLOWED_MULTI_WORD_HINTS.has(hint)) {
                 multiHints.push(`${id}: ${pair.civ} → «${hint}»`);
             }
+            const hintKey = categoryId.normalizeCategoryKey(hint);
+            if (hintKey === civKey ||
+                hintKey === categoryId.normalizeCategoryKey(pair.imp)) {
+                hintEqualsWord.push(`${id}: ${pair.civ}/${pair.imp} pista «${hint}»`);
+            }
         }
     }
 }
+const civAcrossCategories = [...civCategories.entries()]
+    .filter(([, cats]) => cats.size > 1);
+const pairAcrossCategories = [...pairCategories.entries()]
+    .filter(([, cats]) => cats.size > 1);
 check('pares deduplicados dentro de cada categoría', dupPairs.length === 0, dupPairs.slice(0, 5).join('; '));
 check('civ ≠ imp en todos los pares', sameWord.length === 0, sameWord.slice(0, 5).join('; '));
 check('todos los pares tienen pistas', missingHints.length === 0, missingHints.slice(0, 5).join('; '));
 check('pistas de una palabra (salvo excepciones documentadas)',
     multiHints.length === 0, multiHints.slice(0, 10).join('; '));
 console.log(`  pares totales: ${totalPairs}; excepciones multipalabra permitidas: ${ALLOWED_MULTI_WORD_HINTS.size}`);
+check('ninguna pista repite civ/imp (delataría la ronda)',
+    hintEqualsWord.length === 0, hintEqualsWord.slice(0, 10).join('; '));
+check('ninguna pista duplicada dentro de un par',
+    dupHintsInPair.length === 0, dupHintsInPair.slice(0, 10).join('; '));
+// Desde la ampliación editorial (2026-12-13) ninguna categoría
+// integrada baja de 25 pares: si una vuelve a ser stub, es fallo.
+check('ninguna categoría integrada es stub (≥25 pares)',
+    stubCategories.length === 0, stubCategories.join(', '));
+check('ninguna civ duplicada dentro de su categoría',
+    dupCivInCategory.length === 0,
+    dupCivInCategory.slice(0, 10).join('; '));
+if (civAcrossCategories.length > 0) {
+    warn(`${civAcrossCategories.length} civ presentes en más de una categoría (legítimo si el imp difiere)`,
+        civAcrossCategories.slice(0, 5)
+            .map(([civ, cats]) => `${civ} (${[...cats].join(', ')})`).join('; '));
+}
+check('ningún par exacto civ/imp repetido entre categorías',
+    pairAcrossCategories.length === 0,
+    pairAcrossCategories.slice(0, 10)
+        .map(([pair, cats]) => `${pair} (${[...cats].join(', ')})`).join('; '));
 
 // Referencias de colecciones y afinidad
 const idSet = new Set(CATEGORY_IDS);

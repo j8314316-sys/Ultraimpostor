@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ThemeConfig, CategoryPreset, UserCategory } from '../types';
-import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { CATEGORIES_DATA, categoryDisplayName, isCustomCategoryId } from '../categories';
+import { normalizeSearchText } from '../utils/searchText';
 import { loadVersioned, saveVersioned, sanitizeCategoryPresets } from '../utils/persistence';
 import {
     X, CheckCheck, Library, List, Shuffle, Save,
@@ -46,9 +47,10 @@ interface Props {
 }
 
 const fuzzyMatch = (text: string, query: string): boolean => {
-    const t = text.toLowerCase();
-    const q = query.toLowerCase();
-    if (t.includes(q)) return true;
+    // Sin acentos: «peliculas» encuentra «Películas».
+    const t = normalizeSearchText(text);
+    const q = normalizeSearchText(query.trim());
+    if (!q || t.includes(q)) return true;
     let idx = 0;
     for (const ch of q) {
         idx = t.indexOf(ch, idx);
@@ -88,7 +90,16 @@ export const CategorySelector: React.FC<Props> = ({
     const searchInputRef = useRef<HTMLInputElement>(null);
 
     const isGradientBg = theme.bg.toLowerCase().includes('gradient');
-    const allCats = useMemo(() => Object.keys(CATEGORIES_DATA), [userCategories]);
+    // Rejilla general: sin las categorías propias, que ya tienen su panel
+    // (no duplicarlas). Al buscar sí entran en los resultados, porque el
+    // panel se oculta durante la búsqueda.
+    const allCats = useMemo(
+        () => Object.keys(CATEGORIES_DATA).filter(cat => !isCustomCategoryId(cat)),
+        [userCategories]
+    );
+    const totalCats = allCats.length + userCategories.length;
+    const noFilter = selectedCategories.length === 0;
+    const allMarked = totalCats > 0 && selectedCategories.length >= totalCats;
     const totalSelectedCount = selectedCategories.length;
 
     // Persist presets
@@ -108,13 +119,16 @@ export const CategorySelector: React.FC<Props> = ({
     }, []);
 
     const filteredCategories = useMemo(
-        () => searchQuery.trim() ? allCats.filter(cat => fuzzyMatch(categoryDisplayName(cat), searchQuery)) : allCats,
-        [allCats, searchQuery]
+        () => searchQuery.trim()
+            ? Object.keys(CATEGORIES_DATA).filter(cat => fuzzyMatch(categoryDisplayName(cat), searchQuery))
+            : allCats,
+        [allCats, searchQuery, userCategories]
     );
 
     // Fix: use onSetCategories if available, otherwise fall back to toggling
     const handleRandomSelection = useCallback((count = 15) => {
-        const shuffled = [...allCats].sort(() => Math.random() - 0.5);
+        // Aleatorio sobre todo el catálogo, incluidas las propias.
+        const shuffled = Object.keys(CATEGORIES_DATA).sort(() => Math.random() - 0.5);
         const randomCats = shuffled.slice(0, count);
         if (onSetCategories) {
             onSetCategories(randomCats);
@@ -125,7 +139,7 @@ export const CategorySelector: React.FC<Props> = ({
             toDeactivate.forEach(c => onToggleCategory(c));
             toActivate.forEach(c => onToggleCategory(c));
         }
-    }, [allCats, selectedCategories, onSetCategories, onToggleCategory]);
+    }, [selectedCategories, onSetCategories, onToggleCategory, userCategories]);
 
     const handleApplyPreset = useCallback((preset: CategoryPreset) => {
         if (onSetCategories) {
@@ -184,14 +198,14 @@ export const CategorySelector: React.FC<Props> = ({
                                     className="px-3 py-1.5 rounded-full font-black text-xs transition-colors"
                                     style={{ backgroundColor: `${theme.accent}20`, color: theme.accent }}
                                 >
-                                    {totalSelectedCount} / {allCats.length}
+                                    {noFilter ? 'Todas' : `${totalSelectedCount} / ${totalCats}`}
                                 </div>
                                 <p style={{ color: theme.sub }} className="text-[10px] font-bold uppercase tracking-widest opacity-60">
-                                    {totalSelectedCount === 0
-                                        ? 'Ninguna seleccionada'
-                                        : totalSelectedCount === allCats.length
-                                            ? '¡Todas activas!'
-                                            : 'Activas'
+                                    {noFilter
+                                        ? 'Todas (sin filtro)'
+                                        : allMarked
+                                            ? 'Todas marcadas'
+                                            : 'Marcadas · solo entran estas'
                                     }
                                 </p>
                             </div>
@@ -202,17 +216,24 @@ export const CategorySelector: React.FC<Props> = ({
                             <div
                                 className="h-full transition-all duration-500 rounded-full"
                                 style={{
-                                    width: `${(totalSelectedCount / allCats.length) * 100}%`,
+                                    width: `${noFilter ? 100 : Math.min(100, (totalSelectedCount / Math.max(1, totalCats)) * 100)}%`,
                                     backgroundColor: theme.accent
                                 }}
                             />
                         </div>
 
-                        {/* Presets row */}
+                        {noFilter && (
+                            <p className="text-[11px] leading-snug -mt-3 mb-5 px-1" style={{ color: theme.sub }}>
+                                Sin marcar ninguna entran todas las categorías{userCategories.length > 0 ? ', también las tuyas' : ''}.
+                                Marca alguna para filtrar solo por las marcadas.
+                            </p>
+                        )}
+
+                        {/* Conjuntos guardados */}
                         {presets.length > 0 && (
                             <div className="mb-4">
                                 <p className="text-[9px] font-black uppercase tracking-widest mb-2 px-1" style={{ color: theme.sub }}>
-                                    Tus Presets
+                                    Tus conjuntos
                                 </p>
                                 <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
                                     {presets.map(preset => (
@@ -224,7 +245,7 @@ export const CategorySelector: React.FC<Props> = ({
                                             <button
                                                 type="button"
                                                 onClick={() => handleApplyPreset(preset)}
-                                                aria-label={`Aplicar preset ${preset.name}, ${preset.categories.length} temas`}
+                                                aria-label={`Aplicar conjunto ${preset.name}, ${preset.categories.length} temas`}
                                                 className="px-4 py-2 flex items-center gap-3 active:scale-95 transition-transform"
                                             >
                                                 <span aria-hidden="true" className="text-lg">{preset.emoji}</span>
@@ -236,18 +257,18 @@ export const CategorySelector: React.FC<Props> = ({
                                             {deleteConfirmId === preset.id ? (
                                                 <button
                                                     type="button"
-                                                    aria-label={`Confirmar borrado del preset ${preset.name}`}
+                                                    aria-label={`Confirmar borrado del conjunto ${preset.name}`}
                                                     onClick={() => handleDeletePreset(preset.id)}
-                                                    className="touch-compact w-6 h-6 rounded-full flex items-center justify-center absolute -top-2 -right-2 bg-red-500 text-white shadow-sm animate-pulse"
+                                                    className="w-10 h-10 rounded-full flex items-center justify-center absolute -top-3 -right-3 bg-red-500 text-white shadow-sm animate-pulse"
                                                 >
                                                     <X size={12} strokeWidth={3} />
                                                 </button>
                                             ) : (
                                                 <button
                                                     type="button"
-                                                    aria-label={`Borrar preset ${preset.name}`}
+                                                    aria-label={`Borrar conjunto ${preset.name}`}
                                                     onClick={() => { setDeleteConfirmId(preset.id); setTimeout(() => setDeleteConfirmId(null), 2500); }}
-                                                    className="touch-compact w-6 h-6 rounded-full flex items-center justify-center absolute -top-2 -right-2 opacity-70 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
+                                                    className="w-10 h-10 rounded-full flex items-center justify-center absolute -top-3 -right-3 opacity-70 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
                                                 >
                                                     <X size={12} strokeWidth={3} />
                                                 </button>
@@ -277,7 +298,7 @@ export const CategorySelector: React.FC<Props> = ({
                                         viewMode === 'collections' ? 'bg-white/10 text-white shadow-lg' : 'text-white/40 opacity-70'
                                     }`}
                                 >
-                                    <Library size={14} /> Packs
+                                    <Library size={14} /> Colecciones
                                 </button>
                             </div>
 
@@ -286,7 +307,7 @@ export const CategorySelector: React.FC<Props> = ({
                                 disabled={totalSelectedCount === 0}
                                 className="p-3 rounded-xl border transition-all active:scale-95 disabled:opacity-30"
                                 style={{ backgroundColor: theme.accent, borderColor: theme.accent, color: 'white' }}
-                                title="Guardar selección como Preset" aria-label="Guardar selección como preset"
+                                title="Guardar selección como conjunto" aria-label="Guardar selección como conjunto"
                             >
                                 <Save size={18} />
                             </button>
@@ -313,12 +334,14 @@ export const CategorySelector: React.FC<Props> = ({
                                     className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                                     style={{ color: theme.sub }}
                                 />
+                                <label htmlFor="category-search" className="sr-only">Buscar categorías</label>
                                 <input
+                                    id="category-search"
                                     ref={searchInputRef}
-                                    type="text"
+                                    type="search"
                                     value={searchQuery}
                                     onChange={e => setSearchQuery(e.target.value)}
-                                    placeholder={`Buscar entre ${allCats.length} categorías...`}
+                                    placeholder={`Buscar entre ${totalCats} categorías...`}
                                     className="w-full pl-11 pr-10 py-3.5 rounded-2xl outline-none text-sm font-bold transition-all border"
                                     style={{
                                         backgroundColor: theme.cardBg,
@@ -329,8 +352,10 @@ export const CategorySelector: React.FC<Props> = ({
                                 />
                                 {searchQuery && (
                                     <button
+                                        type="button"
+                                        aria-label="Limpiar búsqueda de categorías"
                                         onClick={() => { setSearchQuery(''); scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-110"
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center transition-all hover:scale-110"
                                         style={{ backgroundColor: theme.accent }}
                                     >
                                         <X size={12} color="white" strokeWidth={3} />
@@ -348,7 +373,7 @@ export const CategorySelector: React.FC<Props> = ({
                                     className="flex-1 py-4 border rounded-2xl font-bold uppercase tracking-widest text-[10px] flex items-center justify-center gap-2 backdrop-blur-md transition-all active:scale-95 shadow-sm hover:brightness-110"
                                 >
                                     <CheckCheck size={16} />
-                                    {selectedCategories.length === allCats.length ? 'DESACTIVAR TODO' : 'ACTIVAR TODO'}
+                                    {allMarked ? 'QUITAR FILTRO (TODAS)' : 'MARCAR TODAS'}
                                 </button>
 
                                 <button
@@ -384,6 +409,11 @@ export const CategorySelector: React.FC<Props> = ({
                                 onExportText={onExportUserCategoriesText}
                             />
                         )}
+                        {viewMode === 'collections' && noFilter && (
+                            <p className="text-[11px] leading-snug mb-3 px-1" style={{ color: theme.sub }}>
+                                Sin filtro entran todas las categorías. Tocar una colección pasa a filtrar solo por sus temas.
+                            </p>
+                        )}
                         {viewMode === 'collections' ? (
                             <CollectionGrid
                                 selectedCategories={selectedCategories}
@@ -408,7 +438,7 @@ export const CategorySelector: React.FC<Props> = ({
 
                         {searchQuery && filteredCategories.length === 0 && (
                             <div className="text-center py-12 opacity-50">
-                                <p className="text-xs font-bold" style={{ color: theme.text }}>Sin resultados para "{searchQuery}"</p>
+                                <p className="text-xs font-bold" style={{ color: theme.text }}>Sin resultados para «{searchQuery}»</p>
                             </div>
                         )}
                     </div>
@@ -456,7 +486,7 @@ export const CategorySelector: React.FC<Props> = ({
                                 onClick={onToggleAll}
                                 className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md border border-white/10 active:scale-90 transition-transform"
                                 style={{ color: theme.text }}
-                                title="Activar/Desactivar todo" aria-label="Activar o desactivar todas las categorías"
+                                title={allMarked ? 'Quitar filtro: entran todas' : 'Marcar todas las categorías'} aria-label={allMarked ? 'Quitar filtro: entran todas las categorías' : 'Marcar todas las categorías'}
                             >
                                 <CheckCheck size={18} />
                             </button>

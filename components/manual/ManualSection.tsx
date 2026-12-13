@@ -4,6 +4,7 @@ import { ManualCard } from './ManualCard';
 import { ManualCodeBlock } from './ManualCodeBlock';
 import { ManualSection as ManualSectionType } from './manualData';
 import { ChevronDown } from 'lucide-react';
+import { HighlightedText } from './manualSearch';
 
 interface Props {
   section: ManualSectionType;
@@ -31,22 +32,10 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
     setOpenSubsections(prev => ({ ...prev, [idx]: !prev[idx] }));
   };
 
-  // Fix 9: highlightText con regex sin flag 'g' en .test() para evitar bug lastIndex
-  const highlightText = (text: string): React.ReactNode => {
-    if (!searchQuery || searchQuery.length < 2) return text;
-    const escaped = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const parts = text.split(new RegExp(`(${escaped})`, 'gi'));
-    const matchRegex = new RegExp(`^${escaped}$`, 'i'); // sin flag g, sin lastIndex
-    return parts.map((part, i) =>
-      matchRegex.test(part) ? (
-        <mark key={i} className="bg-yellow-400/30 text-yellow-200 rounded px-0.5 font-bold">
-          {part}
-        </mark>
-      ) : (
-        part
-      )
-    );
-  };
+  // Resaltado sin acentos (buscar «oraculo» marca «Oráculo»).
+  const highlightText = (text: string): React.ReactNode => (
+    <HighlightedText text={text} query={searchQuery} />
+  );
 
   // Fix 10: componente de título dinámico según headingLevel
   const SectionTitle = headingLevel === 1 ? 'h1' : 'h2';
@@ -63,7 +52,7 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
 
       {/* Main Content */}
       <div className="prose prose-invert max-w-none mb-10">
-        <p className="text-sm sm:text-base leading-relaxed opacity-80" style={{ color: theme.text }}>
+        <p className="text-sm sm:text-base leading-relaxed opacity-80 whitespace-pre-line" style={{ color: theme.text }}>
           {highlightText(section.content)}
         </p>
       </div>
@@ -83,6 +72,8 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
             >
               {/* Header del acordeón */}
               <button
+                type="button"
+                aria-expanded={isOpen}
                 onClick={() => toggleSubsection(idx)}
                 className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-white/5 transition-colors"
               >
@@ -117,14 +108,14 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
               >
                 <div className="px-4 sm:px-5 pb-6 pt-1">
                   <p
-                    className="text-sm sm:text-base leading-relaxed mb-6 opacity-70"
+                    className="text-sm sm:text-base leading-relaxed mb-6 opacity-70 whitespace-pre-line"
                     style={{ color: theme.text }}
                   >
                     {highlightText(subsection.content)}
                   </p>
 
                   {subsection.cards?.map((card, cardIdx) => (
-                    <ManualCard key={cardIdx} card={card} theme={theme} />
+                    <ManualCard key={cardIdx} card={card} theme={theme} searchQuery={searchQuery} />
                   ))}
 
                   {subsection.codeBlocks?.map((code, codeIdx) => (

@@ -3,7 +3,6 @@ import { GameState, ThemeConfig, RenunciaDecision, CategoryData, SifonDecision, 
 import { IdentityCard } from '../IdentityCard';
 import { SwipeRevealCard } from '../SwipeRevealCard';
 import { MemoryRevealCard } from '../MemoryRevealCard';
-import { PartyNotification } from '../PartyNotification';
 import { ArchitectCuration } from '../ArchitectCuration';
 import { SifonDecisionView } from '../SifonDecisionView';
 import { PrismaDecisionView } from '../PrismaDecisionView';
@@ -207,7 +206,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
             isLastPlayer={isLastPlayer}
             isParty={gameState.settings.partyMode}
             partyIntensity={gameState.partyState.intensity}
-            debugMode={gameState.debugState.isEnabled}
+            debugMode={false}
+            isRenunciaPending={!!(isRenunciaPhase1 || isRenunciaPhase2)}
             onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
             impostorEffectsEnabled={gameState.settings.impostorEffects}
             discreetMode={gameState.settings.discreetRevealMode ?? true}
@@ -233,6 +233,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     index > gameState.currentPlayerIndex &&
                     !p.isImp &&
                     !p.isArchitect &&
+                    !p.isAlcalde &&
+                    !p.isOracle &&
                     p.id !== gameState.oracleSetup?.oraclePlayerId
                 ).length > 0
             }
@@ -301,15 +303,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
         <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] relative z-10">
             {auraExplosion}
 
-            {isParty && gameState.currentDrinkingPrompt && (
-                <div className="absolute top-20 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
-                    <PartyNotification
-                        key={gameState.currentDrinkingPrompt}
-                        prompt={gameState.currentDrinkingPrompt}
-                        theme={theme}
-                    />
-                </div>
-            )}
+            {/* PartyNotification vive solo en App (una instancia): aquí
+                duplicaba el prompt y el TTS durante el revelado. */}
 
             <div
                 key={gameState.currentPlayerIndex + (transitionName || '')}

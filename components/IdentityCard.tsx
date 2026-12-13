@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { GamePlayer, ThemeConfig, PartyIntensity } from '../types';
 import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick, RefreshCw } from 'lucide-react';
-import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { buildOracleOptions } from '../utils/oracleHints';
 import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
@@ -108,11 +108,13 @@ export const IdentityCard: React.FC<Props> = ({
             setIsIntroAnim(false);
         }, 1500);
 
-        if (player.isOracle && !player.isImp) {
-            const catDataList = CATEGORIES_DATA[player.category];
-            const pair = catDataList.find(c => c.civ === player.realWord);
-            if (pair) setOracleOptions(pair.hints || [categoryDisplayName(player.category), "Sin Pista", "Ruido"]);
-        }
+        // Reset siempre: sin opciones heredadas del jugador anterior,
+        // y con fallback de 3 pistas si la palabra no da de sí.
+        setOracleOptions(
+            player.isOracle && !player.isImp
+                ? buildOracleOptions(player.category, player.realWord)
+                : []
+        );
 
         return () => clearTimeout(timer);
     }, [player.id]);

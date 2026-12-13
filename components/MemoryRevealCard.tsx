@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
-import { Brain, Clock, Eye } from 'lucide-react';
+import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
 
 interface Props {
     player: GamePlayer;
@@ -24,6 +24,27 @@ export const MemoryRevealCard: React.FC<Props> = ({
     // Words to show: If impostor, use specific distractors; otherwise use player specific set (includes correct word)
     const wordsToShow = player.memoryWords || [];
     const correctIndex = player.memoryCorrectIndex ?? -1;
+
+    // Badges esenciales: la carta de memoria no debe esconder datos
+    // que la carta estándar sí muestra (Nexus, alcalde, fiesta,
+    // vanguardia, testigo de Renuncia).
+    const badges: { label: string; icon: React.ReactNode }[] = [];
+    if (player.isImp && player.nexusPartners && player.nexusPartners.length > 0) {
+        badges.push({ label: `Nexus: ${player.nexusPartners.join(', ')}`, icon: <Network size={12} /> });
+    }
+    if (player.isAlcalde) badges.push({ label: 'Alcalde', icon: <Crown size={12} /> });
+    if (player.partyRole && player.partyRole !== 'civil') {
+        badges.push({ label: `Fiesta: ${player.partyRole}`, icon: <Beer size={12} /> });
+    }
+    if (player.isVanguardia) {
+        badges.push({
+            label: player.oracleChosen
+                ? 'Vanguardia: empiezas a hablar'
+                : 'Vanguardia: empiezas a hablar, pista adicional',
+            icon: <Zap size={12} />,
+        });
+    }
+    if (player.isWitness) badges.push({ label: 'Testigo de Renuncia', icon: <Eye size={12} /> });
 
     useEffect(() => {
         let interval: number;
@@ -79,6 +100,9 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         <Brain size={80} style={{ color: theme.accent }} className="relative z-10" />
                     </div>
                     
+                    <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60 mb-2" style={{ color: theme.sub }}>
+                        Carta de {player.name}
+                    </p>
                     <h2 className="text-3xl font-black text-center mb-4 uppercase" style={{ color: theme.text }}>
                         Modo Memoria
                     </h2>
@@ -119,8 +143,22 @@ export const MemoryRevealCard: React.FC<Props> = ({
                             </span>
                         </div>
                         <p className="text-[10px] font-black uppercase tracking-widest opacity-60 text-center" style={{ color: theme.sub }}>
-                            {player.isImp ? 'MEMORIZA PARA DISIMULAR' : 'MEMORIZA LA PALABRA CLAVE'}
+                            Carta de {player.name} · {player.isImp ? 'MEMORIZA PARA DISIMULAR' : 'MEMORIZA LA PALABRA CLAVE'}
                         </p>
+                        {badges.length > 0 && (
+                            <div className="flex flex-wrap justify-center gap-2 mt-1">
+                                {badges.map(badge => (
+                                    <span
+                                        key={badge.label}
+                                        className="flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-black uppercase tracking-wider"
+                                        style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
+                                    >
+                                        {badge.icon}
+                                        {badge.label}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     {/* Word Grid */}

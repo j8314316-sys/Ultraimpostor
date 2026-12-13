@@ -17,20 +17,14 @@ export const DIFFICULTY_LABELS: Record<string, string> = {
     easy: 'Fácil',
     normal: 'Normal',
     hard: 'Difícil',
-    extreme: 'Extr.'
+    extreme: 'Extremo'
 };
 
 export const REPETITION_LABELS: Record<string, string> = {
-    none: 'Off',
-    soft: 'Bajo',
-    medium: 'Med',
-    hard: 'Alto'
-};
-
-export const SENSITIVITY_LABELS: Record<string, string> = {
-    low: 'Baja',
+    none: 'No',
+    soft: 'Baja',
     medium: 'Media',
-    high: 'Alta'
+    hard: 'Alta'
 };
 
 export const getThemeCategory = (name: ThemeName): ThemeCategory => {
@@ -39,3 +33,60 @@ export const getThemeCategory = (name: ThemeName): ThemeCategory => {
     }
     return 'sensorial';
 };
+
+// ---------------------------------------------------------------------------
+// Buscador de ajustes: normalización sin acentos (NFD) y coincidencia por
+// palabras. Las palabras clave viven aquí para que cada sección y el
+// drawer (estado «sin resultados») compartan la misma fuente.
+// ---------------------------------------------------------------------------
+
+export const normalizeSearchText = (text: string): string =>
+    text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+/** true si cada palabra de la consulta aparece en las palabras clave. */
+export const matchesSearch = (query: string, keywords: string): boolean => {
+    const normalizedQuery = normalizeSearchText(query);
+    if (!normalizedQuery) return true;
+    const haystack = normalizeSearchText(keywords);
+    return normalizedQuery.split(' ').every(token =>
+        haystack.includes(token) ||
+        // Plural tolerante: «mínimos» encuentra «minimo», etc.
+        (token.length > 4 && token.endsWith('s') && haystack.includes(token.slice(0, -1)))
+    );
+};
+
+export const SECTION_KEYWORDS = {
+    categorias:
+        'categorias logica repeticion anti-repeticion modo rotacion modo explorador mazo rareza boost seleccion manual',
+    magistrado:
+        'magistrado alcalde minimo jugadores protocolo desempate mesa',
+    revelacion:
+        'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol modo discreto secreto haptico vibracion metodo',
+    memoria:
+        'memoria dificultad recordar palabras fugaces retencion',
+    visual:
+        'visual tema temas motor grafico colores estetica apariencia fondo exclusivo sensorial oscuro vibrante retro estatico premium',
+    interfaz:
+        'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste',
+    sensorial:
+        'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion',
+    rendimiento:
+        'rendimiento performance bateria fps lag optimizacion modo ligero adaptativo automatico',
+    perfiles:
+        'perfiles presets configuracion guardar cargar perfil',
+    sistema:
+        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos',
+    estadisticas:
+        'estadisticas stats infinitum progreso clasificacion ranking xp historial rondas',
+} as const;
+
+export type SettingsSectionId = keyof typeof SECTION_KEYWORDS;
+
+/** ¿Alguna sección coincide con la consulta? (para «sin resultados»). */
+export const hasSearchResults = (query: string): boolean =>
+    Object.values(SECTION_KEYWORDS).some(keywords => matchesSearch(query, keywords));

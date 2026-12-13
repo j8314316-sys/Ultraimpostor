@@ -1,0 +1,106 @@
+/**
+ * Presupuesto de rendimiento (revisión 2026-12-13, tras prueba en
+ * OnePlus 9 / Brave: la app calentaba el teléfono en reposo).
+ *
+ * Causas raíz medidas por código:
+ * - Canvas de partículas a pantalla completa con DPR 1,5: en un
+ *   1080×2400 son 1620×3600 = 5,8 Mpx limpiados y repintados a
+ *   30 fps para siempre, incluso en setup sin tocar nada.
+ * - `filter: blur()` CSS sobre ese canvas: una pasada de desenfoque
+ *   de pantalla completa por fotograma.
+ * - Paneles `backdrop-blur` sobre un fondo animado: el compositor
+ *   re-desenfoca cada panel en cada fotograma del fondo.
+ * - El modo ligero ponía `backdrop-filter: blur(4px)` a TODOS los
+ *   elementos (index.css), creando miles de capas de composición:
+ *   rompía la interfaz y empeoraba el rendimiento que debía salvar.
+ * - El canvas leía fps/nº de partículas solo al montar: activar el
+ *   modo ligero no lo aligeraba.
+ *
+ * Este módulo es puro y sin dependencias para poder testearlo desde
+ * scripts/test-performance.mjs.
+ */
+
+/** DPR máximo del canvas de fondo: partículas blandas, 1 basta. */
+export const BACKGROUND_MAX_DPR = 1;
+/** FPS del fondo en modo normal (partículas lentas: 24 sobra). */
+export const BACKGROUND_FPS = 24;
+/** FPS del fondo en modo ligero. */
+export const BACKGROUND_FPS_LOW = 12;
+/** Tope de partículas en modo normal / ligero. */
+export const BACKGROUND_MAX_PARTICLES = 60;
+export const BACKGROUND_MAX_PARTICLES_LOW = 20;
+
+/**
+ * Decisión adaptativa con histéresis anti-oscilación.
+ *
+ * Antes: entraba en ligero con mediana >26 ms en 2 ventanas y salía
+ * con <17 ms en 2 ventanas. En una pantalla de 120 Hz eso oscila:
+ * ligero → fotogramas rápidos → sale → fondo pesado → entra… cada
+ * ~16 s, con el consiguiente baile de interfaz. Ahora salir exige
+ * fotogramas realmente rápidos (<12 ms, ~83 fps sostenidos) en 3
+ * ventanas y una estancia mínima en ligero.
+ */
+export interface AdaptiveState {
+    low: boolean;
+    slowWindows: number;
+    fastWindows: number;
+    /** Instante (ms) en que entró en ligero; 0 si no está. */
+    lowSince: number;
+}
+
+export const ADAPTIVE_ENTER_MEDIAN_MS = 26;
+export const ADAPTIVE_EXIT_MEDIAN_MS = 12;
+export const ADAPTIVE_ENTER_WINDOWS = 2;
+export const ADAPTIVE_EXIT_WINDOWS = 3;
+export const ADAPTIVE_MIN_LOW_MS = 60_000;
+
+/**
+ * Umbrales relativos a la frecuencia de refresco real (baseline =
+ * percentil 10 del delta entre fotogramas: ~8,3 ms a 120 Hz,
+ * ~16,7 ms a 60 Hz). Con umbrales absolutos el automático nunca
+ * entraba en el OnePlus 9 de Jose: la GPU se calentaba pero el
+ * hilo principal seguía entregando fotogramas a 120 Hz y la
+ * mediana no pasaba de 26 ms; y en un teléfono de 60 Hz, una vez
+ * dentro, salir era imposible (mediana mínima 16,7 > 12).
+ * - Entrar: mediana > 1,8× baseline (pierde casi un vsync de cada
+ *   dos), acotado a [14, 26] ms.
+ * - Salir: mediana < 1,25× baseline (sostiene el refresco),
+ *   acotado a [12, 21] ms.
+ */
+export const adaptiveEnterThresholdMs = (baselineMs: number): number =>
+    Math.min(ADAPTIVE_ENTER_MEDIAN_MS, Math.max(14, baselineMs * 1.8));
+export const adaptiveExitThresholdMs = (baselineMs: number): number =>
+    Math.min(21, Math.max(ADAPTIVE_EXIT_MEDIAN_MS, baselineMs * 1.25));
+
+export const initialAdaptiveState = (): AdaptiveState => ({
+    low: false,
+    slowWindows: 0,
+    fastWindows: 0,
+    lowSince: 0,
+});
+
+/** Una ventana de medición (~2 s) -> nuevo estado. Puro. */
+export const adaptiveStep = (
+    state: AdaptiveState,
+    medianFrameMs: number,
+    now: number,
+    baselineMs: number = 1000 / 120
+): AdaptiveState => {
+    if (!state.low) {
+        const slowWindows = medianFrameMs > adaptiveEnterThresholdMs(baselineMs)
+            ? state.slowWindows + 1
+            : 0;
+        if (slowWindows >= ADAPTIVE_ENTER_WINDOWS) {
+            return { low: true, slowWindows: 0, fastWindows: 0, lowSince: now };
+        }
+        return { ...state, slowWindows, fastWindows: 0 };
+    }
+    const fastWindows = medianFrameMs < adaptiveExitThresholdMs(baselineMs)
+        ? state.fastWindows + 1
+        : 0;
+    const stayedLongEnough = now - state.lowSince >= ADAPTIVE_MIN_LOW_MS;
+    if (fastWindows >= ADAPTIVE_EXIT_WINDOWS && stayedLongEnough) {
+        return initialAdaptiveState();
+    }
+    return { ...state, fastWindows, slowWindows: 0 };
+};

@@ -175,6 +175,12 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                 Crea temas de tu mesa (la familia, el curro, vuestro barrio). Entran en el reparto como una categoría más. Esto es configuración: aquí sí se ven las palabras.
             </p>
 
+            {selectedCategories.length === 0 && userCategories.length > 0 && (
+                <p className="text-[10px] leading-snug mb-3 px-1" style={{ color: theme.sub }}>
+                    Sin filtro: tus categorías entran todas en el reparto. Tocar una pasa a filtrar solo por ella.
+                </p>
+            )}
+
             {notice && (
                 <div
                     className="rounded-2xl border p-3 mb-3 text-[11px] whitespace-pre-line animate-in fade-in duration-300"
@@ -214,7 +220,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <button
                                     onClick={() => startEdit(category)}
                                     aria-label={`Editar ${category.name}`}
-                                    className="p-2 rounded-xl border active:scale-95 transition-transform"
+                                    className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
                                     style={{ borderColor: theme.border, color: theme.sub }}
                                 >
                                     <Pencil size={14} />
@@ -230,7 +236,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     <button
                                         onClick={() => { setDeleteConfirmId(category.id); setTimeout(() => setDeleteConfirmId(null), 3000); }}
                                         aria-label={`Borrar ${category.name}`}
-                                        className="p-2 rounded-xl border active:scale-95 transition-transform"
+                                        className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
                                         style={{ borderColor: theme.border, color: '#f87171' }}
                                     >
                                         <Trash2 size={14} />
@@ -285,8 +291,9 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                     <p className="text-[10px] opacity-70" style={{ color: theme.sub }}>
                         Pega el JSON exportado por Entrevelo o sube el archivo. Si una categoría ya existe, se fusionan solo los pares nuevos.
                     </p>
+                    <label htmlFor="user-categories-import" className="sr-only">JSON de categorías a importar</label>
                     <textarea
-                        aria-label="JSON de categorías a importar"
+                        id="user-categories-import"
                         value={importText}
                         onChange={e => setImportText(e.target.value)}
                         placeholder='{"app":"entrevelo","kind":"user-categories",…}'
@@ -372,7 +379,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <button
                                     onClick={() => setPairs(prev => prev.filter((_, i) => i !== index))}
                                     aria-label={`Quitar par ${index + 1}`}
-                                    className="p-1.5 rounded-lg opacity-60 active:scale-95"
+                                    className="w-10 h-10 shrink-0 flex items-center justify-center rounded-lg opacity-60 active:scale-95"
                                     style={{ color: theme.sub }}
                                 >
                                     <X size={14} />

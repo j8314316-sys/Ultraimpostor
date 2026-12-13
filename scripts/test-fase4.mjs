@@ -89,9 +89,12 @@ check('solo subconjunto latin de fuentes',
     && !read('index.tsx').includes("@fontsource/inter/400.css"));
 
 const background = read('components/Background.tsx');
+// Presupuesto 2026-12-13: DPR ≤1 vía constante y reinicio también
+// al cambiar el modo ligero (sin eso no se aligeraba el canvas);
+// sigue sin reiniciar por fase/color.
 check('canvas: DPR acotado y sin reinicio por fase/color',
-    background.includes('Math.min(window.devicePixelRatio || 1, 1.5)')
-    && background.includes('[theme.particleType, theme.name]'));
+    background.includes('Math.min(window.devicePixelRatio || 1, BACKGROUND_MAX_DPR)')
+    && background.includes('[theme.particleType, theme.name, performanceMode]'));
 check('canvas respeta prefers-reduced-motion',
     background.includes('prefersReducedMotion()'));
 

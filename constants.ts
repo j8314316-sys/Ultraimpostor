@@ -56,6 +56,11 @@ export const CATEGORY_AFFINITY_GROUPS: Record<string, string[]> = Object.fromEnt
     ])
 );
 
+// Contraste (tercera oleada): text/sub cumplen AA (≥4,5:1) y accent
+// ≥3:1 sobre la tarjeta efectiva (cardBg sobre el fondo, peor parada
+// del degradado) en los 28 temas. Si tocas un color, recalcula el
+// ratio antes de darlo por bueno: los sub pastel sobre negro y los
+// degradados claros al final eran los fallos históricos.
 export const THEMES: Record<ThemeName, ThemeConfig> = {
     aura: {
         name: "Aura Premium",
@@ -73,7 +78,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         name: "Luminous Premium",
         bg: "#F8FAFC", // Slate 50 (Pure White feel)
         cardBg: "rgba(255, 255, 255, 0.6)", // High opacity frosted glass
-        accent: "#F59E0B", // Golden Amber
+        accent: "#B45309", // Golden Amber
         text: "#1E293B", // Slate 800
         sub: "#64748B", // Slate 500
         radius: "1.5rem",
@@ -85,7 +90,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         name: "Alma de Seda",
         bg: "linear-gradient(135deg, #FAFAFA 0%, #F5F3F0 25%, #EEEBE7 50%, #F8F6F3 75%, #FFFFFF 100%)",
         cardBg: "rgba(255, 255, 255, 0.65)",
-        accent: "#D4C5B9",
+        accent: "#8A7A6B",
         text: "#2C2C2C",
         sub: "#6B6B6B",
         radius: "36px",
@@ -102,9 +107,9 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         name: "Nebulosa de Ensueño",
         bg: "radial-gradient(ellipse at top left, #E8D5F2 0%, #F5E6FF 20%, #FFE5EC 40%, #FFF0E5 60%, #E5F5FF 80%, #F0E5FF 100%)",
         cardBg: "rgba(245, 230, 255, 0.55)",
-        accent: "#C9A0DC",
+        accent: "#8B6FA8",
         text: "#5A4A6B",
-        sub: "#9B8AAC",
+        sub: "#6C6178",
         radius: "40px",
         font: "'Outfit', sans-serif",
         border: "1.5px solid rgba(201, 160, 220, 0.35)",
@@ -118,10 +123,10 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
     crystal_garden: {
         name: "Jardín de Cristal",
         bg: "linear-gradient(160deg, #0A3D2E 0%, #1A5D4A 25%, #2A7D6A 50%, #3A9D8A 75%, #E8F5F1 100%)",
-        cardBg: "rgba(232, 245, 241, 0.58)",
-        accent: "#A7F3D0",
-        text: "#064E3B",
-        sub: "#047857",
+        cardBg: "rgba(232, 245, 241, 0.85)",
+        accent: "#047857",
+        text: "#054131",
+        sub: "#02412F",
         radius: "34px",
         font: "'DM Serif Display', serif",
         border: "2px solid rgba(167, 243, 208, 0.4)",
@@ -134,9 +139,9 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
     },
     aurora_borealis: {
         name: "Aurora Boreal",
-        bg: "linear-gradient(180deg, #0B1A2E 0%, #1A2F4E 20%, #2A4A7E 40%, #3A6AAE 60%, #5A8ACE 80%, #7AAAEE 100%)",
-        cardBg: "rgba(42, 74, 126, 0.48)",
-        accent: "#8B5CF6",
+        bg: "linear-gradient(180deg, #0B1A2E 0%, #1A2F4E 20%, #2A4A7E 40%, #3A6AAE 60%, #3D639C 80%, #4E7CB8 100%)",
+        cardBg: "rgba(23, 43, 77, 0.80)",
+        accent: "#B79CFC",
         text: "#E0F2FE",
         sub: "#BAE6FD",
         radius: "38px",
@@ -169,9 +174,9 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
     },
     luminescent_ocean: {
         name: "Océano Luminiscente",
-        bg: "linear-gradient(165deg, #001B3D 0%, #003666 30%, #005B99 60%, #00A5CF 90%, #00D4FF 100%)",
-        cardBg: "rgba(0, 89, 153, 0.52)",
-        accent: "#00FFFF",
+        bg: "linear-gradient(165deg, #001B3D 0%, #003666 30%, #005B99 60%, #0077A8 90%, #0090C4 100%)",
+        cardBg: "rgba(0, 51, 92, 0.80)",
+        accent: "#66FFFF",
         text: "#E0F7FF",
         sub: "#7DD3FC",
         radius: "36px",
@@ -186,9 +191,9 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
     },
     zen_sunset: {
         name: "Atardecer Zen",
-        bg: "linear-gradient(180deg, #2D1B3D 0%, #5A3A5E 20%, #8A5A7E 40%, #BA7A9E 60%, #EA9ABE 80%, #FFBADD 100%)",
-        cardBg: "rgba(138, 90, 126, 0.6)",
-        accent: "#FF6B9D",
+        bg: "linear-gradient(180deg, #2D1B3D 0%, #5A3A5E 20%, #8A5A7E 40%, #BA7A9E 60%, #A8547F 80%, #BC6E97 100%)",
+        cardBg: "rgba(74, 44, 82, 0.82)",
+        accent: "#FFB3CC",
         text: "#FFF5F7",
         sub: "#FFD4E5",
         radius: "40px",
@@ -219,7 +224,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(20, 20, 20, 0.8)", 
         accent: "#dc2626", 
         text: "#e5e5e5", 
-        sub: "#525252", 
+        sub: "#8A8A8A", 
         radius: "0rem", 
         font: "'Playfair Display', serif", 
         border: "rgba(220,38,38,0.3)",
@@ -231,7 +236,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(15, 15, 15, 0.9)", 
         accent: "#22c55e", 
         text: "#22c55e", 
-        sub: "#14532d", 
+        sub: "#5FA37C", 
         radius: "0rem", 
         font: "'JetBrains Mono', monospace", 
         border: "rgba(34,197,94,0.4)",
@@ -315,7 +320,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(20, 0, 0, 0.8)", 
         accent: "#ff0000", 
         text: "#ffcccc", 
-        sub: "#660000", 
+        sub: "#C46A6A", 
         radius: "0rem", 
         font: "'JetBrains Mono', monospace", 
         border: "rgba(255, 0, 0, 0.4)",
@@ -327,7 +332,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(28, 30, 35, 0.6)", 
         accent: "#fbbf24", 
         text: "#ffffff", 
-        sub: "#71717a", 
+        sub: "#8B8B94", 
         radius: "1rem", 
         font: "'Playfair Display', serif", 
         border: "rgba(251, 191, 36, 0.15)",
@@ -339,7 +344,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(0, 20, 0, 0.9)", 
         accent: "#00ff41", 
         text: "#00ff41", 
-        sub: "#003b00", 
+        sub: "#5FA35F", 
         radius: "0rem", 
         font: "'JetBrains Mono', monospace", 
         border: "rgba(0, 255, 65, 0.5)",
@@ -349,9 +354,9 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         name: "Neumorphic Soft", 
         bg: "#e0e5ec", 
         cardBg: "rgba(224, 229, 236, 0.6)", 
-        accent: "#a3b1c6", 
+        accent: "#6B7A90", 
         text: "#44475a", 
-        sub: "#71717a", 
+        sub: "#5F5F68", 
         radius: "3rem", 
         font: "'Inter', sans-serif", 
         border: "rgba(255, 255, 255, 0.8)",
@@ -363,7 +368,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(35, 35, 35, 0.8)", 
         accent: "#e5e5e5", 
         text: "#ffffff", 
-        sub: "#525252", 
+        sub: "#909090", 
         radius: "0.25rem", 
         font: "'Playfair Display', serif", 
         border: "rgba(255, 255, 255, 0.1)",
@@ -387,7 +392,7 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         cardBg: "rgba(255, 255, 255, 0.05)", 
         accent: "#ffffff", 
         text: "#ffffff", 
-        sub: "#4b5563", 
+        sub: "#8A94A3", 
         radius: "3rem", 
         font: "'Inter', sans-serif", 
         border: "rgba(255, 255, 255, 0.2)",
@@ -445,39 +450,6 @@ export const getTheme = (name: ThemeName): ThemeConfig => {
         shadow: theme.shadow || 'none'
     };
 };
-
-export const PARTY_PROMPTS = {
-    setup: [
-        "¡Somos una multitud! {RANDOM_PLAYER}, bebe un trago para celebrar la reunión.",
-        "Batería al {BATTERY}%. Si tienes menos energía que el móvil, bebe un trago.",
-        "¡{PLAYER_1}, por ser el primero en la lista, bebe un trago!",
-        "{PLAYER_NAME_LONGEST}, tu nombre es tan largo como tu sed. ¡Bebe un trago!",
-        "Son más de las {TIME}. Todos los que tengan sueño, beben un trago.",
-    ],
-    revealing: [
-        "Móvil entregado. {CURRENT_PLAYER}, si el que te ha pasado el móvil ha sonreído, bebe un trago.",
-        "¡STOP! Antes de pasar el móvil, el último en decir 'Impostor' bebe un trago.",
-        "Ve con cuidado. Si al ver tu carta has hecho una mueca, bebe un trago disimuladamente.",
-        "¡Atención! {CURRENT_PLAYER}, si llevas algo rojo, bebe un trago antes de pasar el móvil.",
-    ],
-    discussion: [
-        "{RANDOM_PLAYER}, sospecho de ti. Bebe un trago y sigue defendiéndote.",
-        "¡Brindis! Todos los que crean que {RANDOM_PLAYER} es el impostor, beben un trago.",
-        "Si {RANDOM_PLAYER} y {RANDOM_PLAYER} no se han mirado a los ojos en esta ronda, beben un trago.",
-        "El jugador que lleve más tiempo sin ser Impostor, bebe un trago.",
-        "Cualquier jugador que lleve zapatillas blancas, bebe un trago.",
-        "El jugador que esté sentado a la derecha del dueño del móvil, bebe un trago.",
-        "El jugador que haya enviado el último WhatsApp del grupo, bebe un trago.",
-        "Si has dicho la palabra 'literal' o 'en plan' hoy, bebe un trago.",
-    ],
-    results: {
-        impostorWin: "¡Infiltración total! El Impostor se ha reído en vuestra cara. Todos los civiles beben un trago.",
-        civilWin: "Cazado. {IMPOSTOR}, tu cara te ha delatado. Bebe un trago de la derrota.",
-        troll: "¡TRAICIÓN! Todos erais impostores. ¡Nadie es inocente, todos beben un trago!",
-    }
-};
-
-export const DRINKING_PROMPTS = PARTY_PROMPTS.discussion; // Keep compatibility for now
 
 export const DEFAULT_PLAYERS = ["Agente 1", "Agente 2", "Agente 3", "Agente 4"];
 

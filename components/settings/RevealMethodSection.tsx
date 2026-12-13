@@ -5,6 +5,7 @@ import {
     SectionContainer, SectionHeader, ContentCard,
     SettingRow, PremiumToggle, IconSegmentedControl
 } from './SettingsComponents';
+import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
 interface Props {
     gameState: GameState;
@@ -26,7 +27,7 @@ const REVEAL_METHODS = [
         icon: <ChevronUp size={24} />,
         title: 'Deslizar',
         subtitle: 'Swipe dinámico',
-        badge: 'NEW'
+        badge: 'Nuevo'
     }
 ];
 
@@ -37,7 +38,7 @@ const SPEED_ICONS = {
 };
 
 export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
-    if (searchQuery && !'revelacion cartas hold swipe sensibilidad velocidad pulsar deslizar consulta de rol re-reveal discreto secreto'.includes(searchQuery.toLowerCase())) return null;
+    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.revelacion)) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -54,6 +55,9 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                     return (
                         <button
                             key={method.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            aria-label={`Método de revelación: ${method.title}${isActive ? ' (activo)' : ''}`}
                             onClick={() => onUpdateSettings({ revealMethod: method.id })}
                             className="relative p-5 rounded-2xl border transition-all duration-300 active:scale-[0.97] overflow-hidden group"
                             style={{
@@ -95,7 +99,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
             {/* Swipe options */}
             {gameState.settings.revealMethod === 'swipe' && (
                 <ContentCard theme={theme} variant="glass">
-                    <div className="space-y-4 animate-in fade-in zoom-in duration-300">
+                    <div className="animate-in fade-in zoom-in duration-300">
                         <div>
                             <span className="text-xs font-bold block mb-3" style={{ color: theme.text }}>
                                 Sensibilidad de Deslizamiento
@@ -105,23 +109,9 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                                 value={gameState.settings.swipeSensitivity}
                                 onChange={v => onUpdateSettings({ swipeSensitivity: v })}
                                 icons={SPEED_ICONS}
+                                labels={{ low: 'Baja', medium: 'Media', high: 'Alta' }}
+                                ariaLabel="Sensibilidad de deslizamiento"
                                 theme={theme}
-                            />
-                        </div>
-                        <div className="pt-4 border-t" style={{ borderColor: `${theme.border}30` }}>
-                            <SettingRow
-                                icon={<Smartphone size={14} />}
-                                title="Feedback Háptico"
-                                subtitle="Vibración durante el swipe"
-                                action={
-                                    <PremiumToggle
-                                        active={gameState.settings.hapticFeedback}
-                                        onClick={() => onUpdateSettings({ hapticFeedback: !gameState.settings.hapticFeedback })}
-                                        theme={theme}
-                                    />
-                                }
-                                theme={theme}
-                                noBorder
                             />
                         </div>
                     </div>
@@ -140,21 +130,45 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             value={gameState.settings.holdRevealSpeed}
                             onChange={v => onUpdateSettings({ holdRevealSpeed: v })}
                             icons={SPEED_ICONS}
+                            labels={{ low: 'Lenta', medium: 'Media', high: 'Rápida' }}
+                            ariaLabel="Velocidad de revelación"
                             theme={theme}
                         />
                     </div>
                 </ContentCard>
             )}
 
+        {/* Feedback háptico — siempre visible, con cualquier método */}
+        <ContentCard theme={theme} variant="glass">
+            <SettingRow
+                icon={<Smartphone size={14} />}
+                title="Feedback Háptico"
+                subtitle={gameState.settings.revealMethod === 'swipe'
+                    ? 'Vibración al deslizar la carta'
+                    : 'Vibración al mantener pulsada la carta'}
+                action={
+                    <PremiumToggle
+                        active={gameState.settings.hapticFeedback}
+                        onClick={() => onUpdateSettings({ hapticFeedback: !gameState.settings.hapticFeedback })}
+                        theme={theme}
+                    />
+                }
+                theme={theme}
+                noBorder
+            />
+        </ContentCard>
+
         {/* Modo discreto — mismo color/vibración/efectos para todos los roles */}
         <ContentCard theme={theme} variant="glass">
             <SettingRow
                 icon={<EyeOff size={14} />}
                 title="Modo Discreto"
-                subtitle="Color, vibración y efectos idénticos para todos los roles al revelar"
+                subtitle="Color, vibración y efectos idénticos para todos los roles al revelar. Apagarlo pide confirmación: la carta del impostor se distinguiría."
                 action={
                     <PremiumToggle
                         active={gameState.settings.discreetRevealMode ?? true}
+                        confirmBeforeTurningOff
+                        hapticEnabled={gameState.settings.hapticFeedback}
                         onClick={() => onUpdateSettings({ discreetRevealMode: !(gameState.settings.discreetRevealMode ?? true) })}
                         theme={theme}
                     />

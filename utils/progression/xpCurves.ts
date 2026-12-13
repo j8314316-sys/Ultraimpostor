@@ -1,13 +1,44 @@
 import { ProgressionEra, RankDefinition } from '../../types';
 
 // --- XP FORMULAS ---
+/**
+ * Curva recalibrada (revisión de modos): objetivo explícito de que el
+ * primer prestigio (era base completa, nivel 100) sea alcanzable en
+ * ~300-500 rondas «ricas» (~78 XP/ronda: participar + 4 protocolos +
+ * racha civil, sin contar desbloqueos). Antes la era base pedía
+ * ~599.000 XP (≈7.700 rondas ricas): inalcanzable.
+ *
+ * Totales por era (suma de costes hasta el nivel máximo):
+ * - base (100):        ~33.700 XP  → ~430 rondas ricas
+ * - prestidigitación (150): ~87.200 XP → ~920 rondas ricas de esa era
+ *   (multiplicadores de era ≈ ×1,3)
+ * - élite (200):       ~175.100 XP → ~1.350 rondas ricas de esa era
+ *   (multiplicadores ≈ ×1,8)
+ * Supremo queda como horizonte de ~2.700 rondas ricas en total.
+ * Una ronda normal (~30 XP) tarda ~3× más: el prestigio es un logro
+ * de temporada, no de una noche.
+ *
+ * Migración: nadie pierde XP ni prestigio ganado. El nivel se deriva
+ * del XP de la era con la curva nueva (más barata), así que al cargar
+ * puede SUBIR de nivel —e incluso quedar a las puertas del prestigio,
+ * que se materializa en la siguiente ronda conservando el sobrante—,
+ * pero la era y el prestigeCount guardados nunca bajan.
+ */
 export function getXPForLevel(level: number, era: ProgressionEra): number {
     switch (era) {
-        case 'base': return Math.round((80 + (level * level * 1.8)) / 10) * 10;
-        case 'prestidigitacion': return Math.round((120 + (level * level * 2.4)) / 10) * 10;
-        case 'prestidigitacion_elite': return Math.round((200 + (level * level * 3.5)) / 10) * 10;
+        case 'base': return Math.round((40 + level * 6) / 5) * 5;
+        case 'prestidigitacion': return Math.round((60 + level * 7) / 5) * 5;
+        case 'prestidigitacion_elite': return Math.round((80 + level * 8) / 5) * 5;
         case 'supremo': return 0;
     }
+}
+
+/** XP total para completar una era (alcanzar su nivel máximo). */
+export function getXPToCompleteEra(era: ProgressionEra): number {
+    if (era === 'supremo') return 0;
+    let total = 0;
+    for (let lvl = 1; lvl < getMaxLevel(era); lvl++) total += getXPForLevel(lvl, era);
+    return total;
 }
 
 export function getMaxLevel(era: ProgressionEra): number {
@@ -151,19 +182,6 @@ const ELITE_RANKS: { maxLevel: number; title: string; icon: string; color: strin
     { maxLevel: 195, title: '🌀 EL ORIGEN', icon: '🌀', color: '#ffffff', special: 'rainbow' },
     { maxLevel: 199, title: '🌀 PRESTIDIGITADOR ÉLITE', icon: '🌀', color: '#a855f7', special: 'holographic' },
     { maxLevel: 200, title: '👁️🗨️ PRESTIDIGITACIÓN SUPREMA', icon: '👁️🗨️', color: '#ffffff', special: 'holographic' },
-];
-
-export const SUPREMO_TITLES: { id: string; title: string; icon: string; description: string }[] = [
-    { id: 'sup_1', title: 'EL PRIMER MENTIROSO', icon: '👁️🗨️', description: 'Quien inició todo' },
-    { id: 'sup_2', title: 'SOMBRA ABSOLUTA', icon: '🌑', description: 'No deja rastro' },
-    { id: 'sup_3', title: 'EL ETERNO IMPOSTOR', icon: '♾️', description: 'Siempre ha sido él' },
-    { id: 'sup_4', title: 'MAESTRO DE MÁSCARAS', icon: '🎭', description: 'Nunca mostró su cara real' },
-    { id: 'sup_5', title: 'EL ORÁCULO OSCURO', icon: '🔮', description: 'Lo sabía desde el principio' },
-    { id: 'sup_6', title: 'ARQUITECTO DEL CAOS', icon: '🌀', description: 'Lo construyó todo' },
-    { id: 'sup_7', title: 'LA SEÑAL ORIGINAL', icon: '⚡', description: 'Existía antes del sistema' },
-    { id: 'sup_8', title: 'CRISTAL NEGRO', icon: '💎', description: 'Perfecto e irrompible' },
-    { id: 'sup_9', title: 'EL SIN NOMBRE', icon: '🤫', description: 'No figura en ningún archivo' },
-    { id: 'sup_10', title: 'PROTOCOLO FANTASMA', icon: '👻', description: 'Nunca estuvo aquí' },
 ];
 
 export function getRank(level: number, era: ProgressionEra): RankDefinition {

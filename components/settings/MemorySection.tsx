@@ -3,7 +3,7 @@ import { Brain, Zap } from 'lucide-react';
 import { ThemeConfig, GameState, MemoryDifficulty } from '../../types';
 import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
-import { DIFFICULTY_LABELS } from './settingsUtils';
+import { DIFFICULTY_LABELS, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
 interface Props {
     gameState: GameState;
@@ -14,7 +14,7 @@ interface Props {
 const DIFFICULTY_OPTIONS = ['easy', 'normal', 'hard', 'extreme'] as const;
 
 export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
-    if (searchQuery && !'memoria dificultad recordar'.includes(searchQuery.toLowerCase())) return null;
+    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.memoria)) return null;
 
     const { memoryModeConfig } = gameState.settings;
 
@@ -25,7 +25,27 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
         });
     };
 
-    if (!memoryModeConfig.enabled) return null;
+    if (!memoryModeConfig.enabled) {
+        // Sin buscar, la sección no estorba; buscando «memoria» se
+        // explica dónde se enciende en vez de no mostrar nada.
+        if (!searchQuery) return null;
+        return (
+            <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
+                <SectionHeader
+                    icon={<Brain size={16} />}
+                    title="Configuración de Memoria"
+                    subtitle="Ajustes de dificultad"
+                    theme={theme}
+                />
+                <ContentCard theme={theme} variant="glass">
+                    <p className="text-xs leading-relaxed" style={{ color: theme.sub }}>
+                        El modo Memoria está apagado. Actívalo en Protocolos y
+                        aquí podrás elegir su dificultad.
+                    </p>
+                </ContentCard>
+            </SectionContainer>
+        );
+    }
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -54,8 +74,11 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                 return (
                                     <button
                                         key={d}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        aria-label={`Dificultad de memoria: ${DIFFICULTY_LABELS[d]}${isActive ? ' (activa)' : ''}`}
                                         onClick={() => handleDifficultyChange(d)}
-                                        className="py-2.5 rounded-lg text-[9px] font-black uppercase transition-all duration-200"
+                                        className="min-h-[44px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
                                         style={{
                                             backgroundColor: isActive
                                                 ? isExtreme ? '#dc262660' : `${theme.accent}25`

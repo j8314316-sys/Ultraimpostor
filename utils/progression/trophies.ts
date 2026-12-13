@@ -61,7 +61,7 @@ export const TROPHIES: TrophyDef[] = [
     { id: 't43', name: 'LETEO NIVEL 3', series: 'Protocolos', xpReward: 250, evaluate: (c) => c.leteoGrade3Count >= 1 },
 
     // --- Serie "Comportamiento y Carácter" (12) ---
-    { id: 't44', name: 'EL RELÁMPAGO', series: 'Comportamiento', xpReward: 150, evaluate: (c) => c.viewTimesLast10.some(t => t < 0.5) },
+    { id: 't44', name: 'EL RELÁMPAGO', series: 'Comportamiento', xpReward: 150, evaluate: (c) => c.viewTimesLast10.some(t => t > 0 && t < 0.5) }, // segundos; el 0 (sin mirar) no cuenta
     { id: 't45', name: 'EL PARANOICO', series: 'Comportamiento', xpReward: 150, evaluate: (c) => c.viewTimesLast10.some(t => t > 10) },
     { id: 't46', name: 'CONSISTENCIA ABSOLUTA', series: 'Comportamiento', xpReward: 200, evaluate: (c) => c.normalSuspicionStreakCount >= 5 },
     { id: 't47', name: 'ANÁLISIS DE TIEMPOS', series: 'Comportamiento', xpReward: 150, evaluate: (c) => c.slowSuspicionCount >= 10 },
@@ -89,12 +89,12 @@ export const TROPHIES: TrophyDef[] = [
     { id: 't65', name: 'SET COMPLETO', series: 'Coleccionista', xpReward: 200, evaluate: (c) => c.completedCollectionIds.length >= 1 },
     { id: 't66', name: 'COLECCIONISTA SERIO', series: 'Coleccionista', xpReward: 200, evaluate: (_c, _v, p) => p.collectibles.length >= 10 },
     { id: 't67', name: 'GALERÍA MEDIA', series: 'Coleccionista', xpReward: 300, evaluate: (_c, _v, p) => p.collectibles.length >= 30 },
-    { id: 't68', name: 'GALERÍA COMPLETA', series: 'Coleccionista', xpReward: 500, evaluate: (_c, _v, p) => p.collectibles.length >= 75 },
+    { id: 't68', name: 'GALERÍA COMPLETA', series: 'Coleccionista', xpReward: 500, evaluate: (_c, _v, p) => p.collectibles.length >= 70 }, // 75 exigía col_75, que a su vez exige casi todo: circular
     { id: 't69', name: 'MEDALLA DE BRONCE', series: 'Coleccionista', xpReward: 100, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m !== 'locked').length >= 1 },
     { id: 't70', name: 'PRIMERAS 10 DE BRONCE', series: 'Coleccionista', xpReward: 200, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m !== 'locked').length >= 10 },
     { id: 't71', name: 'PRIMER ASCENSO', series: 'Coleccionista', xpReward: 150, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m === 'silver' || m === 'gold').length >= 1 },
     { id: 't72', name: 'COLECCIÓN PLATA', series: 'Coleccionista', xpReward: 300, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m === 'silver' || m === 'gold').length >= 10 },
     { id: 't73', name: 'ORO PURO', series: 'Coleccionista', xpReward: 250, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m === 'gold').length >= 1 },
     { id: 't74', name: 'ARSENAL DORADO', series: 'Coleccionista', xpReward: 400, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m === 'gold').length >= 5 },
-    { id: 't75', name: 'LA COLECCIÓN PERFECTA', series: 'Coleccionista', xpReward: 500, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m === 'gold').length >= 75 },
+    { id: 't75', name: 'LA COLECCIÓN PERFECTA', series: 'Coleccionista', xpReward: 500, evaluate: (_c, _v, p) => Object.values(p.medals).filter(m => m === 'gold').length >= 60 }, // máximo posible: 69 oros (6 medallas sin tier oro)
 ];

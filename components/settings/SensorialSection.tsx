@@ -5,6 +5,7 @@ import {
     SectionContainer, SectionHeader, ContentCard,
     SettingRow, PremiumToggle, AudioWaveform
 } from './SettingsComponents';
+import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
 interface Props {
     gameState: GameState;
@@ -17,7 +18,7 @@ interface Props {
 export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
     gameState, theme, volume, setVolume, onUpdateSettings, searchQuery = ''
 }) => {
-    if (searchQuery && !'sensorial audio volumen sonido efectos pases barajar animacion haptico'.includes(searchQuery.toLowerCase())) return null;
+    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.sensorial)) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -87,11 +88,14 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                 />
                 <SettingRow
                     icon={<Sparkles size={16} />}
-                    title="Efectos FX"
-                    subtitle="Partículas y feedback visual"
+                    title="Efectos de impostor"
+                    subtitle={gameState.settings.discreetRevealMode
+                        ? 'Partículas solo en la carta del impostor. Requiere Modo Discreto apagado: ahora no se aplica y el ajuste queda guardado.'
+                        : 'Partículas solo en la carta del impostor. Requiere Modo Discreto apagado (ahora lo está).'}
                     action={
                         <PremiumToggle
                             active={gameState.settings.impostorEffects}
+                            disabled={!!gameState.settings.discreetRevealMode}
                             onClick={() => onUpdateSettings({ impostorEffects: !gameState.settings.impostorEffects })}
                             theme={theme}
                         />

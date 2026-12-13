@@ -26,7 +26,8 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
 
     const dialogRef = useDialogA11y(true, onClose);
     const totalCount = CATEGORIES_DATA[category]?.length ?? 0;
-    const isAlreadySelected = selectedCategories.includes(category);
+    const noFilter = selectedCategories.length === 0;
+    const isAlreadySelected = noFilter || selectedCategories.includes(category);
 
     return (
         <div
@@ -69,11 +70,11 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
                 </div>
 
                 <button
-                    onClick={() => { onSelect(category); onClose(); }}
+                    onClick={() => { if (!isAlreadySelected) onSelect(category); onClose(); }}
                     className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-widest"
                     style={{ backgroundColor: isAlreadySelected ? theme.border : theme.accent, color: 'white' }}
                 >
-                    {isAlreadySelected ? 'Ya seleccionada ✓' : 'Seleccionar Categoría'}
+                    {noFilter ? 'En juego (sin filtro) ✓' : isAlreadySelected ? 'Ya marcada ✓' : 'Marcar categoría'}
                 </button>
             </div>
         </div>

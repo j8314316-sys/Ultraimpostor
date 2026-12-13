@@ -20,10 +20,26 @@ const getSessionId = (): string => {
     }
 };
 
+const THEME_STORAGE_KEY = 'impostor_theme_v1';
+
+/** Tema visual realmente aplicado (persistido por la interfaz). */
+const getAppliedTheme = (fallback: string): string => {
+    try {
+        return localStorage.getItem(THEME_STORAGE_KEY) || fallback;
+    } catch {
+        return fallback;
+    }
+};
+
 export function useProgression(gameState: GameState) {
     const [progressions, setProgressions] = useState<Record<string, PlayerProgression>>(() => loadAllProgressions());
     const [pendingUnlocks, setPendingUnlocks] = useState<ProgressionUnlockEvent[]>([]);
     const lastEvaluatedLogId = useRef<string>('');
+    // Copia en memoria siempre al día: si saveAllProgressions falla
+    // (cuota, versión futura), la XP de la sesión no se pierde al
+    // evaluar la siguiente ronda recargando desde disco.
+    const progressionsRef = useRef(progressions);
+    progressionsRef.current = progressions;
 
     // La XP se evalúa al llegar a resultados de una ronda CONFIRMADA.
     // La idempotencia real vive en appliedRoundIds por perfil: recargar
@@ -40,13 +56,15 @@ export function useProgression(gameState: GameState) {
         if (!gameState.pendingRound && !confirmedIds.includes(matchLog.id)) return;
         lastEvaluatedLogId.current = matchLog.id;
 
-        const currentProgressions = loadAllProgressions();
+        // La memoria manda sobre disco: incluye XP aún no persistida.
+        const currentProgressions = { ...loadAllProgressions(), ...progressionsRef.current };
         const allUnlocks: ProgressionUnlockEvent[] = [];
         const updatedProgressions = { ...currentProgressions };
         const context = {
             sessionId: getSessionId(),
             dayKey: localDayKey(),
             now: Date.now(),
+            theme: getAppliedTheme(gameState.theme),
         };
 
         for (const player of gameState.gameData) {
@@ -69,7 +87,10 @@ export function useProgression(gameState: GameState) {
             allUnlocks.push(...unlocks.map(u => ({ ...u, description: `${player.name}: ${u.description || u.name}` })));
         }
 
+        progressionsRef.current = updatedProgressions;
         setProgressions(updatedProgressions);
+        // Si el guardado falla, updatedProgressions queda en memoria
+        // (progressionsRef) y la próxima ronda parte de ahí.
         saveAllProgressions(updatedProgressions);
 
         if (allUnlocks.length > 0 && !gameState.settings.disableUnlockPopups) {

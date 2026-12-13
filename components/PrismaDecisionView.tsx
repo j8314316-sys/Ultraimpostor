@@ -9,7 +9,7 @@ interface Props {
     onDecision: (decision: PrismaDecision) => void;
 }
 
-export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision }) => {
+export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onDecision }) => {
     const [selected, setSelected] = useState<PrismaDecision | null>(null);
 
     const handleConfirm = () => {
@@ -28,6 +28,9 @@ export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision 
         <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+                    Carta de {player.name}
+                </span>
                 <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
                     Eres un Impostor
                 </span>
@@ -39,7 +42,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision 
                     Protocolo Prisma
                 </h3>
                 <p style={{ color: theme.sub }} className="text-sm font-medium max-w-xs mx-auto leading-relaxed">
-                    Elige una opción y pasa el teléfono al siguiente jugador.
+                    Elige una opción. Después verás tu carta antes de pasar el móvil.
                 </p>
             </div>
 
@@ -73,7 +76,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision 
                             Doble Pista
                         </h3>
                         <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
-                            Obtienes dos pistas pero {isLite ? 'un civil sabrá' : 'los civiles sabrán'} cuáles son.
+                            Obtienes dos pistas, pero se filtran a {isLite ? 'un civil de los que revelen después de ti' : 'los civiles que revelen después de ti'}.
                         </p>
                     </div>
                 </button>
@@ -103,10 +106,10 @@ export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision 
                     </div>
                     <div className="space-y-1">
                         <h3 className="text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
-                            Anónimo Total
+                            Sin pistas
                         </h3>
                         <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
-                            No obtienes ninguna pista.
+                            Juegas sin pistas, sin filtración y sin testigo.
                         </p>
                     </div>
                 </button>
@@ -131,8 +134,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision 
                         className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
                     >
                         {selected === 'overload' ? 'Confirmar y ver pistas' :
-                         selected === 'eclipse' ? 'Confirmar y ver tu tarjeta' :
-                         'Confirmar y pasar al siguiente jugador'}
+                         'Confirmar y ver tu carta'}
                     </button>
                 </div>
 

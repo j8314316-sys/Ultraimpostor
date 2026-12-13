@@ -293,21 +293,51 @@ export const SetupView: React.FC<Props> = ({
         }
     };
 
-    const modes: GameModeItem[] = useMemo(() => [
-        { id: 'hint',       name: 'Pistas',     description: 'Impostores reciben pistas.',    icon: <ScanEye size={20} />,     isActive: gameState.settings.hintMode },
-        { id: 'troll',      name: 'Troll',      description: 'Eventos de caos (5%).',         icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
-        { id: 'party',      name: 'Fiesta',     description: 'Castigos y bebida.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
-        { id: 'memory',     name: 'Memoria',    description: 'Palabras fugaces.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
-        { id: 'architect',  name: 'Arquitecto', description: 'Civil elige la palabra.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
-        { id: 'magistrado', name: 'Magistrado', description: 'Alcalde con voto doble.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: gameState.players.length < (gameState.settings.magistradoMinPlayers ?? 6) },
-        { id: 'renuncia',   name: 'Renuncia',   description: 'Rechazar rol impostor.',        icon: <UserMinus size={20} />,   isActive: gameState.settings.renunciaMode, isDisabled: gameState.impostorCount < 2 },
-        { id: 'sifon',      name: 'Sifón',      description: 'Dilema del prisionero.',        icon: <Pipette size={20} />,     isActive: gameState.settings.useSifonMode, isDisabled: gameState.impostorCount < 2 },
-        { id: 'prisma',     name: 'Prisma',     description: 'Infiltrado Solitario.',         icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaMode, isDisabled: gameState.impostorCount !== 1 },
-        { id: 'prismaLite', name: 'Prisma Lite',description: 'Infiltrado (1 filtración).',    icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaLiteMode, isDisabled: gameState.impostorCount !== 1 },
-        { id: 'nexus',      name: 'Nexus',      description: 'Impostores aliados.',           icon: <Network size={20} />,     isActive: gameState.settings.nexusMode },
-        { id: 'oracle',     name: 'Oráculo',    description: 'Pista pública inicial.',        icon: <Eye size={20} />,         isActive: gameState.settings.oracleMode && gameState.settings.hintMode, isDisabled: !gameState.settings.hintMode },
-        { id: 'vanguardia', name: 'Vanguardia', description: 'Ventaja al inicio.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode && gameState.settings.hintMode, isDisabled: !gameState.settings.hintMode },
-    ], [gameState.settings, gameState.players.length, gameState.impostorCount]);
+    const modes: GameModeItem[] = useMemo(() => {
+        const playerCount = gameState.players.length;
+        const impostorCount = gameState.impostorCount;
+        const hintMode = gameState.settings.hintMode;
+        const renunciaEligible = playerCount >= 5 && impostorCount >= 2;
+        const sifonEligible = hintMode && impostorCount >= 2;
+        return [
+        { id: 'hint',       name: 'Pistas',     description: 'El impostor recibe una pista.',    icon: <ScanEye size={20} />,     isActive: hintMode },
+        { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional (≈8–35 %).',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
+        { id: 'party',      name: 'Fiesta',     description: 'Roles sociales y retos opcionales.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
+        { id: 'memory',     name: 'Memoria',    description: 'La palabra aparece y desaparece; el impostor solo ve distractores.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
+        { id: 'architect',  name: 'Arquitecto', description: 'Un civil puede elegir la palabra entre dos opciones.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
+        { id: 'magistrado', name: 'Magistrado', description: 'Alcalde civil anunciado en público; desempata si hay empate.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: playerCount < (gameState.settings.magistradoMinPlayers ?? 6), disabledReason: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) ? `Requiere ≥${gameState.settings.magistradoMinPlayers ?? 6} jugadores.` : undefined },
+        { id: 'renuncia',   name: 'Renuncia',   description: 'Un impostor puede aceptar, rechazar o transferir su rol.',        icon: <UserMinus size={20} />,   isActive: gameState.settings.renunciaMode, isDisabled: !renunciaEligible, disabledReason: renunciaEligible ? undefined : 'Requiere ≥5 jugadores y ≥2 impostores.' },
+        { id: 'sifon',      name: 'Sifón',      description: 'Dos pistas a costa de sus aliados, con filtración a civiles que revelan después.',        icon: <Pipette size={20} />,     isActive: gameState.settings.useSifonMode, isDisabled: !sifonEligible, disabledReason: sifonEligible ? undefined : (!hintMode ? 'Requiere el modo Pistas.' : 'Requiere ≥2 impostores.') },
+        { id: 'prisma',     name: 'Prisma',     description: 'Impostor solitario: dos pistas filtradas a civiles posteriores o ninguna.',         icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaMode, isDisabled: impostorCount !== 1, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : undefined },
+        { id: 'prismaLite', name: 'Prisma Lite',description: 'Como Prisma, pero la filtración llega a un solo civil posterior.',    icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaLiteMode, isDisabled: impostorCount !== 1, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : undefined },
+        { id: 'nexus',      name: 'Nexus',      description: impostorCount < 2 ? 'Inerte con 1 impostor: requiere ≥2.' : 'Los impostores se conocen entre sí.', icon: <Network size={20} />, isActive: gameState.settings.nexusMode },
+        { id: 'oracle',     name: 'Oráculo',    description: 'Un civil elige en secreto la pista que recibirá el impostor.',        icon: <Eye size={20} />,         isActive: gameState.settings.oracleMode, isDisabled: !hintMode, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : undefined },
+        { id: 'vanguardia', name: 'Vanguardia', description: 'Pista extra si el impostor es el iniciador sugerido.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode, isDisabled: !hintMode, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : undefined },
+        ];
+    }, [gameState.settings, gameState.players.length, gameState.impostorCount]);
+
+    // Avisos de configuración que no bloquean, pero conviene ver antes
+    // de repartir. La app solo reparte/revela: avisar, no dirigir.
+    const modeWarnings: string[] = [];
+    if (gameState.settings.nexusMode && gameState.impostorCount < 2) {
+        modeWarnings.push('Nexus está activo pero inerte con 1 impostor: no habrá aliados que revelar.');
+    }
+    if (gameState.players.length >= 3 && gameState.impostorCount >= gameState.players.length - 1) {
+        modeWarnings.push(`Casi todos serían impostores (${gameState.impostorCount} de ${gameState.players.length}): quedaría como mucho un civil con la palabra.`);
+    }
+    const modeWarningsBlock = modeWarnings.length > 0 ? (
+        <div className="space-y-2">
+            {modeWarnings.map(warning => (
+                <div
+                    key={warning}
+                    className="flex items-start gap-2 px-3 py-2 rounded-xl text-[10px] font-bold leading-relaxed bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                >
+                    <AlertTriangle size={12} className="shrink-0 mt-0.5" />
+                    <span>{warning}</span>
+                </div>
+            ))}
+        </div>
+    ) : null;
 
     const nightRoundsCount = deriveNightRecords(gameState.history).records.length;
     const unseenActiveProtocols = onboarding
@@ -510,6 +540,7 @@ export const SetupView: React.FC<Props> = ({
                                                     </div>
                                                 )}
                                             </div>
+                                            <label htmlFor="player-name-input-tabbed" className="sr-only">Nombre del jugador</label>
                                             <input id="player-name-input-tabbed" value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !validationError) handleAddPlayer(); }} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-30 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
                                             {newPlayerName.length > 0 && ( <span className="self-center text-[9px] font-mono opacity-30 shrink-0" style={{ color: theme.sub }}>{newPlayerName.length}/20</span> )}
                                             <button onClick={handleAddPlayer} disabled={playerCount >= MAX_PLAYERS || !!validationError || !newPlayerName.trim()} className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg" style={{ backgroundColor: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim() ? theme.border : theme.accent, color: '#ffffff' }} >
@@ -728,6 +759,7 @@ export const SetupView: React.FC<Props> = ({
                             </div>
 
                             {protocolNoticesBlock}
+                            {modeWarningsBlock}
                             <div className="space-y-4">
                                 {modes.map(mode => {
                                     const isMemory = mode.id === 'memory';
@@ -740,7 +772,7 @@ export const SetupView: React.FC<Props> = ({
                                         <div 
                                             key={mode.id}
                                             className={`p-5 rounded-[24px] border relative overflow-hidden transition-all duration-300 ${
-                                                mode.isDisabled ? 'opacity-50' : 'hover:scale-[1.01]'
+                                                mode.isDisabled && !mode.isActive ? 'opacity-50' : 'hover:scale-[1.01]'
                                             }`}
                                             style={{ 
                                                 backgroundColor: mode.isActive ? `${theme.accent}08` : `${theme.cardBg}F5`, 
@@ -777,7 +809,10 @@ export const SetupView: React.FC<Props> = ({
                                                 </div>
                                                 
                                                 <button
-                                                    disabled={mode.isDisabled}
+                                                    // Activo siempre apagable, aunque sea inelegible ahora.
+                                                    disabled={mode.isDisabled && !mode.isActive}
+                                                    aria-pressed={mode.isActive}
+                                                    aria-label={`${mode.name}: ${mode.disabledReason ?? mode.description}`}
                                                     onClick={() => handleModeToggle(mode.id)}
                                                     className="relative w-12 h-7 rounded-full transition-all duration-300 shadow-inner focus:outline-none shrink-0"
                                                     style={{
@@ -808,10 +843,13 @@ export const SetupView: React.FC<Props> = ({
                                                     <div className="flex gap-1.5 p-1 rounded-xl bg-black/20 border border-white/5">
                                                         {(['easy', 'normal', 'hard', 'extreme'] as const).map(diff => {
                                                             const active = gameState.settings.memoryModeConfig.difficulty === diff;
-                                                            const labelMap = { easy: 'Fácil', normal: 'Medio', hard: 'Difícil', extreme: 'Extremo' };
+                                                            const labelMap = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil', extreme: 'Extremo' };
                                                             return (
                                                                 <button
                                                                     key={diff}
+                                                                    type="button"
+                                                                    aria-pressed={active}
+                                                                    aria-label={`Dificultad de memoria: ${labelMap[diff]}${active ? ' (activa)' : ''}`}
                                                                     onClick={() => {
                                                                         const defaults = getMemoryConfigForDifficulty(diff);
                                                                         onUpdateSettings({
@@ -839,16 +877,56 @@ export const SetupView: React.FC<Props> = ({
                                                 </div>
                                             )}
 
+                                            {/* Magistrado: mínimo de jugadores configurable (3–20) */}
+                                            {isMagistrado && (
+                                                <div className="mt-4 pt-4 border-t border-white/5 space-y-2 animate-in slide-in-from-top-2 duration-300">
+                                                    <div className="flex items-center justify-between gap-3">
+                                                        <p className="text-[9px] font-black uppercase tracking-widest opacity-60" style={{ color: theme.sub }}>
+                                                            Jugadores mínimos
+                                                        </p>
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Reducir jugadores mínimos del Magistrado"
+                                                                disabled={(gameState.settings.magistradoMinPlayers ?? 6) <= 3}
+                                                                onClick={() => onUpdateSettings({ magistradoMinPlayers: Math.max(3, (gameState.settings.magistradoMinPlayers ?? 6) - 1) })}
+                                                                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center font-black transition-all active:scale-95 disabled:opacity-40"
+                                                                style={{ borderColor: `${theme.border}60`, color: theme.text }}
+                                                            >
+                                                                −
+                                                            </button>
+                                                            <span
+                                                                aria-live="polite"
+                                                                aria-label={`Mínimo actual: ${gameState.settings.magistradoMinPlayers ?? 6} jugadores`}
+                                                                className="w-10 text-center text-xl font-black"
+                                                                style={{ color: theme.accent }}
+                                                            >
+                                                                {gameState.settings.magistradoMinPlayers ?? 6}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Aumentar jugadores mínimos del Magistrado"
+                                                                disabled={(gameState.settings.magistradoMinPlayers ?? 6) >= 20}
+                                                                onClick={() => onUpdateSettings({ magistradoMinPlayers: Math.min(20, (gameState.settings.magistradoMinPlayers ?? 6) + 1) })}
+                                                                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center font-black transition-all active:scale-95 disabled:opacity-40"
+                                                                style={{ borderColor: `${theme.border}60`, color: theme.text }}
+                                                            >
+                                                                +
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <p className="text-[9px] font-mono opacity-50" style={{ color: theme.sub }}>
+                                                        Se puede activar con {gameState.settings.magistradoMinPlayers ?? 6} o más jugadores
+                                                        (ahora hay {gameState.players.length} en la mesa).
+                                                    </p>
+                                                </div>
+                                            )}
+
                                             {/* Additional guidelines based on restrictions */}
                                             {mode.isDisabled && (
                                                 <div className="mt-3 flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-[9px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20">
                                                     <AlertTriangle size={10} />
-                                                    {isMagistrado && 'Requiere un mínimo de 6 jugadores'}
-                                                    {isRenuncia && 'Requiere un mínimo de 2 impostores'}
-                                                    {isSifon && 'Requiere un mínimo de 2 impostores'}
-                                                    {isPrisma && 'Solo se activa con exactamente 1 impostor'}
-                                                    {mode.id === 'oracle' && 'Requiere tener activado el modo Pistas'}
-                                                    {mode.id === 'vanguardia' && 'Requiere tener activado el modo Pistas'}
+                                                    {mode.disabledReason ?? (isMagistrado ? 'Requiere más jugadores' : isRenuncia || isSifon ? 'No elegible con esta configuración' : isPrisma ? 'Solo con exactamente 1 impostor' : 'Requiere el modo Pistas')}
                                                 </div>
                                             )}
                                         </div>
@@ -900,7 +978,6 @@ export const SetupView: React.FC<Props> = ({
                                 gameState={gameState}
                                 onUpdateSettings={onUpdateSettings}
                                 onOpenHowToPlay={onOpenHowToPlay || (() => {})}
-                                onBackToHome={() => {}}
                                 volume={volume}
                                 setVolume={setVolume}
                                 isInline={true}
@@ -1174,7 +1251,7 @@ export const SetupView: React.FC<Props> = ({
                             >
                                 <div className="flex items-center gap-2">
                                     <Beer size={12} className="text-pink-400 animate-bounce" />
-                                    <span className="text-xs font-black uppercase tracking-[0.3em] text-pink-400">DRINKING EDITION</span>
+                                    <span className="text-xs font-black uppercase tracking-[0.3em] text-pink-400">MODO FIESTA</span>
                                     <Beer size={12} className="text-pink-400 animate-bounce" style={{ animationDelay: '0.2s' }} />
                                 </div>
                             </div>
@@ -1374,6 +1451,7 @@ export const SetupView: React.FC<Props> = ({
                                     )}
                                 </div>
 
+                                <label htmlFor="player-name-input" className="sr-only">Nombre del jugador</label>
                                 <input
                                     id="player-name-input"
                                     value={newPlayerName}
@@ -1521,8 +1599,9 @@ export const SetupView: React.FC<Props> = ({
                         <Gamepad2 size={16} style={{ color: theme.accent }} />
                         <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Protocolos de Misión</h3>
                     </div>
-                    <div className="relative z-10">
+                    <div className="relative z-10 space-y-3">
                         <GameModeWithTabs modes={modes} theme={theme} onModeToggle={handleModeToggle} />
+                        {modeWarningsBlock}
                     </div>
                 </div>
 
@@ -1571,12 +1650,12 @@ export const SetupView: React.FC<Props> = ({
                                     <Trophy size={18} style={{ color: theme.accent }} />
                                 </div>
                                 <span className="text-[9px] font-mono opacity-60 uppercase" style={{ color: theme.sub }}>
-                                    Leaderboard & Logros
+                                    Clasificación y logros
                                 </span>
                             </div>
                             <div>
                                 <span className="text-xs font-black uppercase tracking-wider block" style={{ color: theme.text }}>Progresión de Jugadores</span>
-                                <span className="text-[9px] opacity-60 font-medium" style={{ color: theme.sub }}>Ver leaderboard de agentes, estadísticas infinitum y perfiles de XP</span>
+                                <span className="text-[9px] opacity-60 font-medium" style={{ color: theme.sub }}>Ver clasificación de jugadores, estadísticas INFINITUM y perfiles de XP</span>
                             </div>
                         </div>
                     </button>

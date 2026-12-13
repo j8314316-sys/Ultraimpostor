@@ -11,6 +11,12 @@ export const usePartyPrompts = (
     setBatteryLevel: (level: number) => void
 ) => {
     const promptTimeoutRef = useRef<number | null>(null);
+    // Estado siempre fresco: los triggers llegan vía setTimeout con
+    // closures de renders anteriores (p. ej. al generar la ronda), y
+    // {CURRENT_PLAYER} debe nombrar a quien tiene el móvil AHORA
+    // según gameData, no a quien lo tenía en el render capturado.
+    const gameStateRef = useRef(gameState);
+    gameStateRef.current = gameState;
 
     // Battery Monitor
     useEffect(() => {
@@ -23,11 +29,12 @@ export const usePartyPrompts = (
         return () => clearInterval(interval);
     }, [setBatteryLevel]);
 
-    const triggerPartyMessage = (phase: 'setup' | 'revealing' | 'discussion' | 'results', winState?: 'civil' | 'impostor' | 'troll') => {
-        if (!gameState.settings.partyMode) return;
+    const triggerPartyMessage = (phase: 'setup' | 'revealing' | 'discussion' | 'results', winState?: 'civil' | 'impostor' | 'troll', currentPlayerIndexOverride?: number) => {
+        const freshState = gameStateRef.current;
+        if (!freshState.settings.partyMode) return;
         if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
 
-        const msg = getPartyMessage(phase, gameState, batteryLevel, winState);
+        const msg = getPartyMessage(phase, freshState, batteryLevel, winState, currentPlayerIndexOverride);
         setGameState(prev => ({ ...prev, currentDrinkingPrompt: msg }));
 
         promptTimeoutRef.current = window.setTimeout(() => {
