@@ -13,6 +13,7 @@ import { InterfaceSection } from './settings/InterfaceSection';
 import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
 import { MagistradoSection, SystemSection } from './settings/SystemSection';
+import { PartySection } from './settings/PartySection';
 
 interface Props {
     isOpen: boolean;
@@ -189,6 +190,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                 {(searching || activeTab === 'Juego') && (
                     <div className="space-y-6">
                         <CategoryLogicSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
+                        <PartySection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <MagistradoSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                     </div>
                 )}

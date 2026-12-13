@@ -108,7 +108,7 @@ function App() {
     const [isPixelating, setIsPixelating] = useState(false);
     const [transitionName, setTransitionName] = useState<string | null>(null);
 
-    const [batteryLevel, setBatteryLevel] = useState(100);
+    const [partyExpanded, setPartyExpanded] = useState(false);
     const [hydrationTimer, setHydrationTimer] = useState(0);
     const [showMagistradoAnnouncement, setShowMagistradoAnnouncement] = useState(false);
 
@@ -129,7 +129,7 @@ function App() {
         else root.removeAttribute('data-contrast');
         root.style.fontSize = gameState.settings.largeText ? '112.5%' : '';
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
-    const { triggerPartyMessage, dismissPartyMessage } = usePartyPrompts(gameState, setGameState, batteryLevel, setBatteryLevel);
+    const { partyPrompt, triggerPartyMessage, dismissPartyMessage } = usePartyPrompts(gameState);
     const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
     // Desbloqueos diferidos: se generan al confirmar la ronda, pero no
     // se muestran durante el debate (delatarían roles/logros de la
@@ -373,18 +373,30 @@ function App() {
                 )}
             </Suspense>
 
-            {gameState.settings.partyMode && gameState.currentDrinkingPrompt && (
-                <div className={`absolute left-0 right-0 z-50 flex justify-center px-4 pointer-events-none ${gameState.phase === 'revealing' ? 'bottom-28' : 'top-20'}`}>
-                    <Suspense fallback={null}>
-                        <PartyNotification
-                            prompt={gameState.currentDrinkingPrompt}
-                            theme={theme}
-                            soundEnabled={gameState.settings.soundEnabled}
-                            onDismiss={dismissPartyMessage}
-                        />
-                    </Suspense>
-                </div>
-            )}
+            {gameState.settings.partyMode && partyPrompt && (() => {
+                // Altavoz solo en momentos seguros: setup o resultados,
+                // nunca tapando una carta secreta en revelado.
+                const safeMoment = partyPrompt.phase !== 'revealing' &&
+                    (gameState.phase === 'setup' || gameState.phase === 'results');
+                const speaker = safeMoment && (gameState.settings.partySpeakerMode || partyExpanded);
+                return (
+                    <div className={speaker
+                        ? 'contents'
+                        : `absolute left-0 right-0 z-50 flex justify-center px-4 pointer-events-none ${gameState.phase === 'revealing' ? 'bottom-28' : 'top-20'}`}>
+                        <Suspense fallback={null}>
+                            <PartyNotification
+                                prompt={partyPrompt.text}
+                                theme={theme}
+                                soundEnabled={gameState.settings.partyVoiceEnabled && gameState.settings.soundEnabled}
+                                alcoholFree={gameState.settings.partyAlcoholFree}
+                                speaker={speaker}
+                                onExpand={safeMoment && !speaker ? () => setPartyExpanded(true) : undefined}
+                                onDismiss={() => { setPartyExpanded(false); dismissPartyMessage(); }}
+                            />
+                        </Suspense>
+                    </div>
+                );
+            })()}
 
             {showMagistradoAnnouncement && gameState.magistradoData && (
                 <Suspense fallback={null}>
@@ -393,7 +405,7 @@ function App() {
                         theme={theme}
                         onContinue={() => {
                             setShowMagistradoAnnouncement(false);
-                            setGameState(prev => ({ ...prev, phase: 'results', currentDrinkingPrompt: '' }));
+                            setGameState(prev => ({ ...prev, phase: 'results' }));
                             if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('results'), 500);
                         }}
                     />
@@ -425,7 +437,6 @@ function App() {
                                 sifonData: _sifonData,
                                 prismaData: _prismaData,
                                 magistradoData: _magistradoData,
-                                currentDrinkingPrompt: _prompt,
                                 ...exportableState
                             } = gameState;
                             const state = JSON.stringify(exportableState, null, 2);

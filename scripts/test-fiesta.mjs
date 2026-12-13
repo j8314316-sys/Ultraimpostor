@@ -10,7 +10,11 @@ const party = await importTs('utils/partyLogic.ts');
 const {
     assignPartyRoles, calculatePartyIntensity, getPartyMessage,
     pickPartyTarget, partyRoleIdsFrom, PARTY_ROLE_INFO,
+    partyRolesForTable, partyRolePower, partyMessageIntervalMs,
+    drawFromBag, PARTY_PROMPT_POOLS,
 } = party;
+const persistence = await importTs('utils/persistence.ts');
+const { sanitizeSettings } = persistence;
 
 let failures = 0;
 const check = (name, cond, detail = '') => {
@@ -86,7 +90,17 @@ console.log('\n== FIESTA: INTENSIDAD Y OBJETIVO ==');
     check('ronda fiesta 1-2: aperitivo', calculatePartyIntensity(1, at(22)) === 'aperitivo');
     check('ronda fiesta 3-6: hora punta', calculatePartyIntensity(5, at(23)) === 'hora_punta');
     check('ronda fiesta 7+: after hours', calculatePartyIntensity(9, at(1)) === 'after_hours');
-    check('04-11 h: resaca', calculatePartyIntensity(9, at(5)) === 'resaca');
+    check('04-11 h con sesión larga: resaca', calculatePartyIntensity(9, at(5)) === 'resaca');
+    check('04-11 h sesión nueva: no impone resaca', calculatePartyIntensity(1, at(5)) === 'aperitivo');
+    check('manual manda sea la hora que sea',
+        calculatePartyIntensity(1, at(5), 'after_hours') === 'after_hours' &&
+        calculatePartyIntensity(9, at(22), 'resaca') === 'resaca' &&
+        calculatePartyIntensity(9, at(5), 'aperitivo') === 'aperitivo');
+    check('frecuencias de mensajes',
+        partyMessageIntervalMs('off') === null &&
+        partyMessageIntervalMs('low') === 240000 &&
+        partyMessageIntervalMs('normal') === 120000 &&
+        partyMessageIntervalMs('high') === 60000);
 
     const rng = mulberry32(99);
     const pool = players(5);
@@ -113,9 +127,10 @@ console.log('\n== FIESTA: MENSAJES SIN DELATAR ==');
         players: gameData,
         gameData,
         currentPlayerIndex: 2,
-        partyState: { intensity: 'hora_punta' },
+        partyState: { intensity: 'hora_punta', sessionPartyRounds: 4 },
+        settings: { partyIntensity: 'auto', partyAlcoholFree: false, selectedCategories: [] },
     };
-    const forbidden = ['Camarero', 'VIP', 'Alguacil', 'Bufón', 'bartender', 'impostor'];
+    const forbidden = ['Camarero', 'VIP', 'Alguacil', 'Bufón', 'Cronista', 'Anfitrión', 'bartender', 'impostor'];
     let leaks = 0;
     for (let seed = 0; seed < 200; seed++) {
         const msg = getPartyMessage('revealing', state, 80, 2, { rng: mulberry32(seed) });
@@ -134,6 +149,124 @@ console.log('\n== FIESTA: MENSAJES SIN DELATAR ==');
 
     const setupMsg = getPartyMessage('setup', state, 80, undefined, { rng: mulberry32(3) });
     check('setup: mensaje de ambiente no vacío', setupMsg.length > 0, setupMsg);
+}
+
+console.log('\n== FIESTA: ROLES QUE ESCALAN (FASE 3) ==');
+{
+    check('3 jugadores: solo Camarero', partyRolesForTable(3).join() === 'bartender');
+    check('4-7: los cuatro clásicos', partyRolesForTable(7).length === 4);
+    check('8-11: +Cronista', partyRolesForTable(8).includes('cronista') && partyRolesForTable(11).length === 5);
+    check('12-15: +Anfitrión', partyRolesForTable(12).includes('anfitrion') && partyRolesForTable(15).length === 6);
+    check('16-20: segundo Bufón, 7 especiales',
+        partyRolesForTable(20).filter(r => r === 'bufon').length === 2 && partyRolesForTable(20).length === 7);
+    const big = assignPartyRoles(players(20), emptyHistory, mulberry32(5));
+    const ids = partyRoleIdsFrom(big);
+    check('20 jugadores: 7 especiales, 2 Bufones distintos',
+        big.filter(p => p.partyRole !== 'civil').length === 7 &&
+        ids.bufon.length === 2 && ids.bufon[0] !== ids.bufon[1] &&
+        ids.cronista.length === 1 && ids.anfitrion.length === 1);
+    check('nombre y poder (con y sin alcohol) para todos los roles',
+        Object.keys(PARTY_ROLE_INFO).every(r =>
+            PARTY_ROLE_INFO[r].name.length > 0 &&
+            partyRolePower(r, false).length > 10 &&
+            partyRolePower(r, true).length > 10 &&
+            !/trago|bebe|alcohol/i.test(partyRolePower(r, true))));
+    // Anti-repetición también en roles nuevos (mesa de 12).
+    const rng = mulberry32(777);
+    let history = { lastBartenders: [], partyRoleHistory: {} };
+    let repeats = 0; let last = {};
+    for (let round = 0; round < 300; round++) {
+        const assigned = assignPartyRoles(players(12), history, rng);
+        const roundIds = partyRoleIdsFrom(assigned);
+        for (const [role, list] of Object.entries(roundIds)) {
+            if (last[role] === list[0]) repeats++;
+            last[role] = list[0];
+            history.partyRoleHistory[role] = [...list, ...(history.partyRoleHistory[role] || [])].slice(0, 10);
+        }
+    }
+    check('roles nuevos sin repetición inmediata apreciable', repeats <= 6, `repeticiones=${repeats}`);
+}
+
+console.log('\n== FIESTA: SIN ALCOHOL Y BOLSA (FASE 2) ==');
+{
+    const alcoholWords = /alcohol|trago|cerveza|vino|copa|botella|borrach|beb(e|er|ida)(?!\s+(un\s+)?(vaso\s+de\s+)?agua)/i;
+    const pools = [
+        ...Object.values(PARTY_PROMPT_POOLS.alcoholFree),
+        PARTY_PROMPT_POOLS.revealingAlcoholFree,
+        PARTY_PROMPT_POOLS.closingAlcoholFree,
+    ];
+    const bad = pools.flat().filter(t => alcoholWords.test(t));
+    check('pool sin alcohol: ningún mensaje menciona beber alcohol', bad.length === 0, bad.join(' | '));
+    check('pool sin alcohol completo por intensidad',
+        Object.values(PARTY_PROMPT_POOLS.alcoholFree).every(pool => pool.length >= 5) &&
+        PARTY_PROMPT_POOLS.revealingAlcoholFree.length >= 5 &&
+        PARTY_PROMPT_POOLS.closingAlcoholFree.length >= 5);
+
+    // Bolsa: cada plantilla sale una vez antes de repetir.
+    const bags = new Map();
+    const pool = PARTY_PROMPT_POOLS.alcoholFree.hora_punta;
+    const drawn = Array.from({ length: pool.length }, () => drawFromBag('k', pool, bags, mulberry32(11)));
+    check('bolsa sin repetición hasta agotar el pool',
+        new Set(drawn).size === pool.length);
+    const secondRound = Array.from({ length: pool.length }, () => drawFromBag('k', pool, bags, mulberry32(12)));
+    check('bolsa se rebaraja al agotarse', new Set(secondRound).size === pool.length);
+
+    // Mensajes sin alcohol vía getPartyMessage en todas las fases.
+    const gameData = players(8).map((p, i) => ({ ...p, isImp: i === 0, partyRole: 'civil' }));
+    const state = {
+        players: gameData, gameData, currentPlayerIndex: 1,
+        partyState: { intensity: 'after_hours', sessionPartyRounds: 8 },
+        settings: { partyIntensity: 'auto', partyAlcoholFree: true, selectedCategories: [] },
+    };
+    let badMsgs = 0;
+    const msgBags = new Map();
+    for (let seed = 0; seed < 300; seed++) {
+        for (const phase of ['setup', 'revealing', 'results']) {
+            const msg = getPartyMessage(phase, state, 50, 1, { rng: mulberry32(seed), bags: msgBags });
+            if (!msg || alcoholWords.test(msg)) badMsgs++;
+            if (phase === 'revealing' && /Camarero|VIP|Alguacil|Bufón|Cronista|Anfitrión|impostor/i.test(msg)) badMsgs++;
+        }
+    }
+    check('mensajes sin alcohol y sin delatar en revelado', badMsgs === 0, `malos=${badMsgs}`);
+
+    // Intensidad manual llega al pool de setup.
+    const manual = { ...state, settings: { ...state.settings, partyIntensity: 'resaca', partyAlcoholFree: false } };
+    const resacaPool = PARTY_PROMPT_POOLS.alcohol.resaca;
+    let manualOk = true;
+    for (let seed = 0; seed < 50; seed++) {
+        const msg = getPartyMessage('setup', manual, 50, undefined, { rng: mulberry32(seed), now: new Date(2026, 11, 13, 22, 0) });
+        if (!resacaPool.some(t => msg.startsWith(t.split('{')[0].slice(0, 12)))) manualOk = false;
+    }
+    check('intensidad manual Resaca manda en setup', manualOk);
+}
+
+console.log('\n== FIESTA: AJUSTES SANEADOS ==');
+{
+    const defaults = {
+        partyMode: false, partyIntensity: 'auto', partyMessageFrequency: 'normal',
+        partyAlcoholFree: false, partyVoiceEnabled: false, partySpeakerMode: false,
+        hintMode: false, trollMode: false, architectMode: false, oracleMode: false,
+        vanguardiaMode: false, nexusMode: false, passPhoneMode: true, shuffleEnabled: false,
+        impostorEffects: true, revealMethod: 'hold', swipeSensitivity: 'medium',
+        holdRevealSpeed: 'medium', hapticFeedback: true, soundEnabled: true,
+        discreetRevealMode: true, selectedCategories: [], renunciaMode: false,
+        protocolMagistrado: false, magistradoMinPlayers: 6,
+        memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+        categoryRepetitionAvoidance: 'medium', rareCategoryBoost: false,
+        allowReReveal: false, performanceMode: false,
+        useSifonMode: false, usePrismaMode: false, usePrismaLiteMode: false,
+    };
+    const loaded = sanitizeSettings({
+        partyMode: true, partyIntensity: 'resaca', partyMessageFrequency: 'high',
+        partyAlcoholFree: true, partyVoiceEnabled: true, partySpeakerMode: true,
+    }, defaults);
+    check('ajustes Fiesta sobreviven al saneado (perfiles/exportar)',
+        loaded.partyIntensity === 'resaca' && loaded.partyMessageFrequency === 'high' &&
+        loaded.partyAlcoholFree === true && loaded.partyVoiceEnabled === true &&
+        loaded.partySpeakerMode === true);
+    const junk = sanitizeSettings({ partyIntensity: 'fiesta-total', partyMessageFrequency: 99, partyAlcoholFree: 'sí' }, defaults);
+    check('ajustes Fiesta inválidos caen a defecto',
+        junk.partyIntensity === 'auto' && junk.partyMessageFrequency === 'normal' && junk.partyAlcoholFree === false);
 }
 
 if (failures > 0) {

@@ -24,6 +24,9 @@ import { OnboardingState, activeProtocolIds, shouldExplainProtocol } from '../..
 import { deriveNightRecords } from '../../utils/nightSummary';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../../utils/userCategories';
 import { Moon } from 'lucide-react';
+import {
+    calculatePartyIntensity, PARTY_INTENSITY_LABELS, PARTY_ROLE_INFO, partyRolesForTable,
+} from '../../utils/partyLogic';
 
 interface Props {
     gameState: GameState;
@@ -302,7 +305,7 @@ export const SetupView: React.FC<Props> = ({
         return [
         { id: 'hint',       name: 'Pistas',     description: 'El impostor recibe una pista.',    icon: <ScanEye size={20} />,     isActive: hintMode },
         { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional (≈8–35 %).',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
-        { id: 'party',      name: 'Fiesta',     description: 'Roles sociales y retos de bebida opcionales. Solo si la mesa quiere.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
+        { id: 'party',      name: 'Fiesta',     description: gameState.settings.partyAlcoholFree ? 'Roles sociales y retos sin alcohol. Solo si la mesa quiere.' : 'Roles sociales y retos de bebida opcionales. Solo si la mesa quiere.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
         { id: 'memory',     name: 'Memoria',    description: 'La palabra aparece y desaparece; el impostor solo ve distractores.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
         { id: 'architect',  name: 'Arquitecto', description: 'Un civil puede elegir la palabra entre dos opciones.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
         { id: 'magistrado', name: 'Magistrado', description: 'Alcalde civil anunciado en público; desempata si hay empate.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: playerCount < (gameState.settings.magistradoMinPlayers ?? 6), disabledReason: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) ? `Requiere ≥${gameState.settings.magistradoMinPlayers ?? 6} jugadores.` : undefined },
@@ -383,6 +386,33 @@ export const SetupView: React.FC<Props> = ({
             ))}
         </div>
     ) : null;
+
+
+    // Resumen Fiesta visible: intensidad de la noche y roles que
+    // entran con esta mesa (fases 2-3). Solo si Fiesta está activo.
+    const partySummaryBlock = gameState.settings.partyMode ? (() => {
+        const intensity = calculatePartyIntensity(
+            (gameState.partyState.sessionPartyRounds ?? 0) + 1,
+            new Date(),
+            gameState.settings.partyIntensity ?? 'auto'
+        );
+        const roleNames = partyRolesForTable(gameState.players.length)
+            .map(role => PARTY_ROLE_INFO[role].name);
+        return (
+            <div
+                className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold leading-relaxed border"
+                style={{ backgroundColor: `${theme.accent}10`, borderColor: `${theme.accent}35`, color: theme.text }}
+                role="status"
+            >
+                <Beer size={14} className="shrink-0 mt-0.5" style={{ color: theme.accent }} aria-hidden="true" />
+                <span>
+                    Fiesta · {PARTY_INTENSITY_LABELS[intensity]}
+                    {gameState.settings.partyAlcoholFree ? ' · sin alcohol' : ''}
+                    {' · '}Roles esta ronda: {roleNames.join(', ')}.
+                </span>
+            </div>
+        );
+    })() : null;
 
     const nightSummaryModal = showNightSummary ? (
         <NightSummary
@@ -759,6 +789,7 @@ export const SetupView: React.FC<Props> = ({
                             </div>
 
                             {protocolNoticesBlock}
+                            {partySummaryBlock}
                             {modeWarningsBlock}
                             <div className="space-y-4">
                                 {modes.map(mode => {
@@ -1601,6 +1632,7 @@ export const SetupView: React.FC<Props> = ({
                     </div>
                     <div className="relative z-10 space-y-3">
                         <GameModeWithTabs modes={modes} theme={theme} onModeToggle={handleModeToggle} />
+                        {partySummaryBlock}
                         {modeWarningsBlock}
                     </div>
                 </div>

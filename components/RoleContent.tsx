@@ -2,16 +2,17 @@
 
 import React from 'react';
 import { GamePlayer, ThemeConfig } from '../types';
-import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Smile, Gavel, UserMinus, Sparkles, Fingerprint } from 'lucide-react';
+import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Smile, Gavel, UserMinus, Sparkles, Fingerprint, BookOpen, HeartHandshake } from 'lucide-react';
 import { RenunciaResultBadge } from './RenunciaResultBadge';
 import { categoryDisplayName } from '../categories';
-import { PARTY_ROLE_INFO } from '../utils/partyLogic';
+import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
 
 interface RoleContentProps {
     player: GamePlayer;
     theme: ThemeConfig;
     color: string;
     isParty?: boolean;
+    partyAlcoholFree?: boolean;
     isHighIntensity?: boolean;
     isOracleSelectionMade?: boolean;
     oracleOptions?: string[];
@@ -29,6 +30,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
     theme,
     color,
     isParty,
+    partyAlcoholFree = false,
     isHighIntensity,
     isOracleSelectionMade,
     oracleOptions,
@@ -240,10 +242,14 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                             backgroundColor: player.partyRole === 'bartender' ? 'rgba(236, 72, 153, 0.2)' :
                                              player.partyRole === 'vip' ? 'rgba(234, 179, 8, 0.2)' :
                                              player.partyRole === 'alguacil' ? 'rgba(59, 130, 246, 0.2)' :
+                                             player.partyRole === 'cronista' ? 'rgba(20, 184, 166, 0.2)' :
+                                             player.partyRole === 'anfitrion' ? 'rgba(34, 197, 94, 0.2)' :
                                              'rgba(168, 85, 247, 0.2)',
                             borderColor: player.partyRole === 'bartender' ? 'rgba(236, 72, 153, 0.5)' :
                                          player.partyRole === 'vip' ? 'rgba(234, 179, 8, 0.5)' :
                                          player.partyRole === 'alguacil' ? 'rgba(59, 130, 246, 0.5)' :
+                                         player.partyRole === 'cronista' ? 'rgba(20, 184, 166, 0.5)' :
+                                         player.partyRole === 'anfitrion' ? 'rgba(34, 197, 94, 0.5)' :
                                          'rgba(168, 85, 247, 0.5)'
                         }}
                     >
@@ -251,6 +257,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         {player.partyRole === 'bartender' ? <Beer size={12} className="text-pink-400" /> :
                          player.partyRole === 'vip' ? <Crown size={12} className="text-yellow-400" /> :
                          player.partyRole === 'alguacil' ? <Siren size={12} className="text-blue-400" /> :
+                         player.partyRole === 'cronista' ? <BookOpen size={12} className="text-teal-400" /> :
+                         player.partyRole === 'anfitrion' ? <HeartHandshake size={12} className="text-green-400" /> :
                          <Smile size={12} className="text-purple-400" />}
                          
                         <span 
@@ -259,6 +267,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 color: player.partyRole === 'bartender' ? '#f472b6' :
                                        player.partyRole === 'vip' ? '#facc15' :
                                        player.partyRole === 'alguacil' ? '#60a5fa' :
+                                       player.partyRole === 'cronista' ? '#2dd4bf' :
+                                       player.partyRole === 'anfitrion' ? '#4ade80' :
                                        '#c084fc'
                             }}
                         >
@@ -266,7 +276,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         </span>
                         </span>
                         <span className="text-[10px] font-semibold text-center leading-snug" style={{ color: theme.text }}>
-                            {PARTY_ROLE_INFO[player.partyRole].power}
+                            {partyRolePower(player.partyRole, partyAlcoholFree)}
                         </span>
                     </div>
                 )}
