@@ -94,7 +94,9 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     oracleMode: false,
     vanguardiaMode: false,
     nexusMode: false,
-    passPhoneMode: false,
+    // Puerta neutra activada de fábrica: entre jugador y jugador
+    // (y antes del primero) solo se ve «Pasa el móvil a X».
+    passPhoneMode: true,
     shuffleEnabled: false,
     impostorEffects: true,
     revealMethod: 'hold',
@@ -324,7 +326,7 @@ const INITIAL_STATE: GameState = {
         forceBreakProtocol: null,
         godModeAssignments: {},
     },
-    partyState: { intensity: 'aperitivo', consecutiveHardcoreRounds: 0, isHydrationLocked: false },
+    partyState: { intensity: 'aperitivo', consecutiveHardcoreRounds: 0, isHydrationLocked: false, sessionPartyRounds: 0 },
     currentDrinkingPrompt: '',
     theme: 'luminous',
     pendingRound: null,
@@ -829,7 +831,7 @@ export const useGameState = () => {
             // El historial NO cambia al generar.
             partyState: {
                 ...prev.partyState,
-                intensity: calculatePartyIntensity(pendingRound.roundNumber),
+                intensity: calculatePartyIntensity((prev.partyState.sessionPartyRounds ?? 0) + 1),
             },
             oracleSetup: result.oracleSetup,
             renunciaData: result.renunciaData,
@@ -1061,6 +1063,13 @@ export const useGameState = () => {
             prismaData: prev.prismaData,
             magistradoData: prev.magistradoData,
         });
+        // Fiesta: rondas de sesión e hidratación real cada 5 rondas
+        // Fiesta confirmadas. El bloqueo se ve al volver a setup
+        // (SetupView) y no se puede saltar repitiendo desde
+        // resultados (App.handleReplay).
+        const sessionPartyRounds = prev.settings.partyMode
+            ? (prev.partyState.sessionPartyRounds ?? 0) + 1
+            : (prev.partyState.sessionPartyRounds ?? 0);
         setGameState({
             ...prev,
             gameData: finalGameData ?? prev.gameData,
@@ -1068,6 +1077,11 @@ export const useGameState = () => {
             pendingRound: { ...pending, confirmed: true },
             phase: 'results',
             currentDrinkingPrompt: '',
+            partyState: {
+                ...prev.partyState,
+                sessionPartyRounds,
+                isHydrationLocked: prev.settings.partyMode && sessionPartyRounds % 5 === 0,
+            },
         });
         return true;
     }, [setGameState]);

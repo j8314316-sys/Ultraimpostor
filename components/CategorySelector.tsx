@@ -281,22 +281,20 @@ export const CategorySelector: React.FC<Props> = ({
 
                         {/* View mode tabs + action buttons */}
                         <div className="flex items-center gap-2 mb-6">
-                            <div role="tablist" aria-label="Vista de categorías" className="flex-1 flex bg-black/20 p-1 rounded-2xl border border-white/5 gap-1">
+                            <div role="tablist" aria-label="Vista de categorías" className="flex-1 flex p-1 rounded-2xl border gap-1" style={{ backgroundColor: theme.border, borderColor: theme.border }}>
                                 <button
                                     type="button" role="tab" aria-selected={viewMode === 'list'}
                                     onClick={() => setViewMode('list')}
-                                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                                        viewMode === 'list' ? 'bg-white/10 text-white shadow-lg' : 'text-white/40 opacity-70'
-                                    }`}
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
+                                    style={{ color: viewMode === 'list' ? theme.text : theme.sub, backgroundColor: viewMode === 'list' ? theme.cardBg : 'transparent' }}
                                 >
                                     <List size={14} /> Lista
                                 </button>
                                 <button
                                     type="button" role="tab" aria-selected={viewMode === 'collections'}
                                     onClick={() => setViewMode('collections')}
-                                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                                        viewMode === 'collections' ? 'bg-white/10 text-white shadow-lg' : 'text-white/40 opacity-70'
-                                    }`}
+                                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
+                                    style={{ color: viewMode === 'collections' ? theme.text : theme.sub, backgroundColor: viewMode === 'collections' ? theme.cardBg : 'transparent' }}
                                 >
                                     <Library size={14} /> Colecciones
                                 </button>

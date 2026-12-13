@@ -1,6 +1,6 @@
 import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound } from '../types';
-import { assignPartyRoles } from './partyLogic';
+import { assignPartyRoles, partyRoleIdsFrom, type PartyRoleHistory } from './partyLogic';
 import { generateMemoryWords } from './memoryWordGenerator';
 
 // MODULOS IMPORTADOS
@@ -340,9 +340,11 @@ export const generateGameData = (config: GameConfig): {
         const vocalisStarter = runVocalisProtocol(players, history, false);
 
         let bartenderId: string | undefined;
+        let partyRoleIds: PartyRoleHistory | undefined;
         if (isPartyMode) {
-            trollPlayers = assignPartyRoles(trollPlayers, history, history.playerStats);
+            trollPlayers = assignPartyRoles(trollPlayers, history);
             bartenderId = trollPlayers.find(p => p.partyRole === 'bartender')?.id;
+            partyRoleIds = partyRoleIdsFrom(trollPlayers);
         }
 
         const pendingRound: PendingRound = {
@@ -363,6 +365,7 @@ export const generateGameData = (config: GameConfig): {
             designatedStarterId: vocalisStarter.id,
             designatedStarterName: vocalisStarter.name,
             bartenderId,
+            partyRoleIds,
             categorySelectionTelemetry: categoryTelemetry,
             nexusMode: !!useNexusMode,
             hintMode: !!useHintMode,
@@ -885,9 +888,11 @@ export const generateGameData = (config: GameConfig): {
     }
 
     let bartenderId: string | undefined;
+    let partyRoleIds: PartyRoleHistory | undefined;
     if (isPartyMode) {
-        gamePlayers = assignPartyRoles(gamePlayers, history, priorStats);
+        gamePlayers = assignPartyRoles(gamePlayers, history);
         bartenderId = gamePlayers.find(p => p.partyRole === 'bartender')?.id;
+        partyRoleIds = partyRoleIdsFrom(gamePlayers);
     }
 
     const finalCoolingRounds = (breakProtocolType === 'leteo' && leteoGrade === 3)
@@ -915,6 +920,7 @@ export const generateGameData = (config: GameConfig): {
         oracleId,
         alcaldeId: alcaldePlayer?.id,
         bartenderId,
+        partyRoleIds,
         telemetry: telemetryData,
         renunciaTelemetry: renunciaTelemetry ? {
             finalProbability: renunciaTelemetry.finalProb,

@@ -26,7 +26,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
 
   return (
     <div
-      className={`relative group animate-in slide-in-from-left fade-in duration-300 ${className || ''}`}
+      className={`relative group min-w-0 max-w-full animate-in slide-in-from-left fade-in duration-300 ${className || ''}`}
       onMouseEnter={() => setShowStats(true)}
       onMouseLeave={() => setShowStats(false)}
     >
@@ -51,12 +51,12 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
             <div className="w-1.5 h-1.5 rounded-full bg-white/50 shadow-sm shrink-0" />
           )}
 
-          <span className="flex-1 font-bold text-xs leading-tight drop-shadow-sm line-clamp-1" style={{ color: 'white' }}>
+          <span className="flex-1 min-w-0 truncate font-bold text-xs leading-tight drop-shadow-sm" style={{ color: 'white' }}>
             {player.name}
           </span>
 
           {isEditing ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={(e) => { e.stopPropagation(); onCycleColor(player.id); }}
                 className="w-7 h-7 rounded-lg flex items-center justify-center bg-black/20 hover:bg-black/40 text-white transition-all active:scale-95"

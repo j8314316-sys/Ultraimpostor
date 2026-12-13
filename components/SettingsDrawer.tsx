@@ -8,7 +8,7 @@ import { RevealMethodSection } from './settings/RevealMethodSection';
 import { CategoryLogicSection } from './settings/CategoryLogicSection';
 import { MemorySection } from './settings/MemorySection';
 import { PerformanceSection } from './settings/PerformanceSection';
-import { PREMIUM_THEMES, hasSearchResults } from './settings/settingsUtils';
+import { hasSearchResults } from './settings/settingsUtils';
 import { InterfaceSection } from './settings/InterfaceSection';
 import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
@@ -47,7 +47,6 @@ export const SettingsDrawer: React.FC<Props> = ({
     volume, setVolume, isInline = false,
     settingsPresets, onSaveSettingsPreset, onLoadSettingsPreset, onDeleteSettingsPreset
 }) => {
-    const isPremium = PREMIUM_THEMES.includes(themeName);
     const [activeTab, setActiveTab] = useState<TabId>('Juego');
     const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     const [searchQuery, setSearchQuery] = useState('');
@@ -67,7 +66,10 @@ export const SettingsDrawer: React.FC<Props> = ({
                     isOpen ? 'translate-y-0' : 'translate-y-4'
                 }`
             }
-            style={{ backgroundColor: isInline ? 'transparent' : (isPremium ? `${theme.bg}F5` : theme.bg) }}
+            // Fondo sólido siempre: el translúcido premium dejaba textos
+            // fantasma de la pantalla principal tras el diálogo (QA),
+            // sobre todo en ligero, donde el blur se apaga.
+            style={{ backgroundColor: isInline ? 'transparent' : theme.bg }}
         >
             {!isInline && (
                 <div

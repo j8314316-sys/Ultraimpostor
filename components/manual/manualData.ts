@@ -172,7 +172,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Roles de Fiesta',
-        content: 'El modo Fiesta reparte papeles sociales encima del rol normal (pueden caer en civiles o impostores):\n\n• Bartender: siempre hay uno; se elige evitando repetir al de rondas recientes.\n• VIP: con 4 o más jugadores, quien más proporción de veces ha sido impostor.\n• Alguacil: con 4 o más jugadores, quien lleva mayor racha de civil.\n• Bufón: con 4 o más jugadores, un jugador al azar de los que quedan.\n\nCon menos de 4 jugadores solo se reparte el Bartender. Son papeles para animar la mesa; cualquier reto asociado es una propuesta, nunca una obligación.',
+        content: 'El modo Fiesta reparte papeles sociales encima del rol normal (pueden caer en civiles o impostores). Se sortean evitando repetir a quien los tuvo en rondas recientes, y cada carta dice su poder:\n\n• Camarero: siempre hay uno; una vez por ronda puede mandar un trago a quien quiera.\n• VIP (4+ jugadores): una vez por ronda puede librarse de un reto y pasarlo a otra persona.\n• Alguacil (4+ jugadores): una vez por ronda puede imponer silencio de brindis.\n• Bufón (4+ jugadores): si hace reír a la mesa antes del debate, elige quién brinda con él.\n\nCon menos de 4 jugadores solo se reparte el Camarero. Cada 5 rondas Fiesta de la sesión, la app impone una pausa de hidratación con agua antes de seguir. Son papeles para animar la mesa; cualquier reto asociado es una propuesta, nunca una obligación.',
       }
     ]
   },
@@ -212,7 +212,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Fiesta',
-        content: 'Roles sociales (Bartender, VIP, Alguacil y Bufón) y propuestas de retos entre rondas. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
+        content: 'Roles sociales (Camarero, VIP, Alguacil y Bufón, sorteados sin repetir), propuestas de retos entre rondas, brindis de cierre al llegar a resultados y pausa de hidratación cada 5 rondas Fiesta. El preset «Fiesta» no lo activa: la bebida es opt-in y se enciende a mano en Protocolos si la mesa quiere. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
       },
       {
         title: 'Renuncia',
@@ -305,6 +305,10 @@ export const manualSections: ManualSection[] = [
       {
         title: 'Revelado',
         content: 'Método de revelado (mantener o deslizar), modo discreto, pantalla de «pasar el teléfono» y, si lo activáis, «revisar rol» durante la conversación. Ojo: revisar rol permite abrir la carta de cualquier jugador de la lista, también las ajenas; activadlo solo si la mesa está de acuerdo.',
+      },
+      {
+        title: 'Modo ligero y rendimiento',
+        content: 'El modo ligero reduce la carga gráfica (sin desenfoques ni animaciones continuas) para que el móvil no se caliente. En Automático se activa solo si el dispositivo va lento de forma sostenida; en Siempre queda fijo hasta que lo cambies, y al salir se restauran los sub-ajustes (partículas, barajado, vibración y reveal) a como los tenías. Está en Ajustes → Sistema → Rendimiento, y se encuentra buscando «ligero».',
       },
       {
         title: 'Reloj ambiental',

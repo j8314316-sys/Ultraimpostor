@@ -436,6 +436,7 @@ export const emptyHistory = (): GameState['history'] => ({
     lastStartingPlayers: [],
     pastImpostorIds: [],
     lastBartenders: [],
+    partyRoleHistory: {},
     paranoiaLevel: 0,
     coolingDownRounds: 0,
     lastBreakProtocol: null,
@@ -447,6 +448,19 @@ export const emptyHistory = (): GameState['history'] => ({
     nightRounds: [],
     nightRoundsTotal: 0,
 });
+
+
+/** Historial por rol Fiesta saneado (solo los 4 roles, tope por rol). */
+const sanitizePartyRoleHistory = (raw: unknown, fallbackBartenders: string[]) => {
+    const record = asRecord(raw);
+    const out: NonNullable<GameState['history']['partyRoleHistory']> = {};
+    for (const role of ['bartender', 'vip', 'alguacil', 'bufon'] as const) {
+        const ids = asStringArray(record[role], HISTORY_CAPS.partyRoleHistory);
+        if (ids.length > 0) out[role] = ids;
+    }
+    if (!out.bartender && fallbackBartenders.length > 0) out.bartender = fallbackBartenders;
+    return out;
+};
 
 /** Sanea/migra el historial (categorías a ID, topes, tipos). */
 export const sanitizeHistory = (raw: unknown): GameState['history'] => {
@@ -537,6 +551,7 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
         lastStartingPlayers: asStringArray(h.lastStartingPlayers, HISTORY_CAPS.lastStartingPlayers),
         pastImpostorIds: asStringArray(h.pastImpostorIds, HISTORY_CAPS.pastImpostorIds),
         lastBartenders: asStringArray(h.lastBartenders, HISTORY_CAPS.lastBartenders),
+        partyRoleHistory: sanitizePartyRoleHistory(h.partyRoleHistory, asStringArray(h.lastBartenders, HISTORY_CAPS.lastBartenders)),
         paranoiaLevel: asNumber(h.paranoiaLevel, 0, 0, 100),
         coolingDownRounds: asInt(h.coolingDownRounds, 0, 0, 100),
         lastBreakProtocol: typeof h.lastBreakProtocol === 'string' ? h.lastBreakProtocol : null,
@@ -946,6 +961,7 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         oracleId: typeof pendingRaw.oracleId === 'string' ? pendingRaw.oracleId : undefined,
         alcaldeId: typeof pendingRaw.alcaldeId === 'string' ? pendingRaw.alcaldeId : undefined,
         bartenderId: typeof pendingRaw.bartenderId === 'string' ? pendingRaw.bartenderId : undefined,
+        partyRoleIds: sanitizePartyRoleHistory(pendingRaw.partyRoleIds, []),
         telemetry: Array.isArray(pendingRaw.telemetry)
             ? pendingRaw.telemetry as PendingRound['telemetry']
             : undefined,

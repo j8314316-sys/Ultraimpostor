@@ -302,7 +302,7 @@ export const SetupView: React.FC<Props> = ({
         return [
         { id: 'hint',       name: 'Pistas',     description: 'El impostor recibe una pista.',    icon: <ScanEye size={20} />,     isActive: hintMode },
         { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional (≈8–35 %).',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
-        { id: 'party',      name: 'Fiesta',     description: 'Roles sociales y retos opcionales.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
+        { id: 'party',      name: 'Fiesta',     description: 'Roles sociales y retos de bebida opcionales. Solo si la mesa quiere.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
         { id: 'memory',     name: 'Memoria',    description: 'La palabra aparece y desaparece; el impostor solo ve distractores.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
         { id: 'architect',  name: 'Arquitecto', description: 'Un civil puede elegir la palabra entre dos opciones.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
         { id: 'magistrado', name: 'Magistrado', description: 'Alcalde civil anunciado en público; desempata si hay empate.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: playerCount < (gameState.settings.magistradoMinPlayers ?? 6), disabledReason: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) ? `Requiere ≥${gameState.settings.magistradoMinPlayers ?? 6} jugadores.` : undefined },
@@ -541,7 +541,7 @@ export const SetupView: React.FC<Props> = ({
                                                 )}
                                             </div>
                                             <label htmlFor="player-name-input-tabbed" className="sr-only">Nombre del jugador</label>
-                                            <input id="player-name-input-tabbed" value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !validationError) handleAddPlayer(); }} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-30 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
+                                            <input id="player-name-input-tabbed" value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !validationError) handleAddPlayer(); }} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-60 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
                                             {newPlayerName.length > 0 && ( <span className="self-center text-[9px] font-mono opacity-30 shrink-0" style={{ color: theme.sub }}>{newPlayerName.length}/20</span> )}
                                             <button onClick={handleAddPlayer} disabled={playerCount >= MAX_PLAYERS || !!validationError || !newPlayerName.trim()} className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg" style={{ backgroundColor: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim() ? theme.border : theme.accent, color: '#ffffff' }} >
                                                 <Check size={20} strokeWidth={3} />
@@ -593,7 +593,7 @@ export const SetupView: React.FC<Props> = ({
                                             {isUnderMin && <AlertTriangle size={10} />}
                                             {isRecommended && <Check size={10} />}
                                             <span>
-                                                {isUnderMin ? `Faltan ${MIN_PLAYERS - playerCount} agentes` : isRecommended ? 'Escuadrón ideal' : isOverMax ? 'Límite alcanzado' : 'Puedes añadir más'}
+                                                {isUnderMin ? (MIN_PLAYERS - playerCount === 1 ? 'Falta 1 agente' : `Faltan ${MIN_PLAYERS - playerCount} agentes`) : isRecommended ? 'Escuadrón ideal' : isOverMax ? 'Límite alcanzado' : 'Puedes añadir más'}
                                             </span>
                                         </p>
                                         <span className="text-xs font-black tabular-nums px-2 py-0.5 rounded-full" style={{ backgroundColor: isRecommended ? `${theme.accent}20` : 'rgba(0,0,0,0.2)', color: isUnderMin ? '#ef4444' : isRecommended ? theme.accent : theme.text }}>
@@ -1022,7 +1022,7 @@ export const SetupView: React.FC<Props> = ({
                                         style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)', pointerEvents: 'none' }}
                                     />
                                 )}
-                                <div className="relative z-10 h-full flex items-center justify-between px-6">
+                                <div className="relative z-10 h-full flex items-center justify-center px-6">
                                     <span className="text-white font-black text-sm uppercase tracking-wider flex items-center gap-1.5">
                                         {isParty ? 'EL BOTELLÓN' : 'INICIAR MISIÓN'}
                                         <ChevronRight strokeWidth={4} size={16} />
@@ -1142,7 +1142,7 @@ export const SetupView: React.FC<Props> = ({
 
             <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/20 to-transparent z-20 pointer-events-none" />
 
-            <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-48 space-y-4 no-scrollbar">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-60 space-y-4 no-scrollbar">
 
                 {/* ─── HEADER ─────────────────────────────────────────── */}
                 {/* Mejora 1: sin caja intermedia, glow directo sobre h1 */}
@@ -1332,7 +1332,7 @@ export const SetupView: React.FC<Props> = ({
                                 {isRecommended && <Check size={10} />}
                                 <span>
                                     {isUnderMin
-                                        ? `Faltan ${MIN_PLAYERS - playerCount} jugadores`
+                                        ? (MIN_PLAYERS - playerCount === 1 ? 'Falta 1 jugador' : `Faltan ${MIN_PLAYERS - playerCount} jugadores`)
                                         : isRecommended
                                             ? 'Cantidad ideal'
                                             : isOverMax
@@ -1467,7 +1467,7 @@ export const SetupView: React.FC<Props> = ({
                                     }}
                                     placeholder="Nombre del jugador..."
                                     disabled={playerCount >= MAX_PLAYERS}
-                                    className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-30 disabled:opacity-50"
+                                    className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-60 disabled:opacity-50"
                                     style={{ color: theme.text }}
                                     autoComplete="off"
                                 />
@@ -1688,9 +1688,9 @@ export const SetupView: React.FC<Props> = ({
                                 style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)', pointerEvents: 'none' }}
                             />
                         )}
-                        <div className="relative z-10 h-full flex items-center justify-between px-6">
+                        <div className="relative z-10 h-full flex items-center justify-center px-6">
                             {/* Texto + chevron: chevron no reserva espacio cuando invisible */}
-                            <div className="flex items-center gap-2 flex-1">
+                            <div className="flex items-center gap-2">
                                 <span className="text-white font-black text-lg uppercase tracking-wider">
                                     {isParty ? 'EL BOTELLÓN' : 'EMPEZAR'}
                                 </span>
@@ -1707,7 +1707,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Badge — oculto en pantallas muy pequeñas */}
                             {isValidToStart && (
                                 <div
-                                    className="hidden xs:block px-3 py-1 rounded-full text-[9px] font-black uppercase backdrop-blur-xl shrink-0"
+                                    className="hidden xs:block absolute right-4 px-3 py-1 rounded-full text-[9px] font-black uppercase shrink-0"
                                     style={{ backgroundColor: 'rgba(0,0,0,0.25)', color: 'white' }}
                                 >
                                     {playerCount} jugadores

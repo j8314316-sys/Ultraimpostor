@@ -70,6 +70,12 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const [isRenunciaTransitioning, setIsRenunciaTransitioning] = useState(false);
     const [showRenunciaSelection, setShowRenunciaSelection] = useState(false);
     const [confirmAbandon, setConfirmAbandon] = useState(false);
+    // Puerta neutra también antes del primer jugador (antes solo
+    // entre jugadores vía transitionName en App): al montar el
+    // revelado se muestra «Pasa el móvil a X» y se entra tocando.
+    const [firstGateOpen, setFirstGateOpen] = useState(
+        () => gameState.settings.passPhoneMode
+    );
 
     useEffect(() => {
         setHasSeenCurrentCard(false);
@@ -310,7 +316,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 key={gameState.currentPlayerIndex + (transitionName || '')}
                 className={`w-full max-w-sm flex flex-col items-center ${isExiting ? 'card-exit' : 'card-enter'}`}
             >
-                {transitionName ? (
+                {(transitionName || (firstGateOpen && gameState.currentPlayerIndex === 0)) ? (
                     <div className="w-full aspect-[3/4] flex flex-col items-center justify-center relative animate-in zoom-in-95 duration-500">
                         <div
                             className="absolute inset-0 rounded-[3rem] border border-white/10 backdrop-blur-xl"
@@ -335,22 +341,32 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                         className="p-3 rounded-full border border-white/20 shadow-lg backdrop-blur-md"
                                         style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
                                     >
-                                        <ArrowRight size={24} className="text-white" strokeWidth={3} />
+                                        <ArrowRight size={24} style={{ color: theme.text }} strokeWidth={3} />
                                     </div>
                                 </div>
                             </div>
                             <div className="text-center w-full space-y-4">
                                 <div className="space-y-2">
-                                    <p style={{ color: theme.text }} className="text-xs font-bold uppercase tracking-widest opacity-60">
+                                    <p style={{ color: theme.text }} className="text-xs font-bold uppercase tracking-widest">
                                         PASA EL TELÉFONO A
                                     </p>
                                     <h2
                                         className="text-4xl font-black uppercase tracking-tight leading-none break-words"
                                         style={{ color: theme.text, fontFamily: theme.font, textShadow: `0 0 40px ${theme.accent}30` }}
                                     >
-                                        {transitionName}
+                                        {transitionName ?? currentPlayer.name}
                                     </h2>
                                 </div>
+                                {!transitionName && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFirstGateOpen(false)}
+                                        className="px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                                        style={{ backgroundColor: theme.accent, color: '#fff' }}
+                                    >
+                                        Soy {currentPlayer.name}, ver mi carta
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -525,7 +541,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
              (!isRenunciaCard || !showRenunciaSelection) && (
                 <div className="mt-auto mb-6 flex flex-col items-center gap-2.5 shrink-0">
                     <span
-                        className="text-[9px] font-mono tracking-[0.3em] uppercase opacity-30"
+                        className="text-[9px] font-mono tracking-[0.3em] uppercase"
                         style={{ color: theme.sub }}
                     >
                         {gameState.currentPlayerIndex + 1}/{gameState.gameData.length}
