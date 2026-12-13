@@ -32,7 +32,7 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
 
         const measureWindow = () => {
             if (cancelled) return;
-            if (document.visibilityState !== 'visible') {
+            if (document.visibilityState !== 'visible' || !document.hasFocus()) {
                 timer = window.setTimeout(measureWindow, 4000);
                 return;
             }
@@ -41,6 +41,12 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
             const started = last;
             const tick = (now: number) => {
                 if (cancelled) return;
+                // Ventana contaminada (cambio de pestaña/ventana,
+                // suspensión): se descarta, no cuenta como lenta.
+                if (now - last > 1000 || document.visibilityState !== 'visible') {
+                    timer = window.setTimeout(measureWindow, 4000);
+                    return;
+                }
                 deltas.push(now - last);
                 last = now;
                 if (now - started < 2000) {

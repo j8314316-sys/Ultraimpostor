@@ -357,6 +357,8 @@ export interface PendingRound {
     oracleId?: string;
     alcaldeId?: string;
     bartenderId?: string;
+    /** IDs por rol social Fiesta, para anti-repetición al confirmar. */
+    partyRoleIds?: Partial<Record<'bartender' | 'vip' | 'alguacil' | 'bufon', string[]>>;
     telemetry?: SelectionTelemetry[];
     renunciaTelemetry?: MatchLog['renunciaTelemetry'];
     categorySelectionTelemetry?: MatchLog['categorySelectionTelemetry'];
@@ -409,6 +411,8 @@ export interface GameState {
         lastArchitectRound: number;
         lastStartingPlayers: string[];
         lastBartenders: string[];
+        /** Historial por rol social Fiesta (recencia, tope 10 por rol). */
+        partyRoleHistory?: Partial<Record<'bartender' | 'vip' | 'alguacil' | 'bufon', string[]>>;
         pastImpostorIds: string[];
         paranoiaLevel: number;
         coolingDownRounds: number;
@@ -503,6 +507,8 @@ export interface GameState {
         intensity: PartyIntensity;
         consecutiveHardcoreRounds: number;
         isHydrationLocked: boolean;
+        /** Rondas Fiesta confirmadas en esta sesión (intensidad e hidratación). */
+        sessionPartyRounds?: number;
     };
     currentDrinkingPrompt: string;
     theme: ThemeName;

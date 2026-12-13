@@ -104,8 +104,8 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                 />
                 <SettingRow
                     icon={<Smartphone size={16} />}
-                    title="Modo Pases"
-                    subtitle="Pantalla de transición entre jugadores"
+                    title="Puerta de paso (pasar el móvil)"
+                    subtitle="Pantalla neutra «Pasa el móvil a…» antes de cada carta"
                     action={
                         <PremiumToggle
                             active={gameState.settings.passPhoneMode}

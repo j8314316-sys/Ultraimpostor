@@ -93,8 +93,12 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
         }
     };
 
-    /** Chip activo = ese ajuste está ahora mismo en su valor ligero. */
+    /** Chip activo = eso está ahora mismo aligerado de verdad. En
+     * automático activo, lo visual (partículas/barajado) se aligera
+     * por CSS aunque el ajuste siga en su valor normal; vibración y
+     * reveal no se tocan en automático y el chip lo dice. */
     const chipActive = (key: keyof typeof PERF_PRESET, inverted: boolean) => {
+        if (autoInLow && (key === 'impostorEffects' || key === 'shuffleEnabled')) return true;
         const val = gameState.settings[key];
         return inverted ? val === false : val === 'high';
     };
@@ -158,7 +162,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                             }}
                         >
                             {preference === 'on'
-                                ? 'Ahora mismo: ligero siempre activo. Al salir se restaura tu configuración anterior.'
+                                ? 'Ahora mismo: ligero siempre activo. Es un ajuste permanente hasta que lo cambies; al salir de «Siempre» se restauran los sub-ajustes (partículas, barajado, vibración y reveal) a como los tenías.'
                                 : autoInLow
                                     ? 'Ahora mismo: ligero activo en automático (el dispositivo va lento). Solo se aligera lo visual; tus ajustes no se tocan.'
                                     : preference === 'auto'

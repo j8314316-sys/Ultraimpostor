@@ -129,7 +129,7 @@ function App() {
         else root.removeAttribute('data-contrast');
         root.style.fontSize = gameState.settings.largeText ? '112.5%' : '';
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
-    const { triggerPartyMessage } = usePartyPrompts(gameState, setGameState, batteryLevel, setBatteryLevel);
+    const { triggerPartyMessage, dismissPartyMessage } = usePartyPrompts(gameState, setGameState, batteryLevel, setBatteryLevel);
     const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
     // Desbloqueos diferidos: se generan al confirmar la ronda, pero no
     // se muestran durante el debate (delatarían roles/logros de la
@@ -191,6 +191,11 @@ function App() {
         try { localStorage.setItem('impostor_volume_v1', String(volume)); } catch { /* sin almacenamiento */ }
     }, [volume]);
 
+    // Al activarse el bloqueo de hidratación arranca la cuenta atrás.
+    useEffect(() => {
+        if (gameState.partyState.isHydrationLocked) setHydrationTimer(15);
+    }, [gameState.partyState.isHydrationLocked]);
+
     useEffect(() => {
         let interval: number | undefined;
         if (gameState.partyState.isHydrationLocked && hydrationTimer > 0) {
@@ -220,7 +225,7 @@ function App() {
             setIsExiting(false);
             setIsPixelating(false);
             setTransitionName(null);
-            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', undefined, 0), 300);
+            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
         }
     };
 
@@ -233,7 +238,7 @@ function App() {
         setIsExiting(false);
         setIsPixelating(false);
         setTransitionName(null);
-        if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', undefined, 0), 300);
+        if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
     };
 
     const handleNextPlayer = useCallback((viewTime: number) => {
@@ -272,7 +277,7 @@ function App() {
                             return { ...prev, gameData: newData };
                         }
                         if (prev.settings.partyMode) {
-                            setTimeout(() => triggerPartyMessage('discussion'), 500);
+                            setTimeout(() => triggerPartyMessage('results'), 500);
                         }
                         setIsExiting(false);
                         setTimeout(() => actions.confirmCurrentRound(newData), 0);
@@ -281,7 +286,7 @@ function App() {
 
                     if (prev.settings.partyMode) {
                         // El prompt es para quien recibe el móvil ahora.
-                        setTimeout(() => triggerPartyMessage('revealing', undefined, nextIndex), 50);
+                        setTimeout(() => triggerPartyMessage('revealing', nextIndex), 50);
                     }
 
                     if (prev.settings.passPhoneMode) {
@@ -321,6 +326,12 @@ function App() {
     };
 
     const handleReplay = () => {
+        if (gameState.partyState.isHydrationLocked) {
+            // La pausa de hidratación se cumple en setup, no se salta
+            // repitiendo directamente desde resultados.
+            handleBackToSetup();
+            return;
+        }
         setIsPixelating(false);
         if (navigator.vibrate) navigator.vibrate(10);
         handleStartGame();
@@ -363,12 +374,13 @@ function App() {
             </Suspense>
 
             {gameState.settings.partyMode && gameState.currentDrinkingPrompt && (
-                <div className="absolute top-20 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
+                <div className={`absolute left-0 right-0 z-50 flex justify-center px-4 pointer-events-none ${gameState.phase === 'revealing' ? 'bottom-28' : 'top-20'}`}>
                     <Suspense fallback={null}>
                         <PartyNotification
                             prompt={gameState.currentDrinkingPrompt}
                             theme={theme}
                             soundEnabled={gameState.settings.soundEnabled}
+                            onDismiss={dismissPartyMessage}
                         />
                     </Suspense>
                 </div>
@@ -382,7 +394,7 @@ function App() {
                         onContinue={() => {
                             setShowMagistradoAnnouncement(false);
                             setGameState(prev => ({ ...prev, phase: 'results', currentDrinkingPrompt: '' }));
-                            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('discussion'), 500);
+                            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('results'), 500);
                         }}
                     />
                 </Suspense>

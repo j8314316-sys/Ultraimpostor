@@ -135,7 +135,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                     onKeyDown={e => e.stopPropagation()}
                                     className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                 >
-                                    <Eye size={15} style={{ color: theme.text }} aria-hidden="true" />
+                                    <Eye size={15} className="text-white" aria-hidden="true" />
                                 </button>
                                 {onToggleFavoriteCategory && (
                                     <button

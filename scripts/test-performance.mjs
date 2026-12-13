@@ -62,7 +62,7 @@ const runWindows = (medians, baselineMs = 1000 / 120) => {
 // ligero) -> antes salía y volvía a entrar. Ahora la estancia
 // mínima y el umbral de salida lo impiden durante la ventana.
 {
-    const medians = [40, 40, ...Array(6).fill(8), ...Array(10).fill(40)];
+    const medians = [40, 40, 40, ...Array(6).fill(8), ...Array(10).fill(40)];
     const { transitions } = runWindows(medians);
     check('sin oscilación entra/sale con recuperación breve',
         transitions.length === 1, `transiciones=${transitions}`);
@@ -70,18 +70,21 @@ const runWindows = (medians, baselineMs = 1000 / 120) => {
 // Recuperación real y larga: sale tras la estancia mínima.
 {
     const windowsNeeded = Math.ceil(ADAPTIVE_MIN_LOW_MS / 8000) + 4;
-    const medians = [40, 40, ...Array(windowsNeeded).fill(8)];
+    const medians = [40, 40, 40, ...Array(windowsNeeded).fill(8)];
     const { state, transitions } = runWindows(medians);
     check('recuperación larga: sale de ligero una vez',
         !state.low && transitions.length === 2, `transiciones=${transitions}`);
 }
-// En pantalla de 120 Hz, caer a mediana 16,7 ms (60 fps) ya es
-// perder la mitad de los vsync: el automático debe entrar. Con el
-// umbral absoluto anterior (>26 ms) nunca entraba pese al calor.
+// QA web 2026-12-13: un escritorio de 120 Hz limitado a 60 fps
+// (mediana 16,7 ms) va fluido; entrar en ligero ahí es un falso
+// positivo. Debe entrar solo al caer de ~50 fps sostenidos.
 {
     const { state, transitions } = runWindows(Array(10).fill(16.7), 1000 / 120);
-    check('120 Hz cayendo a 60 fps: entra en ligero',
-        state.low && transitions.length === 1, `transiciones=${transitions}`);
+    check('120 Hz a 60 fps estables: no entra en ligero (sin falso positivo)',
+        !state.low && transitions.length === 0, `transiciones=${transitions}`);
+    const slow = runWindows(Array(10).fill(22), 1000 / 120);
+    check('120 Hz cayendo a ~45 fps sostenidos: entra en ligero',
+        slow.state.low && slow.transitions.length === 1, `transiciones=${slow.transitions}`);
 }
 // En pantalla de 60 Hz, mediana 16,7 ms es ir perfecto: ni entra
 // ni se queda atrapado dentro (antes salir exigía <12 ms, imposible).
@@ -90,7 +93,7 @@ const runWindows = (medians, baselineMs = 1000 / 120) => {
     check('60 Hz a 60 fps: nunca entra en ligero', !ok.state.low);
     const windowsNeeded = Math.ceil(ADAPTIVE_MIN_LOW_MS / 8000) + 4;
     const recovered = runWindows(
-        [40, 40, ...Array(windowsNeeded).fill(16.7)], 1000 / 60);
+        [40, 40, 40, ...Array(windowsNeeded).fill(16.7)], 1000 / 60);
     check('60 Hz recuperado: puede salir de ligero',
         !recovered.state.low && recovered.transitions.length === 2,
         `transiciones=${recovered.transitions}`);

@@ -73,6 +73,18 @@
   filter: none !important;
 }
 
+/* Entradas sin fundido en ligero: con delay + fill-mode-both la
+   zona quedaba en blanco un instante al buscar en ajustes (QA). */
+[data-perf="low"] .animate-in {
+  animation-delay: 0ms !important;
+  animation-duration: 1ms !important;
+}
+
+/* Placeholder legible en ligero (QA: se lavaba sobre fondo claro). */
+[data-perf="low"] ::placeholder {
+  opacity: 0.75 !important;
+}
+
 /* ============================================================
    EXISTING APP STYLES (add yours below this line)
    ============================================================ */
@@ -225,6 +237,7 @@ button:not(.touch-compact) {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
@@ -234,6 +247,7 @@ button:not(.touch-compact) {
 [data-motion="reduced"] *::before,
 [data-motion="reduced"] *::after {
   animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;

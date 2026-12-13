@@ -74,7 +74,7 @@ export const SECTION_KEYWORDS = {
     interfaz:
         'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste',
     sensorial:
-        'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion',
+        'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores',
     rendimiento:
         'rendimiento performance bateria fps lag optimizacion modo ligero adaptativo automatico',
     perfiles:

@@ -402,7 +402,7 @@ export const IdentityCard: React.FC<Props> = ({
                         {(!isHolding && !isArchitectLoading) ? (
                             <>
                                 <div className="w-full text-center animate-sync">
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ backgroundImage: `linear-gradient(to right, ${theme.sub}, ${theme.text}, ${theme.sub})`, backgroundSize: '100% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', color: theme.sub }}>
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: theme.text }}>
                                         {isArchitectLoading ? 'Cargando...' : 'IDENTIDAD CLASIFICADA'}
                                     </h3>
                                 </div>
@@ -425,7 +425,7 @@ export const IdentityCard: React.FC<Props> = ({
                                             <div className="w-20 h-20 rounded-full border-2 flex items-center justify-center transition-colors duration-300 backdrop-blur-sm bg-black/10" style={{ borderColor: `${color}60` }}>
                                                 <Fingerprint size={40} color={color} className="opacity-80" />
                                             </div>
-                                            <p style={{ color: theme.sub }} className="text-[9px] font-black tracking-widest uppercase opacity-70">Mantener pulsado</p>
+                                            <p style={{ color: theme.sub }} className="text-[9px] font-black tracking-widest uppercase">Mantener pulsado</p>
                                         </>
                                     )}
                                 </div>
@@ -449,7 +449,7 @@ export const IdentityCard: React.FC<Props> = ({
                         )}
                     </div>
                     {isHolding && !oracleSelectionMade && !player.isArchitect && !specialHoldType && (
-                        <div className="absolute bottom-8 left-0 w-full flex justify-center opacity-30">
+                        <div className="absolute bottom-8 left-0 w-full flex justify-center">
                             <p style={{ color: isOracleLockedOpen ? '#a78bfa' : theme.sub }} className="text-[9px] uppercase tracking-widest text-center flex flex-col items-center gap-1">
                                 {isOracleLockedOpen ? <><MousePointerClick size={12} className="animate-bounce" /> Selecciona una opción</> : "Soltar"}
                             </p>

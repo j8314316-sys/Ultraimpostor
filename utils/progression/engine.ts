@@ -261,7 +261,9 @@ export function updateCounters(
         // sesión (o si la interfaz activa el bloqueo). Antes dependía
         // de isHydrationLocked, que nada llegaba a poner a true, y
         // e13/col_50 eran imposibles.
-        if (gameState.partyState.isHydrationLocked || sessionRounds % 5 === 0) {
+        const partySessionRounds = gameState.partyState.sessionPartyRounds ?? 0;
+        if (gameState.partyState.isHydrationLocked ||
+            (partySessionRounds > 0 && partySessionRounds % 5 === 0)) {
             c.hydrationLockedCount += 1;
         }
     }

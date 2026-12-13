@@ -288,10 +288,12 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
                     key={id}
                     onClick={() => setActiveSection(id)}
                     className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all duration-300 ${
-                      activeSection === id
-                        ? 'bg-white/10 text-white shadow-sm scale-105'
-                        : 'text-white/50 hover:text-white hover:bg-white/5'
+                      activeSection === id ? 'shadow-sm scale-105' : ''
                     }`}
+                    style={{
+                      color: activeSection === id ? theme.text : theme.sub,
+                      backgroundColor: activeSection === id ? theme.border : 'transparent',
+                    }}
                   >
                     {label}
                   </button>

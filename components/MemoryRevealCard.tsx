@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
 import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
+import { PARTY_ROLE_INFO } from '../utils/partyLogic';
 
 interface Props {
     player: GamePlayer;
@@ -34,7 +35,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
     }
     if (player.isAlcalde) badges.push({ label: 'Alcalde', icon: <Crown size={12} /> });
     if (player.partyRole && player.partyRole !== 'civil') {
-        badges.push({ label: `Fiesta: ${player.partyRole}`, icon: <Beer size={12} /> });
+        badges.push({ label: `Fiesta: ${PARTY_ROLE_INFO[player.partyRole].name} — ${PARTY_ROLE_INFO[player.partyRole].power}`, icon: <Beer size={12} /> });
     }
     if (player.isVanguardia) {
         badges.push({

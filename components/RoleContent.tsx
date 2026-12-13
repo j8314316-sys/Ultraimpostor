@@ -5,6 +5,7 @@ import { GamePlayer, ThemeConfig } from '../types';
 import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Smile, Gavel, UserMinus, Sparkles, Fingerprint } from 'lucide-react';
 import { RenunciaResultBadge } from './RenunciaResultBadge';
 import { categoryDisplayName } from '../categories';
+import { PARTY_ROLE_INFO } from '../utils/partyLogic';
 
 interface RoleContentProps {
     player: GamePlayer;
@@ -234,7 +235,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
 
                 {isParty && player.partyRole && player.partyRole !== 'civil' && (
                     <div 
-                        className="border px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse mb-1 mt-1"
+                        className="border px-3 py-1.5 rounded-2xl flex flex-col items-center gap-0.5 mb-1 mt-1 max-w-full"
                         style={{
                             backgroundColor: player.partyRole === 'bartender' ? 'rgba(236, 72, 153, 0.2)' :
                                              player.partyRole === 'vip' ? 'rgba(234, 179, 8, 0.2)' :
@@ -246,6 +247,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                          'rgba(168, 85, 247, 0.5)'
                         }}
                     >
+                        <span className="flex items-center gap-1.5">
                         {player.partyRole === 'bartender' ? <Beer size={12} className="text-pink-400" /> :
                          player.partyRole === 'vip' ? <Crown size={12} className="text-yellow-400" /> :
                          player.partyRole === 'alguacil' ? <Siren size={12} className="text-blue-400" /> :
@@ -260,7 +262,11 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                        '#c084fc'
                             }}
                         >
-                            ROL: {player.partyRole}
+                            Fiesta: {PARTY_ROLE_INFO[player.partyRole].name}
+                        </span>
+                        </span>
+                        <span className="text-[10px] font-semibold text-center leading-snug" style={{ color: theme.text }}>
+                            {PARTY_ROLE_INFO[player.partyRole].power}
                         </span>
                     </div>
                 )}

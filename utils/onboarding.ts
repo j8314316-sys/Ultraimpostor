@@ -39,7 +39,7 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
         id: 'party',
         name: 'Fiesta',
         short: 'Roles sociales y retos suaves entre rondas.',
-        detail: 'Es opcional y editable en Protocolos. Nada de lo que proponga la app es obligatorio para nadie.',
+        detail: 'Roles sociales con poder en la carta (Camarero, VIP, Alguacil, Bufón), sorteados sin repetir, y pausa de agua cada 5 rondas. Es opcional y editable en Protocolos; nada de lo que proponga la app es obligatorio para nadie.',
     },
     memory: {
         id: 'memory',

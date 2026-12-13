@@ -269,6 +269,10 @@ console.log('\n== CONTADORES EN SU ESCALA ==');
     const partyGame = makeGame();
     partyGame.settings.partyMode = true;
     partyGame.partyState.intensity = 'after_hours';
+    // 5ª ronda Fiesta de la sesión: la pausa de hidratación real
+    // se activó al confirmar (useGameState) y progresión la cuenta.
+    partyGame.partyState.sessionPartyRounds = 5;
+    partyGame.partyState.isHydrationLocked = true;
     const prog = progStorage.createNewProgression('ana');
     prog.counters.consecutiveRoundsInSession = 4;
     prog.counters.lastSessionId = 's1';

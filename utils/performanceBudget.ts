@@ -50,7 +50,7 @@ export interface AdaptiveState {
 
 export const ADAPTIVE_ENTER_MEDIAN_MS = 26;
 export const ADAPTIVE_EXIT_MEDIAN_MS = 12;
-export const ADAPTIVE_ENTER_WINDOWS = 2;
+export const ADAPTIVE_ENTER_WINDOWS = 3;
 export const ADAPTIVE_EXIT_WINDOWS = 3;
 export const ADAPTIVE_MIN_LOW_MS = 60_000;
 
@@ -62,13 +62,16 @@ export const ADAPTIVE_MIN_LOW_MS = 60_000;
  * hilo principal seguía entregando fotogramas a 120 Hz y la
  * mediana no pasaba de 26 ms; y en un teléfono de 60 Hz, una vez
  * dentro, salir era imposible (mediana mínima 16,7 > 12).
- * - Entrar: mediana > 1,8× baseline (pierde casi un vsync de cada
- *   dos), acotado a [14, 26] ms.
+ * - Entrar: mediana > 1,8× baseline, acotado a [20, 26] ms y en
+ *   3 ventanas seguidas. El suelo de 20 ms evita el falso positivo
+ *   visto en QA web: un escritorio de 120 Hz limitado a 60 fps
+ *   (mediana 16,7 ms) va fluido y no necesita ligero; en el móvil,
+ *   caer por debajo de ~50 fps sostenidos sí entra.
  * - Salir: mediana < 1,25× baseline (sostiene el refresco),
  *   acotado a [12, 21] ms.
  */
 export const adaptiveEnterThresholdMs = (baselineMs: number): number =>
-    Math.min(ADAPTIVE_ENTER_MEDIAN_MS, Math.max(14, baselineMs * 1.8));
+    Math.min(ADAPTIVE_ENTER_MEDIAN_MS, Math.max(20, baselineMs * 1.8));
 export const adaptiveExitThresholdMs = (baselineMs: number): number =>
     Math.min(21, Math.max(ADAPTIVE_EXIT_MEDIAN_MS, baselineMs * 1.25));
 
