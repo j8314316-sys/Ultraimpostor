@@ -1,156 +1,104 @@
 <div align="center">
 
-<img width="1200" height="475" alt="Entrevelo" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-
 # Entrevelo
 
 **Todos saben la palabra. Menos uno.**
 
-**El juego de mesa digital premium para descubrir al impostor entre tus amigos.**
-
-[![React](https://img.shields.io/badge/React-18.2-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.2-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![PWA](https://img.shields.io/badge/PWA-Ready-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+PWA del juego del impostor para jugar en la vida real, pasando un solo móvil de mano en mano.
 
 </div>
 
----
+## Principio
 
-## 📖 ¿Qué es Entrevelo?
+La app **solo reparte y revela roles en secreto**. La partida —pistas, debate, sospechas y votación— se desarrolla en la mesa, entre personas. Entrevelo no vota, no arbitra, no dirige el debate y no sabe quién gana; su progresión tampoco finge victorias. El reloj de la pantalla de debate es ambiental y opcional: no impone tiempos.
 
-Entrevelo es una **aplicación web progresiva (PWA)** para jugar al clásico juego del impostor en un único dispositivo móvil, pasándolo de mano en mano. La app solo reparte y revela los roles en secreto; la partida —pistas, debate y acusaciones— se desarrolla en la vida real, sin votación dentro de la app.
+## Cómo se juega
 
-La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más jugadores adoptan el rol de **Impostores** sin conocerla. A través del debate, las pistas sutiles y la astucia, el grupo deberá desenmascarar a los impostores antes de que logren mimetizarse.
+1. Añade los jugadores de la mesa y elige un preset o tus protocolos.
+2. Pasad el móvil: cada uno mira su carta en secreto (la palabra si es civil; una pista si es impostor).
+3. Jugad en la mesa: describid la palabra sin decirla, sospechad y votad en persona.
+4. Cuando la mesa lo decida, mantened pulsado para revelar el resultado de la ronda.
 
----
+## Qué incluye
 
-## ✨ Características y Protocolos Avanzados
+### Reparto justo y secreto
+- **Modo discreto (activado por defecto)**: al revelar, color, borde, aura, vibración y sonido son idénticos para todos los roles; nadie deduce nada mirando de reojo ni notando la mesa. El contenido secreto no se monta en el DOM hasta completar el gesto de revelado.
+- Dos métodos de revelado: mantener pulsado o deslizar, con alternativa de teclado (mantener Enter/Espacio) y botón explícito «Mostrar carta» en el método swipe.
+- **INFINITUM**: selección de impostor con memoria (paranoia, cuarentena, sinergias) para repartos equilibrados a lo largo de la noche, sin que la app dirija la partida.
+- 52 categorías canónicas con ID estable, banco de palabras deduplicado y anti-repetición configurable; favoritos, bloqueos temporales, presets de categorías y colecciones.
 
-### 🤫 Modo Discreto (activado por defecto)
-* Al revelar la carta, el color, el borde, el aura, la vibración y los efectos son **idénticos para todos los roles**: nadie puede deducir quién es el impostor mirando de reojo o notando la vibración en la mesa. Se puede desactivar en Ajustes → Método de Revelación si el grupo prefiere el espectáculo rojo/verde clásico.
+### Protocolos (opcionales, combinables)
+Renuncia, Nexus, Magistrado, Arquitecto, Oráculo, Sifón, Prisma (y Prisma Lite), Vanguardia, modo Memoria, eventos troll y modo fiesta. Cada protocolo se explica la primera vez que le toca a alguien, en su carta o en la configuración, con acceso al manual integrado.
 
-### 🏆 Sistema de Progresión y Logros (XP & Prestige)
-* **XP System**: Gana puntos de experiencia por presencia, variedad de categorías y protocolos vividos. La app no sabe quién ganó la partida —eso se decide en la vida real— y la progresión no finge victorias.
-* **Logros y Coleccionables**: Desbloquea medallas de bronce/plata/oro, títulos de presencia y coleccionables temáticos.
-* **Prestigio**: Sube de rango y desbloquea cosméticos visuales premium para tu interfaz.
-* **Perfiles & Leaderboard**: Consulta estadísticas detalladas de cada agente y clasificaciones locales en tiempo real.
-* **Control de Notificaciones**: Opción en los Ajustes de Interfaz para desactivar los popups de subida de nivel y desbloqueos para partidas fluidas.
+### Presets de experiencia
+Primera vez, Clásico, Fiesta y Paranoia configuran protocolos, categorías e impostores de un toque, respetando elegibilidades y con modo discreto siempre. Tocar algo después pasa a «Personalizado» y siempre se puede deshacer. Fiesta no activa bebida ni castigos por defecto.
 
-### 🎭 Protocolo Renuncia (Role Transfer)
-* Permite al impostor transferir de forma anónima su rol a otro jugador bajo estrictas reglas de orden de turnos válidos para equilibrar la partida.
-* Modal de consulta de identidad de lectura en la pantalla de resultados con rediseño responsivo, desplazamiento en pantalla vertical y un botón prominente de validación física (*"Ya he revisado mi rol"*).
+### Categorías propias
+Crea temas de tu mesa con pares civil/impostor/pista, con validación. Se pueden exportar e importar en JSON para compartirlos; al importar, si una categoría ya existe se fusionan solo los pares nuevos. Entran en selector, favoritos, bloqueos, presets y exhaustión como una categoría más.
 
-### ⚡ Protocolo Nexus (Alianza de Impostores)
-* En partidas con múltiples impostores, el sistema Nexus revela automáticamente quiénes son los aliados de infiltración.
-* Cabeceras dinámicas que adaptan el texto según los cómplices restantes (*"EL OTRO IMPOSTOR ES"* o *"LOS OTROS IMPOSTORES SON"*) con diseño de alto contraste y brillo en rojo neón.
+### Resumen de la noche
+Rondas repartidas, categorías y protocolos vividos, sin ganadores. Las palabras e impostores solo se muestran tras confirmación anti-spoiler explícita, y nunca de una ronda en curso sin confirmar. Compartir sin spoilers por defecto.
 
-### 🚀 Optimización y Rendimiento Móvil (Zero-Lag UX)
-* **Bundle dividido**: vistas cargadas con lazy loading y categorías agrupadas en un chunk de datos propio (`data-categories`), precacheado por el service worker para funcionar sin conexión. Las categorías viven en 7 archivos fuente (`customCategoriesPart1` a `customCategoriesPart7`) por comodidad de edición.
-* **CSS Hardware Acceleration**: El botón de "Mantener para revelar" ha sido reescrito usando transiciones CSS y `scaleX` nativo para evitar re-renders cíclicos del árbol React a 60 FPS, manteniendo fría la CPU del dispositivo.
-* **Time to Reveal**: Ajustado a 1.0 segundo exacto con visibilidad inactiva (glassmorphism al 8% de opacidad y bordes nítidos).
+### Progresión sin victorias
+XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, variedad y protocolos vividos. Ningún logro depende de ganar —la app no sabe quién ganó— y lo ya ganado nunca se quita al migrar datos.
 
----
+### Integridad de datos
+- **Ronda transaccional**: generar una ronda no confirma nada; estadísticas, historial y exhaustión de palabra se aplican una sola vez al completar el revelado, con el estado final de los protocolos. Abandonar antes no quema la palabra.
+- **Persistencia versionada** en `localStorage`: datos saneados al cargar, migraciones desde formatos antiguos, respaldo de claves corruptas y poda si se llena el almacenamiento.
+- **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol.
 
-### 🧾 Integridad de datos (Fase 2)
-* **Ronda transaccional**: generar una ronda no confirma nada; estadísticas, historial y exhaustión de palabra se aplican una sola vez al completar el revelado, con el estado final de los protocolos. Abandonar antes no quema la palabra.
-* **Persistencia versionada**: datos saneados al cargar, migraciones desde formatos antiguos, respaldo de claves corruptas y poda si se llena el almacenamiento.
-* **Categorías canónicas**: 52 categorías con ID estable; duplicadas por mayúsculas/acentos fusionadas y pares repetidos deduplicados (`npm run validate:categories`).
-* **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol.
+### Accesibilidad
+- Zoom permitido; texto mínimo de 11px en etiquetas; objetivos táctiles principales de al menos 40px; foco visible global.
+- Revelado por teclado y lector de pantalla sin filtrar el secreto antes de revelar (anuncio `aria-live` solo tras revelar).
+- Diálogos y drawers con `role="dialog"`, trampa de foco, Escape para cerrar, restauración del foco y contenido cerrado fuera de tabulación (`inert`).
+- Switches, tabs, steppers y slider de volumen con roles ARIA; sin botones anidados.
+- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual.
+- `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
-### 🌙 Reparto memorable (Fase 3)
-* **Presets de experiencia**: Primera vez, Clásico, Fiesta y Paranoia configuran protocolos, categorías e impostores de un toque, respetando elegibilidades y con modo discreto siempre. Fiesta no activa bebida ni castigos por defecto. Tocar algo después pasa a «Personalizado» y siempre se puede deshacer.
-* **Categorías propias**: crea temas de tu mesa con pares civil/impostor/pista, con validación, e impórtalos/exporta en JSON para compartirlos. Entran en selector, favoritos, bloqueos, presets y exhaustión como una categoría más.
-* **Resumen de la noche**: rondas repartidas, categorías y protocolos vividos, sin ganadores. Palabras e impostores solo tras confirmación anti-spoiler; compartir sin spoilers por defecto.
-* **Onboarding contextual**: cada protocolo se explica la primera vez que le toca a alguien, en su carta o en setup, con acceso al manual. Intro inicial de tres pasos, saltable.
-* **Progresión reorientada**: nombres y criterios de presencia, variedad y protocolos; ningún logro depende de ganar y lo ya ganado nunca se quita.
+### Rendimiento y sonido
+- Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; categorías en chunk de datos propio.
+- Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
+- **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.
+- Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin, pesos usados por los temas) y precacheadas: sin dependencia de Google Fonts en la primera carga ni sin conexión.
+- Sonido sintetizado con WebAudio, sin archivos: ambiente generado opcional y efectos neutros idénticos para todos los roles. Solo suena tras un gesto y se pausa en segundo plano.
 
-## 🎮 Modos de Juego
+## PWA y uso sin conexión
 
-| Modo | Mecánica Principal |
-|------|--------------------|
-| **Clásico** | Un impostor infiltrado sin conocer la palabra secreta. |
-| **Party Mode** | Desafíos de bebida aleatorios e intensidad de juego según las rondas jugadas. |
-| **Magistrado** | Un alcalde con voto doble en caso de empate durante el escrutinio. |
-| **Arquitecto** | Un jugador elige o baraja la palabra de la categoría antes de iniciar el turno. |
-| **Oráculo** | El impostor puede seleccionar y filtrar pistas para confundir a los civiles. |
-| **Nexus** | Coordina la alianza de impostores revelando a los cómplices entre sí. |
-| **Renuncia** | Habilita la rendición estratégica y el traspaso de roles a mitad del juego. |
+Entrevelo es instalable como PWA. El service worker precachea la app (JS, CSS, iconos y fuentes woff2) para funcionar sin conexión tras la primera visita. Las actualizaciones se difieren: nunca recargan a mitad de partida; se aplican al volver a la pantalla de configuración.
 
----
+## Datos
 
-## 🏗️ Estructura del Proyecto
+Todo vive en el dispositivo (`localStorage`): jugadores, banco de perfiles, ajustes, historial, progresión, presets y categorías propias. No hay cuentas ni servidor. Borrar los datos del sitio en el navegador borra también la partida guardada; exporta tus categorías propias si quieres conservarlas.
 
-```text
-entrevelo/
-├── components/
-│   ├── views/              # Vistas principales (Setup, Revealing, Results)
-│   ├── progression/        # Sistema de medallas, leaderboard y perfiles XP
-│   ├── categorySelector/   # Selector de temas y cuadrícula de categorías
-│   ├── manual/             # Reglas, tutoriales y guías interactivas de protocolos
-│   ├── IdentityCard.tsx    # Tarjeta de revelación táctil con giroscopio simulado
-│   ├── DebugConsole.tsx    # Panel avanzado para simular estados y eventos troll
-│   └── ...
-├── hooks/
-│   ├── useGameState.ts     # Engine principal de la máquina de estados del juego
-│   ├── useAudioSystem.ts   # Controladores de efectos de sonido y ambientación
-│   └── useProgression.ts   # Cálculo de XP, desbloqueo de insignias y niveles
-├── categories.ts           # Listado de categorías nativas
-├── customCategoriesPart*.ts# Módulos de temas cargados por chunks dinámicos
-├── constants.ts            # Esquemas de color, paletas HSL y configuraciones
-├── types.ts                # Contratos y tipos estáticos de TypeScript
-├── public/                 # Iconos PWA (192/512/maskable/apple-touch/favicon)
-├── pwa.ts                  # Registro del service worker con actualización diferida
-├── vite.config.ts          # Configuración de compilación con rollup y manual chunks
-└── App.tsx                 # Enrutador principal de vistas
-```
+## Desarrollo
 
----
+Requisitos: Node.js 18+ y npm.
 
-## 🛠️ Stack Tecnológico
-
-* **Framework UI**: React 18 (Hooks, Suspense, Lazy Loading)
-* **Lenguaje**: TypeScript 5
-* **Estilos**: Tailwind CSS 3 & HSL Tailored Custom CSS
-* **Build System**: Vite 5 con Rollup manual split
-* **Drag & Drop**: @dnd-kit (para ordenación táctil de jugadores)
-* **Animaciones & Efectos**: Canvas Confetti y animaciones CSS optimizadas por GPU
-* **Iconografía**: Lucide React
-* **PWA**: vite-plugin-pwa (soporte offline completo)
-
----
-
-## 🚀 Instalación y Uso Local
-
-### Requisitos
-* Node.js v18 o superior
-* npm v9 o superior
-
-### Pasos
 ```bash
-# 1. Clona el repositorio
-git clone https://github.com/j8314316-sys/Ultraimpostor.git
-cd Ultraimpostor
-
-# 2. Instala las dependencias
 npm install
-
-# 3. Levanta el servidor local de desarrollo
-npm run dev
+npm run dev        # servidor de desarrollo (genera iconos PWA antes)
+npm run typecheck  # tsc --noEmit
+npm test           # balance + categorías + integridad + fases 3 y 4
+npm run build      # typecheck + build de producción con PWA
+npm run preview    # sirve el build de producción
+npm run simulate   # solo la simulación de balance
 ```
 
-El servidor estará listo en [http://localhost:5173](http://localhost:5173).
+Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`.
 
-### Scripts
-* `npm run dev`: Inicia el servidor de desarrollo local.
-* `npm run typecheck`: Comprueba los tipos con TypeScript (`tsc --noEmit`).
-* `npm run build`: Ejecuta typecheck, compila los bundles optimizados y genera el manifiesto PWA.
-* `npm run preview`: Levanta un servidor local apuntando al bundle compilado de producción.
-* `npm run simulate` (o `npm test`): Simulación reproducible de balance (paranoia, Renuncia, INFINITUM) e invariantes, sin dependencias extra.
+Stack: React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + vite-plugin-pwa. Iconos Lucide. Los iconos PWA se generan en build (`scripts/generate-icons.mjs`), no se versionan binarios.
 
----
+## Limitaciones conocidas
 
-## 📄 Licencia
+- Un solo dispositivo: el reparto es pass-and-play. No hay sincronización entre móviles.
+- Los datos son locales al navegador/dispositivo; no se sincronizan entre dispositivos.
+- El sonido ambiente es un colchón generado muy suave, no música.
+- Sin prueba visual exhaustiva en todos los temas/dispositivos: si un tema se ve mal en tu móvil, el modo ligero y el contraste reforzado ayudan.
 
-Este proyecto es privado. Todos los derechos reservados © 2026.
+## Propuesta pendiente de decisión: multi-dispositivo por QR
+
+Idea aparcada, **no implementada**: que cada jugador escanee un QR con su propio móvil para ver su carta sin pasar el teléfono. Requiere decidir con el grupo si compensa: añade superficie de spoiler (notificaciones, capturas), dependencia de red local o de un relé, y cambia la dinámica de mesa que Entrevelo protege. Hasta que se decida, el reparto sigue siendo en un solo dispositivo.
+
+## Licencia
+
+Proyecto privado. Todos los derechos reservados © 2026.

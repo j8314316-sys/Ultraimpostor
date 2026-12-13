@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { ThemeConfig } from '../types';
 import {
     EXPERIENCE_PRESETS,
@@ -21,7 +21,7 @@ interface Props {
  * a «Personalizado» si se toca algo después, muestra qué cambió y
  * permite deshacer volviendo a la configuración anterior.
  */
-export const ExperiencePresets: React.FC<Props> = ({
+export const ExperiencePresets: React.FC<Props> = memo(({
     theme, playerCount, activePreset, canUndo, onApply, onUndo,
 }) => {
     const [lastChanges, setLastChanges] = useState<string[] | null>(null);
@@ -140,4 +140,4 @@ export const ExperiencePresets: React.FC<Props> = ({
             )}
         </div>
     );
-};
+});

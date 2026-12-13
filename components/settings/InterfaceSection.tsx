@@ -1,5 +1,5 @@
 import React from 'react';
-import { Smartphone, BellOff } from 'lucide-react';
+import { Smartphone, BellOff, Type, Contrast } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
     SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle
@@ -12,7 +12,7 @@ interface Props {
 }
 
 export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
-    if (searchQuery && !'interfaz diseño pestañas tabs navegacion layout progresión nivel popups'.includes(searchQuery.toLowerCase())) return null;
+    if (searchQuery && !'interfaz diseño pestañas tabs navegacion layout progresión nivel popups accesibilidad texto grande contraste'.includes(searchQuery.toLowerCase())) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -32,6 +32,34 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
                         <PremiumToggle
                             active={!!gameState.settings.useTabbedLayout}
                             onClick={() => onUpdateSettings({ useTabbedLayout: !gameState.settings.useTabbedLayout })}
+                            theme={theme}
+                        />
+                    }
+                    theme={theme}
+                />
+
+                <SettingRow
+                    icon={<Type size={16} />}
+                    title="Texto grande"
+                    subtitle="Aumenta el tamaño del texto de la interfaz"
+                    action={
+                        <PremiumToggle
+                            active={!!gameState.settings.largeText}
+                            onClick={() => onUpdateSettings({ largeText: !gameState.settings.largeText })}
+                            theme={theme}
+                        />
+                    }
+                    theme={theme}
+                />
+
+                <SettingRow
+                    icon={<Contrast size={16} />}
+                    title="Contraste reforzado"
+                    subtitle="Textos secundarios más legibles"
+                    action={
+                        <PremiumToggle
+                            active={!!gameState.settings.highContrast}
+                            onClick={() => onUpdateSettings({ highContrast: !gameState.settings.highContrast })}
                             theme={theme}
                         />
                     }

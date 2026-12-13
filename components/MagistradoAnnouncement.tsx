@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Crown, Gavel, Sparkles } from 'lucide-react';
 import { ThemeConfig } from '../types';
+import { useDialogA11y } from '../hooks/useDialog';
 
 interface Props {
     alcaldeName: string;
@@ -14,6 +15,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
     onContinue
 }) => {
     const [phase, setPhase] = useState<'fanfare' | 'main'>('fanfare');
+    const dialogRef = useDialogA11y(true, onContinue);
     
     useEffect(() => {
         // Transición automática después de 2s
@@ -22,7 +24,11 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
     }, []);
     
     return (
-        <div 
+        <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Magistrado: ${alcaldeName} es el alcalde`}
             className="fixed inset-0 z-[200] flex items-center justify-center p-6 animate-in fade-in duration-700"
             style={{ 
                 backgroundColor: 'rgba(0, 0, 0, 0.95)',

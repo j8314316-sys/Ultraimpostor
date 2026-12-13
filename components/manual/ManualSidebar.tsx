@@ -97,6 +97,7 @@ export const ManualSidebar: React.FC<Props> = ({
             Índice
           </span>
           <button
+            type="button" aria-label="Cerrar índice"
             onClick={onClose}
             className="p-2 rounded-lg transition-all active:scale-95 bg-white/5"
             style={{ color: theme.text }}

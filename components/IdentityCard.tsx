@@ -4,6 +4,7 @@ import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick, RefreshCw 
 import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
+import { playSoundEffect } from '../utils/audio';
 
 interface Props {
     player: GamePlayer;
@@ -50,8 +51,13 @@ export const IdentityCard: React.FC<Props> = ({
 }) => {
     const [isHolding, setIsHolding] = useState(false);
     const [hasInteracted, setHasInteracted] = useState(false);
-    const [dragPosition, setDragPosition] = useState({ x: 0, y: 0 });
     const [isDragging, setIsDragging] = useState(false);
+    // Posición de arrastre en refs: pointermove escribe el transform
+    // directamente en el DOM, sin re-render por movimiento (Fase 4).
+    const dragPos = useRef({ x: 0, y: 0 });
+    const isHoldingRef = useRef(false);
+    const glowRef = useRef<HTMLDivElement>(null);
+    const shadowRef = useRef<HTMLDivElement>(null);
     
     // --- NUEVO ESTADO PARA LA ANIMACIÓN DE INTRODUCCIÓN ---
     const [isIntroAnim, setIsIntroAnim] = useState(true);
@@ -88,8 +94,9 @@ export const IdentityCard: React.FC<Props> = ({
     // Reinicios y temporizador de animación al cambiar de jugador
     useEffect(() => {
         setHasInteracted(false);
+        isHoldingRef.current = false;
         setIsHolding(false);
-        setDragPosition({ x: 0, y: 0 });
+        dragPos.current = { x: 0, y: 0 };
         totalViewTime.current = 0;
         isPointerDown.current = false;
         setOracleSelectionMade(!!player.oracleHintChosen);
@@ -115,12 +122,14 @@ export const IdentityCard: React.FC<Props> = ({
             if (isPointerDown.current) {
                 isPointerDown.current = false;
                 setIsDragging(false);
-                setDragPosition({ x: 0, y: 0 });
+                dragPos.current = { x: 0, y: 0 };
+                applyDragTransform();
                 if (viewStartTime.current > 0) {
                     totalViewTime.current += Date.now() - viewStartTime.current;
                     viewStartTime.current = 0;
                 }
                 if (player.isOracle && !oracleSelectionMade && isHolding) return;
+                isHoldingRef.current = false;
                 setIsHolding(false);
                 onRevealEnd();
             }
@@ -143,17 +152,61 @@ export const IdentityCard: React.FC<Props> = ({
         }
     }, [isHolding, player.isImp, impostorEffectsEnabled, discreetMode]);
 
-    const handlePointerDown = (e: React.PointerEvent) => {
+    const applyDragTransform = () => {
+        const { x, y } = dragPos.current;
+        const lift = isHoldingRef.current ? -40 : 0;
+        const scale = isHoldingRef.current ? 1.03 : 1;
+        if (cardRef.current) {
+            cardRef.current.style.transform =
+                `translate3d(${x}px, ${y + lift}px, 0) scale(${scale}) rotate(${x * 0.03}deg)`;
+        }
+        if (glowRef.current) {
+            glowRef.current.style.transform =
+                `translate3d(${x}px, ${y + lift}px, 0) rotate(${x * 0.05}deg)`;
+        }
+        if (shadowRef.current) {
+            shadowRef.current.style.transform =
+                `translate3d(${x}px, ${y + lift}px, 0) scale(${scale}) rotate(${x * 0.03}deg)`;
+        }
+    };
+    const startReveal = () => {
         if (oracleSelectionMade && player.isOracle) return;
-        e.preventDefault(); 
-        try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch (err) { }
-        isPointerDown.current = true;
-        startPos.current = { x: e.clientX, y: e.clientY };
+        if (isHoldingRef.current) return;
+        isHoldingRef.current = true;
         viewStartTime.current = Date.now();
         setIsHolding(true);
         setHasInteracted(true);
         onRevealStart();
+        // Sonido neutro idéntico para todos los roles.
+        playSoundEffect('reveal');
         if (hapticEnabled && navigator.vibrate) navigator.vibrate(discreetMode ? [40] : (player.isImp ? [50, 50, 50, 50, 100] : (player.isOracle ? [20, 50, 20] : [40])));
+        requestAnimationFrame(applyDragTransform);
+    };
+
+    const endReveal = () => {
+        if (!isHoldingRef.current) return;
+        isHoldingRef.current = false;
+        if (viewStartTime.current > 0) {
+            totalViewTime.current += Date.now() - viewStartTime.current;
+            viewStartTime.current = 0;
+        }
+        if (player.isOracle && !oracleSelectionMade) {
+            // El Oráculo debe elegir pista: la carta queda abierta.
+            isHoldingRef.current = true;
+            return;
+        }
+        setIsHolding(false);
+        onRevealEnd();
+        requestAnimationFrame(applyDragTransform);
+    };
+
+    const handlePointerDown = (e: React.PointerEvent) => {
+        if (oracleSelectionMade && player.isOracle) return;
+        e.preventDefault();
+        try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch (err) { }
+        isPointerDown.current = true;
+        startPos.current = { x: e.clientX, y: e.clientY };
+        startReveal();
     };
 
     const handlePointerMove = (e: React.PointerEvent) => {
@@ -161,7 +214,23 @@ export const IdentityCard: React.FC<Props> = ({
         const deltaX = e.clientX - startPos.current.x;
         const deltaY = e.clientY - startPos.current.y;
         if (!isDragging && Math.hypot(deltaX, deltaY) > 5) setIsDragging(true);
-        setDragPosition({ x: deltaX * 0.4, y: deltaY * 0.4 });
+        dragPos.current = { x: deltaX * 0.4, y: deltaY * 0.4 };
+        applyDragTransform();
+    };
+
+    // Alternativa de teclado: mantener Enter/Espacio revela igual
+    // que mantener pulsado; al soltar, se oculta.
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+            e.preventDefault();
+            startReveal();
+        }
+    };
+    const handleKeyUp = (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            endReveal();
+        }
     };
 
     const handlePointerUp = (e: React.PointerEvent) => {
@@ -175,14 +244,14 @@ export const IdentityCard: React.FC<Props> = ({
         setTimeout(() => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
+            isHoldingRef.current = false;
             setIsHolding(false);
             onRevealEnd();
             if (onOracleConfirm) onOracleConfirm(hint);
         }, 1200);
     };
 
-    const isButtonVisible = (readyForNext && !isHolding && !isDragging && dragPosition.y === 0) && (!player.isOracle || oracleSelectionMade);
-    const rotationOverride = isHolding && isParty && isHighIntensity ? Math.sin(Date.now() / 200) * 3 : 0;
+    const isButtonVisible = (readyForNext && !isHolding && !isDragging) && (!player.isOracle || oracleSelectionMade);
     const isOracleLockedOpen = player.isOracle && !oracleSelectionMade && isHolding;
 
     const idleShadowOuter = `0 0 25px ${color}40, 0 0 50px ${color}20`;
@@ -272,13 +341,15 @@ export const IdentityCard: React.FC<Props> = ({
             </div>
 
             <div className="w-full aspect-[3/4] relative" style={{ animation: (!isHolding && !hasInteracted && !isDragging) ? 'breathe 4s ease-in-out infinite' : 'none', transition: 'transform 0.3s ease-out' }}>
-                <div className="absolute rounded-full pointer-events-none" style={{ width: '140%', height: '140%', top: '-20%', left: '-20%', filter: 'blur(60px)', background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(${dragPosition.x}px, ${dragPosition.y + (isHolding ? -40 : 0)}px, 0) rotate(${dragPosition.x * 0.05}deg)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: 'transform' }} />
+                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: '140%', height: '140%', top: '-20%', left: '-20%', filter: 'blur(60px)', background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: 'transform' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div
+                    ref={shadowRef}
+                    aria-hidden="true"
                     className="absolute inset-0 pointer-events-none"
                     style={{
-                        transform: `translate3d(${dragPosition.x}px, ${dragPosition.y + (isHolding ? -40 : 0)}px, 0) scale(${isHolding ? 1.03 : 1}) rotate(${dragPosition.x * 0.03 + rotationOverride}deg)`,
+                        transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`,
                         transition: currentTransition,
                         zIndex: 0
                     }}
@@ -303,7 +374,10 @@ export const IdentityCard: React.FC<Props> = ({
                     />
                 </div>
 
-                <div ref={cardRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(${dragPosition.x}px, ${dragPosition.y + (isHolding ? -40 : 0)}px, 0) scale(${isHolding ? 1.03 : 1}) rotate(${dragPosition.x * 0.03 + rotationOverride}deg)`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
+                <div ref={cardRef} role="button" tabIndex={0} aria-pressed={isHolding}
+                    aria-label={isHolding ? 'Carta revelada. Suelta para ocultarla.' : `Carta de ${player.name} oculta. Mantén pulsado, o mantén Enter o Espacio, para revelar tu rol en secreto.`}
+                    onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onBlur={endReveal}
+                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
                             <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat animate-static-noise" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
@@ -382,9 +456,12 @@ export const IdentityCard: React.FC<Props> = ({
                 </div>
             </div>
 
+            <div className="sr-only" role="status" aria-live="polite">
+                {isHolding ? 'Carta revelada.' : ''}
+            </div>
             <div className="h-16 w-full flex items-center justify-center relative mt-4">
                 <button
-                    onPointerDown={(e) => { if (isButtonVisible) { e.preventDefault(); if (navigator.vibrate) navigator.vibrate(20); nextAction(totalViewTime.current); } }}
+                    onClick={() => { if (isButtonVisible) { if (navigator.vibrate) navigator.vibrate(20); nextAction(totalViewTime.current); } }}
                     disabled={!isButtonVisible}
                     aria-hidden={!isButtonVisible}
                     tabIndex={isButtonVisible ? 0 : -1}

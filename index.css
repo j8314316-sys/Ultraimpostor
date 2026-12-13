@@ -138,3 +138,64 @@
 .slide-in-from-top-2 { --entrevelo-enter-y: -0.5rem; }
 .slide-in-from-left { --entrevelo-enter-x: -1rem; }
 .slide-in-from-right { --entrevelo-enter-x: 1rem; }
+
+/* ============================================================
+   FASE 4 — Accesibilidad y pulido
+   ============================================================ */
+
+/* Foco visible global: nunca quitar el contorno sin sustituto. */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Objetivos táctiles principales ≥40px de alto. Los controles
+   diminutos deliberados (badge de borrar preset) llevan
+   .touch-compact y quedan exentos. */
+button:not(.touch-compact) {
+  min-height: 2.5rem;
+}
+
+/* Texto mínimo razonable: las etiquetas de 7-10px suben a 11px.
+   Son clases arbitrarias de Tailwind ya generadas; se corrigen
+   aquí de una vez en vez de tocar cientos de usos. */
+.text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\] {
+  font-size: 11px !important;
+  line-height: 1.25;
+}
+
+/* Contraste reforzado (ajuste): los textos atenuados por opacidad
+   se acercan a opacidad plena. */
+[data-contrast="high"] .opacity-40,
+[data-contrast="high"] .opacity-50,
+[data-contrast="high"] .opacity-60,
+[data-contrast="high"] .opacity-70 {
+  opacity: 0.92 !important;
+}
+[data-contrast="high"] :focus-visible {
+  outline-width: 3px;
+}
+
+/* Solo lector de pantalla (anuncios aria-live del revelado). */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Movimiento reducido: se apagan animaciones y transiciones
+   decorativas; el canvas de fondo y el confetti lo respetan
+   también en JS (Background / utils/effects). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

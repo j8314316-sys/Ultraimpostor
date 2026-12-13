@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { ThemeConfig, CategoryPreset } from '../../types';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
     selectedCategories: string[];
@@ -12,6 +13,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
     const [name, setName] = useState('');
     const [emoji, setEmoji] = useState('');
     const nameRef = useRef<HTMLInputElement>(null);
+    const dialogRef = useDialogA11y(true, onClose);
 
     const handleSave = () => {
         const trimmedName = name.trim();
@@ -31,7 +33,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
     };
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar preset" className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
             <div
                 className="w-full max-w-sm p-6 rounded-3xl border shadow-2xl animate-in zoom-in-95 duration-300"
                 style={{ backgroundColor: theme.bg, borderColor: theme.border }}
@@ -48,6 +50,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
                     onChange={e => setName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSave()}
                     placeholder="Nombre del preset (ej: Fiesta Loca)"
+                    aria-label="Nombre del preset"
                     className="w-full px-4 py-3 rounded-xl mb-3 outline-none text-sm font-bold border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: name ? theme.accent : theme.border }}
                     autoFocus
@@ -59,6 +62,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
                     value={emoji}
                     onChange={e => setEmoji(e.target.value)}
                     placeholder="Emoji (ej: 🍕)"
+                    aria-label="Emoji del preset"
                     maxLength={2}
                     className="w-full px-4 py-3 rounded-xl mb-6 outline-none text-center text-2xl border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: theme.border }}

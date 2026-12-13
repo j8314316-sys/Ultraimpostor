@@ -5,6 +5,7 @@ import { xpToNextLevel } from '../../utils/progression/xpCurves';
 import { MEDALS } from '../../utils/progression/medals';
 import { TROPHIES } from '../../utils/progression/trophies';
 import { COLLECTIBLES, SETS } from '../../utils/progression/collectibles';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
     progression: PlayerProgression;
@@ -28,6 +29,7 @@ const ERA_LABELS: Record<string, string> = {
 };
 
 export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, theme, onClose }) => {
+    const dialogRef = useDialogA11y(true, onClose);
     const [activeSection, setActiveSection] = useState<'medals' | 'trophies' | 'collectibles'>('medals');
     const [medalFilter, setMedalFilter] = useState<'all' | 'bronze' | 'silver' | 'gold'>('all');
     const { current, needed, progress } = xpToNextLevel(progression.xp, progression.era);
@@ -72,6 +74,10 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
 
     return (
         <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Perfil de ${playerName}`}
             className="fixed inset-0 z-[250] flex flex-col"
             style={{ 
                 backgroundColor: 'rgba(0,0,0,0.92)', 
@@ -82,8 +88,10 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             {/* Header */}
             <div className="flex items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
                 <button
+                    type="button"
+                    aria-label="Cerrar perfil"
                     onClick={onClose}
-                    className="w-9 h-9 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
+                    className="w-10 h-10 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
                     style={{ color: theme.sub }}
                 >
                     <X size={18} />

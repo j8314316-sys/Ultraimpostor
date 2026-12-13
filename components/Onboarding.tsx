@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ThemeConfig } from '../types';
 import { PROTOCOL_INFO } from '../utils/onboarding';
+import { useDialogA11y } from '../hooks/useDialog';
 import { Users, Smartphone, MessagesSquare, BookOpen, Check, ChevronRight } from 'lucide-react';
 
 /**
@@ -13,6 +14,7 @@ export const IntroOverlay: React.FC<{
     onOpenManual: () => void;
 }> = ({ theme, onDone, onOpenManual }) => {
     const [step, setStep] = useState(0);
+    const dialogRef = useDialogA11y(true, onDone);
     const steps = [
         {
             icon: <Users size={36} style={{ color: theme.accent }} />,
@@ -35,6 +37,7 @@ export const IntroOverlay: React.FC<{
 
     return (
         <div
+            ref={dialogRef}
             className="fixed inset-0 z-[240] flex items-center justify-center p-6"
             style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
             role="dialog"

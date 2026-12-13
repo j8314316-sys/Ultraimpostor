@@ -89,9 +89,14 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     </p>
 
                     <button
+                        type="button"
+                        aria-label="Mantén pulsado, o mantén Enter o Espacio, para ver las palabras"
+                        aria-pressed={isHolding}
                         onPointerDown={handleHoldStart}
                         onPointerUp={handleHoldEnd}
                         onPointerLeave={handleHoldEnd}
+                        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); handleHoldStart(); } }}
+                        onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleHoldEnd(); } }}
                         className={`w-24 h-24 rounded-full border-4 flex items-center justify-center transition-all duration-300 ${isHolding ? 'scale-90 bg-white/10 border-pink-500' : 'border-white/20'}`}
                         style={{ borderColor: isHolding ? theme.accent : undefined }}
                     >

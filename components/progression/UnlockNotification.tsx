@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ThemeConfig, ProgressionUnlockEvent, ProgressionEra } from '../../types';
 import { X } from 'lucide-react';
 import { PrestigeSequence } from './PrestigeSequence';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
     unlocks: ProgressionUnlockEvent[];
@@ -58,6 +59,8 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
         }, 300);
     };
 
+    const dialogRef = useDialogA11y(isVisible && unlocks.length > 0, handleClose);
+
     if (!isVisible || unlocks.length === 0) return null;
 
     const current = unlocks[currentIndex];
@@ -91,6 +94,10 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
     return (
         <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Desbloqueo: ${current.name}`}
             className="fixed inset-0 z-[300] flex items-center justify-center"
             style={{
                 backgroundColor: 'rgba(0,0,0,0.75)',

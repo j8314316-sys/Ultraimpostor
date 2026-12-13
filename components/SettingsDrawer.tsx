@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialog';
 import { ThemeConfig, ThemeName, GameState, SettingsPreset } from '../types';
 import { X, BookOpen, ChevronRight, Search, Gamepad2, Layers, Palette, Settings2 } from 'lucide-react';
 import { VisualEngineSection } from './settings/VisualEngineSection';
@@ -48,6 +49,7 @@ export const SettingsDrawer: React.FC<Props> = ({
 }) => {
     const isPremium = PREMIUM_THEMES.includes(themeName);
     const [activeTab, setActiveTab] = useState<TabId>('Juego');
+    const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     const [searchQuery, setSearchQuery] = useState('');
 
     const content = (
@@ -119,6 +121,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         <input
                             type="text"
                             placeholder="Buscar ajustes..."
+                            aria-label="Buscar ajustes"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full pl-10 pr-4 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
@@ -134,10 +137,13 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                 {/* Tabs - Only show if not searching */}
                 {!searchQuery && (
-                    <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+                    <div role="tablist" aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
                         {TABS.map(tab => (
                             <button
                                 key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 className="flex-1 min-w-[85px] py-2.5 px-3 rounded-xl flex flex-col items-center gap-1.5 transition-all duration-300"
                                 style={{
@@ -241,8 +247,12 @@ export const SettingsDrawer: React.FC<Props> = ({
 
     return (
         <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ajustes"
             className={`fixed inset-0 z-[100] transition-all duration-300 ${
-                isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                isOpen ? 'opacity-100 pointer-events-auto visible' : 'opacity-0 pointer-events-none invisible'
             }`}
         >
             <div className="absolute inset-0 bg-black/60 backdrop-blur-xl" onClick={onClose} />

@@ -6,6 +6,7 @@ import {
     summarizeNight,
 } from '../utils/nightSummary';
 import { Moon, X, Eye, EyeOff, Copy, Check, AlertTriangle } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialog';
 
 interface Props {
     gameState: GameState;
@@ -26,6 +27,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
     const [spoilersConfirmed, setSpoilersConfirmed] = useState(false);
     const [askingSpoilers, setAskingSpoilers] = useState(false);
     const [copied, setCopied] = useState(false);
+    const dialogRef = useDialogA11y(true, onClose);
 
     const pendingUnconfirmedId = gameState.pendingRound && !gameState.pendingRound.confirmed
         ? gameState.pendingRound.id
@@ -56,6 +58,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
 
     return (
         <div
+            ref={dialogRef}
             className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-0 sm:p-6"
             style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
             role="dialog"

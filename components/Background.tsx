@@ -1,5 +1,6 @@
 import { useEffect, useRef, memo } from 'react';
 import { ThemeConfig } from '../types';
+import { prefersReducedMotion } from '../hooks/useDialog';
 
 interface BackgroundProps {
     theme: ThemeConfig;
@@ -14,6 +15,11 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const mousePosRef = useRef({ x: 50, y: 50 }); // Percentage 0-100
     const isPageVisibleRef = useRef(true);
+
+    // Valores vivos para el canvas: cambiar de jugador/fase/color
+    // NO reinicia las partículas (Fase 4), solo actualiza la ref.
+    const liveRef = useRef({ theme, phase, isTroll, isParty, activeColor, performanceMode });
+    liveRef.current = { theme, phase, isTroll, isParty, activeColor, performanceMode };
 
     const blob1Ref = useRef<HTMLDivElement>(null);
     const blob2Ref = useRef<HTMLDivElement>(null);
@@ -106,7 +112,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
     // CANVAS ANIMATION (STANDARD & PREMIUM MODES)
     useEffect(() => {
-        if (theme.particleType === 'aura' || theme.particleType === 'none') return;
+        if (liveRef.current.theme.particleType === 'aura' || liveRef.current.theme.particleType === 'none') return;
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -117,9 +123,13 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         let particles: any[] = [];
         let time = 0;
 
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const resize = () => {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+            canvas.width = Math.floor(window.innerWidth * dpr);
+            canvas.height = Math.floor(window.innerHeight * dpr);
+            canvas.style.width = `${window.innerWidth}px`;
+            canvas.style.height = `${window.innerHeight}px`;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         };
         window.addEventListener('resize', resize);
         resize();
@@ -144,14 +154,14 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             customColor: string;
 
             constructor() {
-                this.x = Math.random() * canvas!.width;
-                this.y = Math.random() * canvas!.height;
+                this.x = Math.random() * window.innerWidth;
+                this.y = Math.random() * window.innerHeight;
 
                 // Base Speed
-                const baseSpeed = theme.particleSpeed || 0.5;
+                const baseSpeed = liveRef.current.theme.particleSpeed || 0.5;
 
                 // Type Specific Init
-                switch (theme.particleType) {
+                switch (liveRef.current.theme.particleType) {
                     case 'silk':
                         this.size = Math.random() * 2 + 0.5;
                         this.speedY = -(Math.random() * baseSpeed + 0.1); // Upward
@@ -189,11 +199,11 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                         break;
                     default:
                         // Classic behavior
-                        this.size = Math.random() * (theme.particleType !== 'circle' ? 14 : 3) + 1;
-                        this.speedY = theme.particleType === 'rain' || theme.particleType === 'binary'
+                        this.size = Math.random() * (liveRef.current.theme.particleType !== 'circle' ? 14 : 3) + 1;
+                        this.speedY = liveRef.current.theme.particleType === 'rain' || liveRef.current.theme.particleType === 'binary'
                             ? Math.random() * 3 + 2
                             : (Math.random() - 0.5) * 0.5;
-                        this.speedX = theme.particleType === 'rain' || theme.particleType === 'binary'
+                        this.speedX = liveRef.current.theme.particleType === 'rain' || liveRef.current.theme.particleType === 'binary'
                             ? 0
                             : (Math.random() - 0.5) * 0.5;
                 }
@@ -201,8 +211,8 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 this.originalSpeedY = this.speedY;
 
                 // Character for Binary/Rain
-                this.char = theme.particleType === 'binary' ? (Math.random() > 0.5 ? "1" : "0") : "";
-                if (theme.particleType === 'rain') {
+                this.char = liveRef.current.theme.particleType === 'binary' ? (Math.random() > 0.5 ? "1" : "0") : "";
+                if (liveRef.current.theme.particleType === 'rain') {
                     const chars = "ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ";
                     this.char = chars[Math.floor(Math.random() * chars.length)];
                 }
@@ -217,11 +227,11 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
                 // Color Logic
                 this.customColor = '';
-                if (theme.particleColor) {
-                    if (Array.isArray(theme.particleColor)) {
-                        this.customColor = theme.particleColor[Math.floor(Math.random() * theme.particleColor.length)];
+                if (liveRef.current.theme.particleColor) {
+                    if (Array.isArray(liveRef.current.theme.particleColor)) {
+                        this.customColor = liveRef.current.theme.particleColor[Math.floor(Math.random() * liveRef.current.theme.particleColor.length)];
                     } else {
-                        this.customColor = theme.particleColor;
+                        this.customColor = liveRef.current.theme.particleColor;
                     }
                 }
             }
@@ -229,29 +239,29 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             update() {
                 // Game State Reactivity
                 let speedMultiplier = 1;
-                if (phase === 'revealing') speedMultiplier = 0.5;
-                if (isTroll) speedMultiplier = 4.0;
-                if (isParty) speedMultiplier = 2.0;
+                if (liveRef.current.phase === 'revealing') speedMultiplier = 0.5;
+                if (liveRef.current.isTroll) speedMultiplier = 4.0;
+                if (liveRef.current.isParty) speedMultiplier = 2.0;
 
                 // --- PREMIUM BEHAVIORS ---
 
-                if (theme.particleType === 'silk') {
+                if (liveRef.current.theme.particleType === 'silk') {
                     // Sinusoidal movement
                     this.x += Math.sin(time * 0.01 + this.oscillationOffset) * 0.5;
-                } else if (theme.particleType === 'goldleaf') {
+                } else if (liveRef.current.theme.particleType === 'goldleaf') {
                     // Leaf falling physics
                     this.rotation += this.rotationSpeed;
                     this.x += Math.sin(time * 0.02 + this.oscillationOffset) * 1;
-                } else if (theme.particleType === 'ember') {
+                } else if (liveRef.current.theme.particleType === 'ember') {
                     // Zigzag upward
                     this.x += Math.cos(time * 0.05 + this.oscillationOffset) * 0.5;
                     this.opacity -= 0.002;
                     if (this.opacity <= 0) this.reset();
-                } else if (theme.particleType === 'plankton' || theme.particleType === 'stardust') {
+                } else if (liveRef.current.theme.particleType === 'plankton' || liveRef.current.theme.particleType === 'stardust') {
                     // Interaction: Repel from mouse/touch (Optimized distance comparison)
                     const mPos = mousePosRef.current;
-                    const dx = this.x - (mPos.x * canvas!.width / 100);
-                    const dy = this.y - (mPos.y * canvas!.height / 100);
+                    const dx = this.x - (mPos.x * window.innerWidth / 100);
+                    const dy = this.y - (mPos.y * window.innerHeight / 100);
                     const distSq = dx * dx + dy * dy;
                     const radius = 150;
                     if (distSq < radius * radius) {
@@ -268,47 +278,47 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 this.x += this.speedX * speedMultiplier;
 
                 // Cyber Theme Trail
-                if (theme.name === "Night City") {
+                if (liveRef.current.theme.name === "Night City") {
                     this.trail.push({ x: this.x, y: this.y, opacity: this.opacity });
                     if (this.trail.length > 5) this.trail.shift();
                 }
 
                 // Party Mode Jitter
-                if (isParty) {
+                if (liveRef.current.isParty) {
                     this.hue = (this.hue + 5) % 360;
                     if (Math.random() > 0.95) this.x += (Math.random() - 0.5) * 10;
                 }
 
                 // Bounds Check & Reset
-                if (this.y > canvas!.height + 20 || this.y < -20 || this.x > canvas!.width + 20 || this.x < -20) {
+                if (this.y > window.innerHeight + 20 || this.y < -20 || this.x > window.innerWidth + 20 || this.x < -20) {
                     this.reset();
                 }
             }
 
             reset() {
-                this.x = Math.random() * canvas!.width;
+                this.x = Math.random() * window.innerWidth;
                 // Respawn logic based on direction
                 if (this.speedY > 0) this.y = -20;
-                else if (this.speedY < 0) this.y = canvas!.height + 20;
-                else this.y = Math.random() * canvas!.height;
+                else if (this.speedY < 0) this.y = window.innerHeight + 20;
+                else this.y = Math.random() * window.innerHeight;
 
                 this.opacity = Math.random() * 0.5 + 0.1;
-                if (theme.particleType === 'ember') this.opacity = 0.8;
+                if (liveRef.current.theme.particleType === 'ember') this.opacity = 0.8;
             }
 
             draw() {
                 if (!ctx) return;
 
                 // Logic for Colors
-                let drawColor = this.customColor || theme.accent;
+                let drawColor = this.customColor || liveRef.current.theme.accent;
 
                 // Priority overrides
-                if (isParty) {
+                if (liveRef.current.isParty) {
                     drawColor = `hsl(${this.hue}, 100%, 60%)`;
-                } else if (phase === 'revealing' && activeColor && !this.customColor) {
-                    drawColor = activeColor;
-                } else if (isTroll) {
-                    drawColor = Math.random() > 0.8 ? '#ef4444' : (this.customColor || theme.accent);
+                } else if (liveRef.current.phase === 'revealing' && liveRef.current.activeColor && !this.customColor) {
+                    drawColor = liveRef.current.activeColor;
+                } else if (liveRef.current.isTroll) {
+                    drawColor = Math.random() > 0.8 ? '#ef4444' : (this.customColor || liveRef.current.theme.accent);
                 }
 
                 ctx.fillStyle = drawColor;
@@ -316,29 +326,29 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
                 // --- PREMIUM DRAWING ---
 
-                if (theme.particleType === 'goldleaf') {
+                if (liveRef.current.theme.particleType === 'goldleaf') {
                     ctx.save();
                     ctx.translate(this.x, this.y);
                     ctx.rotate(this.rotation * Math.PI / 180);
                     // Metallic effect simulation via gradient or simple shape
                     ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
                     ctx.restore();
-                } else if (theme.particleType === 'silk') {
+                } else if (liveRef.current.theme.particleType === 'silk') {
                     // Thin lines
                     ctx.beginPath();
                     ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
                     ctx.fill();
                     // Optional trail for silk?
-                } else if (theme.particleType === 'aurora') {
+                } else if (liveRef.current.theme.particleType === 'aurora') {
                     // Vertical ribbons (simulated as elongated ellipses)
                     ctx.beginPath();
                     ctx.ellipse(this.x, this.y, this.size, this.size * 4, 0, 0, Math.PI * 2);
                     ctx.fill();
-                } else if (theme.particleType === 'circle' || theme.particleType === 'stardust' || theme.particleType === 'plankton' || theme.particleType === 'ember') {
+                } else if (liveRef.current.theme.particleType === 'circle' || liveRef.current.theme.particleType === 'stardust' || liveRef.current.theme.particleType === 'plankton' || liveRef.current.theme.particleType === 'ember') {
                     ctx.beginPath();
                     ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
                     ctx.fill();
-                } else if (theme.particleType === 'foliage') {
+                } else if (liveRef.current.theme.particleType === 'foliage') {
                     // Simple leaf shape approximation
                     ctx.save();
                     ctx.translate(this.x, this.y);
@@ -349,16 +359,16 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                     ctx.restore();
                 } else {
                     // Text based (Binary/Rain)
-                    ctx.font = `${this.size}px ${theme.font}`;
+                    ctx.font = `${this.size}px ${liveRef.current.theme.font}`;
                     ctx.fillText(this.char, this.x, this.y);
                 }
 
                 // Cyber Theme Trails
-                if (theme.name === "Night City" && this.trail.length > 0 && !isParty) {
+                if (liveRef.current.theme.name === "Night City" && this.trail.length > 0 && !liveRef.current.isParty) {
                     for (let i = 0; i < this.trail.length; i++) {
                         const point = this.trail[i];
                         const trailOpacity = (i / this.trail.length) * this.opacity * 0.5;
-                        ctx.fillStyle = phase === 'revealing' && activeColor ? activeColor : theme.accent;
+                        ctx.fillStyle = liveRef.current.phase === 'revealing' && liveRef.current.activeColor ? liveRef.current.activeColor : liveRef.current.theme.accent;
                         ctx.globalAlpha = trailOpacity;
                         ctx.fillText(this.char, point.x, point.y);
                     }
@@ -368,11 +378,11 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
         const initParticles = () => {
             particles = [];
-            let count = theme.particleCount || (theme.particleType === 'circle' ? 60 : 80);
-            if (isTroll || isParty) count *= 1.5;
+            let count = liveRef.current.theme.particleCount || (liveRef.current.theme.particleType === 'circle' ? 60 : 80);
+            if (liveRef.current.isTroll || liveRef.current.isParty) count *= 1.5;
             
             // Hard particle count cap for performance
-            const maxParticles = performanceMode ? 25 : 80;
+            const maxParticles = liveRef.current.performanceMode ? 25 : 80;
             count = Math.min(Math.floor(count), maxParticles);
 
             for (let i = 0; i < count; i++) {
@@ -382,8 +392,15 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
         initParticles();
 
+        if (prefersReducedMotion()) {
+            // Fondo estático: un solo fotograma, sin bucle.
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            particles.forEach(p => p.draw());
+            return () => window.removeEventListener('resize', resize);
+        }
+
         // RAF loop
-        const fps = performanceMode ? 15 : 30;
+        const fps = liveRef.current.performanceMode ? 15 : 30;
         const fpsInterval = 1000 / fps;
         let lastDrawTime = performance.now();
 
@@ -397,7 +414,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 lastDrawTime = now - (elapsed % fpsInterval);
 
                 time++;
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
                 particles.forEach(p => {
                     p.update();
                     p.draw();
@@ -411,7 +428,9 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             cancelAnimationFrame(animationFrameId);
             window.removeEventListener('resize', resize);
         };
-    }, [theme, phase, isTroll, activeColor, isParty, performanceMode]);
+    // Solo el tipo de partícula/tema reinicia el sistema; fase,
+    // color y fiesta se leen de liveRef sin reiniciar.
+    }, [theme.particleType, theme.name]);
 
     // STATIC THEMES: sin partículas ni canvas. El retorno va DESPUÉS de
     // todos los hooks (Fase 1): antes estaba al principio y cambiar a
@@ -426,7 +445,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         const useActiveColor = phase === 'revealing' && activeColor;
 
         return (
-            <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+            <div aria-hidden="true" className="fixed inset-0 overflow-hidden pointer-events-none z-0">
                 {/* STOCHASTIC GRAIN LAYER */}
                 <div
                     className="absolute inset-0 z-[1] opacity-[0.05] pointer-events-none mix-blend-overlay"
@@ -489,6 +508,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
     return (
         <canvas
             ref={canvasRef}
+            aria-hidden="true"
             className="fixed inset-0 pointer-events-none z-0 opacity-60 transition-opacity duration-1000"
             style={{ filter: theme.blur ? `blur(${parseInt(theme.blur) / 10}px)` : 'none' }}
         />
