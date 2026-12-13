@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GamePlayer, ThemeConfig, SifonDecision } from '../types';
 import { Network, Ghost, ShieldCheck, Check } from 'lucide-react';
+import { vibrate } from '../utils/haptics';
 
 interface Props {
     player: GamePlayer;
@@ -14,15 +15,15 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
 
     const handleConfirm = () => {
         if (!selected) return;
-        if (navigator.vibrate) navigator.vibrate([30, 50]);
+        vibrate([30, 50]);
         onDecision(selected);
     };
 
     const isOnlyOneOtherImpostor = impostorCount <= 2;
     const sifonTitle = isOnlyOneOtherImpostor ? "Robar pista al otro impostor" : "Robar pista a los otros impostores";
     const sifonDesc = isOnlyOneOtherImpostor
-        ? "Recibes 2 pistas pero tu compañero impostor no recibirá ninguna y las pistas se filtrarán a los civiles que revelen después de ti."
-        : "Recibes 2 pistas pero tus compañeros impostores no recibirán ninguna y las pistas se filtrarán a los civiles que revelen después de ti.";
+        ? "Recibes 2 pistas pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y las pistas se filtrarán a los civiles que revelen después de ti."
+        : "Recibes 2 pistas pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y las pistas se filtrarán a los civiles que revelen después de ti.";
 
     // Tras confirmar siempre vuelves a tu carta (también con
     // integridad, que pasa el dilema al siguiente impostor elegible).
@@ -30,7 +31,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         'Confirmar y ver tu carta';
 
     return (
-        <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
+        <div className="flex flex-col h-full items-center justify-between p-6 pb-[calc(3rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
                 <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
@@ -39,7 +40,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                 <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
                     Eres un Impostor
                 </span>
-                <span className="text-[10px] text-black font-bold uppercase tracking-wider max-w-[260px] leading-snug">
+                <span className="text-[10px] font-bold uppercase tracking-wider max-w-[260px] leading-snug" style={{ color: theme.sub }}>
                     Te ha tocado el Protocolo Sifón
                 </span>
                 <h3 className="text-2xl font-bold mt-4 mb-2 flex items-center gap-2 justify-center" style={{ color: theme.text }}>
@@ -55,7 +56,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
             <div className="w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4">
                 {/* SIFON */}
                 <button
-                    onClick={() => setSelected('sifon')}
+                    onClick={() => setSelected('sifon')} aria-pressed={selected === 'sifon'}
                     className="group relative w-full p-5 rounded-2xl border active:scale-[0.98] transition-all duration-200 text-left overflow-hidden backdrop-blur-md"
                     style={{
                         borderWidth: selected === 'sifon' ? '2px' : '1px',
@@ -88,7 +89,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
 
                 {/* SILENCE */}
                 <button
-                    onClick={() => setSelected('silence')}
+                    onClick={() => setSelected('silence')} aria-pressed={selected === 'silence'}
                     className="group relative w-full p-5 rounded-2xl border active:scale-[0.98] transition-all duration-200 text-left overflow-hidden backdrop-blur-md"
                     style={{
                         borderWidth: selected === 'silence' ? '2px' : '1px',
@@ -119,10 +120,10 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                     </div>
                 </button>
 
-                {/* INTEGRITY */}
-                {impostorCount > 2 && (
+                {/* INTEGRITY: siempre disponible; con 2 impostores es cooperar */}
+                {(
                     <button
-                        onClick={() => setSelected('integrity')}
+                        onClick={() => setSelected('integrity')} aria-pressed={selected === 'integrity'}
                         className="group relative w-full p-5 rounded-2xl border active:scale-[0.98] transition-all duration-200 text-left overflow-hidden backdrop-blur-md"
                         style={{
                             borderWidth: selected === 'integrity' ? '2px' : '1px',
@@ -148,7 +149,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                                 Integridad
                             </h3>
                             <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
-                                Conservas tu pista normal y el dilema se pasa al siguiente impostor elegible.
+                                {impostorCount > 2 ? 'Conservas tu pista normal y el dilema se pasa al siguiente impostor elegible.' : 'Conservas tu pista normal, tu compañero la suya y el dilema se cierra.'}
                             </p>
                         </div>
                     </button>

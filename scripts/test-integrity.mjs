@@ -118,7 +118,7 @@ console.log('\n== ARQUITECTO ==');
 
     // Selección justa: con forceArchitect, no siempre players[0].
     const architectIds = new Set();
-    let architectFirst = true;
+    let orderKept = true;
     for (let i = 0; i < 60; i++) {
         const h = persistence.emptyHistory();
         const r = gameLogic.generateGameData(baseConfig(h, {
@@ -126,10 +126,10 @@ console.log('\n== ARQUITECTO ==');
             debugOverrides: { forceArchitect: true },
         }));
         if (r.pendingRound.architectId) architectIds.add(r.pendingRound.architectId);
-        if (!r.players[0].isArchitect) architectFirst = false;
+        if (r.players.some((p, i) => p.id !== players[i].id)) orderKept = false;
     }
-    check('Arquitecto no es casi siempre players[0] y revela primero',
-        architectIds.size >= 3 && architectFirst, `candidatos distintos=${architectIds.size}`);
+    check('Arquitecto no es casi siempre players[0] y el orden de paso es el de setup',
+        architectIds.size >= 3 && orderKept, `candidatos distintos=${architectIds.size}`);
 
     // Palabra elegida marcada; descartada no quemada.
     const h = persistence.emptyHistory();

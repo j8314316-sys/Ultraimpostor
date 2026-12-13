@@ -92,8 +92,10 @@ export const applySifonDecision = (
             if (p.id === sifonData.activePlayerId) {
                 return { ...p, word: `PISTAS: 1) ${hint1} | 2) ${hint2}`, isSiphoner: true, oracleChosen: false, oracleTriggered: false };
             }
-            if (p.isImp) {
-                // Aliado impostor: queda sifonado (a ciegas)
+            if (p.isImp && index > activeImpIndex) {
+                // Aliado impostor que aún no ha revelado: queda sifonado.
+                // Quien ya reveló (p. ej. tras Integridad) conserva la
+                // pista que vio: no se le puede des-ver.
                 updatedSifonData.siphonedImpostorsIds.push(p.id);
                 return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true, oracleChosen: false, oracleTriggered: false, isVanguardia: false };
             }

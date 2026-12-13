@@ -50,7 +50,8 @@ export const calculateInfinitumWeight = (
     averageWeightEstimate: number = 100,
     entropyLevel: number = 0,
     categoryUsageStats?: GameState['history']['categoryUsageStats'],
-    groupSize: number = 6
+    groupSize: number = 6,
+    impostorsPerRound: number = 1
 ): number => {
     if (vault.metrics.quarantineRounds > 0) {
         return 0.01;
@@ -71,7 +72,7 @@ export const calculateInfinitumWeight = (
     // tras una ronda civil ya no pesa ~11.000 ni es casi determinista.
     const sessions = vault.metrics.totalSessions;
     const impostorTimes = Math.round(vault.metrics.impostorRatio * sessions);
-    const ratio = smoothedImpostorRatio(impostorTimes, sessions, groupSize);
+    const ratio = smoothedImpostorRatio(impostorTimes, sessions, groupSize, 2, impostorsPerRound);
 
     return calculateInfinitumWeightValue({
         civilStreak: vault.metrics.civilStreak,

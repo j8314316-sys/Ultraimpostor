@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ThemeConfig, ProgressionUnlockEvent, ProgressionEra } from '../../types';
 import { X } from 'lucide-react';
 import { PrestigeSequence } from './PrestigeSequence';
@@ -30,6 +30,13 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isVisible, setIsVisible] = useState(false);
     const [isExiting, setIsExiting] = useState(false);
+    const timersRef = useRef<number[]>([]);
+    const later = (fn: () => void, ms: number) => {
+        timersRef.current.push(window.setTimeout(fn, ms));
+    };
+    useEffect(() => () => {
+        timersRef.current.forEach(id => clearTimeout(id));
+    }, []);
 
     useEffect(() => {
         if (unlocks.length > 0) {
@@ -40,9 +47,10 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
     }, [unlocks]);
 
     const handleNext = () => {
+        if (isExiting) return;
         if (currentIndex < unlocks.length - 1) {
             setIsExiting(true);
-            setTimeout(() => {
+            later(() => {
                 setCurrentIndex(prev => prev + 1);
                 setIsExiting(false);
             }, 200);
@@ -52,8 +60,9 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
     };
 
     const handleClose = () => {
+        if (isExiting) return;
         setIsExiting(true);
-        setTimeout(() => {
+        later(() => {
             setIsVisible(false);
             onDismiss();
         }, 300);
@@ -98,7 +107,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
             role="dialog"
             aria-modal="true"
             aria-label={`Desbloqueo: ${current.name}`}
-            className="fixed inset-0 z-[300] flex items-center justify-center"
+            className="fixed inset-0 z-[300] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{
                 backgroundColor: 'rgba(0,0,0,0.75)',
                 backdropFilter: `blur(${blurValue})`,
@@ -108,7 +117,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
         >
             <button
                 onClick={(e) => { e.stopPropagation(); handleClose(); }}
-                className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
+                className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 z-10 w-11 h-11 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
                 style={{ color: theme.sub }}
                 aria-label="Cerrar"
             >

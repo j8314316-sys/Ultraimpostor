@@ -58,8 +58,8 @@ export const PartyNotification: React.FC<Props> = ({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Mensaje de Fiesta en modo altavoz"
-                className="fixed inset-0 z-[90] flex items-center justify-center p-6 animate-in fade-in duration-300"
-                style={{ backgroundColor: theme.bg }}
+                className="fixed inset-0 z-[90] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-300"
+                style={{ background: theme.bg }}
             >
                 <div className="w-full max-w-2xl text-center space-y-8">
                     <div className="flex items-center justify-center gap-2">
@@ -84,7 +84,7 @@ export const PartyNotification: React.FC<Props> = ({
                             type="button"
                             onClick={onDismiss}
                             className="min-h-[52px] px-8 rounded-2xl text-sm font-black uppercase tracking-widest active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent, color: theme.bg }}
+                            style={{ backgroundColor: theme.accent, color: theme.text }}
                         >
                             Entendido, a seguir
                         </button>
@@ -110,7 +110,7 @@ export const PartyNotification: React.FC<Props> = ({
                     borderBottom: `1px solid ${theme.border}`,
                 }}
             >
-                <div className="flex items-center gap-2 mb-1.5">
+                <div className="flex items-center gap-2 mb-1.5 pr-24">
                     <Icon size={16} style={{ color: theme.accent }} aria-hidden="true" />
                     <span
                         className="text-[10px] font-black uppercase tracking-[0.2em]"
@@ -129,7 +129,7 @@ export const PartyNotification: React.FC<Props> = ({
                         />
                     </div>
                 </div>
-                <p className="text-sm font-bold leading-snug" style={{ color: theme.text }}>
+                <p className="text-sm font-bold leading-snug pr-24" style={{ color: theme.text }}>
                     {prompt}
                 </p>
                 {onExpand && (
@@ -137,7 +137,7 @@ export const PartyNotification: React.FC<Props> = ({
                         type="button"
                         onClick={onExpand}
                         aria-label="Ampliar mensaje de Fiesta a modo altavoz"
-                        className="absolute top-2 right-12 w-9 h-9 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+                        className="absolute top-2 right-14 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition-transform"
                         style={{ color: theme.sub, backgroundColor: theme.border }}
                     >
                         <Expand size={15} aria-hidden="true" />
@@ -148,7 +148,7 @@ export const PartyNotification: React.FC<Props> = ({
                         type="button"
                         onClick={onDismiss}
                         aria-label="Descartar mensaje de Fiesta"
-                        className="absolute top-2 right-2 w-9 h-9 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+                        className="absolute top-2 right-2 w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition-transform"
                         style={{ color: theme.sub, backgroundColor: theme.border }}
                     >
                         <X size={16} aria-hidden="true" />

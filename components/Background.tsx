@@ -148,7 +148,21 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             canvas.style.height = `${window.innerHeight}px`;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         };
-        window.addEventListener('resize', resize);
+        // Resize con debounce: abrir el teclado en el móvil dispara
+        // varios resize seguidos y reasignar el canvas en cada uno
+        // es trabajo (y calor) innecesario.
+        let resizeTimer = 0;
+        const onResize = () => {
+            window.clearTimeout(resizeTimer);
+            resizeTimer = window.setTimeout(() => {
+                resize();
+                if (prefersReducedMotion()) {
+                    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                    particles.forEach(pt => pt.draw());
+                }
+            }, 150);
+        };
+        window.addEventListener('resize', onResize);
         resize();
 
         // Particle Class
@@ -413,7 +427,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             // Fondo estático: un solo fotograma, sin bucle.
             ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
             particles.forEach(p => p.draw());
-            return () => window.removeEventListener('resize', resize);
+            return () => { window.clearTimeout(resizeTimer); window.removeEventListener('resize', onResize); };
         }
 
         // Bucle con presupuesto: se duerme con setTimeout hasta el
@@ -462,7 +476,8 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             window.clearTimeout(timerId);
             cancelAnimationFrame(animationFrameId);
             document.removeEventListener('visibilitychange', onVisibility);
-            window.removeEventListener('resize', resize);
+            window.clearTimeout(resizeTimer);
+            window.removeEventListener('resize', onResize);
         };
     // Tipo de partícula, tema y modo ligero reinician el sistema
     // (fps y nº de partículas se leen al montar: sin esto, activar

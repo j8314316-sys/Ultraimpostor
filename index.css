@@ -183,11 +183,11 @@
   border-radius: 4px;
 }
 
-/* Objetivos táctiles principales ≥40px de alto. Los controles
+/* Objetivos táctiles principales ≥44px de alto. Los controles
    diminutos deliberados (badge de borrar preset) llevan
    .touch-compact y quedan exentos. */
 button:not(.touch-compact) {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
 }
 
 /* Texto mínimo razonable: las etiquetas de 7-10px suben a 11px.

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
 import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
 import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
+import { vibrate } from '../utils/haptics';
 
 interface Props {
     player: GamePlayer;
@@ -73,7 +74,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
 
     const handleHoldStart = () => {
         setIsHolding(true);
-        if (navigator.vibrate) navigator.vibrate(50);
+        vibrate(50);
     };
 
     const handleHoldEnd = () => {
@@ -87,7 +88,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
             timeout = window.setTimeout(() => {
                 setStep('reveal');
                 onRevealStart?.();
-                if (navigator.vibrate) navigator.vibrate([50, 50]);
+                vibrate([50, 50]);
             }, 800);
         }
         return () => clearTimeout(timeout);

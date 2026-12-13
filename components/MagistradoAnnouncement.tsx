@@ -29,7 +29,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
             role="dialog"
             aria-modal="true"
             aria-label={`Magistrado: ${alcaldeName} es el alcalde`}
-            className="fixed inset-0 z-[200] flex items-center justify-center p-6 animate-in fade-in duration-700"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-700"
             style={{ 
                 backgroundColor: 'rgba(0, 0, 0, 0.95)',
                 backdropFilter: 'blur(10px)'
@@ -85,7 +85,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             style={{ color: '#FFD700' }}>
                             Alcalde de la Sesión
                         </div>
-                        <div className="text-3xl sm:text-4xl font-black flex items-center justify-center gap-3"
+                        <div className="text-3xl sm:text-4xl font-black flex items-center justify-center gap-3 break-words"
                             style={{ color: theme.text }}>
                             <Crown size={28} style={{ color: '#FFD700' }} />
                             {alcaldeName}
@@ -106,7 +106,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                                     Voto de Calidad
                                 </div>
                                 <div className="text-xs opacity-80 mt-1" style={{ color: theme.sub }}>
-                                    En caso de empate en la votación, su voto cuenta doble. Su autoridad es absoluta.
+                                    Costumbre de mesa: si hay empate al votar en persona, su voto cuenta doble. La app no vota ni adjudica.
                                 </div>
                             </div>
                         </div>
@@ -135,7 +135,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             borderColor: `${theme.border}80`
                         }}>
                         ⚠️ Los impostores intentarán manipular al Alcalde.<br/>
-                        Lidera el debate con sabiduría.
+                        La partida sigue cara a cara, como siempre.
                     </div>
                     
                     {/* Botón */}

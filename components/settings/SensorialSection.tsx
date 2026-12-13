@@ -39,7 +39,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                     <div className="flex justify-between items-center mb-4">
                         <div className="flex items-center gap-3">
                             <div
-                                className="w-10 h-10 rounded-xl flex items-center justify-center"
+                                className="w-11 h-11 rounded-xl flex items-center justify-center"
                                 style={{
                                     backgroundColor: gameState.settings.soundEnabled
                                         ? `${theme.accent}20`
@@ -76,7 +76,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                 <SettingRow
                     icon={<Layers size={16} />}
                     title="Animación de Barajado"
-                    subtitle="Visualización 3D de cartas"
+                    subtitle="Solo visual: el orden de paso es siempre el del menú principal"
                     action={
                         <PremiumToggle
                             active={gameState.settings.shuffleEnabled}

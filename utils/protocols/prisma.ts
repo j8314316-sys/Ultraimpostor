@@ -11,7 +11,6 @@ import { shouldApplyDecision } from './decisionGuard';
  *  - overload:  (SOBRECARGA) El impostor recibe 2 pistas. Las pistas se filtran
  *               a todos los civiles que revelen después de él (Resplandor del Prisma).
  *  - eclipse:   (ECLIPSE) El impostor juega sin ninguna pista (0 pistas).
- *               Si gana la ronda sin pistas, se registra una "Victoria Perfecta".
  */
 
 export const isEligibleForPrisma = (players: GamePlayer[]): boolean => {
@@ -32,7 +31,7 @@ export const applyPrismaDecision = (
     wordPair: CategoryData,
     playerStats?: Record<string, InfinityVault>,
     designatedStarter?: string,
-    paranoiaLevel?: number,
+    _paranoiaLevel?: number,
     last3Logs?: MatchLog[],
     expectedActivePlayerId?: string
 ): { updatedGameData: GamePlayer[]; updatedPrismaData: PrismaData } => {
@@ -71,7 +70,7 @@ export const applyPrismaDecision = (
                 .filter(({ p, idx }) => !p.isImp && idx > activeImpIndex);
             
             // Capa 2 y 3: Exclude immediate next player if there are others available
-            if (civiliansAfter.length > 1) {
+            if (civiliansAfter.length > 2) {
                 civiliansAfter = civiliansAfter.filter(({ idx }) => idx !== activeImpIndex + 1);
             }
 
@@ -86,7 +85,7 @@ export const applyPrismaDecision = (
                     const factorKarma = Math.log(rachaCivil + 2);
                     
                     const ratioImp = vault?.metrics?.impostorRatio || 0;
-                    const factorRatio = 1 / (ratioImp + 0.1);
+                    const factorRatio = Math.min(3, 1 / (ratioImp + 0.1));
                     
                     const distancia = Math.abs(candidate.idx - activeImpIndex);
                     const coefEspacial = 1 - (1 / (distancia + 1.5));
@@ -96,9 +95,7 @@ export const applyPrismaDecision = (
                     const wasTestigo = last3Logs?.some(log => log.prismaWitness === candidate.p.name) || false;
                     const coefSaturacion = wasTestigo ? 0.40 : 1.15;
                     
-                    const factorParanoia = 1 + ((paranoiaLevel || 0) / 100);
-                    
-                    const isd = factorKarma * factorRatio * factorVocalis * coefEspacial * coefSaturacion * factorParanoia;
+                    const isd = factorKarma * factorRatio * factorVocalis * coefEspacial * coefSaturacion;
                     totalWeight += isd;
                     
                     return { ...candidate, isd };

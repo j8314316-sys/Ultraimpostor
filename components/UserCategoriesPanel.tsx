@@ -220,7 +220,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <button
                                     onClick={() => startEdit(category)}
                                     aria-label={`Editar ${category.name}`}
-                                    className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
+                                    className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
                                     style={{ borderColor: theme.border, color: theme.sub }}
                                 >
                                     <Pencil size={14} />
@@ -236,7 +236,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     <button
                                         onClick={() => { setDeleteConfirmId(category.id); setTimeout(() => setDeleteConfirmId(null), 3000); }}
                                         aria-label={`Borrar ${category.name}`}
-                                        className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
+                                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
                                         style={{ borderColor: theme.border, color: '#f87171' }}
                                     >
                                         <Trash2 size={14} />
@@ -258,7 +258,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         <Plus size={14} strokeWidth={3} /> Nueva categoría
                     </button>
                     <button
-                        onClick={() => setShowImport(s => !s)}
+                        onClick={() => setShowImport(s => !s)} aria-expanded={showImport}
                         className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                         style={{ borderColor: theme.border, color: theme.text }}
                     >
@@ -297,7 +297,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         value={importText}
                         onChange={e => setImportText(e.target.value)}
                         placeholder='{"app":"entrevelo","kind":"user-categories",…}'
-                        rows={4}
+                        rows={4} maxLength={512000}
                         className="w-full rounded-2xl border p-3 text-[11px] font-mono outline-none"
                         style={inputStyle}
                     />
@@ -339,7 +339,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                             id="user-category-name"
                             value={name}
                             onChange={e => setName(e.target.value)}
-                            placeholder="Ej.: Cosas de la abuela"
+                            placeholder="Ej.: Cosas de la abuela" enterKeyHint="next" autoComplete="off"
                             maxLength={40}
                             className="w-full mt-1 rounded-2xl border px-3 py-2.5 text-sm font-bold outline-none"
                             style={inputStyle}
@@ -348,14 +348,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
 
                     <div className="space-y-2">
                         <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
-                            Pares: palabra civil · palabra impostor · pista (una palabra)
+                            Pares: palabra civil · palabra señuelo (no se muestra) · pista (una palabra)
                         </p>
                         {pairs.map((pair, index) => (
                             <div key={index} className="flex gap-1.5 items-center">
                                 <input
                                     value={pair.civ}
                                     onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, civ: e.target.value } : p))}
-                                    placeholder="Civil"
+                                    placeholder="Civil" maxLength={60} enterKeyHint="next" autoComplete="off"
                                     aria-label={`Par ${index + 1}: palabra civil`}
                                     className="flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
                                     style={inputStyle}
@@ -363,15 +363,15 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <input
                                     value={pair.imp}
                                     onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, imp: e.target.value } : p))}
-                                    placeholder="Impostor"
-                                    aria-label={`Par ${index + 1}: palabra impostor`}
+                                    placeholder="Señuelo" maxLength={60} enterKeyHint="next" autoComplete="off"
+                                    aria-label={`Par ${index + 1}: palabra señuelo, no se muestra en juego`}
                                     className="flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
                                     style={inputStyle}
                                 />
                                 <input
                                     value={pair.hint}
                                     onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, hint: e.target.value } : p))}
-                                    placeholder="Pista"
+                                    placeholder="Pista" maxLength={30} enterKeyHint="next" autoComplete="off"
                                     aria-label={`Par ${index + 1}: pista`}
                                     className="flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
                                     style={inputStyle}
@@ -379,7 +379,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <button
                                     onClick={() => setPairs(prev => prev.filter((_, i) => i !== index))}
                                     aria-label={`Quitar par ${index + 1}`}
-                                    className="w-10 h-10 shrink-0 flex items-center justify-center rounded-lg opacity-60 active:scale-95"
+                                    className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg opacity-60 active:scale-95"
                                     style={{ color: theme.sub }}
                                 >
                                     <X size={14} />

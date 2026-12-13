@@ -42,7 +42,7 @@ export const IntroOverlay: React.FC<{
     return (
         <div
             ref={dialogRef}
-            className="fixed inset-0 z-[240] flex items-center justify-center p-6"
+            className="fixed inset-0 z-[240] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
             role="dialog"
             aria-modal="true"

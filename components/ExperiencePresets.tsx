@@ -6,6 +6,7 @@ import {
     experiencePresetById,
 } from '../utils/experiencePresets';
 import { Sparkles, Undo2, Check, SlidersHorizontal } from 'lucide-react';
+import { vibrate } from '../utils/haptics';
 
 interface Props {
     theme: ThemeConfig;
@@ -31,7 +32,7 @@ export const ExperiencePresets: React.FC<Props> = memo(({
         const changes = onApply(presetId);
         setLastAction(`Preset «${experiencePresetById(presetId)?.name}» aplicado`);
         setLastChanges(changes);
-        if (navigator.vibrate) navigator.vibrate(15);
+        vibrate(15);
     };
 
     const handleUndo = () => {

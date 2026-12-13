@@ -5,6 +5,7 @@ import { buildOracleOptions } from '../utils/oracleHints';
 import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
+import { vibrate } from '../utils/haptics';
 
 interface Props {
     player: GamePlayer;
@@ -183,7 +184,7 @@ export const IdentityCard: React.FC<Props> = ({
         onRevealStart();
         // Sonido neutro idéntico para todos los roles.
         playSoundEffect('reveal');
-        if (hapticEnabled && navigator.vibrate) navigator.vibrate(discreetMode ? [40] : (player.isImp ? [50, 50, 50, 50, 100] : (player.isOracle ? [20, 50, 20] : [40])));
+        if (hapticEnabled) vibrate(discreetMode ? [40] : (player.isImp ? [50, 50, 50, 50, 100] : (player.isOracle ? [20, 50, 20] : [40])));
         requestAnimationFrame(applyDragTransform);
     };
 
@@ -244,7 +245,7 @@ export const IdentityCard: React.FC<Props> = ({
     const handleOracleOptionSelect = (hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;
         setIsTransmitting(true);
-        if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
+        vibrate([50, 100, 50]);
         setTimeout(() => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
@@ -466,7 +467,7 @@ export const IdentityCard: React.FC<Props> = ({
             </div>
             <div className="h-16 w-full flex items-center justify-center relative mt-4">
                 <button
-                    onClick={() => { if (isButtonVisible) { if (navigator.vibrate) navigator.vibrate(20); nextAction(totalViewTime.current); } }}
+                    onClick={() => { if (isButtonVisible) { vibrate(20); nextAction(totalViewTime.current); } }}
                     disabled={!isButtonVisible}
                     aria-hidden={!isButtonVisible}
                     tabIndex={isButtonVisible ? 0 : -1}

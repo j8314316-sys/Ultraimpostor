@@ -11,8 +11,9 @@
  *   escala llega a 90, el bonus de ronda crece de forma monótona
  *   (antes `(round % 5) * 5` oscilaba y valía 0 cada 5 rondas) y hay
  *   una rampa por ronda para que la ruptura no salga en rondas 1-5.
- *   Umbral de ruptura >65, bonus Pandora >55: en simulación, ruptura
- *   en ~1,5-8 % de las rondas tardías según tamaño/ nº de impostores.
+ *   Umbral de ruptura >64 (con >65, concentración+secuencia simple+
+ *   longevidad sumaban 65 y nunca rompían), bonus Pandora >55: en
+ *   simulación, ruptura en ~3-9 % de las rondas tardías según mesa.
  * - Renuncia: la probabilidad se calcula con la racha civil PREVIA a
  *   la ronda (antes se leía tras resetearla, karma siempre máximo).
  *   Además el vector de sesión se acota: `roundCounter` es histórico
@@ -25,7 +26,7 @@
  */
 
 /** Paranoia por encima de esto puede disparar Leteo/Mirror/Blind. */
-export const PARANOIA_BREAK_THRESHOLD = 65;
+export const PARANOIA_BREAK_THRESHOLD = 64;
 /** Paranoia por encima de esto multiplica la probabilidad de Pandora. */
 export const PARANOIA_PANDORA_THRESHOLD = 55;
 
@@ -146,9 +147,10 @@ export const smoothedImpostorRatio = (
     impostorCount: number,
     totalSessions: number,
     groupSize: number,
-    priorWeight = 2
+    priorWeight = 2,
+    impostorsPerRound = 1
 ): number => {
-    const expected = 1 / Math.max(2, groupSize);
+    const expected = Math.min(0.9, Math.max(1, impostorsPerRound) / Math.max(2, groupSize));
     const sessions = Math.max(0, totalSessions);
     const impostors = Math.min(Math.max(0, impostorCount), sessions);
     return (impostors + priorWeight * expected) / (sessions + priorWeight);

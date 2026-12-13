@@ -22,24 +22,35 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
     const [progress, setProgress] = useState(0);
 
     useEffect(() => {
+        // Movimiento reducido: sin vórtice de 3,8 s; pausa breve y a
+        // revelar. La animación es solo visual (el orden no cambia).
+        const reducedMotion = typeof window !== 'undefined' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const effectiveDuration = reducedMotion ? 300 : duration;
+        const scale = effectiveDuration / 3800;
         const timings = {
-            birth: 600,
-            vortex: 1400,
-            synthesis: 800,
-            deal: 1000
+            birth: 600 * scale,
+            vortex: 1400 * scale,
+            synthesis: 800 * scale,
+            deal: 1000 * scale
         };
 
+        // Progreso a 10 fps: suficiente para el HUD y el vórtice, sin
+        // re-renderizar todas las cartas cada ~38 ms (calor).
+        const stepMs = 100;
+        const step = Math.max(1, Math.round(100 * stepMs / effectiveDuration));
         const timer = setInterval(() => {
-            setProgress(p => Math.min(p + 1, 100));
-        }, duration / 100);
+            setProgress(p => Math.min(p + step, 100));
+        }, stepMs);
 
+        let launchT: ReturnType<typeof setTimeout> | undefined;
         const birthT = setTimeout(() => setPhase('vortex'), timings.birth);
         const vortexT = setTimeout(() => setPhase('synthesis'), timings.birth + timings.vortex);
         const synthT = setTimeout(() => setPhase('deal'), timings.birth + timings.vortex + timings.synthesis);
         const completeT = setTimeout(() => {
             setPhase('launch');
-            setTimeout(onComplete, 400);
-        }, duration);
+            launchT = setTimeout(onComplete, reducedMotion ? 0 : 400);
+        }, effectiveDuration);
 
         return () => {
             clearInterval(timer);
@@ -47,6 +58,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
             clearTimeout(vortexT);
             clearTimeout(synthT);
             clearTimeout(completeT);
+            if (launchT) clearTimeout(launchT);
         };
     }, [duration, onComplete]);
 
@@ -104,7 +116,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center pointer-events-none overflow-hidden bg-[#020202]/90 backdrop-blur-md" style={{ perspective: '1200px' }}>
+        <div role="status" aria-label="Barajando cartas" className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden bg-[#020202]/90 backdrop-blur-md" style={{ perspective: '1200px' }}>
             
             {/* Background Quantum Vortex */}
             <div className="absolute inset-0 flex items-center justify-center">

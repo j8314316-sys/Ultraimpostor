@@ -103,6 +103,7 @@ const BOOL_KEYS = [
     'explorerMode', 'allowReReveal', 'performanceMode', 'largeText',
     'highContrast', 'useSifonMode', 'usePrismaMode', 'usePrismaLiteMode',
     'useTabbedLayout', 'disableUnlockPopups',
+    'partyAlcoholFree', 'partyVoiceEnabled', 'partySpeakerMode',
 ] as const;
 
 const ENUM_KEYS: Record<string, readonly string[]> = {
@@ -111,6 +112,8 @@ const ENUM_KEYS: Record<string, readonly string[]> = {
     holdRevealSpeed: ['low', 'medium', 'high'],
     categoryRepetitionAvoidance: ['none', 'soft', 'medium', 'hard'],
     performancePreference: ['auto', 'on', 'off'],
+    partyIntensity: ['auto', 'aperitivo', 'hora_punta', 'after_hours', 'resaca'],
+    partyMessageFrequency: ['off', 'low', 'normal', 'high'],
 };
 
 interface ParsedConfig {

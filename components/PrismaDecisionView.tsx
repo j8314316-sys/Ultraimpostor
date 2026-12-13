@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Player, ThemeConfig, PrismaDecision } from '../types';
 import { Sparkles, Moon, Zap, Check } from 'lucide-react';
+import { vibrate } from '../utils/haptics';
 
 interface Props {
     player: Player;
@@ -14,18 +15,14 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
 
     const handleConfirm = () => {
         if (!selected) return;
-        if (navigator.vibrate) {
-            if (selected === 'overload') {
-                navigator.vibrate([30, 50, 30, 100]);
-            } else {
-                navigator.vibrate([100, 10, 100]);
-            }
-        }
+        // Vibración neutra idéntica sea cual sea la elección: un
+        // patrón distinto delataría la decisión a quien note el móvil.
+        vibrate([30, 50]);
         onDecision(selected);
     };
 
     return (
-        <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
+        <div className="flex flex-col h-full items-center justify-between p-6 pb-[calc(3rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
                 <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
@@ -34,7 +31,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
                 <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
                     Eres un Impostor
                 </span>
-                <span className="text-[10px] text-black font-bold uppercase tracking-wider max-w-[260px] leading-snug">
+                <span className="text-[10px] font-bold uppercase tracking-wider max-w-[260px] leading-snug" style={{ color: theme.sub }}>
                     Te ha tocado el Protocolo Prisma
                 </span>
                 <h3 className="text-2xl font-bold mt-4 mb-2 flex items-center gap-2 justify-center" style={{ color: theme.text }}>
@@ -50,7 +47,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
             <div className="w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4">
                 {/* Option A: SOBRECARGA */}
                 <button
-                    onClick={() => setSelected('overload')}
+                    onClick={() => setSelected('overload')} aria-pressed={selected === 'overload'}
                     className="group relative w-full p-5 rounded-2xl border active:scale-[0.98] transition-all duration-200 text-left overflow-hidden backdrop-blur-md"
                     style={{
                         borderWidth: selected === 'overload' ? '2px' : '1px',
@@ -83,7 +80,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
 
                 {/* Option B: ECLIPSE */}
                 <button
-                    onClick={() => setSelected('eclipse')}
+                    onClick={() => setSelected('eclipse')} aria-pressed={selected === 'eclipse'}
                     className="group relative w-full p-5 rounded-2xl border active:scale-[0.98] transition-all duration-200 text-left overflow-hidden backdrop-blur-md"
                     style={{
                         borderWidth: selected === 'eclipse' ? '2px' : '1px',

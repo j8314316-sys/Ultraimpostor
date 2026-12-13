@@ -162,7 +162,7 @@ export const CategorySelector: React.FC<Props> = ({
     }, [selectedCategories, onToggleCategory]);
 
     const content = (
-        <div style={isInline ? undefined : { backgroundColor: theme.bg }} className={isInline ? "w-full flex flex-col overflow-visible animate-in fade-in duration-300" : "absolute inset-0 flex flex-col overflow-hidden"}>
+        <div style={isInline ? undefined : { background: theme.bg }} className={isInline ? "w-full flex flex-col overflow-visible animate-in fade-in duration-300" : "absolute inset-0 flex flex-col overflow-hidden"}>
 
             {/* Floating close button */}
             {!isInline && (
@@ -259,7 +259,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Confirmar borrado del conjunto ${preset.name}`}
                                                     onClick={() => handleDeletePreset(preset.id)}
-                                                    className="w-10 h-10 rounded-full flex items-center justify-center absolute -top-3 -right-3 bg-red-500 text-white shadow-sm animate-pulse"
+                                                    className="w-11 h-11 rounded-full flex items-center justify-center absolute -top-3 -right-3 bg-red-500 text-white shadow-sm animate-pulse"
                                                 >
                                                     <X size={12} strokeWidth={3} />
                                                 </button>
@@ -268,7 +268,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Borrar conjunto ${preset.name}`}
                                                     onClick={() => { setDeleteConfirmId(preset.id); setTimeout(() => setDeleteConfirmId(null), 2500); }}
-                                                    className="w-10 h-10 rounded-full flex items-center justify-center absolute -top-3 -right-3 opacity-70 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
+                                                    className="w-11 h-11 rounded-full flex items-center justify-center absolute -top-3 -right-3 opacity-70 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
                                                 >
                                                     <X size={12} strokeWidth={3} />
                                                 </button>
@@ -337,6 +337,8 @@ export const CategorySelector: React.FC<Props> = ({
                                     id="category-search"
                                     ref={searchInputRef}
                                     type="search"
+                                    enterKeyHint="search"
+                                    autoComplete="off"
                                     value={searchQuery}
                                     onChange={e => setSearchQuery(e.target.value)}
                                     placeholder={`Buscar entre ${totalCats} categorías...`}
@@ -353,7 +355,7 @@ export const CategorySelector: React.FC<Props> = ({
                                         type="button"
                                         aria-label="Limpiar búsqueda de categorías"
                                         onClick={() => { setSearchQuery(''); scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center transition-all hover:scale-110"
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center transition-all hover:scale-110"
                                         style={{ backgroundColor: theme.accent }}
                                     >
                                         <X size={12} color="white" strokeWidth={3} />

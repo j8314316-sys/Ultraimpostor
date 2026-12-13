@@ -42,7 +42,7 @@ export const PlayerBank: React.FC<Props> = ({
     };
 
     return (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Banco de jugadores" className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Banco de jugadores" className="fixed inset-0 z-[60] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 animate-in fade-in duration-300">
             {/* Backdrop */}
             <div 
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
@@ -51,9 +51,9 @@ export const PlayerBank: React.FC<Props> = ({
 
             {/* Modal Content */}
             <div 
-                className="relative w-full max-w-md h-[80vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300"
+                className="relative w-full max-w-md h-[80dvh] max-h-full flex flex-col rounded-3xl border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300"
                 style={{ 
-                    backgroundColor: theme.bg, 
+                    background: theme.bg, 
                     borderColor: theme.border 
                 }}
             >
@@ -76,7 +76,7 @@ export const PlayerBank: React.FC<Props> = ({
                     <button
                         type="button" aria-label="Cerrar banco de jugadores"
                         onClick={onClose}
-                        className="p-2 rounded-full hover:bg-white/5 transition-colors"
+                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors"
                         style={{ color: theme.text }}
                     >
                         <X size={20} />
@@ -95,6 +95,8 @@ export const PlayerBank: React.FC<Props> = ({
                         <input
                             id="player-bank-search"
                             type="search"
+                            enterKeyHint="search"
+                            autoComplete="off"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Buscar jugador..."
@@ -136,7 +138,7 @@ export const PlayerBank: React.FC<Props> = ({
                                 >
                                     <div className="flex items-center gap-3 overflow-hidden">
                                         <div 
-                                            className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 font-black text-sm"
+                                            className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 font-black text-sm"
                                             style={{ 
                                                 backgroundColor: avatarColor.bg, 
                                                 color: avatarColor.text 
@@ -157,7 +159,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Cancelar borrado de ${name}`}
                                                     onClick={() => setConfirmDelete(null)}
-                                                    className="w-10 h-10 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                                     title="Cancelar"
                                                 >
                                                     <X size={14} className="text-white" />
@@ -169,7 +171,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                         onRemoveFromBank(name);
                                                         setConfirmDelete(null);
                                                     }}
-                                                    className="w-10 h-10 flex items-center justify-center rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg"
                                                     title="Confirmar"
                                                 >
                                                     <Trash2 size={14} className="text-white" />
@@ -181,13 +183,15 @@ export const PlayerBank: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Eliminar a ${name} del banco`}
                                                     onClick={() => setConfirmDelete(name)}
-                                                    className="w-10 h-10 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-60 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 hover:!opacity-100 hover:bg-red-500/20 hover:text-red-400 transition-all text-white/30"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-60 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 hover:!opacity-100 hover:bg-red-500/20 hover:text-red-400 transition-all text-white/30"
                                                     title="Eliminar del banco"
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
                                                 
                                                 <button
+                                                    type="button"
+                                                    aria-label={inGame ? `${name} ya está en juego` : `Añadir a ${name} a la mesa`}
                                                     onClick={() => !inGame && onAddPlayer(name)}
                                                     disabled={inGame}
                                                     className={`

@@ -11,6 +11,7 @@ import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
 import { useDialogA11y } from '../../hooks/useDialog';
 import { categoryDisplayName } from '../../categories';
+import { vibrate } from '../../utils/haptics';
 
 interface Props {
     gameState: GameState;
@@ -163,7 +164,7 @@ const ReRevealModal: React.FC<{
             <div className="absolute inset-0" onClick={onClose} />
 
             <div
-                className="relative z-10 w-full max-w-sm rounded-3xl overflow-hidden animate-in zoom-in-95 fade-in duration-300 max-h-[90vh] flex flex-col"
+                className="relative z-10 w-full max-w-sm rounded-3xl overflow-hidden animate-in zoom-in-95 fade-in duration-300 max-h-[90dvh] flex flex-col"
                 style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.border}` }}
             >
                 <div
@@ -191,7 +192,7 @@ const ReRevealModal: React.FC<{
                     {!selectedPlayer && (
                         <button
                             onClick={onClose}
-                            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-90 transition-all"
+                            className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10 active:scale-90 transition-all"
                             style={{ color: theme.sub }}
                             aria-label="Cerrar"
                         >
@@ -369,14 +370,14 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         e.preventDefault();
         if (isDecrypted) return;
         setIsHoldingDecrypt(true);
-        if (navigator.vibrate) navigator.vibrate(15);
+        vibrate(15);
 
         if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
         holdTimeoutRef.current = window.setTimeout(() => {
             setIsDecrypted(true);
             if (onDecrypted) onDecrypted();
             if (onRoundComplete) onRoundComplete(frozenTimerRef.current);
-            if (navigator.vibrate) navigator.vibrate([50, 50, 200]);
+            vibrate([50, 50, 200]);
         }, 1000);
     };
 
@@ -395,10 +396,10 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const handleMenuClick = (e: React.MouseEvent | React.PointerEvent) => {
         e.preventDefault();
         if (showMenuConfirm) {
-            if (navigator.vibrate) navigator.vibrate(50);
+            vibrate(50);
             onBack();
         } else {
-            if (navigator.vibrate) navigator.vibrate(20);
+            vibrate(20);
             setShowMenuConfirm(true);
             if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current);
             confirmTimeoutRef.current = window.setTimeout(() => {
@@ -410,6 +411,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     useEffect(() => {
         return () => {
             if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current);
+            if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
         };
     }, []);
 
@@ -430,8 +432,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 {/* FLOATING RE-REVEAL BUTTON — debate phase */}
                 {gameState.settings.allowReReveal && (
                     <button
-                        onClick={() => { setShowReReveal(true); if (navigator.vibrate) navigator.vibrate(20); }}
-                        className="fixed bottom-6 right-4 z-[150] flex items-center gap-2 px-4 py-3 rounded-2xl border shadow-xl active:scale-95 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4"
+                        onClick={() => { setShowReReveal(true); vibrate(20); }}
+                        className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-4 z-[150] flex items-center gap-2 px-4 py-3 rounded-2xl border shadow-xl active:scale-95 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4"
                         style={{
                             backgroundColor: `${theme.cardBg}E0`,
                             backdropFilter: 'blur(16px)',
@@ -564,7 +566,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         }}
                                     />
                                     <div 
-                                        className="relative z-10 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300"
+                                        className="relative z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300"
                                         style={{
                                             backgroundColor: isHoldingDecrypt ? 'white' : 'rgba(255,255,255,0.15)',
                                             color: isHoldingDecrypt ? 'black' : 'white'
@@ -801,7 +803,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     borderColor: `${color}40`
                                 }}
                             >
-                                <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: `${color}20` }}>
+                                <div className="w-11 h-11 rounded-full flex items-center justify-center" style={{ backgroundColor: `${color}20` }}>
                                     <Ghost size={18} style={{ color }} />
                                 </div>
                                 <div className="flex-1">

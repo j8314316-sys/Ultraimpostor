@@ -35,12 +35,12 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
             role="dialog"
             aria-modal="true"
             aria-label={`Vista previa de ${categoryDisplayName(category)}`}
-            className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
             onClick={onClose}
         >
             <div
                 className="w-full max-w-sm p-6 rounded-3xl border shadow-2xl animate-in zoom-in-95 duration-300"
-                style={{ backgroundColor: theme.bg, borderColor: theme.border }}
+                style={{ background: theme.bg, borderColor: theme.border }}
                 onClick={e => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between mb-4">
@@ -49,7 +49,7 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
                         <h3 className="text-xl font-black uppercase" style={{ color: theme.text }}>{categoryDisplayName(category)}</h3>
                         <p className="text-[10px] mt-0.5" style={{ color: theme.sub }}>{totalCount} palabras en total</p>
                     </div>
-                    <button type="button" aria-label="Cerrar vista previa" onClick={onClose} className="p-2 rounded-full hover:bg-white/5" style={{ color: theme.text }}>
+                    <button type="button" aria-label="Cerrar vista previa" onClick={onClose} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5" style={{ color: theme.text }}>
                         <X size={20} />
                     </button>
                 </div>

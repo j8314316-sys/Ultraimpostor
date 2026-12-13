@@ -52,7 +52,9 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
     });
 
     useEffect(() => {
-        localStorage.setItem('impostor_active_mode_tab', activeTab);
+        try {
+            localStorage.setItem('impostor_active_mode_tab', activeTab);
+        } catch { /* sin almacenamiento: la pestaña vale para esta sesión */ }
     }, [activeTab]);
     
     const currentModes = modes.filter(mode =>

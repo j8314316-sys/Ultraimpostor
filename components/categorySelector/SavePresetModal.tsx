@@ -33,10 +33,10 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
     };
 
     return (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar conjunto de categorías" className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar conjunto de categorías" className="fixed inset-0 z-[60] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
             <div
                 className="w-full max-w-sm p-6 rounded-3xl border shadow-2xl animate-in zoom-in-95 duration-300"
-                style={{ backgroundColor: theme.bg, borderColor: theme.border }}
+                style={{ background: theme.bg, borderColor: theme.border }}
             >
                 <h3 className="text-lg font-black mb-1 uppercase" style={{ color: theme.text }}>Guardar conjunto</h3>
                 <p className="text-[10px] mb-4 opacity-60" style={{ color: theme.sub }}>
@@ -51,7 +51,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
                     value={name}
                     onChange={e => setName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSave()}
-                    placeholder="Nombre del conjunto (ej: Fiesta Loca)"
+                    placeholder="Nombre del conjunto (ej: Fiesta Loca)" enterKeyHint="done" autoComplete="off"
                     className="w-full px-4 py-3 rounded-xl mb-3 outline-none text-sm font-bold border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: name ? theme.accent : theme.border }}
                     autoFocus
@@ -65,7 +65,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
                     value={emoji}
                     onChange={e => setEmoji(e.target.value)}
                     placeholder="Emoji (ej: 🍕)"
-                    maxLength={2}
+                    maxLength={8}
                     className="w-full px-4 py-3 rounded-xl mb-6 outline-none text-center text-2xl border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: theme.border }}
                 />

@@ -14,6 +14,7 @@ import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/pers
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayers } from './utils/identity';
+import { vibrate, setHapticsEnabled } from './utils/haptics';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
 const Background = lazy(() => import('./components/Background').then(m => ({ default: m.Background })));
@@ -130,6 +131,19 @@ function App() {
         root.style.fontSize = gameState.settings.largeText ? '112.5%' : '';
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
     const { partyPrompt, triggerPartyMessage, dismissPartyMessage } = usePartyPrompts(gameState);
+    // Altavoz expandido no sobrevive al mensaje ni al cambio de fase:
+    // el siguiente aviso no debe salir a pantalla completa sin pedirlo.
+    useEffect(() => {
+        if (!partyPrompt) setPartyExpanded(false);
+    }, [partyPrompt]);
+    useEffect(() => {
+        if (gameState.phase !== 'setup' && gameState.phase !== 'results') {
+            setPartyExpanded(false);
+            dismissPartyMessage();
+        }
+        // Solo al cambiar de fase.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [gameState.phase]);
     const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
     // Desbloqueos diferidos: se generan al confirmar la ronda, pero no
     // se muestran durante el debate (delatarían roles/logros de la
@@ -173,8 +187,8 @@ function App() {
                         debugState: { ...prev.debugState, isEnabled: true, easterEggUnlocked: true }
                     }));
                     void fireConfetti({ particleCount: performanceLow ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
-                    if (navigator.vibrate) navigator.vibrate([100,50,100,50,200]);
-                    setTimeout(() => alert('🎮 Código Konami activado.\n\nTema Centinela desbloqueado.'), 100);
+                    vibrate([100,50,100,50,200]);
+                    setTimeout(() => alert('🎮 Código Konami activado.\n\nLa mesa te ha visto. Eso es todo.'), 100);
                     return [];
                 }
                 return newSeq;
@@ -187,6 +201,10 @@ function App() {
     useEffect(() => {
         try { localStorage.setItem('impostor_theme_v1', themeName); } catch { /* sin almacenamiento */ }
     }, [themeName]);
+    // Interruptor global de vibración sincronizado con el ajuste.
+    useEffect(() => {
+        setHapticsEnabled(gameState.settings.hapticFeedback);
+    }, [gameState.settings.hapticFeedback]);
     useEffect(() => {
         try { localStorage.setItem('impostor_volume_v1', String(volume)); } catch { /* sin almacenamiento */ }
     }, [volume]);
@@ -204,7 +222,7 @@ function App() {
         return () => { if (interval !== undefined) clearInterval(interval); };
     }, [gameState.partyState.isHydrationLocked, hydrationTimer]);
 
-    const [pendingGameResult, setPendingGameResult] = useState<{ hydrationTimer: number } | null>(null);
+    const [pendingGameResult, setPendingGameResult] = useState<{ hydrationTimer: number; startsRevealing: boolean } | null>(null);
     // Diálogo anti-spoiler de ronda restaurada: trampa de foco.
     // Escape no descarta la ronda (sería destructivo por accidente).
     const restoredDialogRef = useDialogA11y(
@@ -225,7 +243,7 @@ function App() {
             setIsExiting(false);
             setIsPixelating(false);
             setTransitionName(null);
-            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
+            if (gameState.settings.partyMode && result.startsRevealing) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
         }
     };
 
@@ -238,7 +256,7 @@ function App() {
         setIsExiting(false);
         setIsPixelating(false);
         setTransitionName(null);
-        if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
+        if (gameState.settings.partyMode && pendingGameResult?.startsRevealing) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
     };
 
     const handleNextPlayer = useCallback((viewTime: number) => {
@@ -314,7 +332,7 @@ function App() {
 
     const handleBackToSetup = () => {
         setIsPixelating(true);
-        if (navigator.vibrate) navigator.vibrate(10);
+        vibrate(10);
         setTimeout(() => {
             startTransition(() => {
                 // Si la ronda no se confirmó, abandonarla no quema la
@@ -333,7 +351,7 @@ function App() {
             return;
         }
         setIsPixelating(false);
-        if (navigator.vibrate) navigator.vibrate(10);
+        vibrate(10);
         handleStartGame();
     };
 
@@ -344,7 +362,7 @@ function App() {
     return (
         <div
             style={{
-                backgroundColor: theme.bg,
+                background: theme.bg,
                 color: theme.text,
                 '--aura-border-gradient': themeName === 'aura'
                     ? 'linear-gradient(135deg, rgba(255,255,255,0.15), transparent)'
@@ -530,7 +548,10 @@ function App() {
                     />
                 )}
 
-                {/* 'architect' phase no longer exists — architect goes directly to 'revealing' */}
+                {/* Fase previa del Arquitecto: decide la palabra con la
+                    misma vista de carta; el revelado empieza después
+                    por el primer jugador de setup (key fuerza remontaje
+                    para que la puerta neutra vuelva a salir). */}
 
                 {gameState.phase === 'oracle' && gameState.oracleSetup && !isShuffling && (
                     <OracleSelectionView
@@ -544,8 +565,9 @@ function App() {
                     />
                 )}
 
-                {gameState.phase === 'revealing' && !isShuffling && (
+                {(gameState.phase === 'revealing' || gameState.phase === 'architect') && !isShuffling && (
                     <RevealingView
+                        key={gameState.phase === 'architect' ? 'architect-decision' : 'revealing'}
                         gameState={gameState}
                         theme={theme}
                         currentPlayerColor={currentPlayerColor}

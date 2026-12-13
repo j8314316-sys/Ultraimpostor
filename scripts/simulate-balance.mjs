@@ -99,8 +99,8 @@ function simulateParanoia({ players, impostors, scoreFn, threshold, sessions = 4
 }
 
 console.log('\n== PARANOIA (sesiones de 30 rondas, enfriamiento 3 tras ruptura) ==');
-console.log('escenario        antes(>90)  después(>65)  máx.antes  máx.después  rupturas rondas 1-5 (después)');
-for (const [players, impostors] of [[4, 1], [6, 1], [8, 1], [8, 2], [10, 3]]) {
+console.log('escenario        antes(>90)  después(>64)  máx.antes  máx.después  rupturas rondas 1-5 (después)');
+for (const [players, impostors] of [[4, 1], [5, 1], [6, 1], [6, 2], [8, 1], [8, 2], [10, 3]]) {
     const before = simulateParanoia({ players, impostors, scoreFn: paranoiaOld, threshold: 90 });
     const after = simulateParanoia({
         players, impostors, threshold: balance.PARANOIA_BREAK_THRESHOLD,

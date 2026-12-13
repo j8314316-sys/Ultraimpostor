@@ -38,7 +38,6 @@ const configFromSnapshot = (snap, players, history, extra = {}) => ({
     useRenunciaMode: snap.renunciaMode,
     useMagistradoMode: snap.protocolMagistrado,
     magistradoMinPlayers: snap.magistradoMinPlayers,
-    shuffleEnabled: snap.shuffleEnabled,
     useSifonMode: snap.useSifonMode,
     usePrismaMode: snap.usePrismaMode,
     usePrismaLiteMode: snap.usePrismaLiteMode,
@@ -74,6 +73,11 @@ const roundProblems = (result, players, impostorCount) => {
     if (result.players.length !== players.length) problems.push('nº cartas');
     const ids = new Set(result.players.map(p => p.id));
     if (ids.size !== players.length) problems.push('ids únicos');
+    // Orden de paso = orden de setup, siempre (Jose, 2026-12-13):
+    // ningún modo ni protocolo reordena las cartas.
+    if (result.players.some((p, i) => p.id !== players[i]?.id)) {
+        problems.push('orden de revelado ≠ orden de setup');
+    }
     if (!result.isTrollEvent) {
         const imps = result.players.filter(p => p.isImp);
         if (imps.length !== impostorCount) problems.push(`impostores=${imps.length}≠${impostorCount}`);
@@ -233,6 +237,42 @@ console.log('\n== ABANDONAR Y REGENERAR ==');
         history.roundCounter === 1 && history.matchLogs.length === 1 &&
         history.matchLogs[0].id === second.pendingRound.id &&
         first.pendingRound.id !== second.pendingRound.id);
+}
+
+console.log('\n== NOCHE: PROTOCOLOS DE DECISIÓN ==');
+{
+    const players = makePlayers(6);
+    // Cuarentena de 1 ronda: con 2, en 6/2 la pareja quedaba forzada.
+    let history = persistence.emptyHistory();
+    const first = gameLogic.generateGameData(configFromSnapshot(baseSnap, players, history));
+    history = confirm(history, first);
+    const quarantined = Object.values(history.playerStats)
+        .filter(v => v.metrics.quarantineRounds > 0);
+    check('cuarentena tras ronda normal = 1 ronda y solo impostores',
+        quarantined.length === 2 && quarantined.every(v => v.metrics.quarantineRounds === 1),
+        JSON.stringify(quarantined.map(v => v.metrics.quarantineRounds)));
+    // Prisma sin Pistas no se ofrece ni forzado.
+    const noHints = { ...baseSnap, impostorCount: 1, hintMode: false, usePrismaMode: true };
+    let prismaSinPistas = 0;
+    for (let i = 0; i < 20; i++) {
+        const r = gameLogic.generateGameData(configFromSnapshot(
+            noHints, players, persistence.emptyHistory(),
+            { debugOverrides: { forcePrisma: true } }));
+        if (r.prismaData) prismaSinPistas++;
+    }
+    check('Prisma sin Pistas nunca se ofrece', prismaSinPistas === 0);
+    // Sifón solo si hay civil posterior al activo (filtración real).
+    let sifonGratis = 0;
+    for (let i = 0; i < 60; i++) {
+        const r = gameLogic.generateGameData(configFromSnapshot(
+            baseSnap, players, persistence.emptyHistory(),
+            { debugOverrides: { forceSifon: true } }));
+        if (r.sifonData) {
+            const idx = r.players.findIndex(p => p.id === r.sifonData.activePlayerId);
+            if (!r.players.some((p, j) => j > idx && !p.isImp)) sifonGratis++;
+        }
+    }
+    check('Sifón nunca es gratis (siempre hay civil posterior)', sifonGratis === 0);
 }
 
 if (failures > 0) {

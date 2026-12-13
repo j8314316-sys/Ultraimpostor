@@ -15,15 +15,16 @@ interface Props {
 // Auth step removed — the Hold-to-Bloom gate in RevealingView.tsx already
 // acts as the privacy barrier. This component shows only the selection screen.
 export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, onRegenerate, onConfirm, regenCount, theme }) => {
-    const [selectedOption, setSelectedOption] = useState<{ categoryName: string, wordPair: CategoryData } | null>(null);
+    const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+    const selectedOption = selectedIndex === null ? null : currentOptions[selectedIndex];
 
     const handleRegenerate = () => {
-        setSelectedOption(null);
+        setSelectedIndex(null);
         onRegenerate();
     };
 
     return (
-        <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
+        <div className="flex flex-col h-full items-center justify-between p-6 pb-[calc(3rem+env(safe-area-inset-bottom))] relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))] overflow-y-auto">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5">
                 <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
@@ -32,7 +33,7 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
                 <span className="text-xs font-black text-green-500 uppercase tracking-widest animate-pulse">
                     Eres un civil
                 </span>
-                <span className="text-[10px] text-black font-bold uppercase tracking-wider max-w-[260px] leading-snug">
+                <span className="text-[10px] font-bold uppercase tracking-wider max-w-[260px] leading-snug" style={{ color: theme.sub }}>
                     Te ha tocado elegir la palabra de la ronda
                 </span>
                 <h3 className="text-2xl font-bold mt-4 mb-2" style={{ color: theme.text }}>Selección de Palabra</h3>
@@ -44,11 +45,11 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
             {/* Options */}
             <div className="w-full max-w-sm flex-1 flex flex-col justify-center gap-4 my-4">
                 {currentOptions.map((option, idx) => {
-                    const isSelected = selectedOption?.wordPair.civ === option.wordPair.civ;
+                    const isSelected = selectedIndex === idx;
                     return (
                         <button
                             key={idx}
-                            onClick={() => setSelectedOption(option)}
+                            onClick={() => setSelectedIndex(idx)} aria-pressed={isSelected}
                             className="group relative w-full p-6 rounded-2xl border active:scale-[0.98] transition-all duration-200 text-left overflow-hidden backdrop-blur-md"
                             style={{
                                 borderWidth: isSelected ? '2px' : '1px',
