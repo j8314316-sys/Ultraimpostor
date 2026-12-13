@@ -714,7 +714,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 <div className="flex-1">
                                     <p className="text-base font-black" style={{ color: theme.text }}>{imp.name}</p>
                                     <p className="text-[10px] font-mono opacity-60 uppercase" style={{ color: theme.sub }}>
-                                        {imp.impostorWord ? `Palabra: ${imp.impostorWord}` : 'Impostor'}
+                                        {imp.word && !imp.word.startsWith('ERES') ? `Pista: ${imp.word}` : 'Impostor'}
                                     </p>
                                 </div>
                                 <div

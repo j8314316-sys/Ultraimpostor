@@ -4,22 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#000000">
-    <meta name="description" content="Aplicación de deducción social premium.">
+    <meta name="description" content="Entrevelo — Todos saben la palabra. Menos uno. El juego del impostor para jugar en la vida real: la app solo reparte y revela los roles.">
     
     <!-- PWA meta tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="ImpostorPro">
+    <meta name="apple-mobile-web-app-title" content="Entrevelo">
     
-    <title>El Impostor Pro Ultra</title>
-    
-    <!-- Vite handles manifest injection via plugin, but we keep the link for dev -->
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="apple-touch-icon" href="/icon-192.png">
-    
-    <!-- Tailwind CDN is kept for simplicity to avoid creating a CSS build pipeline just yet, 
-         although in a pro env we would use PostCSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>Entrevelo — Todos saben la palabra. Menos uno.</title>
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -126,23 +120,6 @@
             50%       { opacity: 0.06; }
         }
     </style>
-<script type="importmap">
-{
-  "imports": {
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
-    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2",
-    "vite": "https://esm.sh/vite@^7.3.0",
-    "vite-plugin-pwa": "https://esm.sh/vite-plugin-pwa@^1.2.0",
-    "@dnd-kit/core": "https://esm.sh/@dnd-kit/core@6.1.0",
-    "@dnd-kit/sortable": "https://esm.sh/@dnd-kit/sortable@8.0.0",
-    "@dnd-kit/utilities": "https://esm.sh/@dnd-kit/utilities@3.2.2",
-    "canvas-confetti": "https://esm.sh/canvas-confetti@1.9.2"
-  }
-}
-</script>
 </head>
 <body class="bg-black text-white overflow-hidden h-screen w-screen">
     <div id="root" class="h-full w-full"></div>

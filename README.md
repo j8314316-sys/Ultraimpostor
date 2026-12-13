@@ -1,8 +1,10 @@
 <div align="center">
 
-<img width="1200" height="475" alt="Impostor Pro Ultra Banner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+<img width="1200" height="475" alt="Entrevelo" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
 
-# 🕵️ El Impostor Pro Ultra
+# Entrevelo
+
+**Todos saben la palabra. Menos uno.**
 
 **El juego de mesa digital premium para descubrir al impostor entre tus amigos.**
 
@@ -16,9 +18,9 @@
 
 ---
 
-## 📖 ¿Qué es El Impostor Pro Ultra?
+## 📖 ¿Qué es Entrevelo?
 
-El Impostor Pro Ultra es una **aplicación web progresiva (PWA)** de alto rendimiento diseñada para jugar al clásico juego de deducción social en un único dispositivo móvil, pasándolo de mano en mano. 
+Entrevelo es una **aplicación web progresiva (PWA)** para jugar al clásico juego del impostor en un único dispositivo móvil, pasándolo de mano en mano. La app solo reparte y revela los roles en secreto; la partida —pistas, debate y acusaciones— se desarrolla en la vida real, sin votación dentro de la app.
 
 La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más jugadores adoptan el rol de **Impostores** sin conocerla. A través del debate, las pistas sutiles y la astucia, el grupo deberá desenmascarar a los impostores antes de que logren mimetizarse.
 
@@ -42,7 +44,7 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 * Cabeceras dinámicas que adaptan el texto según los cómplices restantes (*"EL OTRO IMPOSTOR ES"* o *"LOS OTROS IMPOSTORES SON"*) con diseño de alto contraste y brillo en rojo neón.
 
 ### 🚀 Optimización y Rendimiento Móvil (Zero-Lag UX)
-* **Lazy Loading**: Categorías distribuidas en 7 archivos independientes de carga asíncrona (`customCategoriesPart1` a `customCategoriesPart7`) para minimizar el bundle principal y acelerar el renderizado inicial.
+* **Bundle dividido**: vistas cargadas con lazy loading y categorías agrupadas en un chunk de datos propio (`data-categories`), precacheado por el service worker para funcionar sin conexión. Las categorías viven en 7 archivos fuente (`customCategoriesPart1` a `customCategoriesPart7`) por comodidad de edición.
 * **CSS Hardware Acceleration**: El botón de "Mantener para revelar" ha sido reescrito usando transiciones CSS y `scaleX` nativo para evitar re-renders cíclicos del árbol React a 60 FPS, manteniendo fría la CPU del dispositivo.
 * **Time to Reveal**: Ajustado a 1.0 segundo exacto con visibilidad inactiva (glassmorphism al 8% de opacidad y bordes nítidos).
 
@@ -65,7 +67,7 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 ## 🏗️ Estructura del Proyecto
 
 ```text
-Ultraimpostor/
+entrevelo/
 ├── components/
 │   ├── views/              # Vistas principales (Setup, Revealing, Results)
 │   ├── progression/        # Sistema de medallas, leaderboard y perfiles XP
@@ -82,7 +84,8 @@ Ultraimpostor/
 ├── customCategoriesPart*.ts# Módulos de temas cargados por chunks dinámicos
 ├── constants.ts            # Esquemas de color, paletas HSL y configuraciones
 ├── types.ts                # Contratos y tipos estáticos de TypeScript
-├── sw.js                   # Service Worker personalizado para caché local
+├── public/                 # Iconos PWA (192/512/maskable/apple-touch/favicon)
+├── pwa.ts                  # Registro del service worker con actualización diferida
 ├── vite.config.ts          # Configuración de compilación con rollup y manual chunks
 └── App.tsx                 # Enrutador principal de vistas
 ```
@@ -111,7 +114,7 @@ Ultraimpostor/
 ### Pasos
 ```bash
 # 1. Clona el repositorio
-git clone https://github.com/javirerffggg/Ultraimpostor.git
+git clone https://github.com/j8314316-sys/Ultraimpostor.git
 cd Ultraimpostor
 
 # 2. Instala las dependencias
@@ -125,11 +128,12 @@ El servidor estará listo en [http://localhost:5173](http://localhost:5173).
 
 ### Scripts
 * `npm run dev`: Inicia el servidor de desarrollo local.
-* `npm run build`: Compila los bundles optimizados y genera el manifiesto PWA.
+* `npm run typecheck`: Comprueba los tipos con TypeScript (`tsc --noEmit`).
+* `npm run build`: Ejecuta typecheck, compila los bundles optimizados y genera el manifiesto PWA.
 * `npm run preview`: Levanta un servidor local apuntando al bundle compilado de producción.
 
 ---
 
 ## 📄 Licencia
 
-Este proyecto es privado. Todos los derechos reservados © 2026 javirerffggg.
+Este proyecto es privado. Todos los derechos reservados © 2026.

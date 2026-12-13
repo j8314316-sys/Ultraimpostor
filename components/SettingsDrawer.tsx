@@ -106,7 +106,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                             style={{ color: theme.sub }}
                             className="text-[10px] font-mono uppercase tracking-widest opacity-70"
                         >
-                            Configuración v2.5 · Ultra
+                            Configuración · Entrevelo
                         </span>
                         <div className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
                     </div>

@@ -497,6 +497,7 @@ export const useGameState = () => {
                     forceRenuncia: prev.debugState.forceRenuncia,
                     forceSifon: prev.debugState.forceSifon,
                     forcePrisma: prev.debugState.forcePrisma,
+                    forcePrismaLite: prev.debugState.forcePrismaLite,
                     forceBreakProtocol: prev.debugState.forceBreakProtocol
                 },
                 isPartyMode: prev.settings.partyMode,

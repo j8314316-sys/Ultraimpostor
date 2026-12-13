@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCheck, Sparkles, Utensils, Zap, Clapperboard, Compass, Gamepad2, Diamond, Book, Leaf, Brain, Trophy, Home } from 'lucide-react';
+import { CheckCheck, Sparkles, Utensils, Zap, Clapperboard, Compass, Gamepad2, Diamond, Book, Leaf, Brain, Trophy, Home, type LucideIcon } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 import { CURATED_COLLECTIONS } from '../../constants';
 import { CATEGORIES_DATA } from '../../categories';
@@ -10,7 +10,7 @@ interface Props {
     onToggleCollection: (colId: string) => void;
 }
 
-const IconMap: Record<string, React.ComponentType<{ size?: number }>> = {
+const IconMap: Record<string, LucideIcon> = {
     Utensils, Zap, Clapperboard, Compass, Gamepad2, Diamond, Book, Leaf, Brain, Trophy, Home
 };
 

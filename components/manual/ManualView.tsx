@@ -126,7 +126,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             className="hidden sm:block text-xl font-black uppercase tracking-wider"
             style={{ color: theme.text }}
           >
-            Manual Impostor 9.0
+            Manual Entrevelo
           </h1>
         </div>
 
@@ -245,7 +245,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             style={{ borderColor: theme.border }}
           >
             <p className="text-[10px] font-mono opacity-30 uppercase tracking-widest" style={{ color: theme.text }}>
-              Impostor 9.0 v12.5 — Manual Actualizado Marzo 2026
+              Entrevelo v12.5 — Manual Actualizado Marzo 2026
             </p>
           </div>
         </div>

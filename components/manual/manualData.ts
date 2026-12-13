@@ -20,15 +20,15 @@ export const manualSections: ManualSection[] = [
   {
     id: 'introduccion',
     title: 'Introducción',
-    content: 'Impostor 9.0 es un juego de deducción social diseñado para grupos de 3 a 20 jugadores. La app asigna roles secretos y gestiona la partida de forma inteligente.',
+    content: 'Entrevelo es un juego de deducción social diseñado para grupos de 3 a 20 jugadores. La app asigna roles secretos y gestiona la partida de forma inteligente.',
     subsections: [
       {
-        title: '¿Qué es Impostor 9.0?',
+        title: '¿Qué es Entrevelo?',
         content: 'Basado en el clásico "Undercover", la app asigna roles secretos a cada jugador: la mayoría recibe la palabra Civil, mientras que uno o más jugadores reciben el rol de Impostor con una pista relacionada. El objetivo es descubrir quién es el impostor a través de conversación, debate y votaciones.',
         cards: [
           {
             type: 'highlight',
-            title: 'Lo Que Hace Especial a Impostor 9.0',
+            title: 'Lo Que Hace Especial a Entrevelo',
             content: [
               '🧠 Motor INFINITUM: IA que aprende de cada partida',
               '🎲 Protocolos de Crisis: Sistemas que detectan patrones',
@@ -98,7 +98,7 @@ export const manualSections: ManualSection[] = [
   {
     id: 'reglas',
     title: 'Reglas Básicas',
-    content: 'Aprende cómo se juega Impostor 9.0 paso a paso, desde la configuración hasta la votación final.',
+    content: 'Aprende cómo se juega Entrevelo paso a paso, desde la configuración hasta la votación final.',
     subsections: [
       {
         title: 'Configuración Inicial',
@@ -742,7 +742,7 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'Arquitectura del Sistema',
-        content: 'Impostor 9.0 está construido con React + TypeScript. La lógica está separada en módulos core.',
+        content: 'Entrevelo está construido con React + TypeScript. La lógica está separada en módulos core.',
         codeBlocks: [
           {
             title: 'Estructura de Carpetas',

@@ -1,4 +1,3 @@
-// @ts-ignore
 import confetti from 'canvas-confetti';
 
 export const revealImpostorEffect = () => {
@@ -7,7 +6,7 @@ export const revealImpostorEffect = () => {
     const defaults = {
         origin: { y: 0.5 },
         colors: ['#ef4444', '#dc2626', '#991b1b', '#7f1d1d'],
-        shapes: ['circle', 'square'],
+        shapes: ['circle', 'square'] as confetti.Shape[],
         scalar: 0.8,
         gravity: 2,
         drift: 0,

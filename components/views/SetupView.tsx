@@ -738,7 +738,7 @@ export const SetupView: React.FC<Props> = ({
                                                         })}
                                                     </div>
                                                     <p className="text-[9px] font-mono opacity-50" style={{ color: theme.sub }}>
-                                                        {gameState.settings.memoryModeConfig.wordCount} palabras visibles durante {gameState.settings.memoryModeConfig.durationMs / 1000}s
+                                                        {gameState.settings.memoryModeConfig.wordCount} palabras visibles durante {gameState.settings.memoryModeConfig.displayTime}s
                                                     </p>
                                                 </div>
                                             )}
@@ -775,7 +775,7 @@ export const SetupView: React.FC<Props> = ({
                                 favoriteCategories={gameState.settings.favoriteCategories}
                                 onToggleFavoriteCategory={onToggleFavoriteCategory}
                                 onBlockCategory={onBlockCategory}
-                                temporaryBlacklist={gameState.temporaryBlacklist}
+                                temporaryBlacklist={gameState.history.temporaryBlacklist}
                                 onSetCategories={onSetCategories}
                                 isInline={true}
                             />
@@ -993,7 +993,7 @@ export const SetupView: React.FC<Props> = ({
 
                         <h1
                             onClick={handleLogoTap}
-                            className="relative text-5xl sm:text-6xl font-black italic tracking-tighter select-none cursor-pointer transition-all duration-300 hover:scale-105 active:scale-95 px-6 py-3"
+                            className="relative text-4xl sm:text-6xl font-black italic tracking-tighter select-none cursor-pointer transition-all duration-300 hover:scale-105 active:scale-95 px-6 py-3"
                             style={{
                                 fontFamily: theme.font,
                                 background: `linear-gradient(135deg, ${theme.text} 0%, ${theme.accent} 100%)`,
@@ -1003,7 +1003,7 @@ export const SetupView: React.FC<Props> = ({
                                 filter: `drop-shadow(0 0 18px ${theme.accent}50)`
                             }}
                         >
-                            IMPOSTOR
+                            ENTREVELO
                         </h1>
 
                         {/* Badge versión */}

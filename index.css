@@ -112,3 +112,29 @@
 .animate-flash {
   animation: animate-flash 800ms ease-out forwards;
 }
+/* ============================================================
+   Utilidades de entrada (animate-in / fade-in / zoom-in / slide-in-*)
+   Antes estas clases se usaban en los componentes pero no las generaba
+   nadie: el CDN de Tailwind no incluía el plugin de animaciones.
+   Implementación mínima compatible con el uso existente.
+   ============================================================ */
+@keyframes entrevelo-enter {
+  from {
+    opacity: var(--entrevelo-enter-opacity, 1);
+    transform: translate3d(var(--entrevelo-enter-x, 0), var(--entrevelo-enter-y, 0), 0)
+      scale3d(var(--entrevelo-enter-scale, 1), var(--entrevelo-enter-scale, 1), 1);
+  }
+}
+.animate-in {
+  animation-name: entrevelo-enter;
+  animation-duration: 300ms;
+  animation-timing-function: ease;
+  animation-fill-mode: both;
+}
+.fade-in { --entrevelo-enter-opacity: 0; }
+.zoom-in { --entrevelo-enter-opacity: 0; --entrevelo-enter-scale: 0.95; }
+.slide-in-from-bottom { --entrevelo-enter-y: 1rem; }
+.slide-in-from-bottom-4 { --entrevelo-enter-y: 1rem; }
+.slide-in-from-top-2 { --entrevelo-enter-y: -0.5rem; }
+.slide-in-from-left { --entrevelo-enter-x: -1rem; }
+.slide-in-from-right { --entrevelo-enter-x: 1rem; }

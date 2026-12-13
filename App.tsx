@@ -81,6 +81,12 @@ function App() {
         preloadRevealingView();
     }, []);
 
+    // Avisar al registro PWA de la fase actual para diferir actualizaciones
+    // del service worker hasta volver a setup (nunca a mitad de partida).
+    useEffect(() => {
+        window.dispatchEvent(new CustomEvent('entrevelo:phase', { detail: gameState.phase }));
+    }, [gameState.phase]);
+
     useEffect(() => {
         if (gameState.phase === 'revealing') {
             preloadResultsView();
@@ -98,7 +104,7 @@ function App() {
                         ...prev,
                         debugState: { ...prev.debugState, isEnabled: true, easterEggUnlocked: true }
                     }));
-                    confetti({ particleCount: prev.settings.performanceMode ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
+                    confetti({ particleCount: gameState.settings.performanceMode ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
                     if (navigator.vibrate) navigator.vibrate([100,50,100,50,200]);
                     setTimeout(() => alert('\uD83C\uDFAE KONAMI CODE ACTIVATED!\n\nModo Centinela Legendary desbloqueado.'), 100);
                     return [];
@@ -108,7 +114,7 @@ function App() {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [konamiActivated]);
+    }, [konamiActivated, gameState.settings.performanceMode]);
 
     useEffect(() => { localStorage.setItem('impostor_theme_v1', themeName); }, [themeName]);
     useEffect(() => { localStorage.setItem('impostor_volume_v1', String(volume)); }, [volume]);
