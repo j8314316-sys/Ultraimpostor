@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
 import { GameState, ThemeConfig, RenunciaDecision, PlayerProgression } from '../../types';
 import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ArrowRight, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play } from 'lucide-react';
 import { PLAYER_COLORS } from '../../constants';
@@ -9,6 +9,7 @@ import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
 import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
     gameState: GameState;
@@ -29,7 +30,7 @@ interface Props {
 }
 
 // --- SUB-COMPONENT: DIGIT FLIP TIMER ---
-const DigitFlip: React.FC<{ value: number; theme: ThemeConfig }> = ({ value, theme }) => {
+const DigitFlip: React.FC<{ value: number; theme: ThemeConfig }> = memo(({ value, theme }) => {
     const [displayValue, setDisplayValue] = useState(value);
     const [isFlipping, setIsFlipping] = useState(false);
   
@@ -76,7 +77,61 @@ const DigitFlip: React.FC<{ value: number; theme: ThemeConfig }> = ({ value, the
         </div>
       </div>
     );
-};
+});
+
+// --- RELOJ AMBIENTAL (estado local: no re-renderiza la vista) ---
+const AmbientClock: React.FC<{
+    theme: ThemeConfig;
+    pausedExternally: boolean;
+    onSeconds: (seconds: number) => void;
+}> = memo(({ theme, pausedExternally, onSeconds }) => {
+    const [seconds, setSeconds] = useState(0);
+    const [manuallyPaused, setManuallyPaused] = useState(false);
+    const onSecondsRef = useRef(onSeconds);
+    onSecondsRef.current = onSeconds;
+
+    useEffect(() => {
+        if (pausedExternally || manuallyPaused) return;
+        const interval = setInterval(() => {
+            setSeconds(prev => {
+                onSecondsRef.current(prev + 1);
+                return prev + 1;
+            });
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [pausedExternally, manuallyPaused]);
+
+    const mm = Math.floor(seconds / 60);
+    const ss = seconds % 60;
+    return (
+        <div className="flex flex-col items-center gap-3">
+            <div
+                className="relative flex items-center justify-center gap-1 sm:gap-2 scale-90 sm:scale-100 transition-transform"
+                role="timer"
+                aria-label={`Reloj ambiental: ${mm} minutos y ${ss} segundos`}
+            >
+                <DigitFlip value={Math.floor(mm / 10)} theme={theme} />
+                <DigitFlip value={mm % 10} theme={theme} />
+                <div aria-hidden="true" className="flex flex-col gap-1.5 sm:gap-2 px-1">
+                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse" style={{ backgroundColor: theme.accent }} />
+                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse delay-500" style={{ backgroundColor: theme.accent }} />
+                </div>
+                <DigitFlip value={Math.floor(ss / 10)} theme={theme} />
+                <DigitFlip value={ss % 10} theme={theme} />
+            </div>
+            <button
+                type="button"
+                onClick={() => setManuallyPaused(paused => !paused)}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full border text-[9px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+                style={{ borderColor: theme.border, color: theme.sub }}
+                aria-pressed={manuallyPaused}
+            >
+                {manuallyPaused ? <Play size={11} /> : <Pause size={11} />}
+                Reloj ambiental {manuallyPaused ? 'pausado' : 'en marcha'} · opcional
+            </button>
+        </div>
+    );
+});
 
 // --- SUB-COMPONENT: RE-REVEAL MODAL ---
 const ReRevealModal: React.FC<{
@@ -91,9 +146,14 @@ const ReRevealModal: React.FC<{
     const selectedPlayerColor = selectedPlayer
         ? PLAYER_COLORS[gameState.gameData.findIndex(p => p.id === selectedPlayerId) % PLAYER_COLORS.length]
         : '#ffffff';
+    const dialogRef = useDialogA11y(true, onClose);
 
     return (
         <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Consulta de rol"
             className="fixed inset-0 z-[200] flex flex-col items-center justify-center p-4"
             style={{ backgroundColor: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(20px)' }}
         >
@@ -257,7 +317,6 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     
     const [isDecrypted, setIsDecrypted] = useState(false);
     const [isHoldingDecrypt, setIsHoldingDecrypt] = useState(false);
-    const [timerSeconds, setTimerSeconds] = useState(0);
     const frozenTimerRef = useRef(0);
     const [showMenuConfirm, setShowMenuConfirm] = useState(false);
     const confirmTimeoutRef = useRef<number | null>(null);
@@ -265,7 +324,6 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const [showReReveal, setShowReReveal] = useState(false);
     const [profileViewPlayer, setProfileViewPlayer] = useState<string | null>(null);
     const [showNightSummary, setShowNightSummary] = useState(false);
-    const [timerManuallyPaused, setTimerManuallyPaused] = useState(false);
 
     const holdTimeoutRef = useRef<number | null>(null);
 
@@ -278,7 +336,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
         holdTimeoutRef.current = window.setTimeout(() => {
             setIsDecrypted(true);
-            if (onRoundComplete) onRoundComplete(timerSeconds);
+            if (onRoundComplete) onRoundComplete(frozenTimerRef.current);
             if (navigator.vibrate) navigator.vibrate([50, 50, 200]);
         }, 1000);
     };
@@ -292,18 +350,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         }
     };
 
-    // Reloj ambiental opcional: no dirige la partida y no arranca
-    // mientras el anuncio del Magistrado sigue abierto (Fase 3).
-    useEffect(() => {
-        if (isDecrypted || timerPaused || timerManuallyPaused) return;
-        const interval = setInterval(() => {
-            setTimerSeconds(s => {
-                frozenTimerRef.current = s + 1;
-                return s + 1;
-            });
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [isDecrypted, timerPaused, timerManuallyPaused]);
+    // Reloj ambiental opcional con estado local (AmbientClock):
+    // no dirige la partida ni re-renderiza esta vista cada segundo.
 
     const handleMenuClick = (e: React.MouseEvent | React.PointerEvent) => {
         e.preventDefault();
@@ -389,16 +437,11 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 </header>
 
                 <div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-10 pt-20 px-4">
-                    <div className="relative flex items-center justify-center gap-1 sm:gap-2 scale-90 sm:scale-100 transition-transform">
-                        <DigitFlip value={Math.floor(timerSeconds / 60 / 10)} theme={theme} />
-                        <DigitFlip value={Math.floor(timerSeconds / 60) % 10} theme={theme} />
-                        <div className="flex flex-col gap-1.5 sm:gap-2 px-1">
-                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse" style={{ backgroundColor: theme.accent }} />
-                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse delay-500" style={{ backgroundColor: theme.accent }} />
-                        </div>
-                        <DigitFlip value={Math.floor((timerSeconds % 60) / 10)} theme={theme} />
-                        <DigitFlip value={(timerSeconds % 60) % 10} theme={theme} />
-                    </div>
+                    <AmbientClock
+                        theme={theme}
+                        pausedExternally={timerPaused}
+                        onSeconds={seconds => { frozenTimerRef.current = seconds; }}
+                    />
 
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
                     <div className="relative w-full max-w-sm sm:max-w-md flex flex-col items-center justify-center animate-in zoom-in-95 fade-in duration-500 my-8 sm:my-12">
@@ -418,15 +461,6 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         <p className="text-[10px] sm:text-xs opacity-60 uppercase tracking-widest mt-5 text-center" style={{ color: theme.sub }}>
                             Describe la palabra sin mencionarla
                         </p>
-                        <button
-                            onClick={() => setTimerManuallyPaused(paused => !paused)}
-                            className="mt-4 flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[9px] font-black uppercase tracking-widest active:scale-95 transition-transform"
-                            style={{ borderColor: theme.border, color: theme.sub }}
-                            aria-pressed={timerManuallyPaused}
-                        >
-                            {timerManuallyPaused ? <Play size={11} /> : <Pause size={11} />}
-                            Reloj ambiental {timerManuallyPaused ? 'pausado' : 'en marcha'} · opcional
-                        </button>
                         {isParty && (
                             <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300">
                                 <Beer size={14} className="text-pink-400" />
@@ -437,10 +471,22 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
                     <div className="w-full max-w-xs sm:max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
                         <button
+                            type="button"
+                            aria-label="Mantén pulsado para revelar el resultado de la ronda"
                             className="group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
                             onPointerDown={handlePointerDown}
                             onPointerUp={handlePointerUpOrLeave}
                             onPointerLeave={handlePointerUpOrLeave}
+                            onKeyDown={e => {
+                                if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+                                    handlePointerDown(e as unknown as React.PointerEvent);
+                                }
+                            }}
+                            onKeyUp={e => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    handlePointerUpOrLeave(e as unknown as React.PointerEvent);
+                                }
+                            }}
                             onContextMenu={(e) => e.preventDefault()}
                         >
                             {/* Glassmorphic Background */}
@@ -586,7 +632,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
                         <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Tiempo de debate</span>
                         <span className="text-xs font-black block" style={{ color: theme.text }}>
-                            {formatTime(frozenTimerRef.current || timerSeconds)}
+                            {formatTime(frozenTimerRef.current)}
                         </span>
                     </div>
                     <div className="rounded-xl p-3 border col-span-2 flex items-center justify-between" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>

@@ -4,6 +4,7 @@ import { ThemeConfig, Player } from '../types';
 import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
 import { getPlayerColor, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
+import { useDialogA11y } from '../hooks/useDialog';
 
 interface Props {
     isOpen: boolean;
@@ -26,6 +27,7 @@ export const PlayerBank: React.FC<Props> = ({
 }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+    const dialogRef = useDialogA11y(isOpen, onClose);
 
     if (!isOpen) return null;
 
@@ -38,7 +40,7 @@ export const PlayerBank: React.FC<Props> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Banco de jugadores" className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
             {/* Backdrop */}
             <div 
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
@@ -69,7 +71,8 @@ export const PlayerBank: React.FC<Props> = ({
                             </p>
                         </div>
                     </div>
-                    <button 
+                    <button
+                        type="button" aria-label="Cerrar banco de jugadores"
                         onClick={onClose}
                         className="p-2 rounded-full hover:bg-white/5 transition-colors"
                         style={{ color: theme.text }}

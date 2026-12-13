@@ -116,6 +116,9 @@ const DEFAULT_SETTINGS: GameState['settings'] = {
     explorerMode: false,
     allowReReveal: false,
     performanceMode: false,
+    performancePreference: 'auto',
+    largeText: false,
+    highContrast: false,
     useSifonMode: false,
     usePrismaMode: false,
     usePrismaLiteMode: false,
@@ -160,7 +163,8 @@ const loadInitialSettings = (): GameState['settings'] => {
 // Modo rendimiento antes del primer render.
 (function applyPerfModeOnBoot() {
     try {
-        if (loadInitialSettings().performanceMode) {
+        const boot = loadInitialSettings();
+        if (boot.performancePreference === 'on' || boot.performanceMode) {
             document.documentElement.setAttribute('data-perf', 'low');
         }
     } catch {
@@ -424,13 +428,8 @@ export const useGameState = () => {
         gameState.magistradoData,
     ]);
 
-    useEffect(() => {
-        if (gameState.settings.performanceMode) {
-            document.documentElement.setAttribute('data-perf', 'low');
-        } else {
-            document.documentElement.removeAttribute('data-perf');
-        }
-    }, [gameState.settings.performanceMode]);
+    // data-perf (modo ligero efectivo, manual o adaptativo) lo
+    // gobierna App.tsx en un único efecto (Fase 4).
 
     const ensureProfile = useCallback((name: string, saved: boolean, avatarIdx?: number): StoredPlayerProfile => {
         const existing = profileForName(profilesRef.current, name);

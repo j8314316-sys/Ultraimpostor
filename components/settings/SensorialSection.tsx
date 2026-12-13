@@ -49,13 +49,14 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                                 {gameState.settings.soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
                             </div>
                             <div>
-                                <span className="text-sm font-bold block" style={{ color: theme.text }}>Volumen Maestro</span>
+                                <span className="text-sm font-bold block" style={{ color: theme.text }}>Sonido y ambiente</span>
                                 <span className="text-[10px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    {Math.round(volume * 100)}%
+                                    Ambiente generado y efectos neutros · {Math.round(volume * 100)}%
                                 </span>
                             </div>
                         </div>
                         <PremiumToggle
+                            label="Sonido y ambiente"
                             active={gameState.settings.soundEnabled}
                             onClick={() => onUpdateSettings({ soundEnabled: !gameState.settings.soundEnabled })}
                             theme={theme}

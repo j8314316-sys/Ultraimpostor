@@ -286,6 +286,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         Pega el JSON exportado por Entrevelo o sube el archivo. Si una categoría ya existe, se fusionan solo los pares nuevos.
                     </p>
                     <textarea
+                        aria-label="JSON de categorías a importar"
                         value={importText}
                         onChange={e => setImportText(e.target.value)}
                         placeholder='{"app":"entrevelo","kind":"user-categories",…}'
@@ -313,6 +314,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                             ref={fileInputRef}
                             type="file"
                             accept="application/json,.json"
+                            aria-label="Archivo JSON de categorías"
                             className="hidden"
                             onChange={e => handleFile(e.target.files?.[0])}
                         />
@@ -323,10 +325,11 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             {showForm && (
                 <div className="mt-1 space-y-3 animate-in fade-in duration-300">
                     <div>
-                        <label className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
+                        <label htmlFor="user-category-name" className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
                             Nombre de la categoría
                         </label>
                         <input
+                            id="user-category-name"
                             value={name}
                             onChange={e => setName(e.target.value)}
                             placeholder="Ej.: Cosas de la abuela"

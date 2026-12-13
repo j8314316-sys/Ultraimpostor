@@ -91,6 +91,8 @@ const ModeCard: React.FC<{
 }> = ({ mode, theme, onClick, index }) => {
     return (
         <button
+            type="button"
+            aria-pressed={mode.isActive}
             onClick={onClick}
             disabled={mode.isDisabled || mode.isComingSoon}
             className={`

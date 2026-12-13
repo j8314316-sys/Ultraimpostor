@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 import { CATEGORIES_DATA, categoryDisplayName } from '../../categories';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
     category: string;
@@ -23,11 +24,16 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [category]);
 
+    const dialogRef = useDialogA11y(true, onClose);
     const totalCount = CATEGORIES_DATA[category]?.length ?? 0;
     const isAlreadySelected = selectedCategories.includes(category);
 
     return (
         <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Vista previa de ${categoryDisplayName(category)}`}
             className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
             onClick={onClose}
         >
@@ -42,7 +48,7 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
                         <h3 className="text-xl font-black uppercase" style={{ color: theme.text }}>{categoryDisplayName(category)}</h3>
                         <p className="text-[10px] mt-0.5" style={{ color: theme.sub }}>{totalCount} palabras en total</p>
                     </div>
-                    <button onClick={onClose} className="p-2 rounded-full hover:bg-white/5" style={{ color: theme.text }}>
+                    <button type="button" aria-label="Cerrar vista previa" onClick={onClose} className="p-2 rounded-full hover:bg-white/5" style={{ color: theme.text }}>
                         <X size={20} />
                     </button>
                 </div>

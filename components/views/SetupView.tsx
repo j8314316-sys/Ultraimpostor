@@ -12,7 +12,7 @@ import { getProgression } from '../../utils/progression/storage';
 import { GAME_LIMITS } from '../../constants';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 // @ts-ignore
-import confetti from 'canvas-confetti';
+import { fireConfetti } from '../../utils/effects';
 import { PlayerBank } from '../PlayerBank';
 import { PlayerCardPremium } from '../PlayerCardPremium';
 import { clampImpostorCount, findDuplicatePlayer, normalizePlayerName, statsKeyForName } from '../../utils/identity';
@@ -171,7 +171,7 @@ export const SetupView: React.FC<Props> = ({
         }, 2000);
         if (nextCount >= 5) {
             setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, isEnabled: true } }));
-            confetti({ particleCount: 100, spread: 70, origin: { y: 0.3 }, colors: [theme.accent, '#00ff00', '#ffffff'] });
+            void fireConfetti({ particleCount: 100, spread: 70, origin: { y: 0.3 }, colors: [theme.accent, '#00ff00', '#ffffff'] });
             setTapCount(0);
             setShowActivationProgress(false);
         }
@@ -293,7 +293,7 @@ export const SetupView: React.FC<Props> = ({
         }
     };
 
-    const modes: GameModeItem[] = [
+    const modes: GameModeItem[] = useMemo(() => [
         { id: 'hint',       name: 'Pistas',     description: 'Impostores reciben pistas.',    icon: <ScanEye size={20} />,     isActive: gameState.settings.hintMode },
         { id: 'troll',      name: 'Troll',      description: 'Eventos de caos (5%).',         icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
         { id: 'party',      name: 'Fiesta',     description: 'Castigos y bebida.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
@@ -307,7 +307,7 @@ export const SetupView: React.FC<Props> = ({
         { id: 'nexus',      name: 'Nexus',      description: 'Impostores aliados.',           icon: <Network size={20} />,     isActive: gameState.settings.nexusMode },
         { id: 'oracle',     name: 'Oráculo',    description: 'Pista pública inicial.',        icon: <Eye size={20} />,         isActive: gameState.settings.oracleMode && gameState.settings.hintMode, isDisabled: !gameState.settings.hintMode },
         { id: 'vanguardia', name: 'Vanguardia', description: 'Ventaja al inicio.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode && gameState.settings.hintMode, isDisabled: !gameState.settings.hintMode },
-    ];
+    ], [gameState.settings, gameState.players.length, gameState.impostorCount]);
 
     const nightRoundsCount = deriveNightRecords(gameState.history).records.length;
     const unseenActiveProtocols = onboarding
@@ -440,7 +440,7 @@ export const SetupView: React.FC<Props> = ({
                                     
                                     <div className="flex items-center gap-1 bg-black/25 rounded-xl p-1 border border-white/5">
                                         <button
-                                            onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
+                                            type="button" aria-label="Un impostor menos" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
                                             className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                             style={{ color: theme.text }}
                                         >-</button>
@@ -448,7 +448,7 @@ export const SetupView: React.FC<Props> = ({
                                             {gameState.impostorCount}
                                         </div>
                                         <button
-                                            onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
+                                            type="button" aria-label="Un impostor más" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
                                             className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                             style={{ color: theme.text }}
                                         >+</button>
@@ -1487,7 +1487,7 @@ export const SetupView: React.FC<Props> = ({
                                 style={{ backgroundColor: `${theme.border}80`, border: `1px solid ${theme.border}` }}
                             >
                                 <button
-                                    onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
+                                    type="button" aria-label="Un impostor menos" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
                                     className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                     style={{ color: theme.text }}
                                 >−</button>
@@ -1498,7 +1498,7 @@ export const SetupView: React.FC<Props> = ({
                                     {gameState.impostorCount}
                                 </div>
                                 <button
-                                    onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
+                                    type="button" aria-label="Un impostor más" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
                                     className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                     style={{ color: theme.text }}
                                 >+</button>

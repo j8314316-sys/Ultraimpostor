@@ -1,10 +1,12 @@
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
 import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { revealImpostorEffect } from '../utils/effects';
+import { playSoundEffect } from '../utils/audio';
+import { prefersReducedMotion } from '../hooks/useDialog';
 
 interface SwipeRevealCardProps {
     player: GamePlayer;
@@ -41,11 +43,30 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 }) => {
     const [isRevealed, setIsRevealed] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
-    const [dragY, setDragY] = useState(0);
-    const [progress, setProgress] = useState(0);
     const [isExiting, setIsExiting] = useState(false);
-    const [performanceMode, setPerformanceMode] = useState<'high' | 'medium' | 'low'>('high');
-    const [isBouncing, setIsBouncing] = useState(false); // New State for Bounce
+    const [isBouncing, setIsBouncing] = useState(false);
+    // Arrastre en refs + transform directo: pointermove no re-renderiza.
+    const dragYRef = useRef(0);
+    const progressRef = useRef(0);
+    const coverRef = useRef<HTMLDivElement>(null);
+    const innerRef = useRef<HTMLDivElement>(null);
+    const barRef = useRef<HTMLDivElement>(null);
+    const pctRef = useRef<HTMLSpanElement>(null);
+    const hintRef = useRef<HTMLParagraphElement>(null);
+    const lineRef = useRef<HTMLDivElement>(null);
+    const maskRef = useRef<HTMLDivElement>(null);
+    const decorative = !settings.performanceMode && !prefersReducedMotion();
+    const particles = useMemo(
+        () => Array.from({ length: 8 }, (_, i) => ({
+            left: `${i * 12.5}%`,
+            top: `${Math.random() * 100}%`,
+            delay: `${i * 0.4}s`,
+            duration: `${3 + Math.random() * 2}s`,
+        })),
+        // Semilla por montaje: nada de Math.random en render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [player.id]
+    );
 
     const [oracleSelectionMade, setOracleSelectionMade] = useState(false);
     const [oracleOptions, setOracleOptions] = useState<string[]>([]);
@@ -60,24 +81,11 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
     const threshold = SWIPE_THRESHOLDS[settings.swipeSensitivity];
 
-    // Detectar capacidades del dispositivo para optimizar efectos
-    useEffect(() => {
-        const cores = navigator.hardwareConcurrency || 4;
-        const isIOSSafari = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        const isProMotion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
-
-        if (cores <= 4 || !isIOSSafari) {
-            setPerformanceMode('medium');
-        } else if (cores >= 6 && isProMotion) {
-            setPerformanceMode('high');
-        }
-    }, []);
-
     useEffect(() => {
         setIsRevealed(false);
         setIsDragging(false);
-        setDragY(0);
-        setProgress(0);
+        dragYRef.current = 0;
+        progressRef.current = 0;
         setIsExiting(false);
         setOracleSelectionMade(!!player.oracleHintChosen);
         setIsTransmitting(false);
@@ -130,36 +138,46 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         };
     }, [isDragging]);
 
-    const updateDragState = () => {
-        if (!isDragging || isRevealed) {
-            rafId.current = null;
-            return;
+    const applyDrag = () => {
+        const dragY = dragYRef.current;
+        const progress = progressRef.current;
+        if (coverRef.current) {
+            coverRef.current.style.transform =
+                `translate3d(0, ${dragY}px, 0) rotate(${(dragY / 100) * 2}deg) scale3d(${1 - progress * 0.0002}, ${1 - progress * 0.0002}, 1)`;
         }
-
-        const deltaY = currentY.current - startY.current;
-        const clampedY = Math.min(0, deltaY);
-        const newProgress = Math.min(100, (Math.abs(clampedY) / threshold) * 100);
-
-        // 🚀 Batch state updates para evitar múltiples re-renders
-        React.startTransition(() => {
-            setDragY(clampedY);
-            setProgress(newProgress);
-        });
-
+        if (innerRef.current) {
+            innerRef.current.style.transform =
+                `translate3d(0, ${Math.max(dragY * 0.08, -10)}px, 0) scale3d(${0.96 + progress * 0.0004}, ${0.96 + progress * 0.0004}, 1)`;
+        }
+        if (barRef.current) barRef.current.style.width = `${progress}%`;
+        if (pctRef.current) {
+            pctRef.current.textContent = `${Math.round(progress)}%`;
+            pctRef.current.style.opacity = progress > 0 ? '1' : '0';
+        }
+        if (hintRef.current) {
+            hintRef.current.textContent =
+                progress > 70 ? '¡Casi Ahí!' : progress > 30 ? 'Sigue' : 'Arrastra';
+            hintRef.current.style.opacity = String(Math.max(0, 1 - progress / 40));
+        }
+        if (lineRef.current) {
+            lineRef.current.style.top = `${progress}%`;
+            lineRef.current.style.opacity = progress > 0 ? '1' : '0';
+        }
+        if (maskRef.current) {
+            maskRef.current.style.opacity = progress < 95 ? '1' : '0';
+        }
         if (settings.hapticFeedback && navigator.vibrate) {
-            if (newProgress >= 30 && !lastHapticAt.current.threshold30) {
+            if (progress >= 30 && !lastHapticAt.current.threshold30) {
                 navigator.vibrate(5);
                 lastHapticAt.current.threshold30 = true;
             }
-            if (newProgress >= 70 && !lastHapticAt.current.threshold70) {
+            if (progress >= 70 && !lastHapticAt.current.threshold70) {
                 navigator.vibrate(15);
                 lastHapticAt.current.threshold70 = true;
             }
-            if (newProgress < 30) lastHapticAt.current.threshold30 = false;
-            if (newProgress < 70) lastHapticAt.current.threshold70 = false;
+            if (progress < 30) lastHapticAt.current.threshold30 = false;
+            if (progress < 70) lastHapticAt.current.threshold70 = false;
         }
-
-        rafId.current = requestAnimationFrame(updateDragState);
     };
 
     const handlePointerDown = (e: React.PointerEvent) => {
@@ -181,7 +199,15 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         if (!isDragging || isRevealed) return;
         currentY.current = e.clientY;
         if (rafId.current === null) {
-            rafId.current = requestAnimationFrame(updateDragState);
+            rafId.current = requestAnimationFrame(() => {
+                rafId.current = null;
+                const deltaY = currentY.current - startY.current;
+                dragYRef.current = Math.min(0, deltaY);
+                progressRef.current = Math.min(
+                    100, (Math.abs(dragYRef.current) / threshold) * 100
+                );
+                applyDrag();
+            });
         }
     };
 
@@ -196,13 +222,13 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         setIsDragging(false);
         try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { }
 
-        if (progress >= 100) {
+        if (progressRef.current >= 100) {
             handleComplete();
         } else {
-            // Trigger feedback for incomplete swipe
             setIsBouncing(true);
-            setDragY(0);
-            setProgress(0);
+            dragYRef.current = 0;
+            progressRef.current = 0;
+            applyDrag();
             if (settings.hapticFeedback && navigator.vibrate) {
                 navigator.vibrate([10, 5, 10]);
             }
@@ -211,8 +237,11 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     };
 
     const handleComplete = () => {
+        if (isRevealed) return;
         setIsRevealed(true);
         onRevealStart?.();
+        // Sonido neutro idéntico para todos los roles.
+        playSoundEffect('reveal');
         if (settings.hapticFeedback && navigator.vibrate) {
             navigator.vibrate([50, 20, 100]);
         }
@@ -303,22 +332,21 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     }}
                 >
                     <div
-                        className="absolute overflow-hidden transition-all border-[3px]"
+                        ref={innerRef}
+                        className="absolute overflow-hidden border-[3px]"
                         style={{
                             borderRadius: theme.radius,
                             inset: 0,
                             backgroundColor: theme.cardBg,
                             borderColor: isRevealed ? color : `${theme.border}80`,
-                            boxShadow: isDragging
-                                ? (isRevealed ? `0 0 40px ${color}30` : `0 0 20px ${color}15`)
-                                : (isRevealed ? `0 0 60px ${color}40` : `0 0 ${20 + progress * 0.4}px ${color}${Math.floor(15 + progress * 0.35).toString(16).padStart(2, '0')}`),
-                            transform: `translate3d(0, ${Math.max(dragY * 0.08, -10)}px, 0) scale3d(${0.96 + (progress * 0.0004)}, ${0.96 + (progress * 0.0004)}, 1)`,
-                            transitionDuration: isDragging ? '0ms' : '300ms',
-                            transitionProperty: isDragging ? 'none' : 'all',
+                            // Sombra fija: animarla en el gesto cuesta GPU.
+                            boxShadow: isRevealed ? `0 0 60px ${color}40` : `0 0 24px ${color}26`,
+                            transform: 'translate3d(0, 0, 0) scale3d(0.96, 0.96, 1)',
+                            transition: isDragging ? 'none' : 'transform 300ms ease',
                             zIndex: 5,
-                            backdropFilter: isDragging ? 'blur(10px)' : (theme.blur ? `blur(${theme.blur})` : 'blur(20px)'),
+                            backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(20px)',
                             contain: 'layout style paint',
-                            willChange: isDragging ? 'transform, box-shadow' : 'auto'
+                            willChange: isDragging ? 'transform' : 'auto'
                         }}
                     >
                         <div className="h-full w-full py-8 px-6">
@@ -352,15 +380,15 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
                         {!isRevealed && (
                             <div
-                                className="absolute pointer-events-none transition-opacity"
+                                ref={maskRef}
+                                aria-hidden="true"
+                                className="absolute pointer-events-none"
                                 style={{
                                     inset: '3px',
                                     borderRadius: theme.radius === '0rem' ? '0px' : `calc(${theme.radius} - 3px)`,
                                     backgroundColor: theme.cardBg,
-                                    opacity: progress < 95 ? 1 : 0,
-                                    backdropFilter: isDragging ? 'blur(20px)' : 'blur(40px)',
+                                    opacity: 1,
                                     zIndex: 50,
-                                    transitionDuration: isDragging ? '0ms' : '500ms'
                                 }}
                             >
                                 <div
@@ -405,73 +433,71 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
                 {!isExiting && (
                     <div
+                        ref={coverRef}
+                        role="button"
+                        tabIndex={isRevealed ? -1 : 0}
+                        aria-hidden={isRevealed}
+                        aria-label={`Carta de ${player.name} oculta. Desliza hacia arriba o pulsa Enter para revelar tu rol en secreto.`}
+                        onKeyDown={e => {
+                            if ((e.key === 'Enter' || e.key === ' ') && !isRevealed) {
+                                e.preventDefault();
+                                if (viewStartTime.current === 0) viewStartTime.current = Date.now();
+                                handleComplete();
+                            }
+                        }}
                         onPointerDown={handlePointerDown}
                         onPointerMove={handlePointerMove}
                         onPointerUp={handlePointerUp}
                         onPointerCancel={handlePointerUp}
-                        className={`absolute inset-0 border-2 touch-none select-none overflow-hidden transition-all ${isDragging ? 'duration-0' : 'duration-500'} ${isRevealed ? 'pointer-events-none opacity-0' : ''} ${isBouncing ? 'animate-bounce-short' : ''}`}
+                        className={`absolute inset-0 border-2 touch-none select-none overflow-hidden ${isRevealed ? 'pointer-events-none opacity-0' : ''} ${isBouncing ? 'animate-bounce-short' : ''}`}
                         style={{
                             borderRadius: theme.radius,
                             backgroundColor: theme.cardBg,
                             borderColor: theme.accent,
-                            boxShadow: isDragging
-                                ? `0 ${Math.max(10, 20 - (progress / 10))}px ${Math.max(30, 60 - (progress / 2))}px rgba(0,0,0,0.3)`
-                                : `0 ${20 - (progress / 10)}px ${60 - (progress / 2)}px rgba(0,0,0,${0.4 - (progress / 400)})`,
+                            boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
                             transform: isRevealed
                                 ? 'translate3d(0, -150%, 0) rotate(12deg) scale3d(0.9, 0.9, 1)'
-                                : `translate3d(0, ${dragY}px, 0) rotate(${(dragY / 100) * 2}deg) scale3d(${1 - (progress * 0.0002)}, ${1 - (progress * 0.0002)}, 1)`,
-                            transitionDuration: isDragging ? '0ms' : '500ms',
-                            transitionProperty: isDragging ? 'none' : 'all',
+                                : 'translate3d(0, 0, 0)',
+                            transition: isDragging ? 'none' : 'transform 500ms ease, opacity 500ms ease',
                             zIndex: 20,
                             cursor: isDragging ? 'grabbing' : 'grab',
                             background: `
                                 linear-gradient(135deg, ${theme.accent}15 0%, ${theme.cardBg} 50%, ${theme.accent}10 100%),
                                 repeating-linear-gradient(45deg, transparent, transparent 10px, ${theme.accent}03 10px, ${theme.accent}03 20px)
                             `,
-                            backdropFilter: isDragging
-                                ? (performanceMode === 'high' ? 'blur(15px)' : 'blur(8px)')
-                                : (theme.blur ? `blur(${theme.blur})` : 'blur(30px)'),
-                            willChange: isDragging ? 'transform, box-shadow' : 'auto'
+                            willChange: isDragging ? 'transform' : 'auto'
                         }}
                     >
-                        {!isDragging && performanceMode === 'high' && (
-                            <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-30">
-                                {[...Array(8)].map((_, i) => (
+                        {!isDragging && decorative && (
+                            <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none opacity-30">
+                                {particles.map((particle, i) => (
                                     <div
                                         key={i}
                                         className="absolute w-1 h-1 rounded-full animate-float"
                                         style={{
-                                            left: `${(i * 12.5)}%`,
-                                            top: `${Math.random() * 100}%`,
+                                            left: particle.left,
+                                            top: particle.top,
                                             backgroundColor: theme.accent,
-                                            animationDelay: `${i * 0.4}s`,
-                                            animationDuration: `${3 + Math.random() * 2}s`
+                                            animationDelay: particle.delay,
+                                            animationDuration: particle.duration
                                         }}
                                     />
                                 ))}
                             </div>
                         )}
 
-                        {isDragging && performanceMode !== 'low' && (
+                        {decorative && (
                             <div
+                                ref={lineRef}
+                                aria-hidden="true"
                                 className="absolute left-0 right-0 h-[2px] pointer-events-none"
                                 style={{
-                                    top: `${progress}%`,
+                                    top: '0%',
+                                    opacity: 0,
                                     background: `linear-gradient(90deg, transparent, ${color}60 50%, transparent)`,
-                                    boxShadow: `0 0 10px ${color}`,
-                                    transition: 'top 0.05s linear'
                                 }}
                             />
                         )}
-
-                        <div
-                            className="absolute inset-0 pointer-events-none transition-opacity"
-                            style={{
-                                background: `radial-gradient(circle at 50% ${50 + progress * 0.5}%, ${color}${isDragging ? '10' : '15'}, transparent 60%)`,
-                                opacity: progress > 30 ? (isDragging ? 0.3 : 0.6) : 0,
-                                transitionDuration: isDragging ? '100ms' : '500ms'
-                            }}
-                        />
 
                         <div className="relative h-full w-full flex flex-col items-center justify-between py-10 px-6 z-10">
                             <div className="text-center space-y-3 opacity-70">
@@ -485,44 +511,31 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             </div>
 
                             <div className="relative flex items-center justify-center">
-                                {performanceMode !== 'low' && (
+                                {decorative && (
                                     <div
                                         className={`absolute inset-0 rounded-full scale-150 ${!isDragging ? 'animate-pulse' : ''}`}
                                         style={{
                                             backgroundColor: `${color}20`,
-                                            opacity: isDragging ? 0.3 : (0.6 - (progress * 0.004)),
+                                            opacity: isDragging ? 0.3 : 0.6,
                                             filter: isDragging ? 'blur(20px)' : 'blur(40px)'
                                         }}
                                     />
                                 )}
 
-                                {!isDragging && performanceMode === 'high' && (
+                                {!isDragging && decorative && (
                                     <div
+                                        aria-hidden="true"
                                         className="absolute w-32 h-32 rounded-full border-2 border-dashed animate-spin-slow opacity-20"
                                         style={{ borderColor: theme.accent }}
                                     />
                                 )}
 
-                                <div
-                                    className="relative text-7xl transition-transform"
-                                    style={{
-                                        transform: `scale3d(${1 - (progress * 0.003)}, ${1 - (progress * 0.003)}, 1) ${isDragging ? '' : `rotateY(${progress * 1.8}deg)`}`,
-                                        filter: `blur(${progress * 0.06}px)`,
-                                        transitionDuration: isDragging ? '0ms' : '200ms'
-                                    }}
-                                >
+                                <div aria-hidden="true" className="relative text-7xl">
                                     🎭
                                 </div>
                             </div>
 
-                            <div
-                                className="flex flex-col items-center gap-4 transition-all"
-                                style={{
-                                    opacity: Math.max(0, 1 - (progress / 40)),
-                                    transform: `translate3d(0, ${progress * 0.2}px, 0)`,
-                                    transitionDuration: isDragging ? '0ms' : '300ms'
-                                }}
-                            >
+                            <div className="flex flex-col items-center gap-4">
                                 <div className="flex flex-col items-center -space-y-4">
                                     {[0, 1, 2].map(i => (
                                         <ChevronUp
@@ -538,6 +551,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                     ))}
                                 </div>
                                 <p
+                                    ref={hintRef}
+                                    aria-hidden="true"
                                     className="text-sm font-black uppercase tracking-[0.2em] text-center"
                                     style={{
                                         background: `linear-gradient(135deg, ${theme.text}, ${theme.accent})`,
@@ -546,36 +561,30 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                         backgroundClip: 'text'
                                     }}
                                 >
-                                    {progress > 70 ? '¡Casi Ahí!' : progress > 30 ? 'Sigue' : 'Arrastra'}
+                                    Arrastra
                                 </p>
                             </div>
 
                             <div className="w-full space-y-2">
-                                {isDragging && (
-                                    <div className="text-center">
-                                        <span
-                                            className="text-2xl font-black tabular-nums"
-                                            style={{
-                                                color: progress > 70 ? color : theme.text,
-                                                textShadow: progress > 70 ? `0 0 15px ${color}` : 'none',
-                                                transition: 'color 0.2s ease'
-                                            }}
-                                        >
-                                            {Math.round(progress)}%
-                                        </span>
-                                    </div>
-                                )}
+                                <div className="text-center h-8" aria-hidden="true">
+                                    <span
+                                        ref={pctRef}
+                                        className="text-2xl font-black tabular-nums"
+                                        style={{ color: theme.text, opacity: 0 }}
+                                    >
+                                        0%
+                                    </span>
+                                </div>
                                 <div className="relative w-full h-2 bg-white/5 rounded-full overflow-hidden backdrop-blur-sm">
                                     <div
+                                        ref={barRef}
                                         className="absolute inset-y-0 left-0 rounded-full"
                                         style={{
-                                            width: `${progress}%`,
+                                            width: '0%',
                                             background: `linear-gradient(90deg, ${theme.accent}, ${color})`,
-                                            boxShadow: `0 0 ${isDragging ? 10 : 15}px ${progress > 50 ? color : theme.accent}80`,
-                                            transition: isDragging ? 'none' : 'width 0.1s linear'
                                         }}
                                     >
-                                        {!isDragging && performanceMode === 'high' && (
+                                        {!isDragging && decorative && (
                                             <div
                                                 className="absolute inset-0 animate-shimmer"
                                                 style={{
@@ -630,6 +639,23 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     </div>
                 )}
             </div>
+
+            <div className="sr-only" role="status" aria-live="polite">
+                {isRevealed ? 'Carta revelada.' : ''}
+            </div>
+            {!isRevealed && !isExiting && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        if (viewStartTime.current === 0) viewStartTime.current = Date.now();
+                        handleComplete();
+                    }}
+                    className="mt-6 px-6 py-3 rounded-full border font-bold uppercase tracking-widest text-xs active:scale-95 transition-transform"
+                    style={{ borderColor: theme.border, color: theme.sub }}
+                >
+                    Mostrar carta
+                </button>
+            )}
         </div>
     );
 };

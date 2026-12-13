@@ -50,38 +50,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // El chunk de categorías supera el límite por defecto de Workbox
         // (2 MB) en cuanto crece el banco de palabras; sin esto quedaría
         // fuera del precache en silencio y la app fallaría sin conexión.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            // Hojas de estilo de Google Fonts: revalidar en segundo plano.
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'google-fonts-stylesheets',
-            },
-          },
-          {
-            // Archivos de fuente: inmutables, cache-first durante un año.
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: {
-                maxEntries: 60,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-        ],
       },
     }),
   ],
@@ -93,6 +68,11 @@ export default defineConfig({
             // Ojo: lucide-react contiene "react"; hay que comprobarlo antes.
             if (id.includes('lucide-react')) {
               return 'vendor-icons';
+            }
+            // Confetti solo se importa dinámicamente al disparar un
+            // efecto: chunk propio fuera del arranque.
+            if (id.includes('canvas-confetti')) {
+              return 'fx-confetti';
             }
             if (
               id.includes('/react/') ||

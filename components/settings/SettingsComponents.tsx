@@ -114,7 +114,11 @@ export const SettingRow: React.FC<{
                 )}
             </div>
         </div>
-        <div className="shrink-0">{action}</div>
+        <div className="shrink-0">
+            {React.isValidElement(action)
+                ? React.cloneElement(action as React.ReactElement<{ label?: string }>, { label: title })
+                : action}
+        </div>
     </div>
 );
 
@@ -126,7 +130,9 @@ export const PremiumToggle: React.FC<{
     onClick: () => void;
     theme: ThemeConfig;
     requiresConfirmation?: boolean;
-}> = ({ active, onClick, theme, requiresConfirmation = false }) => {
+    /** Nombre accesible; SettingRow lo inyecta desde su título. */
+    label?: string;
+}> = ({ active, onClick, theme, requiresConfirmation = false, label }) => {
     const [confirming, setConfirming] = useState(false);
 
     useEffect(() => {
@@ -155,8 +161,12 @@ export const PremiumToggle: React.FC<{
                 </span>
             )}
             <button
+                type="button"
+                role="switch"
+                aria-checked={active}
+                aria-label={label ? `${label}${confirming ? ' (pulsa otra vez para confirmar)' : ''}` : undefined}
                 onClick={handleClick}
-                className={`relative w-12 h-7 rounded-full transition-all duration-300 shadow-inner focus:outline-none group ${confirming ? 'ring-2 ring-red-500/50' : ''}`}
+                className={`relative w-12 h-10 rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''}`}
                 style={{
                     backgroundColor: active ? theme.accent : 'rgba(255,255,255,0.1)',
                     boxShadow: active
@@ -165,8 +175,8 @@ export const PremiumToggle: React.FC<{
                 }}
             >
                 <div
-                    className={`absolute top-1 w-5 h-5 rounded-full transition-all duration-300 shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
-                        active ? 'left-6' : 'left-1'
+                    className={`absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full transition-all duration-300 shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
+                        active ? 'left-[22px]' : 'left-1'
                     }`}
                     style={{ backgroundColor: confirming ? '#ef4444' : 'white' }}
                 >
@@ -227,7 +237,20 @@ export const AudioWaveform: React.FC<{
     return (
         <div
             ref={ref}
-            className="relative h-8 w-full flex items-center gap-1 cursor-pointer select-none"
+            role="slider"
+            tabIndex={0}
+            aria-label="Volumen"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(volume * 100)}
+            aria-valuetext={`${Math.round(volume * 100)} por ciento`}
+            onKeyDown={e => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); onChange(Math.min(1, volume + 0.05)); }
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); onChange(Math.max(0, volume - 0.05)); }
+                if (e.key === 'Home') { e.preventDefault(); onChange(0); }
+                if (e.key === 'End') { e.preventDefault(); onChange(1); }
+            }}
+            className="relative h-10 w-full flex items-center gap-1 cursor-pointer select-none"
             // Mouse
             onClick={e => handlePointer(e.clientX)}
             onMouseMove={e => { if (e.buttons === 1) handlePointer(e.clientX); }}
@@ -268,12 +291,16 @@ export const SegmentedControl = <T extends string>({
     theme: ThemeConfig;
 }) => (
     <div
+        role="radiogroup"
         className="flex gap-1.5 p-1.5 rounded-xl border"
         style={{ backgroundColor: `${theme.bg}40`, borderColor: `${theme.border}40` }}
     >
         {options.map(opt => (
             <button
                 key={opt}
+                type="button"
+                role="radio"
+                aria-checked={value === opt}
                 onClick={() => onChange(opt)}
                 className="flex-1 py-2.5 rounded-lg text-[9px] font-black uppercase transition-all duration-200"
                 style={{
@@ -301,12 +328,16 @@ export const IconSegmentedControl = <T extends string>({
     theme: ThemeConfig;
 }) => (
     <div
+        role="radiogroup"
         className="flex gap-1 p-1 rounded-xl border"
         style={{ backgroundColor: `${theme.bg}40`, borderColor: `${theme.border}40` }}
     >
         {options.map(opt => (
             <button
                 key={opt}
+                type="button"
+                role="radio"
+                aria-checked={value === opt}
                 onClick={() => onChange(opt)}
                 className="flex-1 py-2 flex items-center justify-center rounded-lg transition-all duration-200"
                 style={{

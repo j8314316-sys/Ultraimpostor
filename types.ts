@@ -459,8 +459,14 @@ export interface GameState {
         explorerMode?: boolean;
         /** Permite revisar la carta en pantalla de resultados */
         allowReReveal: boolean;
-        /** Modo rendimiento optimizado para hardware mid-range (e.g. OnePlus 9) */
+        /** Modo rendimiento optimizado para hardware mid-range (e.g. OnePlus 9). Espejo de performancePreference==='on' por compatibilidad. */
         performanceMode: boolean;
+        /** Fase 4: 'auto' mide fps y activa el modo ligero si hace falta; 'on' siempre ligero; 'off' nunca. */
+        performancePreference?: 'auto' | 'on' | 'off';
+        /** Fase 4: texto más grande (accesibilidad). */
+        largeText?: boolean;
+        /** Fase 4: contraste reforzado de textos atenuados. */
+        highContrast?: boolean;
         /** Protocolo SIFÓN: dilema del prisionero asimétrico entre impostores */
         useSifonMode: boolean;
         /** Protocolo PRISMA: dilema del infiltrado solitario */

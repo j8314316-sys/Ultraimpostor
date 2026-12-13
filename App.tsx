@@ -5,7 +5,10 @@ import { useGameState } from './hooks/useGameState';
 import { useAudioSystem } from './hooks/useAudioSystem';
 import { usePartyPrompts } from './hooks/usePartyPrompts';
 import { useProgression } from './hooks/useProgression';
-import confetti from 'canvas-confetti';
+import { fireConfetti } from './utils/effects';
+import { playSoundEffect } from './utils/audio';
+import { useAdaptivePerformance } from './hooks/useAdaptivePerformance';
+import { useDialogA11y } from './hooks/useDialog';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/persistence';
 import { IntroOverlay } from './components/Onboarding';
@@ -78,6 +81,12 @@ function App() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [categoriesOpen, setCategoriesOpen] = useState(false);
     const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+    const openSettings = useCallback(() => setSettingsOpen(true), []);
+    const closeSettings = useCallback(() => setSettingsOpen(false), []);
+    const openCategories = useCallback(() => setCategoriesOpen(true), []);
+    const closeCategories = useCallback(() => setCategoriesOpen(false), []);
+    const openManual = useCallback(() => setHowToPlayOpen(true), []);
+    const closeManual = useCallback(() => setHowToPlayOpen(false), []);
     const [isShuffling, setIsShuffling] = useState(false);
 
     const [isExiting, setIsExiting] = useState(false);
@@ -88,7 +97,23 @@ function App() {
     const [hydrationTimer, setHydrationTimer] = useState(0);
     const [showMagistradoAnnouncement, setShowMagistradoAnnouncement] = useState(false);
 
-    useAudioSystem(gameState.settings.soundEnabled, volume, actions.updateSettings);
+    useAudioSystem(gameState.settings.soundEnabled, volume);
+
+    // Rendimiento efectivo (Fase 4): manual «siempre», o adaptativo
+    // en «auto» si el frame time va sostenidamente lento.
+    const perfPreference = gameState.settings.performancePreference
+        ?? (gameState.settings.performanceMode ? 'on' : 'auto');
+    const adaptiveLow = useAdaptivePerformance(perfPreference === 'auto');
+    const performanceLow = perfPreference === 'on' || adaptiveLow;
+
+    useEffect(() => {
+        const root = document.documentElement;
+        if (performanceLow) root.setAttribute('data-perf', 'low');
+        else root.removeAttribute('data-perf');
+        if (gameState.settings.highContrast) root.setAttribute('data-contrast', 'high');
+        else root.removeAttribute('data-contrast');
+        root.style.fontSize = gameState.settings.largeText ? '112.5%' : '';
+    }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
     const { triggerPartyMessage } = usePartyPrompts(gameState, setGameState, batteryLevel, setBatteryLevel);
     const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
 
@@ -122,7 +147,7 @@ function App() {
                         ...prev,
                         debugState: { ...prev.debugState, isEnabled: true, easterEggUnlocked: true }
                     }));
-                    confetti({ particleCount: gameState.settings.performanceMode ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
+                    void fireConfetti({ particleCount: performanceLow ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
                     if (navigator.vibrate) navigator.vibrate([100,50,100,50,200]);
                     setTimeout(() => alert('\uD83C\uDFAE KONAMI CODE ACTIVATED!\n\nModo Centinela Legendary desbloqueado.'), 100);
                     return [];
@@ -132,7 +157,7 @@ function App() {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [konamiActivated, gameState.settings.performanceMode]);
+    }, [konamiActivated, performanceLow]);
 
     useEffect(() => { localStorage.setItem('impostor_theme_v1', themeName); }, [themeName]);
     useEffect(() => { localStorage.setItem('impostor_volume_v1', String(volume)); }, [volume]);
@@ -146,9 +171,16 @@ function App() {
     }, [gameState.partyState.isHydrationLocked, hydrationTimer]);
 
     const [pendingGameResult, setPendingGameResult] = useState<{ hydrationTimer: number } | null>(null);
+    // Diálogo anti-spoiler de ronda restaurada: trampa de foco.
+    // Escape no descarta la ronda (sería destructivo por accidente).
+    const restoredDialogRef = useDialogA11y(
+        !!restoredRound && gameState.phase === 'setup',
+        () => { /* elegir explícitamente reanudar o abandonar */ }
+    );
 
     const handleStartGame = () => {
         if (gameState.players.length < 3) return;
+        playSoundEffect('confirm');
         if (gameState.settings.shuffleEnabled) {
             setIsShuffling(true);
             const result = actions.runGameGeneration();
@@ -177,6 +209,7 @@ function App() {
 
     const handleNextPlayer = useCallback((viewTime: number) => {
         if (isExiting) return;
+        playSoundEffect('pass');
         setIsExiting(true);
 
         setTimeout(() => {
@@ -285,7 +318,7 @@ function App() {
                     isTroll={gameState.isTrollEvent}
                     activeColor={currentPlayerColor}
                     isParty={gameState.settings.partyMode}
-                    performanceMode={gameState.settings.performanceMode}
+                    performanceMode={performanceLow}
                 />
             </Suspense>
 
@@ -390,8 +423,8 @@ function App() {
                         onDeleteFromBank={actions.deleteFromBank}
                         onUpdateSettings={actions.updateSettings}
                         onStartGame={handleStartGame}
-                        onOpenSettings={() => setSettingsOpen(true)}
-                        onOpenCategories={() => setCategoriesOpen(true)}
+                        onOpenSettings={openSettings}
+                        onOpenCategories={openCategories}
                         theme={theme}
                         isPixelating={isPixelating}
                         hydrationTimer={hydrationTimer}
@@ -407,7 +440,7 @@ function App() {
                         setThemeName={setThemeName}
                         volume={volume}
                         setVolume={setVolume}
-                        onOpenHowToPlay={() => setHowToPlayOpen(true)}
+                        onOpenHowToPlay={openManual}
                         settingsPresets={settingsPresets}
                         onSaveSettingsPreset={actions.saveSettingsPreset}
                         onLoadSettingsPreset={actions.loadSettingsPreset}
@@ -459,7 +492,7 @@ function App() {
                         transitionName={transitionName}
                         onboarding={onboarding}
                         onProtocolExplained={actions.markProtocolExplained}
-                        onOpenManual={() => setHowToPlayOpen(true)}
+                        onOpenManual={openManual}
                     />
                 )}
 
@@ -484,7 +517,7 @@ function App() {
             </Suspense>
 
             {storageWarning && (
-                <div className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl"
+                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl"
                     style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
                     Almacenamiento casi lleno: se ha podado el historial para seguir guardando.
                 </div>
@@ -494,7 +527,9 @@ function App() {
             {restoredRound && gameState.phase === 'setup' && (
                 <div className="absolute inset-0 z-[250] flex items-center justify-center p-6"
                     style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}>
-                    <div className="w-full max-w-sm rounded-3xl border p-6 text-center space-y-4"
+                    <div ref={restoredDialogRef} role="dialog" aria-modal="true"
+                        aria-label={`Ronda en curso recuperada. Pasa el móvil a ${resumePromptFor(restoredRound).nextPlayerName}`}
+                        className="w-full max-w-sm rounded-3xl border p-6 text-center space-y-4"
                         style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}>
                         <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
                             Ronda en curso recuperada · {resumePromptFor(restoredRound).index + 1}/{resumePromptFor(restoredRound).total}
@@ -546,13 +581,13 @@ function App() {
             <Suspense fallback={null}>
                 <SettingsDrawer
                     isOpen={settingsOpen}
-                    onClose={() => setSettingsOpen(false)}
+                    onClose={closeSettings}
                     theme={theme}
                     themeName={themeName}
                     setThemeName={setThemeName}
                     gameState={gameState}
                     onUpdateSettings={actions.updateSettings}
-                    onOpenHowToPlay={() => setHowToPlayOpen(true)}
+                    onOpenHowToPlay={openManual}
                     onBackToHome={() => { setSettingsOpen(false); handleBackToSetup(); }}
                     volume={volume}
                     setVolume={setVolume}
@@ -564,7 +599,7 @@ function App() {
 
                 <CategorySelector
                     isOpen={categoriesOpen}
-                    onClose={() => setCategoriesOpen(false)}
+                    onClose={closeCategories}
                     selectedCategories={gameState.settings.selectedCategories}
                     onToggleCategory={actions.toggleCategory}
                     onToggleCollection={actions.toggleCollection}
@@ -584,7 +619,7 @@ function App() {
 
                 <ManualView
                     isOpen={howToPlayOpen}
-                    onClose={() => setHowToPlayOpen(false)}
+                    onClose={closeManual}
                     theme={theme}
                 />
             </Suspense>

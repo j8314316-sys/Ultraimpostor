@@ -4,6 +4,7 @@ import { ThemeConfig } from '../../types';
 import { ManualSidebar } from './ManualSidebar';
 import { ManualSection } from './ManualSection';
 import { manualSections } from './manualData';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
   theme: ThemeConfig;
@@ -17,6 +18,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useDialogA11y(isOpen, onClose);
 
   // Scroll to top when section changes
   useEffect(() => {
@@ -77,6 +79,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
   return (
     <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manual de Entrevelo"
       className="fixed inset-0 z-[200] flex flex-col animate-in slide-in-from-bottom duration-500"
       style={{ backgroundColor: theme.bg, color: theme.text }}
     >
@@ -107,6 +113,9 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
         {/* Mobile Menu Toggle */}
         <button
+          type="button"
+          aria-label="Abrir índice del manual"
+          aria-expanded={isSidebarOpen}
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           className="lg:hidden p-2 rounded-lg transition-all active:scale-95 bg-white/5"
           style={{ color: theme.text }}
@@ -156,6 +165,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
         {/* Close Button */}
         <button
+          type="button" aria-label="Cerrar manual"
           onClick={onClose}
           className="w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95 hover:bg-white/10 border"
           style={{

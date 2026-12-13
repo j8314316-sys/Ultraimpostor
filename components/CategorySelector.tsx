@@ -12,6 +12,7 @@ import { PreviewModal } from './categorySelector/PreviewModal';
 import { SavePresetModal } from './categorySelector/SavePresetModal';
 import { UserCategoriesPanel } from './UserCategoriesPanel';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
+import { useDialogA11y } from '../hooks/useDialog';
 
 interface Props {
     isOpen: boolean;
@@ -82,6 +83,7 @@ export const CategorySelector: React.FC<Props> = ({
     const [isScrolled, setIsScrolled] = useState(false);
     const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
+    const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -152,6 +154,7 @@ export const CategorySelector: React.FC<Props> = ({
             {!isInline && (
                 <div className="absolute top-0 right-0 z-50 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pointer-events-none">
                     <button
+                        type="button" aria-label="Cerrar categorías"
                         style={{ color: theme.text, backgroundColor: `${theme.bg}80` }}
                         onClick={onClose}
                         className="p-2 hover:bg-white/10 rounded-full transition-transform active:scale-90 pointer-events-auto backdrop-blur-md border border-white/10 shadow-lg"
@@ -213,34 +216,43 @@ export const CategorySelector: React.FC<Props> = ({
                                 </p>
                                 <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
                                     {presets.map(preset => (
-                                        <button
+                                        <div
                                             key={preset.id}
-                                            onClick={() => handleApplyPreset(preset)}
-                                            className="shrink-0 px-4 py-2 rounded-xl border flex items-center gap-3 relative group active:scale-95 transition-transform"
+                                            className="shrink-0 rounded-xl border flex items-center relative group"
                                             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
                                         >
-                                            <span className="text-lg">{preset.emoji}</span>
-                                            <div className="flex flex-col items-start">
-                                                <span className="text-xs font-bold" style={{ color: theme.text }}>{preset.name}</span>
-                                                <span className="text-[8px] opacity-60" style={{ color: theme.sub }}>{preset.categories.length} temas</span>
-                                            </div>
-                                            {/* Delete — requires confirmation tap */}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleApplyPreset(preset)}
+                                                aria-label={`Aplicar preset ${preset.name}, ${preset.categories.length} temas`}
+                                                className="px-4 py-2 flex items-center gap-3 active:scale-95 transition-transform"
+                                            >
+                                                <span aria-hidden="true" className="text-lg">{preset.emoji}</span>
+                                                <span className="flex flex-col items-start">
+                                                    <span className="text-xs font-bold" style={{ color: theme.text }}>{preset.name}</span>
+                                                    <span className="text-[8px] opacity-60" style={{ color: theme.sub }}>{preset.categories.length} temas</span>
+                                                </span>
+                                            </button>
                                             {deleteConfirmId === preset.id ? (
                                                 <button
-                                                    onClick={e => { e.stopPropagation(); handleDeletePreset(preset.id); }}
-                                                    className="w-5 h-5 rounded-full flex items-center justify-center absolute -top-1 -right-1 bg-red-500 text-white shadow-sm animate-pulse"
+                                                    type="button"
+                                                    aria-label={`Confirmar borrado del preset ${preset.name}`}
+                                                    onClick={() => handleDeletePreset(preset.id)}
+                                                    className="touch-compact w-6 h-6 rounded-full flex items-center justify-center absolute -top-2 -right-2 bg-red-500 text-white shadow-sm animate-pulse"
                                                 >
-                                                    <X size={10} strokeWidth={3} />
+                                                    <X size={12} strokeWidth={3} />
                                                 </button>
                                             ) : (
                                                 <button
-                                                    onClick={e => { e.stopPropagation(); setDeleteConfirmId(preset.id); setTimeout(() => setDeleteConfirmId(null), 2500); }}
-                                                    className="w-5 h-5 rounded-full flex items-center justify-center absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-red-500/70 text-white shadow-sm"
+                                                    type="button"
+                                                    aria-label={`Borrar preset ${preset.name}`}
+                                                    onClick={() => { setDeleteConfirmId(preset.id); setTimeout(() => setDeleteConfirmId(null), 2500); }}
+                                                    className="touch-compact w-6 h-6 rounded-full flex items-center justify-center absolute -top-2 -right-2 opacity-70 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
                                                 >
-                                                    <X size={10} strokeWidth={3} />
+                                                    <X size={12} strokeWidth={3} />
                                                 </button>
                                             )}
-                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             </div>
@@ -248,8 +260,9 @@ export const CategorySelector: React.FC<Props> = ({
 
                         {/* View mode tabs + action buttons */}
                         <div className="flex items-center gap-2 mb-6">
-                            <div className="flex-1 flex bg-black/20 p-1 rounded-2xl border border-white/5 gap-1">
+                            <div role="tablist" aria-label="Vista de categorías" className="flex-1 flex bg-black/20 p-1 rounded-2xl border border-white/5 gap-1">
                                 <button
+                                    type="button" role="tab" aria-selected={viewMode === 'list'}
                                     onClick={() => setViewMode('list')}
                                     className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
                                         viewMode === 'list' ? 'bg-white/10 text-white shadow-lg' : 'text-white/40 opacity-70'
@@ -258,6 +271,7 @@ export const CategorySelector: React.FC<Props> = ({
                                     <List size={14} /> Lista
                                 </button>
                                 <button
+                                    type="button" role="tab" aria-selected={viewMode === 'collections'}
                                     onClick={() => setViewMode('collections')}
                                     className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
                                         viewMode === 'collections' ? 'bg-white/10 text-white shadow-lg' : 'text-white/40 opacity-70'
@@ -272,7 +286,7 @@ export const CategorySelector: React.FC<Props> = ({
                                 disabled={totalSelectedCount === 0}
                                 className="p-3 rounded-xl border transition-all active:scale-95 disabled:opacity-30"
                                 style={{ backgroundColor: theme.accent, borderColor: theme.accent, color: 'white' }}
-                                title="Guardar selección como Preset"
+                                title="Guardar selección como Preset" aria-label="Guardar selección como preset"
                             >
                                 <Save size={18} />
                             </button>
@@ -285,7 +299,7 @@ export const CategorySelector: React.FC<Props> = ({
                                     borderColor: isCompactMode ? theme.accent : theme.border,
                                     color: isCompactMode ? 'white' : theme.text
                                 }}
-                                title={isCompactMode ? 'Vista expandida' : 'Vista compacta'}
+                                title={isCompactMode ? 'Vista expandida' : 'Vista compacta'} aria-label={isCompactMode ? 'Vista expandida' : 'Vista compacta'} aria-pressed={isCompactMode}
                             >
                                 {isCompactMode ? <Grid3x3 size={18} /> : <LayoutGrid size={18} />}
                             </button>
@@ -442,7 +456,7 @@ export const CategorySelector: React.FC<Props> = ({
                                 onClick={onToggleAll}
                                 className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md border border-white/10 active:scale-90 transition-transform"
                                 style={{ color: theme.text }}
-                                title="Activar/Desactivar todo"
+                                title="Activar/Desactivar todo" aria-label="Activar o desactivar todas las categorías"
                             >
                                 <CheckCheck size={18} />
                             </button>
@@ -450,7 +464,7 @@ export const CategorySelector: React.FC<Props> = ({
                                 onClick={scrollToTopAndSearch}
                                 className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md border border-white/10 active:scale-90 transition-transform"
                                 style={{ color: theme.text }}
-                                title="Buscar"
+                                title="Buscar" aria-label="Buscar categorías"
                             >
                                 <Search size={18} />
                             </button>
@@ -495,9 +509,15 @@ export const CategorySelector: React.FC<Props> = ({
     }
 
     return (
-        <div className={`fixed inset-0 z-50 transform transition-transform duration-300 ${
-            isOpen ? 'translate-y-0' : 'translate-y-full'
-        }`}>
+        <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Categorías"
+            className={`fixed inset-0 z-50 transform transition-transform duration-300 ${
+                isOpen ? 'translate-y-0 visible' : 'translate-y-full invisible'
+            }`}
+        >
             {content}
         </div>
     );

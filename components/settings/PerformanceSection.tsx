@@ -2,7 +2,7 @@ import React from 'react';
 import { Gauge, Sparkles, Layers, Smartphone, Wind, Zap } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
-    SectionContainer, SectionHeader, ContentCard, PremiumToggle
+    SectionContainer, SectionHeader, ContentCard, SegmentedControl
 } from './SettingsComponents';
 
 interface Props {
@@ -68,14 +68,21 @@ const CHIPS: Array<{
 export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
     if (searchQuery && !'rendimiento performance bateria fps lag optimizacion'.includes(searchQuery.toLowerCase())) return null;
 
-    const isPerfMode = gameState.settings.performanceMode ?? false;
+    const preference = gameState.settings.performancePreference
+        ?? (gameState.settings.performanceMode ? 'on' : 'auto');
+    const isPerfMode = preference === 'on';
 
-    const handleToggle = () => {
-        const next = !isPerfMode;
-        if (next) {
-            onUpdateSettings({ performanceMode: true, ...PERF_PRESET });
+    // Fase 4: auto (adaptativo por fps) / siempre / nunca. El preset
+    // de ajustes asociados solo se aplica al forzar «siempre»; en
+    // auto el modo ligero es visual (data-perf + fondo) y no toca
+    // preferencias del usuario como la vibración.
+    const handlePreference = (next: 'auto' | 'on' | 'off') => {
+        if (next === 'on') {
+            onUpdateSettings({ performancePreference: 'on', performanceMode: true, ...PERF_PRESET });
+        } else if (preference === 'on') {
+            onUpdateSettings({ performancePreference: next, performanceMode: false, ...PERF_DEFAULTS });
         } else {
-            onUpdateSettings({ performanceMode: false, ...PERF_DEFAULTS });
+            onUpdateSettings({ performancePreference: next, performanceMode: false });
         }
     };
 
@@ -117,15 +124,19 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                         <div className="flex items-center justify-between gap-3">
                             <div>
                                 <p className="text-sm font-black" style={{ color: theme.text }}>
-                                    Modo OnePlus 9
+                                    Modo ligero
                                 </p>
                                 <p className="text-[10px] leading-snug mt-0.5 opacity-70" style={{ color: theme.sub }}>
-                                    Reduce la carga GPU/CPU para una experiencia más fluida en dispositivos mid-range
+                                    Reduce la carga GPU/CPU. En automático se activa solo si el dispositivo va lento de forma sostenida.
                                 </p>
                             </div>
-                            <PremiumToggle
-                                active={isPerfMode}
-                                onClick={handleToggle}
+                        </div>
+                        <div className="mt-3">
+                            <SegmentedControl
+                                options={['auto', 'on', 'off'] as const}
+                                value={preference}
+                                onChange={handlePreference}
+                                labels={{ auto: 'Automático', on: 'Siempre', off: 'Nunca' }}
                                 theme={theme}
                             />
                         </div>

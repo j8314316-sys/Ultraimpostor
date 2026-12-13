@@ -32,7 +32,10 @@ export const ModeToggle: React.FC<Props> = ({ type, isActive, isDisabled, onClic
     const { icon: Icon, label } = CONFIG[type];
 
     return (
-        <button 
+        <button
+            type="button"
+            aria-pressed={isActive}
+            aria-label={label}
             onClick={onClick}
             disabled={isDisabled}
             style={{ 

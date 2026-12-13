@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo } from 'react';
 import { ThemeConfig } from '../types';
 
 export interface GameModeItem {
@@ -38,7 +38,7 @@ const TABS: Record<TabId, { label: string; icon: string; modeIds: string[] }> = 
     }
 };
 
-export const GameModeWithTabs: React.FC<Props> = ({ modes, theme, onModeToggle }) => {
+export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeToggle }) => {
     const [activeTab, setActiveTab] = useState<TabId>(() => {
         try {
             const saved = localStorage.getItem('impostor_active_mode_tab');
@@ -60,7 +60,7 @@ export const GameModeWithTabs: React.FC<Props> = ({ modes, theme, onModeToggle }
     return (
         <div className="space-y-4 animate-in fade-in duration-300">
             {/* Tab Navigation */}
-            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
+            <div role="tablist" aria-label="Grupos de modos" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
                 {(Object.keys(TABS) as TabId[]).map(tabId => {
                     const tab = TABS[tabId];
                     const isActive = activeTab === tabId;
@@ -71,6 +71,10 @@ export const GameModeWithTabs: React.FC<Props> = ({ modes, theme, onModeToggle }
                     return (
                         <button
                             key={tabId}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            aria-label={`${tab.label}${activeCount > 0 ? `, ${activeCount} activos` : ''}`}
                             onClick={() => setActiveTab(tabId)}
                             className={`
                                 relative py-2.5 rounded-xl font-bold text-[10px] uppercase tracking-wider 
@@ -120,7 +124,9 @@ export const GameModeWithTabs: React.FC<Props> = ({ modes, theme, onModeToggle }
             </div>
 
             {/* Mode Grid */}
-            <div 
+            <div
+                role="tabpanel"
+                aria-label={TABS[activeTab].label}
                 className="grid grid-cols-3 max-[370px]:grid-cols-2 gap-2.5 min-h-[90px]"
                 style={{
                     animationDelay: '100ms'
@@ -142,7 +148,7 @@ export const GameModeWithTabs: React.FC<Props> = ({ modes, theme, onModeToggle }
             `}</style>
         </div>
     );
-};
+});
 
 const ModeCard: React.FC<{
     mode: GameModeItem;
@@ -152,6 +158,9 @@ const ModeCard: React.FC<{
 }> = ({ mode, theme, onClick, index }) => {
     return (
         <button
+            type="button"
+            aria-pressed={mode.isActive}
+            aria-label={`${mode.name}: ${mode.description}`}
             onClick={onClick}
             disabled={mode.isDisabled}
             className={`

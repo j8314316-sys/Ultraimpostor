@@ -615,6 +615,14 @@ export const sanitizeSettings = (
         explorerMode: asBool(s.explorerMode, false),
         allowReReveal: asBool(s.allowReReveal, false),
         performanceMode: asBool(s.performanceMode, false),
+        // Migración Fase 4: quien tenía el modo rendimiento manual
+        // activado pasa a 'on'; el resto, a adaptativo 'auto'.
+        performancePreference: asEnum(
+            s.performancePreference, ['auto', 'on', 'off'] as const,
+            asBool(s.performanceMode, false) ? 'on' : 'auto'
+        ),
+        largeText: asBool(s.largeText, false),
+        highContrast: asBool(s.highContrast, false),
         useSifonMode: asBool(s.useSifonMode, false),
         usePrismaMode: asBool(s.usePrismaMode, false),
         usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),
