@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "prebuild": "node scripts/generate-icons.mjs",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "simulate": "node scripts/simulate-balance.mjs",
+    "test": "node scripts/simulate-balance.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

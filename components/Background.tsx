@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, memo } from 'react';
+import { useEffect, useRef, memo } from 'react';
 import { ThemeConfig } from '../types';
 
 interface BackgroundProps {
@@ -11,11 +11,6 @@ interface BackgroundProps {
 }
 
 export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, performanceMode }: BackgroundProps) => {
-    // STATIC THEMES: No particles, no canvas, no blobs — just flat background
-    if (theme.particleType === 'none') {
-        return null;
-    }
-
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const mousePosRef = useRef({ x: 50, y: 50 }); // Percentage 0-100
     const isPageVisibleRef = useRef(true);
@@ -111,7 +106,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
     // CANVAS ANIMATION (STANDARD & PREMIUM MODES)
     useEffect(() => {
-        if (theme.particleType === 'aura') return; // Skip canvas for Aura mode
+        if (theme.particleType === 'aura' || theme.particleType === 'none') return;
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -417,6 +412,13 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             window.removeEventListener('resize', resize);
         };
     }, [theme, phase, isTroll, activeColor, isParty, performanceMode]);
+
+    // STATIC THEMES: sin partículas ni canvas. El retorno va DESPUÉS de
+    // todos los hooks (Fase 1): antes estaba al principio y cambiar a
+    // un tema sin partículas rompía el orden de hooks de React.
+    if (theme.particleType === 'none') {
+        return null;
+    }
 
     // RENDER AURA MODE (CSS BLOBS)
     if (theme.particleType === 'aura') {

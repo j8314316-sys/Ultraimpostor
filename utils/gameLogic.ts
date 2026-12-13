@@ -1,21 +1,23 @@
 import { CATEGORIES_DATA } from '../categories';
-import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, MatchLog, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PrismaDecision } from '../types';
+import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, MatchLog, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData } from '../types';
 import { assignPartyRoles } from './partyLogic';
 import { generateMemoryWords } from './memoryWordGenerator';
 
 // MODULOS IMPORTADOS
 import { shuffleArray } from './utils/helpers';
-import { getVault, createNewVault } from './core/vault';
+import { getVault } from './core/vault';
 import { calculateParanoiaScore, detectLinearPattern } from './core/paranoia';
-import { calculateInfinitumWeight, applySynergyFactor, getDebugPlayerStats } from './core/infinitum';
+import { calculateInfinitumWeight, applySynergyFactor } from './core/infinitum';
 import { selectAlcalde } from './protocols/magistrado';
-import { calculateRenunciaProbability, applyRenunciaDecision } from './protocols/renuncia';
+import { calculateRenunciaProbability } from './protocols/renuncia';
 import { getNextSifonCandidate } from './protocols/sifon';
 import { runVocalisProtocol } from './protocols/vocalis';
 import { calculateArchitectTrigger } from './protocols/architect';
 import { isEligibleForPrisma } from './protocols/prisma';
-import { selectLexiconWord, generateSmartHint, generateVanguardHints, generateArchitectOptions } from './lexicon/wordSelection';
+import { selectLexiconWord, generateSmartHint, generateVanguardHints } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
+import { clampImpostorCount, createPlayerId, normalizePlayerName, statsKeyForName } from './identity';
+import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD } from './core/balance';
 
 interface GameConfig {
     players: Player[];
@@ -31,6 +33,7 @@ interface GameConfig {
     useSifonMode: boolean;
     usePrismaMode: boolean;
     usePrismaLiteMode: boolean;
+    magistradoMinPlayers?: number;
     selectedCats: string[];
     history: GameState['history'];
     debugOverrides?: {
@@ -54,7 +57,7 @@ interface GameConfig {
 }
 
 const getCivilStreakStdDev = (players: Player[], stats: Record<string, InfinityVault>): number => {
-    const streaks = players.map(p => getVault(p.name.trim().toLowerCase(), stats).metrics.civilStreak);
+    const streaks = players.map(p => getVault(statsKeyForName(p.name), stats).metrics.civilStreak);
     const mean = streaks.reduce((a, b) => a + b, 0) / (streaks.length || 1);
     const variance = streaks.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (streaks.length || 1);
     return Math.sqrt(variance);
@@ -105,7 +108,7 @@ const calculatePandoraProbability = (
         prob += 3.0;
     }
     
-    if (paranoiaLevel > 80) {
+    if (paranoiaLevel > PARANOIA_PANDORA_THRESHOLD) {
         prob *= 1.5;
     }
     
@@ -130,8 +133,27 @@ export const generateGameData = (config: GameConfig): {
     prismaData?: PrismaData;
     wordPair: CategoryData;
 } => {
-    const { players, impostorCount, useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
-    
+    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
+
+    // Validación de entrada (Fase 1): identidad por id, sin duplicados
+    // por nombre normalizado, rangos acotados. La UI ya impide llegar
+    // aquí con menos de 3 jugadores; si ocurre, fallar claro es mejor
+    // que repartir una ronda corrupta.
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const players = config.players.filter(player => {
+        const nameKey = normalizePlayerName(player.name);
+        if (!player.id || !nameKey || seenIds.has(player.id) || seenNames.has(nameKey)) return false;
+        seenIds.add(player.id);
+        seenNames.add(nameKey);
+        return true;
+    });
+    if (players.length < 3) {
+        throw new Error('Entrevelo necesita al menos 3 jugadores con nombres distintos para repartir.');
+    }
+    const impostorCount = clampImpostorCount(config.impostorCount, players.length);
+    const magistradoMinPlayers = Math.min(20, Math.max(3, Math.round(config.magistradoMinPlayers ?? 6)));
+
     const currentRound = history.roundCounter + 1;
     
     // --- STEP 1: DETECT TROLL EVENT ---
@@ -156,7 +178,7 @@ export const generateGameData = (config: GameConfig): {
     const pandoraProb = calculatePandoraProbability(useTrollMode, !!isPartyMode, currentRound, players, history, paranoiaLevel);
     const pandoraTriggered = Math.random() * 100 < pandoraProb;
     
-    if (!isTrollEvent && (debugOverrides?.forceBreakProtocol || (paranoiaLevel > 90 && coolingRounds === 0) || (pandoraTriggered && coolingRounds === 0))) {
+    if (!isTrollEvent && (debugOverrides?.forceBreakProtocol || (paranoiaLevel > PARANOIA_BREAK_THRESHOLD && coolingRounds === 0) || (pandoraTriggered && coolingRounds === 0))) {
         if (debugOverrides?.forceBreakProtocol) {
             breakProtocolType = debugOverrides.forceBreakProtocol;
             if (breakProtocolType === 'pandora') {
@@ -167,16 +189,16 @@ export const generateGameData = (config: GameConfig): {
             }
         } else {
             const hasLinearPattern = detectLinearPattern(pastImpostorIds, players);
-            const leteoTriggered = Math.random() * 100 < 25 && paranoiaLevel > 90;
+            const leteoTriggered = Math.random() * 100 < 25 && paranoiaLevel > PARANOIA_BREAK_THRESHOLD;
             
-            if (paranoiaLevel > 90 && leteoTriggered) {
+            if (paranoiaLevel > PARANOIA_BREAK_THRESHOLD && leteoTriggered) {
                 breakProtocolType = 'leteo';
                 leteoGrade = 3; 
                 entropyLevel = 1.0;
             } else if (pandoraTriggered) {
                 breakProtocolType = 'pandora';
                 isTrollEvent = true;
-            } else if (paranoiaLevel > 90) {
+            } else if (paranoiaLevel > PARANOIA_BREAK_THRESHOLD) {
                 const roll = Math.random() * 100;
                 if (roll < 25) {
                     breakProtocolType = 'leteo';
@@ -261,8 +283,8 @@ export const generateGameData = (config: GameConfig): {
         
         // MAHR v2.1 Assignments
         const sortedByKarma = [...players].sort((a, b) => {
-            const aStreak = getVault(a.name.trim().toLowerCase(), history.playerStats).metrics.civilStreak;
-            const bStreak = getVault(b.name.trim().toLowerCase(), history.playerStats).metrics.civilStreak;
+            const aStreak = getVault(statsKeyForName(a.name), history.playerStats).metrics.civilStreak;
+            const bStreak = getVault(statsKeyForName(b.name), history.playerStats).metrics.civilStreak;
             return aStreak - bStreak; // Ascending: [lowest streak (impostor), ..., highest streak]
         });
         
@@ -298,7 +320,7 @@ export const generateGameData = (config: GameConfig): {
             : 0;
 
         const newLog: MatchLog = {
-            id: Date.now().toString(),
+            id: createPlayerId(),
             timestamp: Date.now(),
             round: currentRound,
             category: catName,
@@ -359,34 +381,35 @@ export const generateGameData = (config: GameConfig): {
 
     let totalEstimatedWeight = 0;
     shuffledPlayers.forEach(p => {
-        const key = p.name.trim().toLowerCase();
+        const key = statsKeyForName(p.name);
         const vault = getVault(key, calculationStats);
-        totalEstimatedWeight += calculateInfinitumWeight(p, vault, catName, currentRound, coolingFactor, 0, 0, workingHistory.categoryUsageStats); 
+        totalEstimatedWeight += calculateInfinitumWeight(p, vault, catName, currentRound, coolingFactor, 0, 0, workingHistory.categoryUsageStats, players.length); 
     });
     const avgWeight = totalEstimatedWeight / (shuffledPlayers.length || 1);
 
     const playerWeights: { player: Player, weight: number, vault: InfinityVault, telemetry: SelectionTelemetry }[] = [];
     
     shuffledPlayers.forEach(p => {
-        const key = p.name.trim().toLowerCase();
+        const key = statsKeyForName(p.name);
         const vault = getVault(key, calculationStats);
         let weight = 0;
 
         if (breakProtocolType === 'blind') {
             weight = 100;
         } else {
-            weight = (vault.metrics.totalSessions === 0) 
-                ? 100 
-                : calculateInfinitumWeight(
-                    p, 
-                    vault, 
-                    catName, 
-                    currentRound, 
-                    coolingFactor, 
-                    avgWeight, 
-                    entropyLevel,
-                    workingHistory.categoryUsageStats
-                );
+            // Sin peso plano para jugadores nuevos: el prior bayesiano
+            // de INFINITUM ya les da una probabilidad razonable.
+            weight = calculateInfinitumWeight(
+                p,
+                vault,
+                catName,
+                currentRound,
+                coolingFactor,
+                avgWeight,
+                entropyLevel,
+                workingHistory.categoryUsageStats,
+                players.length
+            );
         }
         
         playerWeights.push({ 
@@ -405,6 +428,15 @@ export const generateGameData = (config: GameConfig): {
         });
     });
 
+    // Tope de peso relativo (3,5x la mediana): nadie es casi seguro.
+    // Mirror se aplica después a propósito: es la ruptura del patrón.
+    const cappedWeights = capWeightsRelative(playerWeights.map(pw => pw.weight));
+    playerWeights.forEach((pw, i) => {
+        pw.weight = cappedWeights[i];
+        pw.telemetry.baseWeight = cappedWeights[i];
+        pw.telemetry.finalWeight = cappedWeights[i];
+    });
+
     if (breakProtocolType === 'mirror') {
         playerWeights.sort((a, b) => a.weight - b.weight); 
         playerWeights[0].weight = 999999; 
@@ -413,16 +445,16 @@ export const generateGameData = (config: GameConfig): {
     const uniqueCandidates = playerWeights.filter((v, i, a) => a.findIndex(t => (t.player.id === v.player.id)) === i);
 
     const selectedImpostors: Player[] = [];
-    const selectedKeys: string[] = []; 
+    const selectedIds: string[] = []; 
     const telemetryData: SelectionTelemetry[] = [];
 
     for (let i = 0; i < impostorCount; i++) {
-        let availableCandidates = uniqueCandidates.filter(pw => !selectedKeys.includes(pw.player.name.trim().toLowerCase()));
+        let availableCandidates = uniqueCandidates.filter(pw => !selectedIds.includes(pw.player.id));
         if (availableCandidates.length === 0) break;
 
         if (i > 0) {
             availableCandidates = availableCandidates.map(pw => {
-                const newWeight = applySynergyFactor(pw.weight, pw.vault, selectedKeys, players.length);
+                const newWeight = applySynergyFactor(pw.weight, pw.vault, selectedIds, players.length);
                 pw.telemetry.synergyPenalty = pw.weight - newWeight;
                 return { ...pw, weight: newWeight };
             });
@@ -464,16 +496,16 @@ export const generateGameData = (config: GameConfig): {
 
         const chosen = availableCandidates[selectedIndex];
         selectedImpostors.push(chosen.player);
-        selectedKeys.push(chosen.player.name.trim().toLowerCase());
+        selectedIds.push(chosen.player.id);
     }
 
     const newPlayerStats = { ...currentStats };
     const newPastImpostorIds = [...pastImpostorIds];
 
     players.forEach(p => {
-        const key = p.name.trim().toLowerCase();
+        const key = statsKeyForName(p.name);
         const originalVault = getVault(key, newPlayerStats);
-        const isImp = selectedKeys.includes(key);
+        const isImp = selectedIds.includes(p.id);
         const vault: InfinityVault = JSON.parse(JSON.stringify(originalVault));
 
         vault.metrics.totalSessions += 1;
@@ -508,7 +540,7 @@ export const generateGameData = (config: GameConfig): {
             vault.sequenceAnalytics.roleSequence.pop();
         }
         if (isImp) {
-            vault.sequenceAnalytics.lastImpostorPartners = selectedKeys.filter(k => k !== key);
+            vault.sequenceAnalytics.lastImpostorPartners = selectedIds.filter(id => id !== p.id);
         }
         newPlayerStats[key] = vault;
     });
@@ -516,7 +548,7 @@ export const generateGameData = (config: GameConfig): {
     let magistradoData: MagistradoData | undefined;
     let alcaldePlayer: Player | null = null;
 
-    if (useMagistradoMode && players.length >= 6) {
+    if (useMagistradoMode && players.length >= magistradoMinPlayers) {
         alcaldePlayer = selectAlcalde(players, selectedImpostors.map(i => i.id), newPlayerStats);
         
         if (alcaldePlayer) {
@@ -529,10 +561,15 @@ export const generateGameData = (config: GameConfig): {
                 }
             };
             
-            const alcaldeKey = alcaldePlayer.name.trim().toLowerCase();
-            const alcaldeVault = getVault(alcaldeKey, newPlayerStats);
-            alcaldeVault.metrics.timesAsAlcalde = (alcaldeVault.metrics.timesAsAlcalde || 0) + 1;
-            newPlayerStats[alcaldeKey] = alcaldeVault;
+            const alcaldeKey = statsKeyForName(alcaldePlayer.name);
+            const originalAlcaldeVault = getVault(alcaldeKey, newPlayerStats);
+            newPlayerStats[alcaldeKey] = {
+                ...originalAlcaldeVault,
+                metrics: {
+                    ...originalAlcaldeVault.metrics,
+                    timesAsAlcalde: (originalAlcaldeVault.metrics.timesAsAlcalde || 0) + 1
+                }
+            };
         }
     }
 
@@ -556,7 +593,7 @@ export const generateGameData = (config: GameConfig): {
 
     if (debugOverrides?.forceArchitect) {
         if (players.length > 0) {
-            const firstCivil = players.find(p => !selectedKeys.includes(p.name.trim().toLowerCase()));
+            const firstCivil = players.find(p => !selectedIds.includes(p.id));
             if (firstCivil) {
                 isArchitectTriggered = true;
                 architectId = firstCivil.id;
@@ -564,9 +601,9 @@ export const generateGameData = (config: GameConfig): {
         }
     } else if (useArchitectMode && players.length > 0) {
         const primerJugador = players[0];
-        const primerJugadorKey = primerJugador.name.trim().toLowerCase();
+        const primerJugadorKey = statsKeyForName(primerJugador.name);
         
-        if (!selectedKeys.includes(primerJugadorKey)) {
+        if (!selectedIds.includes(primerJugador.id)) {
             const vault = newPlayerStats[primerJugadorKey];
             const streak = vault?.metrics?.civilStreak || 0;
             
@@ -587,8 +624,7 @@ export const generateGameData = (config: GameConfig): {
         let firstImpIndex = -1;
         
         for (let i = 0; i < players.length; i++) {
-            const key = players[i].name.trim().toLowerCase();
-            if (selectedKeys.includes(key)) {
+            if (selectedIds.includes(players[i].id)) {
                 firstImpIndex = i;
                 break; 
             }
@@ -599,7 +635,7 @@ export const generateGameData = (config: GameConfig): {
             
             if (potentialOracles.length > 0) {
                 const oracleWeights = potentialOracles.map(p => {
-                    const key = p.name.trim().toLowerCase();
+                    const key = statsKeyForName(p.name);
                     const vault = getVault(key, newPlayerStats);
                     return {
                         player: p,
@@ -642,9 +678,8 @@ export const generateGameData = (config: GameConfig): {
     const newStartingPlayers = [vocalisStarter.id, ...history.lastStartingPlayers].slice(0, 10);
 
     let gamePlayers: GamePlayer[] = players.map(p => {
-        const key = p.name.trim().toLowerCase();
-        const isImp = selectedKeys.includes(key);
-        const weightObj = playerWeights.find(pw => pw.player.name.trim().toLowerCase() === key);
+        const isImp = selectedIds.includes(p.id);
+        const weightObj = playerWeights.find(pw => pw.player.id === p.id);
         const rawWeight = weightObj ? weightObj.weight : 0;
         const probability = uniqueCandidates.reduce((sum, c) => sum + c.weight, 0) > 0 
             ? (rawWeight / uniqueCandidates.reduce((sum, c) => sum + c.weight, 0)) * 100 
@@ -706,10 +741,11 @@ export const generateGameData = (config: GameConfig): {
     });
 
     if (useNexusMode && impostorCount > 1) {
-        const impostorNames = gamePlayers.filter(p => p.isImp).map(p => p.name);
         gamePlayers.forEach(p => {
             if (p.isImp) {
-                p.nexusPartners = impostorNames.filter(name => name !== p.name);
+                p.nexusPartners = gamePlayers
+                    .filter(other => other.isImp && other.id !== p.id)
+                    .map(other => other.name);
             }
         });
     }
@@ -732,10 +768,9 @@ export const generateGameData = (config: GameConfig): {
             const impostorIndex = players.findIndex(p => p.id === impostor.id);
             if (impostorIndex === -1) return false;
             
-            const civiliansBeforeCount = players.slice(0, impostorIndex).filter(p => {
-                const key = p.name.trim().toLowerCase();
-                return !selectedKeys.includes(key); 
-            }).length;
+            const civiliansBeforeCount = players.slice(0, impostorIndex).filter(p =>
+                !selectedIds.includes(p.id)
+            ).length;
             
             return civiliansBeforeCount >= 2;
         });
@@ -744,10 +779,12 @@ export const generateGameData = (config: GameConfig): {
             const candidateIndex = Math.floor(Math.random() * eligibleCandidates.length);
             const candidate = eligibleCandidates[candidateIndex];
             
+            // Stats PREVIAS a la ronda: newPlayerStats ya reseteó la
+            // racha civil del candidato al salir impostor (bug Fase 1).
             const { probability, telemetry } = calculateRenunciaProbability(
                 candidate,
                 currentRound,
-                newPlayerStats,
+                history.playerStats,
                 history
             );
             
@@ -818,10 +855,15 @@ export const generateGameData = (config: GameConfig): {
             };
 
             // Registrar activación en la Bóveda de Infinitum
-            const impKey = impostorPlayer.name.trim().toLowerCase();
-            const impVault = getVault(impKey, newPlayerStats);
-            impVault.metrics.prismaActiveCount = (impVault.metrics.prismaActiveCount || 0) + 1;
-            newPlayerStats[impKey] = impVault;
+            const impKey = statsKeyForName(impostorPlayer.name);
+            const originalImpVault = getVault(impKey, newPlayerStats);
+            newPlayerStats[impKey] = {
+                ...originalImpVault,
+                metrics: {
+                    ...originalImpVault.metrics,
+                    prismaActiveCount: (originalImpVault.metrics.prismaActiveCount || 0) + 1
+                }
+            };
         }
     }
 
@@ -846,7 +888,7 @@ export const generateGameData = (config: GameConfig): {
         : 0;
 
     const newLog: MatchLog = {
-        id: Date.now().toString(),
+        id: createPlayerId(),
         timestamp: Date.now(),
         round: currentRound,
         category: catName,

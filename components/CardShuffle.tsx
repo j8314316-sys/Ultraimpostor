@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Player, ThemeConfig } from '../types';
-import { Layers, Zap, Shield, Cpu } from 'lucide-react';
+import { Shield, Cpu } from 'lucide-react';
 
 interface CardShuffleProps {
     players: Player[];

@@ -1,6 +1,7 @@
 
 import { Player, InfinityVault } from '../../types';
 import { getVault } from '../core/vault';
+import { statsKeyForName } from '../identity';
 
 export const selectAlcalde = (
     players: Player[], 
@@ -13,7 +14,7 @@ export const selectAlcalde = (
     if (civilPlayers.length === 1) return civilPlayers[0];
 
     const weights = civilPlayers.map(player => {
-        const key = player.name.trim().toLowerCase();
+        const key = statsKeyForName(player.name);
         const vault = getVault(key, stats);
         const timesAsAlcalde = vault.metrics.timesAsAlcalde || 0;
         return Math.max(10, 100 / (timesAsAlcalde + 1));

@@ -2,14 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { 
-    Bug, X, Eye, EyeOff, Zap, Users, Brain, Download, 
-    Upload, RotateCcw, Play, Pause, SkipForward, Trash2,
+    Bug, X, Eye, EyeOff, Zap, Brain, Download, 
+    Upload, Play, Pause, SkipForward, Trash2,
     ChevronDown, ChevronUp, Settings, Terminal, BarChart3,
-    Infinity, Gavel, Crown
+    Infinity, Crown
 } from 'lucide-react';
-import { GameState, TrollScenario, ThemeConfig, InfinityVault, Player } from '../types';
-import { generateGameData } from '../utils/gameLogic'; // Assuming we can use this for simulation
-import { PLAYER_COLORS } from '../constants';
+import { GameState, TrollScenario, ThemeConfig, InfinityVault } from '../types';
+ // Assuming we can use this for simulation
+
+import { statsKeyForName } from '../utils/identity';
 
 interface Props {
     gameState: GameState;
@@ -48,8 +49,8 @@ export const DebugConsole: React.FC<Props> = ({
 }) => {
     const [activeTab, setActiveTab] = useState<TabType>('override');
     const [isMinimized, setIsMinimized] = useState(false);
-    const [position, setPosition] = useState({ x: 20, y: 20 });
-    const [isDragging, setIsDragging] = useState(false);
+    const [position] = useState({ x: 20, y: 20 });
+    const [, setIsDragging] = useState(false);
     const [autoRefresh, setAutoRefresh] = useState(false);
     const [overlayMode, setOverlayMode] = useState(false);
     const [showShortcuts, setShowShortcuts] = useState(false);
@@ -137,7 +138,7 @@ export const DebugConsole: React.FC<Props> = ({
                     borderColor: theme.accent,
                     boxShadow: `0 0 20px ${theme.accent}50`
                 }}
-                onMouseDown={(e) => setIsDragging(true)}
+                onMouseDown={() => setIsDragging(true)}
                 onMouseUp={() => setIsDragging(false)}
                 onMouseEnter={() => overlayMode && setOverlayMode(false)}
             >
@@ -541,7 +542,7 @@ const InfinitumTab: React.FC<{
     const calculateCurrentProbabilities = () => {
         const stats = gameState.history.playerStats;
         return gameState.players.map(player => {
-            const vault = stats[player.name.trim().toLowerCase()];
+            const vault = stats[statsKeyForName(player.name)];
             if (!vault) return { name: player.name, probability: 0, factors: [] };
             
             // Simplified factors for visualization
@@ -684,7 +685,7 @@ const InfinitumTab: React.FC<{
                     👁️ Medidor Global de Paranoia
                 </div>
                 <div style={{ color: theme.sub }}>
-                    La paranoia sube si el azar del grupo es demasiado predecible (Ruptura al 90%):
+                    La paranoia sube si el azar del grupo es demasiado predecible (Ruptura por encima del 65%):
                 </div>
                 <div style={{ color: theme.sub }}>
                     • <strong>Patrón Espacial:</strong> +20% a +40% si los impostores rotan en asientos adyacentes (ej. Jugador 1 ➔ 2 ➔ 3).
@@ -1049,7 +1050,7 @@ const ToolsTab: React.FC<{
     onImportState: (state: string) => void;
     onResetStats: () => void;
     onSimulateRound: () => void;
-}> = ({ gameState, theme, onExportState, onImportState, onResetStats, onSimulateRound }) => {
+}> = ({ gameState, theme, onImportState, onResetStats }) => {
     
     const [exportFormat, setExportFormat] = useState<'json' | 'csv' | 'txt'>('json');
     const [showSimulator, setShowSimulator] = useState(false);

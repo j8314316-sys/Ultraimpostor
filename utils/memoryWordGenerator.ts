@@ -19,7 +19,7 @@ export const generateMemoryWords = (
     category: string,
     realWord: string,
     isImpostor: boolean,
-    difficulty: MemoryDifficulty,
+    _difficulty: MemoryDifficulty,
     wordCount: number
 ): MemoryWordSet => {
     const categoryItems = CATEGORIES_DATA[category] || [];

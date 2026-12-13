@@ -8,19 +8,20 @@ import { StatsSection } from '../settings/StatsSection';
 import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
 import { getPlayerColor, getPlayerInitials } from '../../utils/playerHelpers';
 import { getVault } from '../../utils/core/vault';
-import { getProgression, loadAllProgressions } from '../../utils/progression/storage';
+import { getProgression } from '../../utils/progression/storage';
 import { GAME_LIMITS } from '../../constants';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 // @ts-ignore
 import confetti from 'canvas-confetti';
 import { PlayerBank } from '../PlayerBank';
 import { PlayerCardPremium } from '../PlayerCardPremium';
+import { clampImpostorCount, findDuplicatePlayer, normalizePlayerName, statsKeyForName } from '../../utils/identity';
 
 interface Props {
     gameState: GameState;
     setGameState: React.Dispatch<React.SetStateAction<GameState>>;
     savedPlayers: string[];
-    onAddPlayer: (name: string) => void;
+    onAddPlayer: (name: string) => boolean;
     onRemovePlayer: (id: string) => void;
     onSaveToBank: (name: string) => void;
     onDeleteFromBank: (name: string) => void;
@@ -167,7 +168,7 @@ export const SetupView: React.FC<Props> = ({
         if (trimmed.length === 0) return { valid: false, error: 'El nombre no puede estar vacío' };
         if (trimmed.length < 2)  return { valid: false, error: 'Mínimo 2 caracteres' };
         if (trimmed.length > 20) return { valid: false, error: 'Máximo 20 caracteres' };
-        if (gameState.players.some(p => p.name.toLowerCase() === trimmed.toLowerCase()))
+        if (findDuplicatePlayer(gameState.players, trimmed))
             return { valid: false, error: 'Ya existe un jugador con este nombre' };
         return { valid: true };
     }, [gameState.players]);
@@ -175,7 +176,7 @@ export const SetupView: React.FC<Props> = ({
     const playerVaults = useMemo(() =>
         Object.fromEntries(
             gameState.players.map(p => {
-                const key = p.name.trim().toLowerCase();
+                const key = statsKeyForName(p.name);
                 const vault = getVault(key, gameState.history.playerStats);
                 return [p.id, vault.metrics.totalSessions > 0 ? {
                     games: vault.metrics.totalSessions,
@@ -190,7 +191,7 @@ export const SetupView: React.FC<Props> = ({
         const trimmed = newPlayerName.trim();
         if (trimmed.length >= 1) {
             const matches = savedPlayers
-                .filter(name => name.toLowerCase().includes(trimmed.toLowerCase()) && !gameState.players.some(p => p.name === name))
+                .filter(name => normalizePlayerName(name).includes(normalizePlayerName(trimmed)) && !findDuplicatePlayer(gameState.players, name))
                 .slice(0, 5);
             setAutocompleteResults(matches);
             setShowAutocomplete(matches.length > 0);
@@ -204,14 +205,20 @@ export const SetupView: React.FC<Props> = ({
 
     const handleAddPlayer = () => {
         if (!validatePlayerName(newPlayerName).valid) return;
-        onAddPlayer(newPlayerName);
+        if (!onAddPlayer(newPlayerName)) {
+            setValidationError('Ya existe un jugador con este nombre');
+            return;
+        }
         setNewPlayerName('');
         setShowAutocomplete(false);
         setShowSaveInBank(false);
     };
 
     const handleAddFromAutocomplete = (name: string) => {
-        onAddPlayer(name);
+        if (!onAddPlayer(name)) {
+            setValidationError('Ya existe un jugador con este nombre');
+            return;
+        }
         setNewPlayerName('');
         setShowAutocomplete(false);
     };
@@ -260,7 +267,7 @@ export const SetupView: React.FC<Props> = ({
         { id: 'party',      name: 'Fiesta',     description: 'Castigos y bebida.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
         { id: 'memory',     name: 'Memoria',    description: 'Palabras fugaces.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
         { id: 'architect',  name: 'Arquitecto', description: 'Civil elige la palabra.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
-        { id: 'magistrado', name: 'Magistrado', description: 'Alcalde con voto doble.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: gameState.players.length < 6 },
+        { id: 'magistrado', name: 'Magistrado', description: 'Alcalde con voto doble.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: gameState.players.length < (gameState.settings.magistradoMinPlayers ?? 6) },
         { id: 'renuncia',   name: 'Renuncia',   description: 'Rechazar rol impostor.',        icon: <UserMinus size={20} />,   isActive: gameState.settings.renunciaMode, isDisabled: gameState.impostorCount < 2 },
         { id: 'sifon',      name: 'Sifón',      description: 'Dilema del prisionero.',        icon: <Pipette size={20} />,     isActive: gameState.settings.useSifonMode, isDisabled: gameState.impostorCount < 2 },
         { id: 'prisma',     name: 'Prisma',     description: 'Infiltrado Solitario.',         icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaMode, isDisabled: gameState.impostorCount !== 1 },
@@ -345,7 +352,7 @@ export const SetupView: React.FC<Props> = ({
                                     
                                     <div className="flex items-center gap-1 bg-black/25 rounded-xl p-1 border border-white/5">
                                         <button
-                                            onClick={() => setGameState(prev => ({ ...prev, impostorCount: Math.max(1, prev.impostorCount - 1) }))}
+                                            onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
                                             className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                             style={{ color: theme.text }}
                                         >-</button>
@@ -353,7 +360,7 @@ export const SetupView: React.FC<Props> = ({
                                             {gameState.impostorCount}
                                         </div>
                                         <button
-                                            onClick={() => setGameState(prev => ({ ...prev, impostorCount: Math.min(prev.players.length - 1, prev.impostorCount + 1) }))}
+                                            onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
                                             className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                             style={{ color: theme.text }}
                                         >+</button>
@@ -443,7 +450,7 @@ export const SetupView: React.FC<Props> = ({
                                                 <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: theme.accent }}>Desde tu banco</span>
                                             </div>
                                             {autocompleteResults.map((name, idx) => {
-                                                const key = name.trim().toLowerCase();
+                                                const key = statsKeyForName(name);
                                                 const vault = getVault(key, gameState.history.playerStats);
                                                 return (
                                                     <button key={idx} onClick={() => handleAddFromAutocomplete(name)} className="w-full px-4 py-3 text-left hover:bg-white/10 transition-colors flex items-center justify-between border-b last:border-b-0" style={{ borderColor: `${theme.border}30` }}>
@@ -480,7 +487,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Extended Player Grid */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {gameState.players.map((p, idx) => {
-                                    const key = p.name.trim().toLowerCase();
+                                    const key = statsKeyForName(p.name);
                                     const vault = getVault(key, gameState.history.playerStats);
                                     const colorIndex = p.avatarIdx !== undefined ? p.avatarIdx : idx;
                                     const avatarColor = getPlayerColor(colorIndex);
@@ -558,7 +565,7 @@ export const SetupView: React.FC<Props> = ({
                                                             Orden: {idx + 1}º
                                                         </p>
                                                         <ProgressionBadge
-                                                            progression={getProgression(p.name.trim().toLowerCase())}
+                                                            progression={getProgression(statsKeyForName(p.name))}
                                                             theme={theme}
                                                             compact
                                                         />
@@ -1334,7 +1341,7 @@ export const SetupView: React.FC<Props> = ({
                                     <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: theme.accent }}>Desde tu banco</span>
                                 </div>
                                 {autocompleteResults.map((name, idx) => {
-                                    const key = name.trim().toLowerCase();
+                                    const key = statsKeyForName(name);
                                     const vault = getVault(key, gameState.history.playerStats);
                                     return (
                                         <button
@@ -1385,7 +1392,7 @@ export const SetupView: React.FC<Props> = ({
                                 style={{ backgroundColor: `${theme.border}80`, border: `1px solid ${theme.border}` }}
                             >
                                 <button
-                                    onClick={() => setGameState(prev => ({ ...prev, impostorCount: Math.max(1, prev.impostorCount - 1) }))}
+                                    onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
                                     className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                     style={{ color: theme.text }}
                                 >−</button>
@@ -1396,7 +1403,7 @@ export const SetupView: React.FC<Props> = ({
                                     {gameState.impostorCount}
                                 </div>
                                 <button
-                                    onClick={() => setGameState(prev => ({ ...prev, impostorCount: Math.min(prev.players.length - 1, prev.impostorCount + 1) }))}
+                                    onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
                                     className="w-9 h-9 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
                                     style={{ color: theme.text }}
                                 >+</button>

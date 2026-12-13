@@ -12,8 +12,7 @@ interface Props {
 export const RenunciaResultBadge: React.FC<Props> = ({
   isWitness,
   hasRejectedRole,
-  wasTransferred,
-  theme
+  wasTransferred
 }) => {
   
   // TESTIGO (Transfirió el rol)

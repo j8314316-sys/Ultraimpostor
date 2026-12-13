@@ -796,7 +796,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Protocolo Ciego',
-        content: 'Si INFINITUM detecta paranoia extrema (>95%), puede activar "Protocolo Ciego" donde la selección es totalmente aleatoria por una ronda.',
+        content: 'Si INFINITUM detecta paranoia extrema (>65%), puede activar "Protocolo Ciego" donde la selección es totalmente aleatoria por una ronda.',
       },
       {
         title: 'Código Konami (Modo Centinela)',

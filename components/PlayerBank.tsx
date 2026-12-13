@@ -1,8 +1,9 @@
 
 import React, { useState } from 'react';
 import { ThemeConfig, Player } from '../types';
-import { X, Search, UserPlus, Trash2, Check, Database, AlertCircle } from 'lucide-react';
+import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
 import { getPlayerColor, getPlayerInitials } from '../utils/playerHelpers';
+import { normalizePlayerName } from '../utils/identity';
 
 interface Props {
     isOpen: boolean;
@@ -33,7 +34,7 @@ export const PlayerBank: React.FC<Props> = ({
     );
 
     const isPlayerInGame = (name: string) => {
-        return currentPlayers.some(p => p.name.toLowerCase() === name.toLowerCase());
+        return currentPlayers.some(p => normalizePlayerName(p.name) === normalizePlayerName(name));
     };
 
     return (

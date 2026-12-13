@@ -1,5 +1,6 @@
 
 import { Player } from '../../types';
+import { calculateParanoiaScoreFromIndices } from './balance';
 
 export const detectLinearPattern = (pastImpostorIds: string[], currentPlayers: Player[]): boolean => {
     if (pastImpostorIds.length < 4) return false;
@@ -26,43 +27,19 @@ export const detectLinearPattern = (pastImpostorIds: string[], currentPlayers: P
 };
 
 export const calculateParanoiaScore = (
-    pastImpostorIds: string[], 
+    pastImpostorIds: string[],
     currentPlayers: Player[],
     currentRound: number
 ): number => {
-    if (pastImpostorIds.length < 4) return 0;
-
     const idToIndex = new Map(currentPlayers.map((p, i) => [p.id, i]));
-    const lastN = pastImpostorIds.slice(0, 5);
-    const indices = lastN.map(id => idToIndex.get(id)).filter(i => i !== undefined) as number[];
-
-    if (indices.length < 3) return 0;
-
-    let score = 0;
-    let sequentialHits = 0;
-    const groupSize = currentPlayers.length;
-    const sequenceThreshold = groupSize <= 4 ? 3 : 2; 
-
-    for (let i = 0; i < indices.length - 1; i++) {
-        const diff = (indices[i] - indices[i+1]);
-        if (Math.abs(diff) === 1 || Math.abs(diff) === currentPlayers.length - 1) {
-            sequentialHits++;
-        }
-    }
-    if (sequentialHits >= sequenceThreshold) score += 20; 
-    if (sequentialHits > sequenceThreshold) score += 20; 
-
-    const frequency: Record<string, number> = {};
-    lastN.forEach(id => { frequency[id] = (frequency[id] || 0) + 1; });
-    const maxFreq = Math.max(...Object.values(frequency));
-    
-    const expectedFrequency = 5 / groupSize; 
-    const normalizedFreq = maxFreq / expectedFrequency;
-
-    if (normalizedFreq >= 2.5) score += 15; 
-    else if (normalizedFreq >= 1.8) score += 5;
-
-    if (currentRound > 8) score += (currentRound % 5) * 5;
-
-    return Math.min(100, score);
+    const indices = pastImpostorIds
+        .slice(0, 5)
+        .map(id => idToIndex.get(id))
+        .filter((i): i is number => i !== undefined);
+    return calculateParanoiaScoreFromIndices(
+        indices,
+        currentPlayers.length,
+        currentRound,
+        pastImpostorIds.length
+    );
 };

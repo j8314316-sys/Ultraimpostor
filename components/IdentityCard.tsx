@@ -20,6 +20,9 @@ interface Props {
     onOracleConfirm?: (hint: string) => void;
     isRenunciaPending?: boolean;
     impostorEffectsEnabled?: boolean;
+    /** Modo discreto (defecto): mismo color/vibración/efectos para todos los roles. */
+    discreetMode?: boolean;
+    hapticEnabled?: boolean;
     revealSpeed?: 'low' | 'medium' | 'high';
     isArchitectLoading?: boolean;
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
@@ -36,10 +39,11 @@ export const IdentityCard: React.FC<Props> = ({
     isLastPlayer, 
     isParty, 
     partyIntensity, 
-    debugMode, 
     onOracleConfirm,
     isRenunciaPending,
     impostorEffectsEnabled = true,
+    discreetMode = true,
+    hapticEnabled = true,
     revealSpeed = 'medium',
     isArchitectLoading = false,
     specialHoldType
@@ -78,7 +82,7 @@ export const IdentityCard: React.FC<Props> = ({
         return '#10b981'; // Verde Civil
     };
 
-    const roleColor = getRoleColor();
+    const roleColor = discreetMode ? color : getRoleColor();
     const activeColor = (isHolding || isArchitectLoading) ? roleColor : color;
 
     // Reinicios y temporizador de animación al cambiar de jugador
@@ -134,10 +138,10 @@ export const IdentityCard: React.FC<Props> = ({
     }, [onRevealEnd, player.isOracle, oracleSelectionMade, isHolding]);
 
     useEffect(() => {
-        if (isHolding && player.isImp && impostorEffectsEnabled) {
+        if (isHolding && player.isImp && impostorEffectsEnabled && !discreetMode) {
             revealImpostorEffect();
         }
-    }, [isHolding, player.isImp, impostorEffectsEnabled]);
+    }, [isHolding, player.isImp, impostorEffectsEnabled, discreetMode]);
 
     const handlePointerDown = (e: React.PointerEvent) => {
         if (oracleSelectionMade && player.isOracle) return;
@@ -149,7 +153,7 @@ export const IdentityCard: React.FC<Props> = ({
         setIsHolding(true);
         setHasInteracted(true);
         onRevealStart();
-        if (navigator.vibrate) navigator.vibrate(player.isImp ? [50, 50, 50, 50, 100] : (player.isOracle ? [20, 50, 20] : [40]));
+        if (hapticEnabled && navigator.vibrate) navigator.vibrate(discreetMode ? [40] : (player.isImp ? [50, 50, 50, 50, 100] : (player.isOracle ? [20, 50, 20] : [40])));
     };
 
     const handlePointerMove = (e: React.PointerEvent) => {
@@ -299,8 +303,8 @@ export const IdentityCard: React.FC<Props> = ({
                     />
                 </div>
 
-                <div ref={cardRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(${dragPosition.x}px, ${dragPosition.y + (isHolding ? -40 : 0)}px, 0) scale(${isHolding ? 1.03 : 1}) rotate(${dragPosition.x * 0.03 + rotationOverride}deg)`, animation: (isHolding && !player.isImp) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
-                    {isHolding && (player.isImp || player.isGlitchy) && (
+                <div ref={cardRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(${dragPosition.x}px, ${dragPosition.y + (isHolding ? -40 : 0)}px, 0) scale(${isHolding ? 1.03 : 1}) rotate(${dragPosition.x * 0.03 + rotationOverride}deg)`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
+                    {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
                             <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat animate-static-noise" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
                             <div className={`absolute inset-0 z-0 mix-blend-overlay animate-flash pointer-events-none ${player.isImp ? 'bg-red-500/10' : 'bg-green-500/10'}`} />
@@ -331,7 +335,7 @@ export const IdentityCard: React.FC<Props> = ({
                                         <div className="absolute inset-0 bg-white/10 blur-2xl rounded-full transform scale-150" />
                                         {isArchitectLoading ? (
                                             <RefreshCw size={48} strokeWidth={1.5} className="text-white animate-spin" />
-                                        ) : player.isOracle && readyForNext ? (
+                                        ) : player.isOracle && readyForNext && !discreetMode ? (
                                              <div className="relative">
                                                 <div className="absolute inset-0 bg-violet-500/50 blur-xl animate-pulse" />
                                                 <Eye size={48} className="text-violet-400 relative z-10" />
@@ -364,6 +368,7 @@ export const IdentityCard: React.FC<Props> = ({
                                 isHolding={isHolding}
                                 isArchitectLoading={isArchitectLoading}
                                 specialHoldType={specialHoldType}
+                                discreetMode={discreetMode}
                             />
                         )}
                     </div>

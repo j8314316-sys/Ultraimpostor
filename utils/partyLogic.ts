@@ -1,5 +1,6 @@
 
-import { GameState, PartyIntensity, GamePlayer, SocialRole, Player, InfinityVault } from '../types';
+import { GameState, PartyIntensity, GamePlayer, SocialRole, InfinityVault } from '../types';
+import { statsKeyForName } from './identity';
 
 // --- CONFIGURATION ---
 const INTENSITY_THRESHOLDS = {
@@ -83,16 +84,16 @@ export const assignPartyRoles = (
 
     // VIP: Highest Impostor Ratio (The "Winner")
     const vipCandidates = [...availableForRoles].sort((a, b) => {
-        const vA = getVault(a.name.trim().toLowerCase(), playerStats);
-        const vB = getVault(b.name.trim().toLowerCase(), playerStats);
+        const vA = getVault(statsKeyForName(a.name), playerStats);
+        const vB = getVault(statsKeyForName(b.name), playerStats);
         return (vB?.metrics.impostorRatio || 0) - (vA?.metrics.impostorRatio || 0);
     });
     if (vipCandidates.length > 0) vipId = vipCandidates[0].id;
 
     // ALGUACIL: Highest Civil Streak (The "Vigilante")
     const alguacilCandidates = availableForRoles.filter(p => p.id !== vipId).sort((a, b) => {
-        const vA = getVault(a.name.trim().toLowerCase(), playerStats);
-        const vB = getVault(b.name.trim().toLowerCase(), playerStats);
+        const vA = getVault(statsKeyForName(a.name), playerStats);
+        const vB = getVault(statsKeyForName(b.name), playerStats);
         return (vB?.metrics.civilStreak || 0) - (vA?.metrics.civilStreak || 0);
     });
     if (alguacilCandidates.length > 0) alguacilId = alguacilCandidates[0].id;
@@ -127,7 +128,7 @@ const getTargetPlayer = (gameState: GameState): string => {
 
     const candidates = gameState.gameData.map(p => {
         let score = 0;
-        const vault = gameState.history.playerStats[p.name.trim().toLowerCase()];
+        const vault = gameState.history.playerStats[statsKeyForName(p.name)];
         
         // Factor 1: Global Impostor Ratio (Punish winners)
         if (vault) score += vault.metrics.impostorRatio * 30;

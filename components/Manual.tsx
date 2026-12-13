@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { ThemeConfig } from '../types';
-import { X, Shield, Skull, Eye, Zap, Network, Beer, Gavel } from 'lucide-react';
+import { X, Shield, Skull, Eye, Zap, Network, Beer } from 'lucide-react';
 
 interface Props {
     isOpen: boolean;

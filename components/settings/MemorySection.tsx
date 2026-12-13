@@ -2,7 +2,7 @@ import React from 'react';
 import { Brain, Zap } from 'lucide-react';
 import { ThemeConfig, GameState, MemoryDifficulty } from '../../types';
 import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
-import { SectionContainer, SectionHeader, ContentCard, SegmentedControl } from './SettingsComponents';
+import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { DIFFICULTY_LABELS } from './settingsUtils';
 
 interface Props {

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ThemeConfig, GameState } from '../../types';
-import { BarChart3, Trophy, Skull, Medal, User } from 'lucide-react';
+import { BarChart3, Trophy, Skull, Medal } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { loadAllProgressions, getProgression } from '../../utils/progression/storage';
 import { ProgressionBadge } from '../progression/ProgressionBadge';

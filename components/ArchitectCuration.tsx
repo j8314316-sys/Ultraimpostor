@@ -13,7 +13,7 @@ interface Props {
 
 // Auth step removed — the Hold-to-Bloom gate in RevealingView.tsx already
 // acts as the privacy barrier. This component shows only the selection screen.
-export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, onRegenerate, onConfirm, regenCount, theme }) => {
+export const ArchitectCuration: React.FC<Props> = ({ currentOptions, onRegenerate, onConfirm, regenCount, theme }) => {
     const [selectedOption, setSelectedOption] = useState<{ categoryName: string, wordPair: CategoryData } | null>(null);
 
     const handleRegenerate = () => {

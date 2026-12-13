@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { GamePlayer, ThemeConfig, SifonDecision } from '../types';
-import { Network, Ghost, ShieldCheck, Zap, Check } from 'lucide-react';
+import { Network, Ghost, ShieldCheck, Check } from 'lucide-react';
 
 interface Props {
     player: GamePlayer;
@@ -9,7 +9,7 @@ interface Props {
     onDecision: (decision: SifonDecision) => void;
 }
 
-export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, onDecision }) => {
+export const SifonDecisionView: React.FC<Props> = ({ theme, impostorCount, onDecision }) => {
     const [selected, setSelected] = useState<SifonDecision | null>(null);
 
     const handleConfirm = () => {

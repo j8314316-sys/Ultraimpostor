@@ -4,6 +4,7 @@ import { CATEGORIES_DATA } from '../../categories';
 import { CategoryData, GameState } from '../../types';
 import { shuffleArray } from '../utils/helpers';
 import { CATEGORY_AFFINITY_GROUPS } from '../../constants';
+import { sanitizeCategoryList } from '../identity';
 
 interface LexiconSelection {
     categoryName: string;
@@ -25,7 +26,9 @@ export interface CategorySelectionTelemetry {
 
 export const generateArchitectOptions = (selectedCats: string[]): [LexiconSelection, LexiconSelection] => {
     const allCategories = Object.keys(CATEGORIES_DATA);
-    let pool = selectedCats.length > 0 ? selectedCats : allCategories;
+    // Categorías persistidas que ya no existen se descartan (Fase 1).
+    const validSelected = sanitizeCategoryList(selectedCats, new Set(allCategories));
+    let pool = validSelected.length > 0 ? validSelected : allCategories;
     if (pool.length === 0) pool = allCategories;
 
     const getOption = (): LexiconSelection => {
@@ -52,7 +55,7 @@ export const generateArchitectOptions = (selectedCats: string[]): [LexiconSelect
  */
 const initializeCategoryExhaustion = (
     categoryName: string,
-    history: GameState['history']
+    _history: GameState['history']
 ): NonNullable<GameState['history']['categoryExhaustion']>[string] => {
     const totalWords = CATEGORIES_DATA[categoryName]?.length || 0;
     
@@ -391,6 +394,9 @@ export const selectLexiconWord = (
     }
 ): LexiconSelection & { updatedHistory: GameState['history'], telemetry: CategorySelectionTelemetry } => {
     const allCategories = Object.keys(CATEGORIES_DATA);
+    // Categorías persistidas que ya no existen se descartan (Fase 1);
+    // si no queda ninguna válida se usa el pool completo.
+    selectedCats = sanitizeCategoryList(selectedCats, new Set(allCategories));
     let activePoolCategories: string[] = [];
     let updatedHistory = { ...history };
     let chosenCategoryName = "";

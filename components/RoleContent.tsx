@@ -1,16 +1,8 @@
 
 
-
-
-
-
-
-
-
-
 import React from 'react';
-import { GamePlayer, ThemeConfig, PartyIntensity } from '../types';
-import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Smile, Gavel, UserMinus, Sparkles } from 'lucide-react';
+import { GamePlayer, ThemeConfig } from '../types';
+import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Smile, Gavel, UserMinus, Sparkles, Fingerprint } from 'lucide-react';
 import { RenunciaResultBadge } from './RenunciaResultBadge';
 
 interface RoleContentProps {
@@ -26,6 +18,8 @@ interface RoleContentProps {
     isHolding?: boolean;
     isArchitectLoading?: boolean;
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
+    /** Modo discreto: icono/color/animación idénticos para todos los roles. */
+    discreetMode?: boolean;
 }
 
 export const RoleContent: React.FC<RoleContentProps> = ({
@@ -38,9 +32,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
     oracleOptions,
     isTransmitting,
     onOracleOptionSelect,
-    isHolding,
-    isArchitectLoading,
-    specialHoldType
+    specialHoldType,
+    discreetMode = true
 }) => {
     const getFontSize = (text: string) => {
         const len = text.length;
@@ -150,7 +143,13 @@ export const RoleContent: React.FC<RoleContentProps> = ({
 
             {/* TOP SECTION: Role & Icon */}
             <div className="flex-none flex flex-col items-center justify-center gap-2 w-full pt-6">
-                {player.isImp ? (
+                {discreetMode ? (
+                    <div className="relative flex items-center justify-center mb-1">
+                        <div className="absolute w-28 h-28 rounded-full blur-xl animate-pulse" style={{ backgroundColor: `${color}30` }} />
+                        <div className="absolute w-24 h-24 rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]" style={{ borderColor: `${color}50` }} />
+                        <Fingerprint size={48} className="relative z-10" style={{ color }} />
+                    </div>
+                ) : player.isImp ? (
                     <div className="relative flex items-center justify-center mb-1">
                         <div className="absolute w-28 h-28 bg-red-600/30 rounded-full blur-xl animate-pulse" />
                         <div className="absolute w-24 h-24 rounded-full border border-red-500/30 border-dashed opacity-60 animate-spin-glitch" />
@@ -190,9 +189,9 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 )}
 
                 <h3 
-                    className={`text-xl font-black uppercase tracking-widest ${player.isImp ? 'text-red-500 glitch-text-anim' : (player.isOracle ? 'text-violet-400' : (player.isAlcalde ? 'gold-glow' : (player.isArchitect ? 'text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.4)]' : (player.isGlitchy ? 'text-green-500 glitch-text-anim' : 'text-green-500'))))}`} 
+                    className={`text-xl font-black uppercase tracking-widest ${discreetMode ? '' : (player.isImp ? 'text-red-500 glitch-text-anim' : (player.isOracle ? 'text-violet-400' : (player.isAlcalde ? 'gold-glow' : (player.isArchitect ? 'text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.4)]' : (player.isGlitchy ? 'text-green-500 glitch-text-anim' : 'text-green-500')))))}`}
                     data-text={player.isOracle ? 'ORÁCULO' : (player.isArchitect ? 'ARQUITECTO' : player.role)}
-                    style={player.isAlcalde ? { color: '#FFD700' } : {}}
+                    style={discreetMode ? { color: theme.text } : (player.isAlcalde ? { color: '#FFD700' } : {})}
                 >
                     {player.isOracle ? 'ORÁCULO' : (player.isArchitect ? 'ARQUITECTO' : player.role)}
                 </h3>
@@ -245,13 +244,15 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                     </div>
                 )}
 
-                {!player.isImp && (
-                    <p style={{ color: theme.sub }} className="text-xs font-black uppercase tracking-[0.2em]">
-                        CATEGORÍA: {player.category}
-                    </p>
-                )}
+                <p
+                    style={{ color: theme.sub, visibility: player.isImp ? 'hidden' : 'visible' }}
+                    className="text-xs font-black uppercase tracking-[0.2em]"
+                    aria-hidden={player.isImp}
+                >
+                    CATEGORÍA: {player.isImp ? '—' : player.category}
+                </p>
 
-                <div className={`w-2/3 h-px my-2 ${player.isImp ? 'bg-red-500/50 animate-pulse' : (player.isOracle ? 'bg-violet-500/50' : 'bg-white/20')}`} />
+                <div className={`w-2/3 h-px my-2 ${discreetMode ? 'bg-white/20' : (player.isImp ? 'bg-red-500/50 animate-pulse' : (player.isOracle ? 'bg-violet-500/50' : 'bg-white/20'))}`} />
             </div>
 
             {/* MIDDLE SECTION: Word */}
@@ -288,13 +289,15 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                             style={{ 
                                 fontSize: getFontSize(player.word),
                                 lineHeight: '1.15',
-                                background: player.isImp 
-                                    ? 'linear-gradient(180deg, #ffffff 0%, #ff3333 40%, #500000 100%)' 
-                                    : (player.isOracle 
-                                        ? 'linear-gradient(180deg, #ffffff 0%, #a78bfa 100%)' 
-                                        : (player.isAlcalde 
-                                            ? 'linear-gradient(180deg, #FFFFFF 0%, #FFD700 100%)'
-                                            : `linear-gradient(180deg, ${theme.text} 0%, ${color} 100%)`)),
+                                background: discreetMode
+                                    ? `linear-gradient(180deg, ${theme.text} 0%, ${color} 100%)`
+                                    : (player.isImp
+                                        ? 'linear-gradient(180deg, #ffffff 0%, #ff3333 40%, #500000 100%)'
+                                        : (player.isOracle
+                                            ? 'linear-gradient(180deg, #ffffff 0%, #a78bfa 100%)'
+                                            : (player.isAlcalde
+                                                ? 'linear-gradient(180deg, #FFFFFF 0%, #FFD700 100%)'
+                                                : `linear-gradient(180deg, ${theme.text} 0%, ${color} 100%)`))),
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                                 backgroundClip: 'text',
@@ -309,7 +312,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 overflowWrap: 'anywhere',
                                 hyphens: 'auto'
                             }}
-                            className={`font-black leading-tight text-center uppercase ${player.isImp || (isParty && isHighIntensity) ? 'glitch-text-anim' : ''} ${player.isAlcalde ? 'gold-glow' : ''}`}
+                            className={`font-black leading-tight text-center uppercase ${!discreetMode && (player.isImp || (isParty && isHighIntensity)) ? 'glitch-text-anim' : ''} ${!discreetMode && player.isAlcalde ? 'gold-glow' : ''}`}
                             data-text={player.word}
                         >
                             {player.word}
@@ -322,16 +325,16 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         )}
 
                         {((player.isImp && player.nexusPartners && player.nexusPartners.length > 0) || (player.hasFakeNexus && player.nexusPartners && player.nexusPartners.length > 0)) && (
-                            <div className={`mt-3 w-full bg-black/60 border ${player.isImp ? 'border-red-500/60' : 'border-green-500/60'} rounded-xl p-2.5 backdrop-blur-md animate-in fade-in slide-in-from-bottom duration-500 shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`}>
-                                <div className={`flex items-center gap-2 mb-1.5 border-b ${player.isImp ? 'border-red-500/30' : 'border-green-500/30'} pb-1.5`}>
-                                    <Network size={14} className={`${player.isImp ? 'text-red-300' : 'text-green-300'} animate-pulse`} />
-                                    <span className={`text-xs font-black ${player.isImp ? 'text-red-300' : 'text-green-300'} uppercase tracking-widest drop-shadow-[0_0_6px_${player.isImp ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)'}]`}>
+                            <div className={`mt-3 w-full bg-black/60 border ${discreetMode ? 'border-white/30' : (player.isImp ? 'border-red-500/60' : 'border-green-500/60')} rounded-xl p-2.5 backdrop-blur-md animate-in fade-in slide-in-from-bottom duration-500 shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`}>
+                                <div className={`flex items-center gap-2 mb-1.5 border-b ${discreetMode ? 'border-white/20' : (player.isImp ? 'border-red-500/30' : 'border-green-500/30')} pb-1.5`}>
+                                    <Network size={14} className={`${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')} animate-pulse`} />
+                                    <span className={`text-xs font-black ${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')} uppercase tracking-widest drop-shadow-[0_0_6px_${player.isImp ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)'}]`}>
                                         {player.nexusPartners.length === 1 ? (player.isImp ? 'El otro impostor es' : 'El otro infiltrado civil es') : (player.isImp ? 'Los otros impostores son' : 'Los otros infiltrados son')}
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap justify-center gap-2">
                                     {player.nexusPartners.map((partnerName, idx) => (
-                                        <span key={idx} className={`text-sm font-black text-white ${player.isImp ? 'bg-red-600/90' : 'bg-green-600/90'} px-3 py-1 rounded shadow-md uppercase tracking-wider`}>
+                                        <span key={idx} className={`text-sm font-black text-white ${discreetMode ? 'bg-white/20' : (player.isImp ? 'bg-red-600/90' : 'bg-green-600/90')} px-3 py-1 rounded shadow-md uppercase tracking-wider`}>
                                             {partnerName}
                                         </span>
                                     ))}

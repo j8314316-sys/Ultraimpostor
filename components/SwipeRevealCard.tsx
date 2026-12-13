@@ -11,6 +11,8 @@ interface SwipeRevealCardProps {
     theme: ThemeConfig;
     color: string;
     onRevealComplete: (viewTime: number) => void;
+    /** Se llama al completar el gesto (el secreto ya es visible). */
+    onRevealStart?: () => void;
     settings: GameState['settings'];
     isParty?: boolean;
     partyIntensity?: PartyIntensity;
@@ -28,6 +30,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     theme,
     color,
     onRevealComplete,
+    onRevealStart,
     settings,
     isParty,
     partyIntensity,
@@ -92,10 +95,10 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     }, [player.id]);
 
     useEffect(() => {
-        if (isRevealed && player.isImp && settings.impostorEffects) {
+        if (isRevealed && player.isImp && settings.impostorEffects && !settings.discreetRevealMode) {
             revealImpostorEffect();
         }
-    }, [isRevealed, player.isImp, settings.impostorEffects]);
+    }, [isRevealed, player.isImp, settings.impostorEffects, settings.discreetRevealMode]);
 
     // Bloquear scroll durante drag con optimizaciones específicas para iOS
     useEffect(() => {
@@ -206,6 +209,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
     const handleComplete = () => {
         setIsRevealed(true);
+        onRevealStart?.();
         if (settings.hapticFeedback && navigator.vibrate) {
             navigator.vibrate([50, 20, 100]);
         }
@@ -214,7 +218,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         }
     };
 
-    const handleOracleOptionSelect = (hint: string) => {
+    const handleOracleOptionSelect = (_hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;
         setIsTransmitting(true);
         if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
@@ -312,17 +316,32 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         }}
                     >
                         <div className="h-full w-full py-8 px-6">
-                            <RoleContent
-                                player={player}
-                                theme={theme}
-                                color={color}
-                                isParty={isParty}
-                                isHighIntensity={isHighIntensity}
-                                isOracleSelectionMade={oracleSelectionMade}
-                                oracleOptions={oracleOptions}
-                                isTransmitting={isTransmitting}
-                                onOracleOptionSelect={handleOracleOptionSelect}
-                            />
+                            {isRevealed ? (
+                                <RoleContent
+                                    player={player}
+                                    theme={theme}
+                                    color={color}
+                                    isParty={isParty}
+                                    isHighIntensity={isHighIntensity}
+                                    isOracleSelectionMade={oracleSelectionMade}
+                                    oracleOptions={oracleOptions}
+                                    isTransmitting={isTransmitting}
+                                    onOracleOptionSelect={handleOracleOptionSelect}
+                                    discreetMode={settings.discreetRevealMode ?? true}
+                                />
+                            ) : (
+                                // Placeholder neutro idéntico para todos los roles:
+                                // el contenido secreto no se monta en el DOM
+                                // hasta completar el gesto de swipe.
+                                <div className="h-full w-full flex flex-col items-center justify-center gap-4" aria-hidden="true">
+                                    <div
+                                        className="w-16 h-16 rounded-full border-2 border-dashed opacity-40"
+                                        style={{ borderColor: color }}
+                                    />
+                                    <div className="w-2/3 h-3 rounded-full bg-white/10" />
+                                    <div className="w-1/2 h-3 rounded-full bg-white/10" />
+                                </div>
+                            )}
                         </div>
 
                         {!isRevealed && (

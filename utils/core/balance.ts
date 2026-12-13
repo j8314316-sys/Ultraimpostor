@@ -1,0 +1,186 @@
+/**
+ * Núcleo numérico de balance (Fase 1): paranoia, Renuncia e INFINITUM.
+ *
+ * Funciones puras sin imports para que `scripts/simulate-balance.mjs`
+ * las transpile y simule la lógica real (no una réplica). Las cifras
+ * antes/después están en la salida de ese script y en el PR de Fase 1.
+ *
+ * Resumen de la recalibración:
+ * - Paranoia: antes el máximo alcanzable era 75 y los umbrales de
+ *   ruptura (>90) y bonus Pandora (>80) eran inalcanzables. Ahora la
+ *   escala llega a 90, el bonus de ronda crece de forma monótona
+ *   (antes `(round % 5) * 5` oscilaba y valía 0 cada 5 rondas) y hay
+ *   una rampa por ronda para que la ruptura no salga en rondas 1-5.
+ *   Umbral de ruptura >65, bonus Pandora >55: en simulación, ruptura
+ *   en ~1,5-8 % de las rondas tardías según tamaño/ nº de impostores.
+ * - Renuncia: la probabilidad se calcula con la racha civil PREVIA a
+ *   la ronda (antes se leía tras resetearla, karma siempre máximo).
+ *   Además el vector de sesión se acota: `roundCounter` es histórico
+ *   entre sesiones y sin tope acababa saturando al 85 % para siempre.
+ * - INFINITUM: ratio de impostor suavizado con prior bayesiano hacia
+ *   la frecuencia esperada (1/jugadores) en vez de suelo 0,01, y tope
+ *   de peso relativo (3,5× la mediana) para que ningún jugador sea
+ *   casi determinista. Un jugador nuevo tras una ronda civil pasa de
+ *   ~90 % a una probabilidad algo mayor que la de un veterano.
+ */
+
+/** Paranoia por encima de esto puede disparar Leteo/Mirror/Blind. */
+export const PARANOIA_BREAK_THRESHOLD = 65;
+/** Paranoia por encima de esto multiplica la probabilidad de Pandora. */
+export const PARANOIA_PANDORA_THRESHOLD = 55;
+
+/**
+ * Puntuación de paranoia 0-100 a partir de los índices (en la lista
+ * actual de jugadores) de los últimos impostores, del más reciente al
+ * más antiguo. `pastCount` es el total de impostores pasados conocidos
+ * (puede ser mayor que indices.length si alguno ya no juega).
+ */
+export const calculateParanoiaScoreFromIndices = (
+    indices: number[],
+    groupSize: number,
+    currentRound: number,
+    pastCount: number
+): number => {
+    if (pastCount < 4 || indices.length < 3 || groupSize < 2) return 0;
+
+    const last = indices.slice(0, 5);
+    let score = 0;
+
+    // Patrón secuencial: impostores en posiciones vecinas de la mesa.
+    let sequentialHits = 0;
+    for (let i = 0; i < last.length - 1; i++) {
+        const diff = Math.abs(last[i] - last[i + 1]);
+        if (diff === 1 || diff === groupSize - 1) sequentialHits++;
+    }
+    const sequenceThreshold = groupSize <= 4 ? 3 : 2;
+    if (sequentialHits >= sequenceThreshold) score += 25;
+    if (sequentialHits > sequenceThreshold) score += 25;
+
+    // Concentración: el mismo jugador repite más de lo esperado.
+    const frequency = new Map<number, number>();
+    for (const idx of last) frequency.set(idx, (frequency.get(idx) || 0) + 1);
+    const maxFreq = Math.max(...frequency.values());
+    const normalizedFreq = maxFreq / (5 / groupSize);
+    if (normalizedFreq >= 2.5) score += 20;
+    else if (normalizedFreq >= 1.8) score += 8;
+
+    // Longevidad de la sesión: crece y se estabiliza (antes oscilaba).
+    if (currentRound > 8) score += Math.min(20, (currentRound - 8) * 2);
+
+    // Rampa: la paranoia necesita historia; nada de rupturas al principio.
+    const ramp = Math.min(1, Math.max(0, (currentRound - 3) / 7));
+    return Math.min(100, Math.round(score * ramp));
+};
+
+export interface RenunciaProbabilityInput {
+    /** Racha civil del candidato ANTES de esta ronda. */
+    priorCivilStreak: number;
+    currentRound: number;
+    /** Veces que el candidato ha sido impostor en su historial. */
+    totalImpostorTimes: number;
+}
+
+export interface RenunciaProbabilityResult {
+    probability: number;
+    baseProb: number;
+    vectorKarma: number;
+    vectorSession: number;
+    vectorFailure: number;
+}
+
+export const calculateRenunciaProbabilityValue = (
+    input: RenunciaProbabilityInput
+): RenunciaProbabilityResult => {
+    const BASE_PROB = 0.10;
+
+    // Karma: repetir como impostor con racha civil corta empuja la
+    // Renuncia; una racha larga ("justicia del civil") la frena.
+    let vectorKarma: number;
+    if (input.priorCivilStreak <= 1) vectorKarma = 0.30;
+    else if (input.priorCivilStreak >= 8) vectorKarma = -0.15;
+    else vectorKarma = 0.05;
+
+    // Sesión: +1,5 %/ronda con tope (el contador es histórico).
+    const vectorSession = Math.min(Math.max(input.currentRound, 0), 10) * 0.015;
+
+    // Fatiga de rol: válvula de escape para impostores muy repetidos.
+    const vectorFailure = input.totalImpostorTimes >= 5 ? 0.10 : 0;
+
+    const probability = Math.max(
+        0.05,
+        Math.min(0.75, BASE_PROB + vectorKarma + vectorSession + vectorFailure)
+    );
+
+    return { probability, baseProb: BASE_PROB, vectorKarma, vectorSession, vectorFailure };
+};
+
+/**
+ * Ratio de impostor suavizado con prior bayesiano: se añaden
+ * `priorWeight` sesiones ficticias a la frecuencia esperada
+ * (1/jugadores). Con pocas sesiones el ratio se acerca a lo esperado
+ * en vez de valer 0 (peso ~11.000 antes) o 1.
+ */
+export const smoothedImpostorRatio = (
+    impostorCount: number,
+    totalSessions: number,
+    groupSize: number,
+    priorWeight = 2
+): number => {
+    const expected = 1 / Math.max(2, groupSize);
+    const sessions = Math.max(0, totalSessions);
+    const impostors = Math.min(Math.max(0, impostorCount), sessions);
+    return (impostors + priorWeight * expected) / (sessions + priorWeight);
+};
+
+export interface InfinitumWeightInput {
+    civilStreak: number;
+    /** Ratio ya suavizado con `smoothedImpostorRatio`. */
+    impostorRatio: number;
+    /** Historial reciente, del más reciente al más antiguo (true = impostor). */
+    roleSequence: boolean[];
+    coolingDownFactor?: number;
+    categoryFactor?: number;
+    synergyFactor?: number;
+    entropyLevel?: number;
+    /** Ruido ya sorteado por el llamante (0..0,3×peso medio estimado). */
+    noise?: number;
+    quarantineRounds?: number;
+}
+
+export const calculateInfinitumWeightValue = (input: InfinitumWeightInput): number => {
+    if ((input.quarantineRounds ?? 0) > 0) return 0.01;
+
+    const cooling = input.coolingDownFactor ?? 1.0;
+    const ratio = Math.max(input.impostorRatio, 0.001);
+    const effectiveStreak = Math.max(0, input.civilStreak) * cooling;
+    const vFk = 100 * Math.log(effectiveStreak + 2) * (1 / ratio);
+
+    let vRs = 1.0;
+    const history = input.roleSequence;
+    if (history[0]) vRs = 0.05;
+    else if (history[1]) vRs = 0.30;
+    else if (history[2]) vRs = 0.60;
+
+    const calculated = vFk * vRs * (input.categoryFactor ?? 1.0) * (input.synergyFactor ?? 1.0);
+    const entropy = input.entropyLevel ?? 0;
+    const finalWeight = calculated * (1 - entropy) + 100 * entropy;
+    return finalWeight + (input.noise ?? 0);
+};
+
+/**
+ * Tope de peso relativo: ningún peso supera `maxRatio`× la mediana de
+ * los pesos positivos. Mantiene el orden y las diferencias moderadas,
+ * pero impide selecciones casi deterministas (nuevo tras 1 ronda,
+ * veterano que nunca ha sido impostor, etc.). Los pesos de cuarentena
+ * (≈0) no se tocan.
+ */
+export const capWeightsRelative = (weights: number[], maxRatio = 3.5): number[] => {
+    const positives = weights.filter(w => w > 0.1).sort((a, b) => a - b);
+    if (positives.length === 0) return [...weights];
+    const mid = Math.floor(positives.length / 2);
+    const median = positives.length % 2 === 1
+        ? positives[mid]
+        : (positives[mid - 1] + positives[mid]) / 2;
+    const cap = median * maxRatio;
+    return weights.map(w => (w > cap ? cap : w));
+};

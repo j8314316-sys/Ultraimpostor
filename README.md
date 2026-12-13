@@ -28,6 +28,9 @@ La mayoría de los jugadores reciben la palabra civil secreta, pero uno o más j
 
 ## ✨ Características y Protocolos Avanzados
 
+### 🤫 Modo Discreto (activado por defecto)
+* Al revelar la carta, el color, el borde, el aura, la vibración y los efectos son **idénticos para todos los roles**: nadie puede deducir quién es el impostor mirando de reojo o notando la vibración en la mesa. Se puede desactivar en Ajustes → Método de Revelación si el grupo prefiere el espectáculo rojo/verde clásico.
+
 ### 🏆 Sistema de Progresión y Logros (XP & Prestige)
 * **XP System**: Gana puntos de experiencia al jugar partidas, detectar al impostor o ganar como infiltrado.
 * **Logros y Coleccionables**: Desbloquea medallas de bronce/plata/oro, títulos legendarios y coleccionables temáticos.
@@ -131,6 +134,7 @@ El servidor estará listo en [http://localhost:5173](http://localhost:5173).
 * `npm run typecheck`: Comprueba los tipos con TypeScript (`tsc --noEmit`).
 * `npm run build`: Ejecuta typecheck, compila los bundles optimizados y genera el manifiesto PWA.
 * `npm run preview`: Levanta un servidor local apuntando al bundle compilado de producción.
+* `npm run simulate` (o `npm test`): Simulación reproducible de balance (paranoia, Renuncia, INFINITUM) e invariantes, sin dependencias extra.
 
 ---
 

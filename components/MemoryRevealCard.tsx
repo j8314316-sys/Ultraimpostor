@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
-import { Brain, Clock, Eye, EyeOff } from 'lucide-react';
+import { Brain, Clock, Eye } from 'lucide-react';
 
 interface Props {
     player: GamePlayer;
     memoryConfig: MemoryModeConfig;
     theme: ThemeConfig;
     onMemorized: (viewTime: number) => void;
+    onRevealStart?: () => void;
 }
 
 export const MemoryRevealCard: React.FC<Props> = ({
     player,
     memoryConfig,
     theme,
-    onMemorized
+    onMemorized,
+    onRevealStart
 }) => {
     const [step, setStep] = useState<'hold' | 'reveal' | 'done'>('hold');
     const [timeLeft, setTimeLeft] = useState(memoryConfig.displayTime);
@@ -60,11 +62,12 @@ export const MemoryRevealCard: React.FC<Props> = ({
         if (isHolding && step === 'hold') {
             timeout = window.setTimeout(() => {
                 setStep('reveal');
+                onRevealStart?.();
                 if (navigator.vibrate) navigator.vibrate([50, 50]);
             }, 800);
         }
         return () => clearTimeout(timeout);
-    }, [isHolding, step]);
+    }, [isHolding, step, onRevealStart]);
 
     return (
         <div className="flex flex-col items-center justify-center w-full h-full relative p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">

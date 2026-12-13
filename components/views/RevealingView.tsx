@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GameState, ThemeConfig, RenunciaDecision, CategoryData, SifonDecision, PrismaDecision } from '../../types';
 import { IdentityCard } from '../IdentityCard';
 import { SwipeRevealCard } from '../SwipeRevealCard';
@@ -7,7 +7,7 @@ import { PartyNotification } from '../PartyNotification';
 import { ArchitectCuration } from '../ArchitectCuration';
 import { SifonDecisionView } from '../SifonDecisionView';
 import { PrismaDecisionView } from '../PrismaDecisionView';
-import { applySifonDecision } from '../../utils/protocols/sifon';
+
 import { PLAYER_COLORS } from '../../constants';
 import { Smartphone, ArrowRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
@@ -22,108 +22,13 @@ interface Props {
     onRenunciaRoleSeen: () => void;
     onArchitectConfirm: (selection: { categoryName: string, wordPair: CategoryData }) => void;
     onArchitectRegenerate: () => void;
-    onSifonDecision: (decision: SifonDecision) => void;
-    onPrismaDecision: (decision: PrismaDecision) => void;
+    onSifonDecision: (decision: SifonDecision, expectedActivePlayerId?: string) => void;
+    onPrismaDecision: (decision: PrismaDecision, expectedActivePlayerId?: string) => void;
     architectOptions: [{ categoryName: string, wordPair: CategoryData }, { categoryName: string, wordPair: CategoryData }] | null;
     architectRegenCount: number;
     isExiting: boolean;
     transitionName?: string | null;
 }
-
-// ---------------------------------------------------------------------------
-// RENUNCIA FLIP GATE
-// ---------------------------------------------------------------------------
-const RenunciaFlipGate: React.FC<{
-    front: React.ReactNode;
-    back: React.ReactNode;
-    theme: ThemeConfig;
-}> = ({ front, back, theme }) => {
-    const HOLD_DURATION = 1200;
-    const [flipped, setFlipped] = useState(false);
-    const [holdProgress, setHoldProgress] = useState(0);
-    const [isHolding, setIsHolding] = useState(false);
-    const holdStart = useRef<number | null>(null);
-    const rafRef = useRef<number | null>(null);
-
-    const startHold = (e: React.PointerEvent) => {
-        if (flipped) return;
-        e.preventDefault();
-        holdStart.current = performance.now();
-        setIsHolding(true);
-        const tick = () => {
-            if (!holdStart.current) return;
-            const elapsed = performance.now() - holdStart.current;
-            const progress = Math.min(elapsed / HOLD_DURATION, 1);
-            setHoldProgress(progress);
-            if (progress < 1) {
-                rafRef.current = requestAnimationFrame(tick);
-            } else {
-                if (navigator.vibrate) navigator.vibrate([30, 60, 100]);
-                setFlipped(true);
-                setIsHolding(false);
-                setHoldProgress(0);
-            }
-        };
-        rafRef.current = requestAnimationFrame(tick);
-    };
-
-    const cancelHold = () => {
-        if (flipped) return;
-        holdStart.current = null;
-        setIsHolding(false);
-        setHoldProgress(0);
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-
-    useEffect(() => () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); }, []);
-
-    const RADIUS = 28;
-    const CIRCUM = 2 * Math.PI * RADIUS;
-
-    return (
-        <div className="relative w-full" style={{ perspective: '1200px' }}>
-            <div
-                className="relative w-full"
-                style={{
-                    transformStyle: 'preserve-3d',
-                    transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                    transition: flipped ? 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
-                }}
-            >
-                <div
-                    className="w-full touch-none select-none"
-                    style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
-                    onPointerDown={startHold}
-                    onPointerUp={cancelHold}
-                    onPointerLeave={cancelHold}
-                    onPointerCancel={cancelHold}
-                    onContextMenu={e => e.preventDefault()}
-                >
-                    {front}
-                    {isHolding && holdProgress > 0 && (
-                        <div className="absolute bottom-3 right-3 z-50 pointer-events-none" style={{ opacity: Math.min(holdProgress * 4, 1) }}>
-                            <svg width={RADIUS * 2 + 8} height={RADIUS * 2 + 8} style={{ transform: 'rotate(-90deg)' }}>
-                                <circle cx={RADIUS + 4} cy={RADIUS + 4} r={RADIUS} fill="none" stroke={`${theme.accent}30`} strokeWidth={3} />
-                                <circle cx={RADIUS + 4} cy={RADIUS + 4} r={RADIUS} fill="none" stroke={theme.accent} strokeWidth={3} strokeLinecap="round"
-                                    strokeDasharray={CIRCUM} strokeDashoffset={CIRCUM * (1 - holdProgress)}
-                                    style={{ transition: 'stroke-dashoffset 0.05s linear' }}
-                                />
-                            </svg>
-                        </div>
-                    )}
-                </div>
-                <div
-                    className="absolute inset-0 w-full"
-                    style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
-                >
-                    {back}
-                </div>
-            </div>
-        </div>
-    );
-};
-
-
 
 export const RevealingView: React.FC<Props> = React.memo(({
     gameState,
@@ -196,10 +101,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
         gameState.prismaData.decision === 'pending' &&
         currentPlayer.id === gameState.prismaData.activePlayerId;
 
-    // Find the impostor index who selected Overload path
-    const activePrismaImpIndex = gameState.prismaData 
-        ? gameState.gameData.findIndex(p => p.id === gameState.prismaData?.activePlayerId)
-        : -1;
     const hasPrismaLeak = !currentPlayer.isImp && (currentPlayer.leakedPrismaHints?.length ?? 0) > 0;
     const isPrismaLiteLeak = hasPrismaLeak && gameState.prismaData?.isLite;
 
@@ -236,6 +137,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             memoryConfig={gameState.settings.memoryModeConfig}
             theme={theme}
             onMemorized={(time) => handleNext(time)}
+            onRevealStart={() => setHasSeenCurrentCard(true)}
         />
     ) : (gameState.settings.revealMethod === 'swipe' && !isArchitectCard && !isSifonCard && !isPrismaCard && !isRenunciaCard) ? (
         <SwipeRevealCard
@@ -243,6 +145,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             color={currentPlayerColor}
             onRevealComplete={(time) => handleNext(time)}
+            onRevealStart={() => setHasSeenCurrentCard(true)}
             settings={gameState.settings}
             isParty={isParty}
             partyIntensity={gameState.partyState.intensity}
@@ -291,6 +194,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
             debugMode={gameState.debugState.isEnabled}
             onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
             impostorEffectsEnabled={gameState.settings.impostorEffects}
+            discreetMode={gameState.settings.discreetRevealMode ?? true}
+            hapticEnabled={gameState.settings.hapticFeedback}
             revealSpeed={gameState.settings.holdRevealSpeed}
             isArchitectLoading={isArchitectTransitioning || isSifonTransitioning || isPrismaTransitioning || isRenunciaTransitioning}
             specialHoldType={
@@ -337,7 +242,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             theme={theme}
             impostorCount={impostorCount}
-            onDecision={onSifonDecision}
+            onDecision={(decision) => onSifonDecision(decision, gameState.sifonData?.activePlayerId)}
         />
     ) : null;
 
@@ -346,7 +251,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             theme={theme}
             isLite={gameState.prismaData?.isLite}
-            onDecision={onPrismaDecision}
+            onDecision={(decision) => onPrismaDecision(decision, gameState.prismaData?.activePlayerId)}
         />
     ) : null;
 
@@ -484,7 +389,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     // Tarjeta estándar + badge de filtración si el civil recibió las pistas del sifonador
                     <div className="relative w-full">
                         {standardCard}
-                        {hasSifonLeak && (
+                        {hasSeenCurrentCard && hasSifonLeak && (
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500"
                                 style={{
@@ -507,7 +412,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                 </div>
                             </div>
                         )}
-                        {hasPrismaLeak && !isPrismaLiteLeak && (
+                        {hasSeenCurrentCard && hasPrismaLeak && !isPrismaLiteLeak && (
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden relative"
                                 style={{
@@ -537,7 +442,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                 </div>
                             </div>
                         )}
-                        {isPrismaLiteLeak && (
+                        {hasSeenCurrentCard && isPrismaLiteLeak && (
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden relative"
                                 style={{

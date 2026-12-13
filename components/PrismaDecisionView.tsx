@@ -9,7 +9,7 @@ interface Props {
     onDecision: (decision: PrismaDecision) => void;
 }
 
-export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onDecision }) => {
+export const PrismaDecisionView: React.FC<Props> = ({ theme, isLite, onDecision }) => {
     const [selected, setSelected] = useState<PrismaDecision | null>(null);
 
     const handleConfirm = () => {

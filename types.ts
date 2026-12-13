@@ -287,6 +287,8 @@ export interface GameState {
         holdRevealSpeed: 'low' | 'medium' | 'high';
         hapticFeedback: boolean;
         soundEnabled: boolean;
+        /** Modo discreto: color/vibración/efectos idénticos para todos los roles al revelar (defecto: activado) */
+        discreetRevealMode: boolean;
         selectedCategories: string[];
         renunciaMode: boolean;
         protocolMagistrado: boolean;

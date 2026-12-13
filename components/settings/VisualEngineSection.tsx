@@ -1,15 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import { Monitor, CheckCheck } from 'lucide-react';
+import { Monitor } from 'lucide-react';
 import { ThemeConfig, ThemeName } from '../../types';
 import { THEMES } from '../../constants';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory } from './settingsUtils';
-
-interface Props {
-    themeName: ThemeName;
-    setThemeName: (name: ThemeName) => void;
-    theme: ThemeConfig;
-}
 
 export const VisualEngineSection: React.FC<{
     themeName: ThemeName;

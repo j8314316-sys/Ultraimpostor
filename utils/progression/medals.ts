@@ -46,7 +46,7 @@ export const MEDALS: MedalDef[] = [
     // BLOQUE B — Rol de Impostor (15)
     // ============================================================
     { id: 'b01', name: 'Sombra', block: 'B', bronze: 5, silver: 20, gold: 75, getValue: (_c, v) => Math.round(v.metrics.impostorRatio * v.metrics.totalSessions) },
-    { id: 'b02', name: 'Presencia Oscura', block: 'B', bronze: 3, silver: 10, gold: 25, getValue: (c) => {
+    { id: 'b02', name: 'Presencia Oscura', block: 'B', bronze: 3, silver: 10, gold: 25, getValue: (_c) => {
         const cats = new Set<string>();
         // Count categories where player was impostor via categoryDNA
         return cats.size; // Will be calculated from vault in engine
