@@ -12,18 +12,33 @@
 [data-perf="low"] *,
 [data-perf="low"] *::before,
 [data-perf="low"] *::after {
-  /* Kill expensive blur compositing on every layer */
-  backdrop-filter: blur(4px) !important;
-  -webkit-backdrop-filter: blur(4px) !important;
-
-  /* Flatten all animated shadows to a single cheap one */
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+  /* Sin backdrop-filter en absoluto. OJO: poner aquí un blur
+     «pequeño» se lo impone a TODOS los elementos y crea miles de
+     capas de composición (bug real en OnePlus 9: el modo ligero
+     rompía la interfaz y calentaba más). `none` no crea capa. */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 
   /* Cut transition durations to near-instant */
   transition-duration: 80ms !important;
 
   /* Release GPU compositing layers — let browser decide */
   will-change: auto !important;
+}
+
+/* Sombras grandes solo donde las hay: imponer una sombra a cada
+   elemento (antes) ensuciaba toda la interfaz. */
+[data-perf="low"] [class*="shadow-"] {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Fondo aura en ligero: sin grano con mix-blend ni pulso infinito
+   sobre blobs desenfocados enormes. */
+[data-perf="low"] .aura-grain {
+  display: none !important;
+}
+[data-perf="low"] .aura-blob-pulse {
+  animation: none !important;
 }
 
 /* Stop all looping/pulse animations — the costliest CSS */
@@ -34,9 +49,15 @@
   animation: none !important;
 }
 
-/* Kill any custom @keyframes animations that run indefinitely */
+/* Animaciones inline: completarlas al instante, NO pausarlas.
+   Pausarlas las congelaba en el fotograma 0 (fadeInScale/bounceIn
+   parten de opacity 0 / scale 0): texto y botones «no cargaban»
+   en modo ligero (bug real en OnePlus 9). Con duración ~0 e
+   iteración 1 llegan a su estado final y se quedan quietas. */
 [data-perf="low"] [style*="animation"] {
-  animation-play-state: paused !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
 }
 
 /* Gradient text is cheap, leave it. But gradient backgrounds
@@ -160,9 +181,17 @@ button:not(.touch-compact) {
 /* Texto mínimo razonable: las etiquetas de 7-10px suben a 11px.
    Son clases arbitrarias de Tailwind ya generadas; se corrigen
    aquí de una vez en vez de tocar cientos de usos. */
-.text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\] {
+.text-\[6px\], .text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\] {
   font-size: 11px !important;
   line-height: 1.25;
+}
+
+/* iOS hace zoom automático al enfocar inputs con letra <16px y
+   descuadra la mesa; en punteros táctiles se sube a 16px. */
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
 }
 
 /* Contraste reforzado (ajuste): los textos atenuados por opacidad
@@ -190,7 +219,9 @@ button:not(.touch-compact) {
 
 /* Movimiento reducido: se apagan animaciones y transiciones
    decorativas; el canvas de fondo y el confetti lo respetan
-   también en JS (Background / utils/effects). */
+   también en JS (Background / utils/effects). Vale tanto si lo
+   pide el sistema operativo como si lo activa el usuario en
+   Ajustes → Sistema (data-motion="reduced" en <html>). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -198,4 +229,12 @@ button:not(.touch-compact) {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

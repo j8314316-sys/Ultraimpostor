@@ -65,7 +65,7 @@ export const COLLECTIBLES: CollectibleDef[] = [
     { id: 'col_30', name: 'El Tecnólogo', icon: '💻', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['ciencia-y-tecnologia'] || 0) + (c.categoryRoundCounts['tecnologia-del-manana'] || 0)) >= 20 },
 
     // Set 7 — TIEMPO Y VELOCIDAD
-    { id: 'col_31', name: 'Milisegundo', icon: '⚡', setId: 's07', evaluate: (c) => c.viewTimesLast10.filter(t => t < 0.5).length >= 3 },
+    { id: 'col_31', name: 'Milisegundo', icon: '⚡', setId: 's07', evaluate: (c) => c.viewTimesLast10.filter(t => t > 0 && t < 0.5).length >= 3 },
     { id: 'col_32', name: 'La Tortuga', icon: '🐢', setId: 's07', evaluate: (c) => c.viewTimesLast10.filter(t => t > 8).length >= 3 },
     { id: 'col_33', name: 'El Cronómetro', icon: '⏱️', setId: 's07', evaluate: (c) => c.normalSuspicionStreakCount >= 5 },
     { id: 'col_34', name: 'La Consistencia', icon: '🎯', setId: 's07', evaluate: (c) => {
@@ -73,7 +73,7 @@ export const COLLECTIBLES: CollectibleDef[] = [
         const avg = c.viewTimesLast10.reduce((a, b) => a + b, 0) / c.viewTimesLast10.length;
         return c.viewTimesLast10.every(t => Math.abs(t - avg) < 0.5);
     }},
-    { id: 'col_35', name: 'El Historiador del Tiempo', icon: '🕰️', setId: 's07', evaluate: (c) => c.totalViewTimeSeconds >= 1000 },
+    { id: 'col_35', name: 'El Historiador del Tiempo', icon: '🕰️', setId: 's07', evaluate: (c) => c.totalViewTimeSeconds >= 300 }, // segundos reales
 
     // Set 8 — COMPAÑEROS
     { id: 'col_36', name: 'El Aliado', icon: '🤝', setId: 's08', evaluate: (c) => Object.values(c.coImpostorPairs).some(v => v >= 5) },
@@ -94,7 +94,7 @@ export const COLLECTIBLES: CollectibleDef[] = [
     { id: 'col_47', name: 'Hora Punta', icon: '🎉', setId: 's10', evaluate: (c) => c.partyModeCount >= 10 },
     { id: 'col_48', name: 'After Hours', icon: '🌙', setId: 's10', evaluate: (c) => c.partyAfterHoursCount >= 3 },
     { id: 'col_49', name: 'Resaca', icon: '💀', setId: 's10', evaluate: (c) => c.partyResacaCount >= 1 },
-    { id: 'col_50', name: 'Hydration Hero', icon: '💦', setId: 's10', evaluate: (c) => c.hydrationLockedCount >= 5 },
+    { id: 'col_50', name: 'Hydration Hero', icon: '💦', setId: 's10', evaluate: (c) => c.hydrationLockedCount >= 5 }, // pausas de hidratación (cada 5 rondas fiesta de sesión)
 
     // Set 11 — RAREZAS
     { id: 'col_51', name: 'El Comodín', icon: '🃏', setId: 's11', evaluate: (c) => c.oracleCount >= 1 && c.alcaldeCount >= 1 && c.impStreakMax >= 1 },

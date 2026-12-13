@@ -5,6 +5,7 @@ import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
 import { getPlayerColor, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
 import { useDialogA11y } from '../hooks/useDialog';
+import { matchesSearchText } from '../utils/searchText';
 
 interface Props {
     isOpen: boolean;
@@ -31,8 +32,9 @@ export const PlayerBank: React.FC<Props> = ({
 
     if (!isOpen) return null;
 
-    const filteredPlayers = savedPlayers.filter(name => 
-        name.toLowerCase().includes(searchQuery.toLowerCase())
+    // Búsqueda sin acentos: «jose» encuentra «José».
+    const filteredPlayers = savedPlayers.filter(name =>
+        matchesSearchText(name, searchQuery)
     );
 
     const isPlayerInGame = (name: string) => {
@@ -89,11 +91,13 @@ export const PlayerBank: React.FC<Props> = ({
                             className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-white"
                             style={{ color: theme.sub }} 
                         />
+                        <label htmlFor="player-bank-search" className="sr-only">Buscar jugador guardado</label>
                         <input
-                            type="text"
+                            id="player-bank-search"
+                            type="search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Buscar agente..."
+                            placeholder="Buscar jugador..."
                             className="w-full pl-11 pr-4 py-3 rounded-xl outline-none text-sm font-bold transition-all border bg-black/20 focus:bg-black/30"
                             style={{ 
                                 color: theme.text,
@@ -150,18 +154,22 @@ export const PlayerBank: React.FC<Props> = ({
                                             <div className="flex items-center gap-2 animate-in slide-in-from-right duration-200">
                                                 <span className="text-[10px] font-bold text-red-400 uppercase mr-1">¿Borrar?</span>
                                                 <button
+                                                    type="button"
+                                                    aria-label={`Cancelar borrado de ${name}`}
                                                     onClick={() => setConfirmDelete(null)}
-                                                    className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                                    className="w-10 h-10 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
                                                     title="Cancelar"
                                                 >
                                                     <X size={14} className="text-white" />
                                                 </button>
                                                 <button
+                                                    type="button"
+                                                    aria-label={`Confirmar borrado de ${name} del banco`}
                                                     onClick={() => {
                                                         onRemoveFromBank(name);
                                                         setConfirmDelete(null);
                                                     }}
-                                                    className="p-2 rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg"
+                                                    className="w-10 h-10 flex items-center justify-center rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg"
                                                     title="Confirmar"
                                                 >
                                                     <Trash2 size={14} className="text-white" />
@@ -170,8 +178,10 @@ export const PlayerBank: React.FC<Props> = ({
                                         ) : (
                                             <>
                                                 <button
+                                                    type="button"
+                                                    aria-label={`Eliminar a ${name} del banco`}
                                                     onClick={() => setConfirmDelete(name)}
-                                                    className="p-2.5 rounded-lg opacity-0 group-hover:opacity-60 hover:!opacity-100 hover:bg-red-500/20 hover:text-red-400 transition-all text-white/30"
+                                                    className="w-10 h-10 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-60 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 hover:!opacity-100 hover:bg-red-500/20 hover:text-red-400 transition-all text-white/30"
                                                     title="Eliminar del banco"
                                                 >
                                                     <Trash2 size={16} />

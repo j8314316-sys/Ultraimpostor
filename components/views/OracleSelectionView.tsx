@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GamePlayer, ThemeConfig } from '../../types';
-import { Eye, Check, AlertTriangle } from 'lucide-react';
+import { Eye, Check, AlertTriangle, Fingerprint, Smartphone } from 'lucide-react';
 
 interface Props {
     oraclePlayerId: string;
@@ -9,6 +9,8 @@ interface Props {
     civilWord: string;
     theme: ThemeConfig;
     onHintSelected: (selectedHint: string) => void;
+    /** Abandonar la ronda sin confirmar estadísticas. */
+    onAbandonRound?: () => void;
 }
 
 export const OracleSelectionView: React.FC<Props> = ({ 
@@ -16,13 +18,93 @@ export const OracleSelectionView: React.FC<Props> = ({
     players,
     availableHints, 
     civilWord, 
-    theme, 
-    onHintSelected 
+    theme,
+    onHintSelected,
+    onAbandonRound
 }) => {
     const [selectedHint, setSelectedHint] = useState<string | null>(null);
+    // Puerta neutra: hasta que quien recibe el móvil mantiene pulsado,
+    // no se monta ni el rol, ni la palabra, ni las pistas. Antes esta
+    // pantalla aparecía directamente con todo visible para la mesa.
+    const [gateOpen, setGateOpen] = useState(false);
+    const [isHoldingGate, setIsHoldingGate] = useState(false);
+    const [confirmAbandon, setConfirmAbandon] = useState(false);
+    const gateTimerRef = useRef<number | null>(null);
     const oraclePlayer = players.find(p => p.id === oraclePlayerId);
 
+    useEffect(() => () => {
+        if (gateTimerRef.current) clearTimeout(gateTimerRef.current);
+    }, []);
+
     if (!oraclePlayer) return null;
+
+    const startGateHold = () => {
+        if (gateOpen) return;
+        setIsHoldingGate(true);
+        if (gateTimerRef.current) clearTimeout(gateTimerRef.current);
+        gateTimerRef.current = window.setTimeout(() => {
+            setGateOpen(true);
+            setIsHoldingGate(false);
+            if (navigator.vibrate) navigator.vibrate(40);
+        }, 700);
+    };
+    const endGateHold = () => {
+        setIsHoldingGate(false);
+        if (gateTimerRef.current) {
+            clearTimeout(gateTimerRef.current);
+            gateTimerRef.current = null;
+        }
+    };
+
+    const abandonButton = onAbandonRound ? (
+        <button
+            type="button"
+            onClick={() => {
+                if (confirmAbandon) onAbandonRound();
+                else {
+                    setConfirmAbandon(true);
+                    setTimeout(() => setConfirmAbandon(false), 3000);
+                }
+            }}
+            className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-4 z-20 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
+            style={{ color: confirmAbandon ? '#f87171' : theme.sub }}
+        >
+            {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
+        </button>
+    ) : null;
+
+    if (!gateOpen) {
+        return (
+            <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] relative z-10 animate-in fade-in duration-500">
+                <Smartphone size={64} strokeWidth={1} style={{ color: theme.accent }} className="mb-8 -rotate-6" />
+                <p className="text-xs font-black uppercase tracking-[0.3em] opacity-60 mb-3" style={{ color: theme.sub }}>
+                    Pasa el móvil a
+                </p>
+                <h1 className="text-4xl font-black uppercase text-center break-words mb-12" style={{ color: theme.text }}>
+                    {oraclePlayer.name}
+                </h1>
+                <button
+                    type="button"
+                    aria-label={`Mantén pulsado, o mantén Enter o Espacio, para abrir tu carta, ${oraclePlayer.name}`}
+                    aria-pressed={isHoldingGate}
+                    onPointerDown={startGateHold}
+                    onPointerUp={endGateHold}
+                    onPointerLeave={endGateHold}
+                    onPointerCancel={endGateHold}
+                    onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); startGateHold(); } }}
+                    onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); endGateHold(); } }}
+                    className={`w-24 h-24 rounded-full border-4 flex items-center justify-center transition-all duration-300 ${isHoldingGate ? 'scale-90 bg-white/10' : ''}`}
+                    style={{ borderColor: isHoldingGate ? theme.accent : theme.border }}
+                >
+                    <Fingerprint size={40} style={{ color: theme.text }} className={isHoldingGate ? 'opacity-100' : 'opacity-60'} />
+                </button>
+                <p className="mt-4 text-[10px] font-black uppercase tracking-widest opacity-50" style={{ color: theme.text }}>
+                    {isHoldingGate ? 'Abriendo…' : 'Mantén pulsado para ver tu carta'}
+                </p>
+                {abandonButton}
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] relative z-10 animate-in fade-in duration-500">
@@ -39,7 +121,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                     {oraclePlayer.name}
                 </h1>
                 <p className="text-sm font-bold uppercase tracking-widest opacity-60" style={{ color: theme.sub }}>
-                    Eres el Oráculo
+                    Carta de {oraclePlayer.name} · Eres el Oráculo
                 </p>
                 
                 <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
@@ -108,9 +190,10 @@ export const OracleSelectionView: React.FC<Props> = ({
                         boxShadow: selectedHint ? `0 10px 30px -10px ${theme.accent}60` : 'none'
                     }}
                 >
-                    {selectedHint ? 'CONFIRMAR DESTINO' : 'SELECCIONA UNA PISTA'}
+                    {selectedHint ? 'CONFIRMAR Y PASAR EL MÓVIL' : 'SELECCIONA UNA PISTA'}
                 </button>
             </div>
+            {abandonButton}
         </div>
     );
 };

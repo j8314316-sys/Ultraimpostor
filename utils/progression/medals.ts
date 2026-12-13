@@ -33,7 +33,7 @@ export function evaluateMedal(def: MedalDef, c: ProgressionCounters, v: Infinity
 export const MEDALS: MedalDef[] = [
     { id: 'a01', name: 'Punto de Encuentro', block: 'A', bronze: 5, silver: 25, gold: 100, getValue: (_c, v) => v.metrics.totalSessions },
     { id: 'a02', name: 'Sin Excusas', block: 'A', bronze: 3, silver: 10, gold: 20, getValue: (c) => c.consecutiveRoundsInSession },
-    { id: 'a03', name: 'Veterano del Sector', block: 'A', bronze: 300, silver: 1800, gold: 7200, getValue: (c) => c.totalViewTimeSeconds },
+    { id: 'a03', name: 'Veterano del Sector', block: 'A', bronze: 30, silver: 150, gold: 450, getValue: (c) => c.totalViewTimeSeconds }, // segundos reales mirando la carta (~3 s/ronda)
     { id: 'a04', name: 'Constancia', block: 'A', bronze: 3, silver: 10, gold: 30, getValue: (c) => c.sessionsPlayed },
     { id: 'a05', name: 'El Más Temprano', block: 'A', bronze: 3, silver: 10, gold: 30, getValue: (c) => c.timesFirstInList },
     { id: 'a06', name: 'El Último en Irse', block: 'A', bronze: 3, silver: 10, gold: 25, getValue: (c) => c.timesLastReveal },
@@ -88,7 +88,7 @@ export const MEDALS: MedalDef[] = [
     // ============================================================
     // BLOQUE D — Categorías y Palabras (15)
     // ============================================================
-    { id: 'd01', name: 'Catálogo Abierto', block: 'D', bronze: 10, silver: 30, gold: 70, getValue: (c) => c.distinctCategoriesPlayed.length },
+    { id: 'd01', name: 'Catálogo Abierto', block: 'D', bronze: 10, silver: 30, gold: 52, getValue: (c) => c.distinctCategoriesPlayed.length }, // oro = las 52 canónicas (antes 70: imposible sin propias)
     { id: 'd02', name: 'Monomaníaco', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => c.favoriteCategoryMaxCount },
     { id: 'd03', name: 'Gastrónomo', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['comidas-y-bebidas'] || 0) + (c.categoryRoundCounts['cocina-y-gastronomia'] || 0) + (c.categoryRoundCounts['gastronomia-regional'] || 0) },
     { id: 'd04', name: 'Cinéfilo', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['peliculas-y-series'] || 0) + (c.categoryRoundCounts['series-de-exito'] || 0) + (c.categoryRoundCounts['cine-de-terror'] || 0) },
@@ -119,7 +119,7 @@ export const MEDALS: MedalDef[] = [
     { id: 'e10', name: 'After Hours', block: 'E', bronze: 1, silver: 3, gold: 10, getValue: (c) => c.partyAfterHoursCount },
     { id: 'e11', name: 'Resaca', block: 'E', bronze: 1, silver: 3, gold: 5, getValue: (c) => c.partyResacaCount },
     { id: 'e12', name: 'Konami', block: 'E', bronze: 1, silver: 1, gold: null, getValue: (c) => c.konamiActivated ? 1 : 0 },
-    { id: 'e13', name: 'Hydration Lock', block: 'E', bronze: 1, silver: 3, gold: null, getValue: (c) => c.hydrationLockedCount },
+    { id: 'e13', name: 'Pausa de Hidratación', block: 'E', bronze: 1, silver: 3, gold: null, getValue: (c) => c.hydrationLockedCount }, // cuenta pausas cada 5 rondas fiesta de sesión (antes: un bloqueo que nunca se activaba)
     { id: 'e14', name: 'Modo Debug', block: 'E', bronze: 1, silver: 5, gold: null, getValue: (c) => c.debugModeCount },
     { id: 'e15', name: 'Anomalía del Sistema', block: 'E', bronze: 1, silver: 2, gold: 5, getValue: (c) => c.leteoGrade3Count },
 ];

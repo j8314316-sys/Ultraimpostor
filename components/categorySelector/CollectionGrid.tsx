@@ -18,7 +18,10 @@ const getCategoryWordCount = (categoryName: string): number =>
     CATEGORIES_DATA[categoryName]?.length ?? 0;
 
 export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onToggleCollection }) => {
+    // Sin filtro (selección vacía) todas las colecciones están en juego.
+    const noFilter = selectedCategories.length === 0;
     const isCollectionActive = (colId: string) => {
+        if (noFilter) return true;
         const col = CURATED_COLLECTIONS.find(c => c.id === colId);
         return col ? col.categories.every(cat => selectedCategories.includes(cat)) : false;
     };
@@ -27,6 +30,7 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
     const getCollectionProgress = (colId: string): number => {
         const col = CURATED_COLLECTIONS.find(c => c.id === colId);
         if (!col || col.categories.length === 0) return 0;
+        if (noFilter) return 1;
         const activeCount = col.categories.filter(cat => selectedCategories.includes(cat)).length;
         return activeCount / col.categories.length;
     };
@@ -44,6 +48,13 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                 return (
                     <button
                         key={col.id}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={`${col.name}${noFilter
+                            ? ', en juego (sin filtro); tocar para filtrar solo por esta colección'
+                            : active
+                                ? ', marcada; tocar para desmarcar'
+                                : ', tocar para marcar'}`}
                         onClick={() => onToggleCollection(col.id)}
                         className="group relative w-full p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] overflow-hidden flex flex-col h-full"
                         style={{

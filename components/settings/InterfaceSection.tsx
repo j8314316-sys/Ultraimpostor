@@ -4,6 +4,7 @@ import { ThemeConfig, GameState } from '../../types';
 import {
     SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle
 } from './SettingsComponents';
+import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
 interface Props {
     gameState: GameState;
@@ -12,7 +13,7 @@ interface Props {
 }
 
 export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
-    if (searchQuery && !'interfaz diseño pestañas tabs navegacion layout progresión nivel popups accesibilidad texto grande contraste'.includes(searchQuery.toLowerCase())) return null;
+    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.interfaz)) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">

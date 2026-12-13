@@ -17,6 +17,10 @@ export const MAX_PAIRS_PER_USER_CATEGORY = 200;
 export const MAX_USER_CATEGORY_NAME = 40;
 export const MAX_USER_WORD = 60;
 export const MAX_USER_HINT = 30;
+/** Topes de importación: tamaño del texto y nº de entradas/pares. */
+export const MAX_IMPORT_TEXT_LENGTH = 512_000;
+export const MAX_IMPORT_ENTRIES = MAX_USER_CATEGORIES;
+export const MAX_IMPORT_TOTAL_PAIRS = MAX_USER_CATEGORIES * MAX_PAIRS_PER_USER_CATEGORY;
 
 export interface UserCategoryInput {
     name: string;
@@ -188,42 +192,52 @@ export const sanitizeUserCategories = (
     if (!Array.isArray(raw)) return [];
     const result: UserCategory[] = [];
     const seenIds = new Set<string>();
-    const seenNames = new Set<string>();
-    const canonicalKeys = new Set(canonicalNames.map(normalizeCategoryKey));
     for (const entry of raw) {
         if (result.length >= MAX_USER_CATEGORIES) break;
         if (!entry || typeof entry !== 'object') continue;
         const record = entry as Record<string, unknown>;
         const name = clean(record.name, MAX_USER_CATEGORY_NAME);
-        const nameKey = normalizeCategoryKey(name);
-        if (!name || seenNames.has(nameKey) || canonicalKeys.has(nameKey)) continue;
-        const rawPairs = Array.isArray(record.pairs) ? record.pairs : [];
-        const pairs: CategoryData[] = [];
-        const seenPairKeys = new Set<string>();
-        for (const rawPair of rawPairs) {
-            if (pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) break;
-            if (!rawPair || typeof rawPair !== 'object') continue;
-            const pair = normalizePair(rawPair as CategoryData);
-            if (!pair.civ || !pair.imp) continue;
-            if (normalizeCategoryKey(pair.civ) === normalizeCategoryKey(pair.imp)) continue;
-            if (!pair.hints?.length) continue;
-            const key = wordPairKey(pair.civ, pair.imp);
-            if (seenPairKeys.has(key)) continue;
-            seenPairKeys.add(key);
-            pairs.push(pair);
+        if (!name) continue;
+        // Saneado reutilizando la MISMA validación que guardar/importar:
+        // si hay errores por pares concretos se retiran esos pares y se
+        // revalida, en vez de mantener reglas paralelas que divergen
+        // (antes el saneado dejaba pasar pistas que delatan la palabra
+        // o pistas de más de dos palabras).
+        let pairs = (Array.isArray(record.pairs) ? record.pairs : [])
+            .slice(0, MAX_PAIRS_PER_USER_CATEGORY)
+            .filter((pair): pair is CategoryData =>
+                !!pair && typeof pair === 'object')
+            .map(normalizePair);
+        let validation = validateUserCategory(
+            { name, pairs },
+            { canonicalNames, existing: result }
+        );
+        let guard = 0;
+        while (!validation.value && pairs.length > 0 && guard < 10) {
+            guard += 1;
+            const badIndexes = new Set<number>();
+            for (const error of validation.errors) {
+                const match = /^Par (\d+):/.exec(error);
+                if (match) badIndexes.add(Number(match[1]) - 1);
+            }
+            if (badIndexes.size === 0) break; // error de nombre/unicidad
+            pairs = pairs.filter((_, i) => !badIndexes.has(i));
+            validation = validateUserCategory(
+                { name, pairs },
+                { canonicalNames, existing: result }
+            );
         }
-        if (pairs.length === 0) continue;
+        if (!validation.value) continue;
         let id = typeof record.id === 'string' ? record.id.trim() : '';
         if (!id.startsWith('custom:') || seenIds.has(id)) {
-            id = createUserCategoryId(name, seenIds);
+            id = createUserCategoryId(validation.value.name, seenIds);
         }
         seenIds.add(id);
-        seenNames.add(nameKey);
         const now = Date.now();
         result.push({
             id,
-            name,
-            pairs,
+            name: validation.value.name,
+            pairs: validation.value.pairs,
             createdAt: typeof record.createdAt === 'number' && Number.isFinite(record.createdAt)
                 ? record.createdAt : now,
             updatedAt: typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt)
@@ -231,6 +245,33 @@ export const sanitizeUserCategories = (
         });
     }
     return result;
+};
+
+/**
+ * Limpia las referencias a una categoría propia borrada: selección,
+ * favoritos, baraja del explorador y blacklist temporal. Función pura
+ * para que el borrado la aplique de una vez (antes explorerDeck
+ * conservaba el ID borrado y el explorador podía «elegirlo»).
+ */
+export interface CategoryReferences {
+    selectedCategories: string[];
+    favoriteCategories: string[];
+    explorerDeck: string[];
+    temporaryBlacklist: Record<string, number>;
+}
+
+export const pruneCategoryReferences = (
+    refs: CategoryReferences,
+    deletedId: string
+): CategoryReferences => {
+    const temporaryBlacklist = { ...refs.temporaryBlacklist };
+    delete temporaryBlacklist[deletedId];
+    return {
+        selectedCategories: refs.selectedCategories.filter(id => id !== deletedId),
+        favoriteCategories: refs.favoriteCategories.filter(id => id !== deletedId),
+        explorerDeck: refs.explorerDeck.filter(id => id !== deletedId),
+        temporaryBlacklist,
+    };
 };
 
 // ---------------------------------------------------------------------------
@@ -293,6 +334,17 @@ export const parseUserCategoriesImport = (
     text: string,
     context: Omit<UserCategoryContext, 'editingId'>
 ): ImportParseResult => {
+    if (typeof text !== 'string' || text.length > MAX_IMPORT_TEXT_LENGTH) {
+        return {
+            inputs: [],
+            errors: [{
+                index: -1,
+                name: '',
+                message: `El archivo es demasiado grande (máximo ${Math.round(MAX_IMPORT_TEXT_LENGTH / 1000)} KB de texto). Divide la importación en archivos más pequeños.`,
+            }],
+            warnings: [],
+        };
+    }
     let parsed: unknown;
     try {
         parsed = JSON.parse(text);
@@ -323,6 +375,15 @@ export const parseUserCategoriesImport = (
     const inputs: UserCategoryInput[] = [];
     const errors: ImportEntryError[] = [];
     const warnings: string[] = [];
+    if (entries.length > MAX_IMPORT_ENTRIES) {
+        errors.push({
+            index: -1,
+            name: '',
+            message: `El archivo trae ${entries.length} categorías y el máximo por importación es ${MAX_IMPORT_ENTRIES}: se procesan las primeras ${MAX_IMPORT_ENTRIES} y el resto se ignora.`,
+        });
+        entries.length = MAX_IMPORT_ENTRIES;
+    }
+    let totalPairsSeen = 0;
     // Las entradas ya aceptadas cuentan para la unicidad de las siguientes,
     // salvo que compartan nombre con una existente (eso fusiona, no duplica).
     const acceptedNames = new Set<string>();
@@ -335,8 +396,27 @@ export const parseUserCategoriesImport = (
         const record = entry as Record<string, unknown>;
         const name = typeof record.name === 'string' ? record.name
             : typeof record.nombre === 'string' ? record.nombre : '';
-        const rawPairs = Array.isArray(record.pairs) ? record.pairs
+        const rawPairsAll = Array.isArray(record.pairs) ? record.pairs
             : Array.isArray(record.pares) ? record.pares : [];
+        const alreadyOverCap = totalPairsSeen > MAX_IMPORT_TOTAL_PAIRS;
+        totalPairsSeen += rawPairsAll.length;
+        if (totalPairsSeen > MAX_IMPORT_TOTAL_PAIRS) {
+            if (alreadyOverCap) return;
+            errors.push({
+                index,
+                name,
+                message: `Se supera el máximo de ${MAX_IMPORT_TOTAL_PAIRS} pares por importación: esta categoría y las siguientes se ignoran.`,
+            });
+            return;
+        }
+        if (rawPairsAll.length > MAX_PAIRS_PER_USER_CATEGORY) {
+            errors.push({
+                index,
+                name,
+                message: `«${name}» trae ${rawPairsAll.length} pares y el máximo por categoría es ${MAX_PAIRS_PER_USER_CATEGORY}: se procesan los primeros ${MAX_PAIRS_PER_USER_CATEGORY}.`,
+            });
+        }
+        const rawPairs = rawPairsAll.slice(0, MAX_PAIRS_PER_USER_CATEGORY);
         const pairs: CategoryData[] = [];
         rawPairs.forEach((rawPair, pairIndex) => {
             const pair = pairFromUnknown(rawPair);

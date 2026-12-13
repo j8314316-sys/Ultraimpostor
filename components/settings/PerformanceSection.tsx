@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Gauge, Sparkles, Layers, Smartphone, Wind, Zap } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
     SectionContainer, SectionHeader, ContentCard, SegmentedControl
 } from './SettingsComponents';
+import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
 interface Props {
     gameState: GameState;
@@ -11,20 +12,12 @@ interface Props {
     onUpdateSettings: (s: Partial<GameState['settings']>) => void;
 }
 
-/** What the preset applies when performance mode is ON */
+/** Valores que el Modo ligero «Siempre» fuerza (ver useGameState). */
 const PERF_PRESET = {
     impostorEffects: false,
     shuffleEnabled: false,
     hapticFeedback: false,
     holdRevealSpeed: 'high' as const,
-};
-
-/** What we restore when performance mode is turned OFF */
-const PERF_DEFAULTS = {
-    impostorEffects: true,
-    shuffleEnabled: false,   // keep user's original preference (false = default)
-    hapticFeedback: true,
-    holdRevealSpeed: 'medium' as const,
 };
 
 const CHIPS: Array<{
@@ -66,27 +59,41 @@ const CHIPS: Array<{
 ];
 
 export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({ gameState, theme, onUpdateSettings, searchQuery = '' }) => {
-    if (searchQuery && !'rendimiento performance bateria fps lag optimizacion'.includes(searchQuery.toLowerCase())) return null;
+    // Hooks antes de cualquier retorno. El ligero efectivo en «auto» lo
+    // marca App con data-perf="low" en <html>; se observa para poder
+    // decir si ahora mismo está en ligero sin acoplar props nuevas.
+    const [effectiveLow, setEffectiveLow] = useState<boolean>(
+        () => typeof document !== 'undefined' &&
+            document.documentElement.getAttribute('data-perf') === 'low'
+    );
+    useEffect(() => {
+        const root = document.documentElement;
+        const update = () => setEffectiveLow(root.getAttribute('data-perf') === 'low');
+        update();
+        const observer = new MutationObserver(update);
+        observer.observe(root, { attributes: true, attributeFilter: ['data-perf'] });
+        return () => observer.disconnect();
+    }, []);
+
+    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.rendimiento)) return null;
 
     const preference = gameState.settings.performancePreference
         ?? (gameState.settings.performanceMode ? 'on' : 'auto');
     const isPerfMode = preference === 'on';
+    const autoInLow = preference === 'auto' && effectiveLow;
 
-    // Fase 4: auto (adaptativo por fps) / siempre / nunca. El preset
-    // de ajustes asociados solo se aplica al forzar «siempre»; en
-    // auto el modo ligero es visual (data-perf + fondo) y no toca
-    // preferencias del usuario como la vibración.
+    // Fase 4: auto (adaptativo por fps) / siempre / nunca. Al entrar en
+    // «siempre», useGameState guarda un snapshot de los campos del
+    // preset y al salir restaura lo del usuario (salvo lo que cambie a
+    // mano mientras tanto). En auto el ligero es visual (data-perf) y
+    // no toca preferencias como la vibración.
     const handlePreference = (next: 'auto' | 'on' | 'off') => {
-        if (next === 'on') {
-            onUpdateSettings({ performancePreference: 'on', performanceMode: true, ...PERF_PRESET });
-        } else if (preference === 'on') {
-            onUpdateSettings({ performancePreference: next, performanceMode: false, ...PERF_DEFAULTS });
-        } else {
-            onUpdateSettings({ performancePreference: next, performanceMode: false });
+        if (next !== preference) {
+            onUpdateSettings({ performancePreference: next });
         }
     };
 
-    /** Returns whether a chip is currently "active" (optimised) */
+    /** Chip activo = ese ajuste está ahora mismo en su valor ligero. */
     const chipActive = (key: keyof typeof PERF_PRESET, inverted: boolean) => {
         const val = gameState.settings[key];
         return inverted ? val === false : val === 'high';
@@ -97,7 +104,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
             <SectionHeader
                 icon={<Gauge size={16} />}
                 title="Rendimiento"
-                subtitle="Optimización para hardware mid-range"
+                subtitle="Optimización para dispositivos justos de potencia"
                 theme={theme}
             />
 
@@ -137,9 +144,27 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                 value={preference}
                                 onChange={handlePreference}
                                 labels={{ auto: 'Automático', on: 'Siempre', off: 'Nunca' }}
+                                ariaLabel="Modo ligero"
                                 theme={theme}
                             />
                         </div>
+                        <p
+                            role="status"
+                            className="text-[10px] leading-snug mt-3 px-3 py-2 rounded-xl border font-medium"
+                            style={{
+                                color: theme.text,
+                                borderColor: `${theme.accent}35`,
+                                backgroundColor: `${theme.accent}0d`,
+                            }}
+                        >
+                            {preference === 'on'
+                                ? 'Ahora mismo: ligero siempre activo. Al salir se restaura tu configuración anterior.'
+                                : autoInLow
+                                    ? 'Ahora mismo: ligero activo en automático (el dispositivo va lento). Solo se aligera lo visual; tus ajustes no se tocan.'
+                                    : preference === 'auto'
+                                        ? 'Ahora mismo: no está en ligero. En automático se activará solo si el dispositivo va lento de forma sostenida.'
+                                        : 'Ahora mismo: ligero desactivado siempre.'}
+                        </p>
                     </div>
                 </div>
 
@@ -149,7 +174,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                         className="text-[9px] font-black uppercase tracking-[0.2em] mb-3 px-0.5"
                         style={{ color: theme.sub, opacity: 0.6 }}
                     >
-                        Optimizaciones aplicadas
+                        {isPerfMode ? 'Optimizaciones aplicadas' : 'Estado actual de esos ajustes'}
                     </p>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -183,7 +208,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                         >
                                             <span className="opacity-80">{chip.icon}</span>
                                             <span
-                                                className="text-[10px] font-bold truncate"
+                                                className="text-[10px] font-bold break-words"
                                                 style={{
                                                     color: active ? theme.text : theme.sub,
                                                     opacity: active ? 1 : 0.45,
@@ -193,19 +218,19 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                             </span>
                                         </div>
                                         <p
-                                            className="text-[8px] font-mono truncate"
+                                            className="text-[8px] font-mono break-words"
                                             style={{ color: theme.sub, opacity: active ? 0.6 : 0.3 }}
                                         >
                                             {chip.detail}
                                         </p>
                                     </div>
-                                    {active && (
-                                        <Zap
-                                            size={10}
-                                            className="ml-auto shrink-0"
-                                            style={{ color: theme.accent }}
-                                        />
-                                    )}
+                                    <span
+                                        className="ml-auto shrink-0 flex items-center gap-1 text-[8px] font-black uppercase"
+                                        style={{ color: active ? theme.accent : theme.sub, opacity: active ? 1 : 0.55 }}
+                                    >
+                                        {active && <Zap size={10} />}
+                                        {active ? 'Ligero' : 'Normal'}
+                                    </span>
                                 </div>
                             );
                         })}

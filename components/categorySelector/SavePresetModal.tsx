@@ -33,36 +33,38 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
     };
 
     return (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar preset" className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar conjunto de categorías" className="fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
             <div
                 className="w-full max-w-sm p-6 rounded-3xl border shadow-2xl animate-in zoom-in-95 duration-300"
                 style={{ backgroundColor: theme.bg, borderColor: theme.border }}
             >
-                <h3 className="text-lg font-black mb-1 uppercase" style={{ color: theme.text }}>Guardar Preset</h3>
+                <h3 className="text-lg font-black mb-1 uppercase" style={{ color: theme.text }}>Guardar conjunto</h3>
                 <p className="text-[10px] mb-4 opacity-60" style={{ color: theme.sub }}>
-                    {selectedCategories.length} categorías seleccionadas
+                    {selectedCategories.length} categorías marcadas
                 </p>
 
+                <label htmlFor="category-set-name" className="sr-only">Nombre del conjunto</label>
                 <input
+                    id="category-set-name"
                     ref={nameRef}
                     type="text"
                     value={name}
                     onChange={e => setName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSave()}
-                    placeholder="Nombre del preset (ej: Fiesta Loca)"
-                    aria-label="Nombre del preset"
+                    placeholder="Nombre del conjunto (ej: Fiesta Loca)"
                     className="w-full px-4 py-3 rounded-xl mb-3 outline-none text-sm font-bold border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: name ? theme.accent : theme.border }}
                     autoFocus
                     maxLength={30}
                 />
 
+                <label htmlFor="category-set-emoji" className="sr-only">Emoji del conjunto</label>
                 <input
+                    id="category-set-emoji"
                     type="text"
                     value={emoji}
                     onChange={e => setEmoji(e.target.value)}
                     placeholder="Emoji (ej: 🍕)"
-                    aria-label="Emoji del preset"
                     maxLength={2}
                     className="w-full px-4 py-3 rounded-xl mb-6 outline-none text-center text-2xl border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: theme.border }}

@@ -175,7 +175,7 @@ export const getBatteryLevel = async (): Promise<number> => {
     return 100;
 };
 
-const injectVariables = (template: string, gameState: GameState, battery: number): string => {
+const injectVariables = (template: string, gameState: GameState, battery: number, currentPlayerIndexOverride?: number): string => {
     let result = template;
     const now = new Date();
     const timeString = now.getHours() + ":" + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
@@ -191,9 +191,12 @@ const injectVariables = (template: string, gameState: GameState, battery: number
         result = result.replace(/{RANDOM_PLAYER}/g, randomP ? randomP.name : "alguien");
     }
 
-    // {CURRENT_PLAYER}
+    // {CURRENT_PLAYER}: quien tiene el móvil según el orden de
+    // revelado (gameData), no según la lista de setup, que puede
+    // diferir si el orden se barajó al generar.
     if (result.includes("{CURRENT_PLAYER}")) {
-        const currentP = gameState.players[gameState.currentPlayerIndex];
+        const idx = currentPlayerIndexOverride ?? gameState.currentPlayerIndex;
+        const currentP = gameState.gameData[idx] ?? gameState.players[idx];
         result = result.replace(/{CURRENT_PLAYER}/g, currentP ? currentP.name : "el jugador actual");
     }
 
@@ -262,6 +265,15 @@ const PROMPTS = {
     ]
 };
 
+const REVEALING_PROMPTS = [
+    "Móvil entregado. {CURRENT_PLAYER}, si llevas algo rojo, bebe un trago antes de pasar el móvil.",
+    "¡STOP! Antes de pasar el móvil, el último en brindar bebe un trago.",
+    "Batería al {BATTERY}%. Si tienes menos energía que el móvil, bebe un trago.",
+    "Silencio incómodo detectado. El último en hablar bebe un trago.",
+    "Si puedes leer esto sin cerrar un ojo, bebe un trago.",
+    "Cadena: quien tenga el móvil bebe, y el jugador a su derecha también.",
+];
+
 const TRIBUNAL_SENTENCES = {
     impostorWin: "INFILTRACIÓN PERFECTA. Los civiles son degradados. Brindis de la Vergüenza (3 tragos).",
     civilWin: "CAZADO. {IMPOSTOR}, has fallado al sistema. Termina tu bebida y pide perdón.",
@@ -271,10 +283,11 @@ const TRIBUNAL_SENTENCES = {
 };
 
 export const getPartyMessage = (
-    phase: 'setup' | 'revealing' | 'discussion' | 'results', 
-    gameState: GameState, 
+    phase: 'setup' | 'revealing' | 'discussion' | 'results',
+    gameState: GameState,
     battery: number,
-    winState?: 'civil' | 'impostor' | 'troll'
+    winState?: 'civil' | 'impostor' | 'troll',
+    currentPlayerIndexOverride?: number
 ): string => {
     const intensity = gameState.partyState.intensity;
 
@@ -304,8 +317,18 @@ export const getPartyMessage = (
         return injectVariables(template, gameState, battery);
     }
 
-    // EVENTOS FLASH-CRASH (Durante el juego)
-    if (phase === 'revealing' || phase === 'setup') {
+    // Durante el revelado, prompts neutros: nada de roles (Bartender,
+    // VIP, Bufón), objetivos algorítmicos ({TARGET} se calcula con
+    // tiempos de vista y ratios de impostor: nombrarlo delata) ni
+    // instrucciones sobre la palabra. Solo fiesta genérica y, como
+    // mucho, el nombre público de quien tiene el móvil.
+    if (phase === 'revealing') {
+        const pool = REVEALING_PROMPTS;
+        const template = pool[Math.floor(Math.random() * pool.length)];
+        return injectVariables(template, gameState, battery, currentPlayerIndexOverride);
+    }
+
+    if (phase === 'setup') {
         const pool = PROMPTS[intensity];
         if (!pool || pool.length === 0) return "";
         const template = pool[Math.floor(Math.random() * pool.length)];

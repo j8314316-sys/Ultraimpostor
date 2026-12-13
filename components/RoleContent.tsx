@@ -48,6 +48,24 @@ export const RoleContent: React.FC<RoleContentProps> = ({
     };
 
     if (player.isArchitect || specialHoldType) {
+        // Modo discreto: la puerta especial es idéntica para
+        // Arquitecto/Sifón/Renuncia/Prisma (mismo color del jugador,
+        // mismo icono, mismo texto neutro). Sin esto, el color/icono
+        // de la puerta delataba el protocolo a la mesa.
+        if (discreetMode) {
+            return (
+                <div className="flex-1 flex flex-col items-center justify-center text-center select-none py-10 gap-4">
+                    <div className="relative flex items-center justify-center mb-2">
+                        <div className="absolute w-28 h-28 rounded-full blur-xl animate-pulse" style={{ backgroundColor: `${color}30` }} />
+                        <div className="absolute w-24 h-24 rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]" style={{ borderColor: `${color}50` }} />
+                        <Fingerprint size={48} className="relative z-10" style={{ color }} />
+                    </div>
+                    <h3 className="text-xl font-black uppercase tracking-widest text-center animate-pulse" style={{ color: theme.text }}>
+                        Suelta la tarjeta
+                    </h3>
+                </div>
+            );
+        }
         const type = specialHoldType || 'architect';
         let colorClass = 'text-green-500';
         let bgGlowClass = 'bg-green-600/30';
@@ -200,7 +218,9 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 {player.isVanguardia && (
                     <div className="mt-2 flex flex-col items-center animate-in fade-in zoom-in duration-300">
                         <p className="text-xs text-white font-black uppercase tracking-wide text-center max-w-[240px] leading-tight drop-shadow-md bg-red-600/20 p-2 rounded border border-red-500/50">
-                            Te toca comenzar a hablar, tienes una pista adicional
+                            {player.oracleChosen
+                                ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'
+                                : 'Te toca comenzar a hablar, tienes una pista adicional'}
                         </p>
                     </div>
                 )}
@@ -247,7 +267,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
 
                 <p
                     style={{ color: theme.sub, visibility: player.isImp ? 'hidden' : 'visible' }}
-                    className="text-xs font-black uppercase tracking-[0.2em]"
+                    className="text-xs font-black uppercase tracking-[0.2em] text-center break-words px-2 max-w-full"
                     aria-hidden={player.isImp}
                 >
                     CATEGORÍA: {player.isImp ? '—' : categoryDisplayName(player.category)}
@@ -265,13 +285,15 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         </p>
                         <div className="bg-black/20 p-2 rounded mb-2 border border-white/10">
                             <p className="text-[10px] text-center text-white/50 mb-1">PALABRA CIVIL</p>
-                            <p className="text-xl font-black text-center text-white">{player.realWord}</p>
+                            <p className="text-xl font-black text-center text-white break-words">{player.realWord}</p>
                         </div>
                         <div className="grid gap-2 relative z-50">
                             {oracleOptions?.map((opt, i) => (
                                 <button
                                     key={i}
-                                    onPointerDown={(e) => { e.stopPropagation(); onOracleOptionSelect?.(opt); }}
+                                    type="button"
+                                    aria-label={`Elegir pista: ${opt}`}
+                                    onClick={(e) => { e.stopPropagation(); onOracleOptionSelect?.(opt); }}
                                     className="bg-violet-500/20 border border-violet-500/50 py-3 rounded active:scale-95 transition-all text-sm font-bold text-violet-100 uppercase tracking-wide cursor-pointer"
                                 >
                                     {opt}

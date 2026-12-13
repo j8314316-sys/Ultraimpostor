@@ -5,13 +5,18 @@ import { ThemeConfig } from '../types';
 interface Props {
     prompt: string;
     theme: ThemeConfig;
+    /** TTS solo si el sonido está activado (opt-in en ajustes). */
+    soundEnabled?: boolean;
 }
 
-export const PartyNotification: React.FC<Props> = ({ prompt }) => {
-    
-    // Text-to-Speech Effect & Sound Simulation
+export const PartyNotification: React.FC<Props> = ({ prompt, soundEnabled = false }) => {
+
+    // Text-to-Speech: solo con sonido activado; si no, silencio total.
     useEffect(() => {
-        if (!prompt) return;
+        if (!prompt || !soundEnabled) {
+            window.speechSynthesis?.cancel();
+            return;
+        }
 
         // Cancel previous utterances
         window.speechSynthesis.cancel();
@@ -26,7 +31,8 @@ export const PartyNotification: React.FC<Props> = ({ prompt }) => {
 
         window.speechSynthesis.speak(utterance);
 
-    }, [prompt]);
+        return () => window.speechSynthesis?.cancel();
+    }, [prompt, soundEnabled]);
 
     if (!prompt) return null;
 

@@ -90,12 +90,12 @@ export const applySifonDecision = (
 
         updatedGameData = updatedGameData.map((p, index) => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: `PISTAS: 1) ${hint1} | 2) ${hint2}`, isSiphoner: true };
+                return { ...p, word: `PISTAS: 1) ${hint1} | 2) ${hint2}`, isSiphoner: true, oracleChosen: false, oracleTriggered: false };
             }
             if (p.isImp) {
                 // Aliado impostor: queda sifonado (a ciegas)
                 updatedSifonData.siphonedImpostorsIds.push(p.id);
-                return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true };
+                return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true, oracleChosen: false, oracleTriggered: false, isVanguardia: false };
             }
             if (!p.isImp && index > activeImpIndex) {
                 // Civil que aún no ha visto su carta: recibe la filtración
@@ -108,7 +108,7 @@ export const applySifonDecision = (
         // El activo opera sin pistas. El resto no cambia.
         updatedGameData = updatedGameData.map(p => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: 'MODO FANTASMA \u2014 SIN PISTAS' };
+                return { ...p, word: 'MODO FANTASMA \u2014 SIN PISTAS', oracleChosen: false, oracleTriggered: false, isVanguardia: false };
             }
             return p;
         });

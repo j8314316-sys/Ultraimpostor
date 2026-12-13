@@ -1,6 +1,13 @@
 import { useEffect, useRef, memo } from 'react';
 import { ThemeConfig } from '../types';
 import { prefersReducedMotion } from '../hooks/useDialog';
+import {
+    BACKGROUND_FPS,
+    BACKGROUND_FPS_LOW,
+    BACKGROUND_MAX_DPR,
+    BACKGROUND_MAX_PARTICLES,
+    BACKGROUND_MAX_PARTICLES_LOW,
+} from '../utils/performanceBudget';
 
 interface BackgroundProps {
     theme: ThemeConfig;
@@ -80,13 +87,16 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
     useEffect(() => {
         if (theme.particleType !== 'aura') return;
 
-        let auraAnimId: number;
+        let auraAnimId = 0;
         let lastX = -999;
         let lastY = -999;
 
+        // Sin bucle permanente: se despierta con el puntero y se
+        // duerme en cuanto la posición deja de cambiar. Antes era
+        // un rAF a la frecuencia de la pantalla (120 Hz) para
+        // siempre, aunque nadie tocara nada.
         const updateBlobs = () => {
-            auraAnimId = requestAnimationFrame(updateBlobs);
-
+            auraAnimId = 0;
             if (!isPageVisibleRef.current) return;
 
             const { x, y } = mousePosRef.current;
@@ -103,10 +113,17 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             }
         };
 
-        updateBlobs();
+        const wake = () => {
+            if (!auraAnimId) auraAnimId = requestAnimationFrame(updateBlobs);
+        };
+        wake();
+        window.addEventListener('mousemove', wake, { passive: true });
+        window.addEventListener('touchmove', wake, { passive: true });
 
         return () => {
             cancelAnimationFrame(auraAnimId);
+            window.removeEventListener('mousemove', wake);
+            window.removeEventListener('touchmove', wake);
         };
     }, [theme.particleType]);
 
@@ -123,7 +140,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         let particles: any[] = [];
         let time = 0;
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const dpr = Math.min(window.devicePixelRatio || 1, BACKGROUND_MAX_DPR);
         const resize = () => {
             canvas.width = Math.floor(window.innerWidth * dpr);
             canvas.height = Math.floor(window.innerHeight * dpr);
@@ -382,7 +399,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             if (liveRef.current.isTroll || liveRef.current.isParty) count *= 1.5;
             
             // Hard particle count cap for performance
-            const maxParticles = liveRef.current.performanceMode ? 25 : 80;
+            const maxParticles = liveRef.current.performanceMode ? BACKGROUND_MAX_PARTICLES_LOW : BACKGROUND_MAX_PARTICLES;
             count = Math.min(Math.floor(count), maxParticles);
 
             for (let i = 0; i < count; i++) {
@@ -399,38 +416,59 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             return () => window.removeEventListener('resize', resize);
         }
 
-        // RAF loop
-        const fps = liveRef.current.performanceMode ? 15 : 30;
+        // Bucle con presupuesto: se duerme con setTimeout hasta el
+        // siguiente fotograma en vez de despertar en cada vsync
+        // (120/s en pantallas de 120 Hz) y se para del todo con la
+        // pestaña oculta, reanudando al volver.
+        const fps = liveRef.current.performanceMode ? BACKGROUND_FPS_LOW : BACKGROUND_FPS;
         const fpsInterval = 1000 / fps;
-        let lastDrawTime = performance.now();
+        let timerId = 0;
+        let stopped = false;
 
-        const render = (now: number) => {
-            animationFrameId = requestAnimationFrame(render);
+        const drawFrame = () => {
+            time++;
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+        };
 
-            if (!isPageVisibleRef.current) return;
-
-            const elapsed = now - lastDrawTime;
-            if (elapsed >= fpsInterval) {
-                lastDrawTime = now - (elapsed % fpsInterval);
-
-                time++;
-                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-                particles.forEach(p => {
-                    p.update();
-                    p.draw();
+        const schedule = () => {
+            if (stopped) return;
+            timerId = window.setTimeout(() => {
+                animationFrameId = requestAnimationFrame(() => {
+                    if (!stopped && isPageVisibleRef.current) drawFrame();
+                    schedule();
                 });
+            }, fpsInterval);
+        };
+
+        const onVisibility = () => {
+            if (document.visibilityState === 'visible' && !stopped) {
+                window.clearTimeout(timerId);
+                cancelAnimationFrame(animationFrameId);
+                drawFrame();
+                schedule();
             }
         };
+        document.addEventListener('visibilitychange', onVisibility);
 
-        render(performance.now());
+        drawFrame();
+        schedule();
 
         return () => {
+            stopped = true;
+            window.clearTimeout(timerId);
             cancelAnimationFrame(animationFrameId);
+            document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('resize', resize);
         };
-    // Solo el tipo de partícula/tema reinicia el sistema; fase,
-    // color y fiesta se leen de liveRef sin reiniciar.
-    }, [theme.particleType, theme.name]);
+    // Tipo de partícula, tema y modo ligero reinician el sistema
+    // (fps y nº de partículas se leen al montar: sin esto, activar
+    // el ligero no aligeraba el canvas). Fase, color y fiesta se
+    // leen de liveRef sin reiniciar.
+    }, [theme.particleType, theme.name, performanceMode]);
 
     // STATIC THEMES: sin partículas ni canvas. El retorno va DESPUÉS de
     // todos los hooks (Fase 1): antes estaba al principio y cambiar a
@@ -448,7 +486,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             <div aria-hidden="true" className="fixed inset-0 overflow-hidden pointer-events-none z-0">
                 {/* STOCHASTIC GRAIN LAYER */}
                 <div
-                    className="absolute inset-0 z-[1] opacity-[0.05] pointer-events-none mix-blend-overlay"
+                    className="aura-grain absolute inset-0 z-[1] opacity-[0.05] pointer-events-none mix-blend-overlay"
                     style={{
                         backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.8\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")'
                     }}
@@ -457,7 +495,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 {/* BLOB 1 */}
                 <div
                     ref={blob1Ref}
-                    className={`absolute rounded-full transition-all duration-1000 cubic-bezier(0.1, 0.7, 1.0, 0.1) ${performanceMode ? 'blur-[40px]' : 'blur-[60px]'}`}
+                    className={`absolute rounded-full ${performanceMode ? 'blur-[40px]' : 'blur-[60px]'}`}
                     style={{
                         width: '50vw',
                         height: '50vw',
@@ -473,7 +511,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 {/* BLOB 2 */}
                 <div
                     ref={blob2Ref}
-                    className={`absolute rounded-full transition-all duration-[2000ms] cubic-bezier(0.1, 0.7, 1.0, 0.1) ${performanceMode ? 'blur-[50px]' : 'blur-[80px]'}`}
+                    className={`absolute rounded-full ${performanceMode ? 'blur-[50px]' : 'blur-[80px]'}`}
                     style={{
                         width: '40vw',
                         height: '40vw',
@@ -489,7 +527,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 {/* BLOB 3 */}
                 <div
                     ref={blob3Ref}
-                    className={`absolute rounded-full animate-[pulse_8s_infinite] transition-all duration-1000 ${performanceMode ? 'blur-[60px]' : 'blur-[100px]'}`}
+                    className={`aura-blob-pulse absolute rounded-full animate-[pulse_8s_infinite] ${performanceMode ? 'blur-[60px]' : 'blur-[100px]'}`}
                     style={{
                         width: '60vw',
                         height: '60vw',
@@ -509,8 +547,10 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         <canvas
             ref={canvasRef}
             aria-hidden="true"
-            className="fixed inset-0 pointer-events-none z-0 opacity-60 transition-opacity duration-1000"
-            style={{ filter: theme.blur ? `blur(${parseInt(theme.blur) / 10}px)` : 'none' }}
+            className="fixed inset-0 pointer-events-none z-0 opacity-60"
+            // Sin filter: blur() CSS: era una pasada de desenfoque de
+            // pantalla completa en cada fotograma (calor en móvil).
+            // Las partículas ya son blandas por opacidad.
         />
     );
 }, (prevProps, nextProps) => {

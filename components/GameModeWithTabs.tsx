@@ -9,6 +9,8 @@ export interface GameModeItem {
     description: string;
     isActive: boolean;
     isDisabled?: boolean;
+    /** Motivo de inelegibilidad, visible en la tarjeta. */
+    disabledReason?: string;
     isNew?: boolean;
 }
 
@@ -21,20 +23,20 @@ interface Props {
 type TabId = 'basic' | 'protocols' | 'alliances';
 
 const TABS: Record<TabId, { label: string; icon: string; modeIds: string[] }> = {
-    basic: { 
-        label: 'Básicos', 
-        icon: '⚡', 
-        modeIds: ['hint', 'troll', 'party', 'memory'] 
+    basic: {
+        label: 'Básicos',
+        icon: '⚡',
+        modeIds: ['hint', 'troll', 'party', 'memory']
     },
-    protocols: { 
-        label: 'Protocolos', 
-        icon: '🛡️', 
-        modeIds: ['architect', 'magistrado', 'renuncia', 'sifon', 'prisma'] 
+    protocols: {
+        label: 'Protocolos',
+        icon: '🛡️',
+        modeIds: ['architect', 'magistrado', 'renuncia', 'sifon', 'prisma', 'prismaLite']
     },
-    alliances: { 
-        label: 'Alianzas', 
-        icon: '🔗', 
-        modeIds: ['nexus', 'oracle', 'vanguardia'] 
+    alliances: {
+        label: 'Alianzas',
+        icon: '🔗',
+        modeIds: ['nexus', 'oracle', 'vanguardia']
     }
 };
 
@@ -53,7 +55,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
         localStorage.setItem('impostor_active_mode_tab', activeTab);
     }, [activeTab]);
     
-    const currentModes = modes.filter(mode => 
+    const currentModes = modes.filter(mode =>
         TABS[activeTab].modeIds.includes(mode.id)
     );
 
@@ -64,7 +66,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                 {(Object.keys(TABS) as TabId[]).map(tabId => {
                     const tab = TABS[tabId];
                     const isActive = activeTab === tabId;
-                    const activeCount = modes.filter(m => 
+                    const activeCount = modes.filter(m =>
                         tab.modeIds.includes(m.id) && m.isActive
                     ).length;
                     
@@ -77,8 +79,8 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                             aria-label={`${tab.label}${activeCount > 0 ? `, ${activeCount} activos` : ''}`}
                             onClick={() => setActiveTab(tabId)}
                             className={`
-                                relative py-2.5 rounded-xl font-bold text-[10px] uppercase tracking-wider 
-                                transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] active:scale-95 
+                                relative py-2.5 rounded-xl font-bold text-[10px] uppercase tracking-wider
+                                transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] active:scale-95
                                 flex items-center justify-center shrink-0 overflow-hidden border
                                 ${isActive ? 'px-5 flex-grow' : 'px-0 w-12'}
                             `}
@@ -105,14 +107,14 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                                         ml-2 min-w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black px-1
                                         animate-in zoom-in duration-300
                                     `}
-                                    style={{ 
+                                    style={{
                                         backgroundColor: 'rgba(255,255,255,0.25)',
                                         color: 'white'
                                     }}>
                                         {activeCount}
                                     </div>
                                 ) : (
-                                    <div 
+                                    <div
                                         className="absolute top-2 right-2 w-2 h-2 rounded-full border border-white/10 animate-in zoom-in duration-300 shadow-sm"
                                         style={{ backgroundColor: theme.accent }}
                                     />
@@ -160,14 +162,16 @@ const ModeCard: React.FC<{
         <button
             type="button"
             aria-pressed={mode.isActive}
-            aria-label={`${mode.name}: ${mode.description}`}
+            aria-label={`${mode.name}: ${mode.disabledReason ?? mode.description}`}
             onClick={onClick}
-            disabled={mode.isDisabled}
+            // Un modo activo siempre se puede apagar, aunque ahora sea
+            // inelegible; el disabled solo bloquea encenderlo.
+            disabled={mode.isDisabled && !mode.isActive}
             className={`
                 relative p-3 rounded-lg border transition-all duration-300 text-left
-                flex flex-col h-full justify-between min-h-[85px]
-                ${mode.isActive 
-                    ? 'scale-[1.02] shadow-lg' 
+                flex flex-col h-full justify-between min-h-[112px]
+                ${mode.isActive
+                    ? 'scale-[1.02] shadow-lg'
                     : 'hover:scale-[1.01] hover:bg-white/5 opacity-80 hover:opacity-100'
                 }
                 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100
@@ -180,7 +184,7 @@ const ModeCard: React.FC<{
             }}
         >
             <div className="flex justify-between items-start w-full mb-2">
-                <div 
+                <div
                     className="text-xl transition-transform duration-300 group-hover:scale-110"
                     style={{ color: mode.isActive ? theme.accent : theme.text }}
                 >
@@ -188,7 +192,7 @@ const ModeCard: React.FC<{
                 </div>
                 
                 {mode.isActive && (
-                    <div 
+                    <div
                         className="w-1.5 h-1.5 rounded-full shadow-[0_0_6px_currentColor] animate-pulse"
                         style={{ backgroundColor: theme.accent, color: theme.accent }}
                     />
@@ -197,23 +201,23 @@ const ModeCard: React.FC<{
 
             <div className="w-full">
                 <div className="flex items-center gap-1.5 mb-1">
-                    <span 
-                        className="text-[10px] font-black uppercase tracking-wide truncate" 
+                    <span
+                        className="text-[10px] font-black uppercase tracking-wide truncate"
                         style={{ color: theme.text }}
                     >
                         {mode.name}
                     </span>
                     {mode.isNew && (
                         <span className="text-[7px] font-bold bg-red-500 text-white px-1 py-0.5 rounded-full shrink-0 animate-pulse">
-                            NEW
+                            NUEVO
                         </span>
                     )}
                 </div>
-                <p 
-                    className="text-[8px] leading-tight opacity-70 line-clamp-1 font-medium" 
-                    style={{ color: theme.sub }}
+                <p
+                    className="text-[10px] leading-snug opacity-80 font-medium"
+                    style={{ color: mode.disabledReason ? '#fbbf24' : theme.sub }}
                 >
-                    {mode.description}
+                    {mode.disabledReason ?? mode.description}
                 </p>
             </div>
         </button>

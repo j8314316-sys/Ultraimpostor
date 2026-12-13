@@ -17,7 +17,7 @@ import { isEligibleForPrisma } from './protocols/prisma';
 import { selectLexiconWord, generateSmartHint, generateVanguardHints } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
 import { clampImpostorCount, createPlayerId, normalizePlayerName, statsKeyForName } from './identity';
-import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD } from './core/balance';
+import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT } from './core/balance';
 
 interface GameConfig {
     players: Player[];
@@ -34,6 +34,8 @@ interface GameConfig {
     usePrismaMode: boolean;
     usePrismaLiteMode: boolean;
     magistradoMinPlayers?: number;
+    /** Baraja de verdad el orden de revelado al generar (no solo la animación). */
+    shuffleEnabled?: boolean;
     selectedCats: string[];
     history: GameState['history'];
     debugOverrides?: {
@@ -115,8 +117,9 @@ const calculatePandoraProbability = (
     if (isPartyMode && roundCounter >= 6) {
         prob += 20.0;
     }
-    
-    return prob;
+
+    // Tope duro (fiesta tardía incluida): ver balance.ts.
+    return Math.min(PANDORA_MAX_PROBABILITY_PERCENT, prob);
 };
 
 /**
@@ -138,7 +141,7 @@ export const generateGameData = (config: GameConfig): {
     prismaData?: PrismaData;
     wordPair: CategoryData;
 } => {
-    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
+    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings, shuffleEnabled } = config;
 
     // Validación de entrada (Fase 1): identidad por id, sin duplicados
     // por nombre normalizado, rangos acotados. La UI ya impide llegar
@@ -314,6 +317,26 @@ export const generateGameData = (config: GameConfig): {
             trollPlayers = players.map(p => ({ ...p, role: 'Civil', word: trollBasePair.civ, realWord: trollBasePair.civ, isImp: false, category: catName, areScore: 0, impostorProbability: 0, viewTime: 0, isGlitchy: lastImpIds.includes(p.id) }));
         }
 
+        // Troll + Memoria: cada carta lleva sus palabras de memoria
+        // coherentes con su rol troll; sin esto la carta de memoria
+        // salía vacía. (La alternativa era excluir Memoria en troll,
+        // pero generarlas mantiene el modo que el grupo activó.)
+        if (memoryModeConfig?.enabled) {
+            trollPlayers = trollPlayers.map(p => {
+                const mem = generateMemoryWords(
+                    catName,
+                    trollBasePair.civ,
+                    p.isImp,
+                    memoryModeConfig.difficulty,
+                    memoryModeConfig.wordCount
+                );
+                return { ...p, memoryWords: mem.displayWords, memoryCorrectIndex: mem.correctIndex };
+            });
+        }
+        if (shuffleEnabled) {
+            trollPlayers = shuffleArray(trollPlayers);
+        }
+
         const vocalisStarter = runVocalisProtocol(players, history, false);
 
         let bartenderId: string | undefined;
@@ -451,8 +474,12 @@ export const generateGameData = (config: GameConfig): {
     });
 
     if (breakProtocolType === 'mirror') {
-        playerWeights.sort((a, b) => a.weight - b.weight); 
-        playerWeights[0].weight = 999999; 
+        // Mirror elige al de menor peso, pero nunca a alguien en
+        // cuarentena (peso 0,01) si hay alternativa: la cuarentena
+        // existe precisamente para que no repita de inmediato.
+        const sorted = [...playerWeights].sort((a, b) => a.weight - b.weight);
+        const mirrorTarget = sorted.find(pw => pw.weight > 0.1) ?? sorted[0];
+        if (mirrorTarget) mirrorTarget.weight = 999999;
     }
 
     const uniqueCandidates = playerWeights.filter((v, i, a) => a.findIndex(t => (t.player.id === v.player.id)) === i);
@@ -584,8 +611,13 @@ export const generateGameData = (config: GameConfig): {
             }
         }
 
-        if (firstImpIndex > 0) {
-            const potentialOracles = players.slice(0, firstImpIndex).filter(p => p.id !== architectId && p.id !== alcaldePlayer?.id);
+        // Con orden barajado, la posición en la lista de setup no dice
+        // nada del orden de revelado: cualquier civil puede ser Oráculo
+        // (su fase es previa al revelado). Sin barajar se mantiene la
+        // regla histórica de ir antes que el primer impostor.
+        if (shuffleEnabled || firstImpIndex > 0) {
+            const potentialOracles = (shuffleEnabled ? players : players.slice(0, firstImpIndex))
+                .filter(p => !selectedIds.includes(p.id) && p.id !== architectId && p.id !== alcaldePlayer?.id);
             
             if (potentialOracles.length > 0) {
                 const oracleWeights = potentialOracles.map(p => {
@@ -705,8 +737,22 @@ export const generateGameData = (config: GameConfig): {
         });
     }
 
+    // Orden de revelado barajado de verdad al generar si el grupo lo
+    // activó; la animación de mezcla ya no es solo teatro. Se baraja
+    // ANTES de decidir Renuncia/Sifón/Prisma para que su elegibilidad
+    // (receptor posterior, último impostor, etc.) se calcule sobre el
+    // orden final.
+    if (shuffleEnabled) {
+        gamePlayers = shuffleArray(gamePlayers);
+    }
+
     // El Arquitecto revela primero: elige la palabra antes de que
     // nadie más vea su carta, así el cambio es coherente para todos.
+    // Delación residual asumida: si el Arquitecto se dispara, quien
+    // revela primero es él (civil); como el disparo es probabilístico,
+    // ver a alguien revelar primero no lo confirma. Barajar también
+    // tras su elección exigiría revalidar Renuncia/Sifón/Prisma sobre
+    // el nuevo orden a mitad de revelado.
     if (architectId) {
         const architectIndex = gamePlayers.findIndex(p => p.id === architectId);
         if (architectIndex > 0) {
@@ -721,7 +767,7 @@ export const generateGameData = (config: GameConfig): {
     const shouldTryRenuncia = (
         (useRenunciaMode || debugOverrides?.forceRenuncia) &&
         impostorCount >= 2 &&
-        players.length >= 4 &&
+        players.length >= 5 &&
         !isTrollEvent &&
         selectedImpostors.length >= 2
     );
@@ -731,8 +777,12 @@ export const generateGameData = (config: GameConfig): {
             // Debe existir un civil posterior que pueda recibir la
             // transferencia; si no, el protocolo no tiene sentido.
             const revealIndex = gamePlayers.findIndex(p => p.id === impostor.id);
+            // Receptor válido obligatorio (transferencia y sustituto
+            // forzado del rechazo): civil sin revelar que no sea
+            // Arquitecto, Oráculo ni alcalde. Sin receptor, no se
+            // ofrece Renuncia a este candidato.
             const hasTransferTarget = gamePlayers.some((p, idx) =>
-                idx > revealIndex && !p.isImp && p.id !== architectId && p.id !== oracleId
+                idx > revealIndex && !p.isImp && !p.isAlcalde && p.id !== architectId && p.id !== oracleId
             );
             if (!hasTransferTarget) return false;
             if (debugOverrides?.forceRenuncia) return true;
@@ -789,7 +839,10 @@ export const generateGameData = (config: GameConfig): {
         !renunciaData  // mutuamente excluyente con Renuncia
     );
 
-    if (shouldTrySifon) {
+    // 60 % cuando es elegible (balance.ts); force debug lo salta.
+    // Como Renuncia y Sifón son excluyentes y ninguno es ya seguro,
+    // entre los dos no suman un 100 % de dilema garantizado.
+    if (shouldTrySifon && (debugOverrides?.forceSifon || Math.random() < SIFON_TRIGGER_PROBABILITY)) {
         const firstCandidateId = getNextSifonCandidate(gamePlayers, -1);
         if (firstCandidateId) {
             sifonData = {
@@ -812,7 +865,8 @@ export const generateGameData = (config: GameConfig): {
         !isTrollEvent
     );
 
-    if (shouldTryPrisma && (debugOverrides?.forcePrisma || debugOverrides?.forcePrismaLite || isEligibleForPrisma(gamePlayers))) {
+    // 60 % cuando es elegible (balance.ts); force debug lo salta.
+    if (shouldTryPrisma && (debugOverrides?.forcePrisma || debugOverrides?.forcePrismaLite || (isEligibleForPrisma(gamePlayers) && Math.random() < PRISMA_TRIGGER_PROBABILITY))) {
         const impostorPlayer = gamePlayers.find(p => p.isImp);
         if (impostorPlayer) {
             let liteModeActive = usePrismaLiteMode && !usePrismaMode;

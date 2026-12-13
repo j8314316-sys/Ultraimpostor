@@ -124,10 +124,12 @@ export const applyPrismaDecision = (
 
         updatedGameData = updatedGameData.map((p, index) => {
             if (p.id === prismaData.activePlayerId) {
-                return { 
-                    ...p, 
-                    word: `PISTAS: 1) ${hint1} | 2) ${hint2}`, 
-                    prismaChoice: 'overload' 
+                return {
+                    ...p,
+                    word: `PISTAS: 1) ${hint1} | 2) ${hint2}`,
+                    prismaChoice: 'overload',
+                    oracleChosen: false,
+                    oracleTriggered: false
                 };
             }
             if (!p.isImp && index > activeImpIndex) {
@@ -145,10 +147,13 @@ export const applyPrismaDecision = (
     } else if (decision === 'eclipse') {
         updatedGameData = updatedGameData.map(p => {
             if (p.id === prismaData.activePlayerId) {
-                return { 
-                    ...p, 
-                    word: 'MODO FANTASMA — SIN PISTAS', 
-                    prismaChoice: 'eclipse' 
+                return {
+                    ...p,
+                    word: 'MODO FANTASMA — SIN PISTAS',
+                    prismaChoice: 'eclipse',
+                    oracleChosen: false,
+                    oracleTriggered: false,
+                    isVanguardia: false
                 };
             }
             return p;

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GameState, ThemeConfig } from '../types';
 import {
     deriveNightRecords,
@@ -26,7 +26,15 @@ const formatTime = (timestamp: number): string =>
 export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => {
     const [spoilersConfirmed, setSpoilersConfirmed] = useState(false);
     const [askingSpoilers, setAskingSpoilers] = useState(false);
-    const [copied, setCopied] = useState(false);
+    // Estado de copia por botón: éxito o error visible, anunciado con aria-live.
+    const [copyState, setCopyState] = useState<Record<'plain' | 'spoilers', 'idle' | 'copied' | 'error'>>({
+        plain: 'idle',
+        spoilers: 'idle',
+    });
+    const copyTimeoutsRef = useRef<number[]>([]);
+    useEffect(() => () => {
+        copyTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
+    }, []);
     const dialogRef = useDialogA11y(true, onClose);
 
     const pendingUnconfirmedId = gameState.pendingRound && !gameState.pendingRound.confirmed
@@ -39,21 +47,26 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
             summary: summarizeNight(derived.records, {
                 revealSpoilers: spoilersConfirmed,
                 excludeRoundId: pendingUnconfirmedId,
+                totalRounds: derived.totalRounds,
             }),
             legacyRounds: derived.legacyRounds,
         };
     }, [gameState.history, spoilersConfirmed, pendingUnconfirmedId]);
 
     const handleCopy = async (includeSpoilers: boolean) => {
+        const key = includeSpoilers ? 'spoilers' : 'plain';
         try {
             await navigator.clipboard.writeText(
                 nightSummaryShareText(summary, { includeSpoilers })
             );
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+            setCopyState(prev => ({ ...prev, [key]: 'copied' }));
         } catch {
-            // Portapapeles no disponible: sin bloquear el resumen.
+            setCopyState(prev => ({ ...prev, [key]: 'error' }));
         }
+        const timeout = window.setTimeout(() => {
+            setCopyState(prev => ({ ...prev, [key]: 'idle' }));
+        }, 3000);
+        copyTimeoutsRef.current.push(timeout);
     };
 
     return (
@@ -244,22 +257,53 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                 {summary.totalRounds > 0 && (
                     <div className="flex gap-2">
                         <button
+                            type="button"
                             onClick={() => handleCopy(false)}
+                            aria-live="polite"
                             className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-[11px] font-black uppercase tracking-wider text-white active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent }}
+                            style={{ backgroundColor: copyState.plain === 'error' ? '#dc2626' : theme.accent }}
                         >
-                            {copied ? <Check size={15} strokeWidth={3} /> : <Copy size={15} />}
-                            {copied ? 'Copiado' : 'Compartir sin spoilers'}
+                            {copyState.plain === 'copied'
+                                ? <Check size={15} strokeWidth={3} aria-hidden="true" />
+                                : copyState.plain === 'error'
+                                    ? <AlertTriangle size={15} aria-hidden="true" />
+                                    : <Copy size={15} aria-hidden="true" />}
+                            {copyState.plain === 'copied'
+                                ? 'Copiado'
+                                : copyState.plain === 'error'
+                                    ? 'No se pudo copiar'
+                                    : 'Compartir sin spoilers'}
                         </button>
                         {spoilersConfirmed && (
                             <button
+                                type="button"
                                 onClick={() => handleCopy(true)}
-                                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border border-amber-500/60 text-amber-200 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                aria-live="polite"
+                                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform ${
+                                    copyState.spoilers === 'error'
+                                        ? 'border-red-500/70 text-red-300 bg-red-500/10'
+                                        : 'border-amber-500/60 text-amber-200'
+                                }`}
                             >
-                                <Copy size={15} /> Con spoilers
+                                {copyState.spoilers === 'copied'
+                                    ? <Check size={15} strokeWidth={3} aria-hidden="true" />
+                                    : copyState.spoilers === 'error'
+                                        ? <AlertTriangle size={15} aria-hidden="true" />
+                                        : <Copy size={15} aria-hidden="true" />}
+                                {copyState.spoilers === 'copied'
+                                    ? 'Copiado'
+                                    : copyState.spoilers === 'error'
+                                        ? 'No se pudo copiar'
+                                        : 'Con spoilers'}
                             </button>
                         )}
                     </div>
+                )}
+                {(copyState.plain === 'error' || copyState.spoilers === 'error') && (
+                    <p className="text-[11px] text-red-300 mt-2 flex items-start gap-1.5" role="alert">
+                        <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
+                        El navegador no permitió copiar al portapapeles. Prueba de nuevo o haz una captura del resumen.
+                    </p>
                 )}
             </div>
         </div>

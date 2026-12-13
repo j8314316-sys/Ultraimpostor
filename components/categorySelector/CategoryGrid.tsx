@@ -44,7 +44,9 @@ export const CategoryGrid: React.FC<Props> = ({
             isCompactMode ? 'grid-cols-4 sm:grid-cols-5' : 'grid-cols-3 sm:grid-cols-4'
         } grid gap-2 md:gap-3 animate-in fade-in slide-in-from-left duration-300`}>
             {categories.map(cat => {
-                const isActive = selectedCategories.includes(cat);
+                const noFilter = selectedCategories.length === 0;
+                const isActive = noFilter || selectedCategories.includes(cat);
+                const displayName = categoryDisplayName(cat);
                 const isFavorite = favoriteCategories.includes(cat);
                 const blacklistRounds = temporaryBlacklist[cat] ?? 0;
                 const isBlacklisted = blacklistRounds > 0;
@@ -55,6 +57,14 @@ export const CategoryGrid: React.FC<Props> = ({
                         key={cat}
                         onClick={() => { if (!isBlacklisted) onToggleCategory(cat); }}
                         role="button"
+                        aria-pressed={isActive}
+                        aria-label={`${displayName}${isBlacklisted
+                            ? ', bloqueada temporalmente'
+                            : noFilter
+                                ? ', en juego (sin filtro); tocar para filtrar solo por esta'
+                                : isActive
+                                    ? ', marcada; tocar para desmarcar'
+                                    : ', sin marcar; tocar para marcar'}`}
                         tabIndex={isBlacklisted ? -1 : 0}
                         onKeyDown={e => {
                             if (e.key === 'Enter' || e.key === ' ') {
@@ -76,7 +86,7 @@ export const CategoryGrid: React.FC<Props> = ({
                         className={`
                             group relative w-full rounded-xl border font-black text-center select-none
                             transition-all active:scale-95 flex flex-col items-center justify-center overflow-hidden
-                            ${isCompactMode ? 'h-16 p-1 text-[8px]' : 'h-24 p-2 text-[9px]'}
+                            ${isCompactMode ? 'h-16 p-1 text-[8px]' : 'h-28 p-2 text-[9px]'}
                         `}
                     >
                         {/* Word Count Badge */}
@@ -99,7 +109,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                 </div>
                             )}
                             {!isBlacklisted && mostUsed.includes(cat) && (
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" title="Popular" />
+                                <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" title="De las más jugadas" />
                             )}
                         </div>
 
@@ -111,33 +121,43 @@ export const CategoryGrid: React.FC<Props> = ({
                             />
                         )}
 
-                        <span className="uppercase tracking-tighter leading-tight line-clamp-2 px-1 z-10">
-                            {categoryDisplayName(cat)}
+                        <span className={`uppercase tracking-tighter leading-tight line-clamp-2 px-1 z-10 ${isCompactMode ? '' : 'mb-9'}`}>
+                            {displayName}
                         </span>
 
                         {/* Hover overlay actions — only non-compact and non-blacklisted */}
                         {!isCompactMode && !isBlacklisted && (
-                            <div className="absolute bottom-0 inset-x-0 h-8 opacity-0 group-hover:opacity-100 transition-opacity z-20 flex items-center justify-center gap-2 bg-gradient-to-t from-black/80 to-transparent">
+                            <div className="absolute bottom-0 inset-x-0 h-11 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity z-20 flex items-center justify-center gap-1 bg-gradient-to-t from-black/80 to-transparent">
                                 <button
+                                    type="button"
+                                    aria-label={`Ver ejemplos de ${displayName}`}
                                     onClick={e => { e.stopPropagation(); onPreviewCategory(cat); }}
-                                    className="p-1 hover:scale-125 transition-transform"
+                                    onKeyDown={e => e.stopPropagation()}
+                                    className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                 >
-                                    <Eye size={12} style={{ color: theme.text }} />
+                                    <Eye size={15} style={{ color: theme.text }} aria-hidden="true" />
                                 </button>
                                 {onToggleFavoriteCategory && (
                                     <button
+                                        type="button"
+                                        aria-pressed={isFavorite}
+                                        aria-label={isFavorite ? `Quitar ${displayName} de favoritas` : `Marcar ${displayName} como favorita`}
                                         onClick={e => { e.stopPropagation(); onToggleFavoriteCategory(cat); }}
-                                        className="p-1 hover:scale-125 transition-transform"
+                                        onKeyDown={e => e.stopPropagation()}
+                                        className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                     >
-                                        <Heart size={12} className={isFavorite ? 'text-red-500 fill-red-500' : 'text-white'} />
+                                        <Heart size={15} aria-hidden="true" className={isFavorite ? 'text-red-500 fill-red-500' : 'text-white'} />
                                     </button>
                                 )}
                                 {onBlockCategory && (
                                     <button
+                                        type="button"
+                                        aria-label={`Bloquear ${displayName} temporalmente`}
                                         onClick={e => { e.stopPropagation(); onBlockCategory(cat); }}
-                                        className="p-1 hover:scale-125 transition-transform"
+                                        onKeyDown={e => e.stopPropagation()}
+                                        className="w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                     >
-                                        <Ban size={12} className="text-red-400" />
+                                        <Ban size={15} aria-hidden="true" className="text-red-400" />
                                     </button>
                                 )}
                             </div>

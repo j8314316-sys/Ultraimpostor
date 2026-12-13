@@ -10,6 +10,7 @@ import { PlayerProfileView } from '../progression/PlayerProfileView';
 import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
 import { useDialogA11y } from '../../hooks/useDialog';
+import { categoryDisplayName } from '../../categories';
 
 interface Props {
     gameState: GameState;
@@ -25,6 +26,8 @@ interface Props {
     transitionName?: string | null;
     getPlayerProgression?: (name: string) => PlayerProgression;
     onRoundComplete?: (duration: number) => void;
+    /** Avisa al descifrar: los desbloqueos diferidos pueden mostrarse. */
+    onDecrypted?: () => void;
     /** Pausa el reloj ambiental (p. ej. anuncio del Magistrado abierto). */
     timerPaused?: boolean;
 }
@@ -241,10 +244,18 @@ const ReRevealModal: React.FC<{
                 ) : (
                     <div className="p-4 space-y-2 max-h-[60vh] overflow-y-auto">
                         <p
-                            className="text-[10px] font-mono uppercase tracking-widest opacity-50 mb-3 px-1"
+                            className="text-[10px] font-mono uppercase tracking-widest opacity-50 mb-2 px-1"
                             style={{ color: theme.sub }}
                         >
-                            Elige tu nombre para ver tu carta
+                            Elige un nombre para ver su carta
+                        </p>
+                        <p
+                            className="text-[11px] leading-snug mb-3 px-1 flex items-start gap-1.5"
+                            style={{ color: '#fbbf24' }}
+                            role="note"
+                        >
+                            <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
+                            Ojo: esta lista permite abrir la carta de cualquier jugador, también las ajenas. Solo con acuerdo de la mesa.
                         </p>
                         {gameState.gameData.map((player, idx) => {
                             const color = PLAYER_COLORS[idx % PLAYER_COLORS.length];
@@ -276,7 +287,7 @@ const ReRevealModal: React.FC<{
     );
 };
 
-export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete, timerPaused = false }) => {
+export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete, onDecrypted, timerPaused = false }) => {
     const impostors = gameState.gameData.filter(p => p.isImp);
     const civilWord = gameState.gameData.find(p => !p.isImp)?.realWord || "???";
     const isTroll = gameState.isTrollEvent;
@@ -297,14 +308,41 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     if (gameState.settings.memoryModeConfig?.enabled) activeProtocols.push({ name: 'Memoria', icon: <Activity size={12} /> });
     if (gameState.settings.architectMode && gameState.gameData.some(p => p.isArchitect)) activeProtocols.push({ name: 'Arquitecto', icon: <FileText size={12} /> });
     if (gameState.settings.protocolMagistrado && gameState.gameData.some(p => p.isAlcalde)) activeProtocols.push({ name: 'Magistrado', icon: <Crown size={12} /> });
-    if (gameState.settings.renunciaMode && gameState.gameData.some(p => p.hasRejectedImpRole)) activeProtocols.push({ name: 'Renuncia', icon: <AlertTriangle size={12} /> });
+    // Renuncia cuenta también si se aceptó o se transfirió, no solo al rechazar.
+    const renunciaDecisionLabel = lastLog.renunciaDecision === 'accept'
+        ? 'aceptó el rol'
+        : lastLog.renunciaDecision === 'reject'
+            ? 'rechazó el rol'
+            : lastLog.renunciaDecision === 'transfer'
+                ? 'transfirió el rol'
+                : null;
+    if (lastLog.renunciaTriggered || gameState.gameData.some(p => p.hasRejectedImpRole || p.isWitness || p.wasTransferred)) {
+        activeProtocols.push({
+            name: renunciaDecisionLabel ? `Renuncia: ${renunciaDecisionLabel}` : 'Renuncia',
+            icon: <AlertTriangle size={12} />
+        });
+    }
     if (gameState.settings.useSifonMode && (gameState.gameData.some(p => p.isSiphoner) || lastLog.sifonTriggered)) activeProtocols.push({ name: 'Sifón', icon: <Network size={12} /> });
-    if (gameState.settings.usePrismaMode && (gameState.gameData.some(p => p.prismaChoice) || lastLog.prismaTriggered)) activeProtocols.push({ name: 'Prisma', icon: <Sparkles size={12} /> });
-    if (gameState.settings.usePrismaLiteMode && (gameState.gameData.some(p => p.prismaChoice) || lastLog.prismaTriggered)) activeProtocols.push({ name: 'Prisma Lite', icon: <Sparkles size={12} /> });
-    if (gameState.settings.nexusMode) activeProtocols.push({ name: 'Nexus', icon: <Zap size={12} /> });
+    const prismaChoice = gameState.gameData.find(p => p.prismaChoice)?.prismaChoice ?? lastLog.prismaDecision;
+    const prismaChoiceLabel = prismaChoice === 'overload'
+        ? 'Sobrecarga'
+        : prismaChoice === 'eclipse'
+            ? 'Eclipse'
+            : null;
+    if ((gameState.settings.usePrismaMode || gameState.settings.usePrismaLiteMode) && (prismaChoice || lastLog.prismaTriggered)) {
+        const base = gameState.settings.usePrismaLiteMode && !gameState.settings.usePrismaMode ? 'Prisma Lite' : 'Prisma';
+        activeProtocols.push({
+            name: prismaChoiceLabel ? `${base}: ${prismaChoiceLabel}` : base,
+            icon: <Sparkles size={12} />
+        });
+    }
+    // Nexus solo existe si al final quedan 2 o más impostores que conocerse.
+    if (gameState.settings.nexusMode && impostors.length > 1) activeProtocols.push({ name: 'Nexus', icon: <Zap size={12} /> });
     if (gameState.settings.oracleMode && gameState.gameData.some(p => p.isOracle)) activeProtocols.push({ name: 'Oráculo', icon: <Eye size={12} /> });
     if (gameState.settings.vanguardiaMode && gameState.gameData.some(p => p.isVanguardia)) activeProtocols.push({ name: 'Vanguardia', icon: <Flame size={12} /> });
 
+    // viewTime se registra en milisegundos; se pinta en segundos.
+    const viewTimeSeconds = (viewTimeMs: number) => viewTimeMs / 1000;
     const allViewTimes = gameState.gameData.map(p => p.viewTime || 0);
     const avgViewTime = allViewTimes.reduce((a, b) => a + b, 0) / (allViewTimes.length || 1);
 
@@ -336,6 +374,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
         holdTimeoutRef.current = window.setTimeout(() => {
             setIsDecrypted(true);
+            if (onDecrypted) onDecrypted();
             if (onRoundComplete) onRoundComplete(frozenTimerRef.current);
             if (navigator.vibrate) navigator.vibrate([50, 50, 200]);
         }, 1000);
@@ -399,7 +438,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             borderColor: `${theme.accent}60`,
                             boxShadow: `0 8px 32px -8px ${theme.accent}40`
                         }}
-                        aria-label="Consultar rol"
+                        aria-label="Revisar una carta (permite ver cartas ajenas)"
                     >
                         <Eye size={16} style={{ color: theme.accent }} />
                         <span className="text-xs font-black uppercase tracking-wider" style={{ color: theme.text }}>
@@ -431,7 +470,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
                                 <div className="absolute inset-0 w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
                             </div>
-                            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-red-400">EN VIVO</span>
+                            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-red-400">EN LA MESA</span>
                         </div>
                     </div>
                 </header>
@@ -445,8 +484,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
                     <div className="relative w-full max-w-sm sm:max-w-md flex flex-col items-center justify-center animate-in zoom-in-95 fade-in duration-500 my-8 sm:my-12">
-                        <p className="text-sm font-black uppercase tracking-[0.2em] mb-3 animate-pulse" style={{ color: theme.accent }}>
-                            Empieza a hablar
+                        <p className="text-sm font-black uppercase tracking-[0.2em] mb-3" style={{ color: theme.accent }}>
+                            Si queréis, puede empezar
                         </p>
                         <h2 
                             className="text-6xl sm:text-7xl font-black uppercase leading-none tracking-tight text-center break-words w-full"
@@ -459,12 +498,12 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             {gameState.startingPlayer || "Nadie"}
                         </h2>
                         <p className="text-[10px] sm:text-xs opacity-60 uppercase tracking-widest mt-5 text-center" style={{ color: theme.sub }}>
-                            Describe la palabra sin mencionarla
+                            Sugerencia opcional · la conversación es vuestra
                         </p>
                         {isParty && (
                             <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300">
                                 <Beer size={14} className="text-pink-400" />
-                                <span className="text-xs font-black text-pink-400 uppercase tracking-wider">Shot al terminar</span>
+                                <span className="text-xs font-black text-pink-400 uppercase tracking-wider">Modo Fiesta</span>
                             </div>
                         )}
                     </div>
@@ -472,7 +511,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     <div className="w-full max-w-xs sm:max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
                         <button
                             type="button"
-                            aria-label="Mantén pulsado para revelar el resultado de la ronda"
+                            aria-label="Mantén pulsado para revelar la palabra y los impostores"
                             className="group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
                             onPointerDown={handlePointerDown}
                             onPointerUp={handlePointerUpOrLeave}
@@ -549,7 +588,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         className="block text-[9px] uppercase tracking-wider mt-0.5 opacity-80 font-semibold"
                                         style={{ color: theme.sub }}
                                     >
-                                        {isHoldingDecrypt ? "Analizando registros..." : "Para ver resultados"}
+                                        {isHoldingDecrypt ? "Revelando el reparto..." : "Para ver la palabra y los impostores"}
                                     </span>
                                 </div>
 
@@ -562,10 +601,25 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 </div>
                             </div>
                         </button>
-                        <div className="mt-3 text-center transition-opacity duration-300" style={{ opacity: isHoldingDecrypt ? 0 : 0.4 }}>
-                            <span className="text-[8px] font-mono uppercase tracking-widest" style={{ color: theme.sub }}>
-                                El veredicto de la ronda es confidencial
+                        <div className="mt-3 text-center transition-opacity duration-300" style={{ opacity: isHoldingDecrypt ? 0 : 1 }}>
+                            <span className="block text-[8px] font-mono uppercase tracking-widest opacity-50" style={{ color: theme.sub }}>
+                                Reveladlo solo cuando la mesa lo decida
                             </span>
+                            <button
+                                type="button"
+                                onClick={handleMenuClick}
+                                aria-label={showMenuConfirm
+                                    ? 'Confirmar salida sin revelar la palabra ni los impostores'
+                                    : 'Salir sin revelar'}
+                                className="mt-4 px-5 py-2.5 rounded-full border text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+                                style={{
+                                    borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : theme.border,
+                                    color: showMenuConfirm ? '#f87171' : theme.sub,
+                                    backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.12)' : 'transparent',
+                                }}
+                            >
+                                {showMenuConfirm ? '¿Seguro? Salir sin revelar' : 'Salir sin revelar'}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -586,7 +640,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     style={{ backgroundColor: theme.accent }}
                 />
                 <p style={{ color: theme.sub }} className="text-[10px] font-black uppercase tracking-[0.3em] mb-4 opacity-70">
-                    {isTroll ? "ERROR DE SISTEMA" : "LA PALABRA SECRETA ERA"}
+                    {isTroll ? "RONDA TROLL (PANDORA)" : "LA PALABRA SECRETA ERA"}
                 </p>
                 <h1 
                     className="text-5xl md:text-6xl font-black uppercase break-words leading-[0.9] tracking-tight relative z-10 drop-shadow-2xl"
@@ -598,7 +652,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     }}
                 >
                     {isTroll ? (
-                        <span className="glitch-text-anim" data-text="SABOTAJE">SABOTAJE</span>
+                        <span className="glitch-text-anim" data-text="PANDORA">PANDORA</span>
                     ) : (
                         civilWord
                     )}
@@ -619,25 +673,25 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             >
                 <div className="flex items-center gap-2 mb-4">
                     <Compass size={16} style={{ color: theme.accent }} />
-                    <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Resumen de la Misión</h3>
+                    <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Resumen del reparto</h3>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
                     <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
                         <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Categoría</span>
                         <span className="text-xs font-black truncate block" style={{ color: theme.text }}>
-                            {lastLog.category || 'Aleatoria'}
+                            {lastLog.category ? categoryDisplayName(lastLog.category) : 'Aleatoria'}
                         </span>
                     </div>
                     <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
-                        <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Tiempo de debate</span>
+                        <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Reloj ambiental</span>
                         <span className="text-xs font-black block" style={{ color: theme.text }}>
                             {formatTime(frozenTimerRef.current)}
                         </span>
                     </div>
                     <div className="rounded-xl p-3 border col-span-2 flex items-center justify-between" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
                         <div>
-                            <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Iniciador de debate</span>
+                            <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Iniciador sugerido (opcional)</span>
                             <span className="text-xs font-black block" style={{ color: theme.text }}>
                                 {gameState.startingPlayer ? gameState.startingPlayer : 'Nadie'}
                             </span>
@@ -680,7 +734,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             {lastLog.exhaustionWarning === 'critical' ? 'CATEGORÍA AGOTADA' : 'RESERVAS BAJAS'}
                         </p>
                         <p className={`text-[9px] leading-tight opacity-80 ${lastLog.exhaustionWarning === 'critical' ? 'text-red-200' : 'text-amber-200'}`}>
-                            Has usado el {Math.round((lastLog.categoryExhaustionRate || 0) * 100)}% de palabras en "{lastLog.category}". Añade más categorías para mantener la variedad.
+                            Has usado el {Math.round((lastLog.categoryExhaustionRate || 0) * 100)}% de palabras en «{lastLog.category ? categoryDisplayName(lastLog.category) : '—'}». Añade más categorías para mantener la variedad.
                         </p>
                     </div>
                 </div>
@@ -714,7 +768,11 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         </div>
                         {trollScenario && (
                             <p className="text-sm leading-relaxed" style={{ color: theme.text }}>
-                                {trollScenario}
+                                {trollScenario === 'espejo_total'
+                                    ? 'Espejo Total: todos erais impostores.'
+                                    : trollScenario === 'civil_solitario'
+                                        ? 'Civil Solitario: solo había un civil; el resto, impostores.'
+                                        : 'Falsa Alarma: todos erais civiles, sin impostor.'}
                             </p>
                         )}
                     </div>
@@ -749,7 +807,9 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 <div className="flex-1">
                                     <p className="text-base font-black" style={{ color: theme.text }}>{imp.name}</p>
                                     <p className="text-[10px] font-mono opacity-60 uppercase" style={{ color: theme.sub }}>
-                                        {imp.word && !imp.word.startsWith('ERES') ? `Pista: ${imp.word}` : 'Impostor'}
+                                        {imp.word && !imp.word.startsWith('ERES')
+                                            ? `Pista: ${imp.word.replace(/^PISTAS?:\s*/i, '')}`
+                                            : 'Impostor sin pista'}
                                     </p>
                                 </div>
                                 <div
@@ -790,10 +850,17 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         if (player.isVanguardia) modifiers.push({ label: 'Vanguardia', icon: <Flame size={10} /> });
                         if (player.isArchitect) modifiers.push({ label: 'Arquitecto', icon: <FileText size={10} /> });
                         if (player.isAlcalde) modifiers.push({ label: 'Alcalde', icon: <Crown size={10} /> });
-                        if (player.hasRejectedImpRole) modifiers.push({ label: 'Rechazo Impostor', icon: <AlertTriangle size={10} /> });
+                        if (player.hasRejectedImpRole) modifiers.push({ label: 'Renuncia: rechazó el rol', icon: <AlertTriangle size={10} /> });
+                        if (player.isWitness) modifiers.push({ label: 'Renuncia: transfirió (testigo)', icon: <AlertTriangle size={10} /> });
+                        if (player.wasTransferred) modifiers.push({ label: 'Renuncia: recibió la transferencia', icon: <AlertTriangle size={10} /> });
                         if (player.isSiphoner) modifiers.push({ label: 'Sifonador', icon: <Network size={10} /> });
                         if (player.isSiphoned) modifiers.push({ label: 'Sifonado', icon: <Network size={10} /> });
-                        if (player.prismaChoice) modifiers.push({ label: `Prisma: ${player.prismaChoice}`, icon: <Sparkles size={10} /> });
+                        if (player.prismaChoice) modifiers.push({
+                            label: player.prismaChoice === 'overload' ? 'Prisma: Sobrecarga' : 'Prisma: Eclipse',
+                            icon: <Sparkles size={10} />
+                        });
+                        if ((player.leakedPrismaHints?.length ?? 0) > 0) modifiers.push({ label: 'Recibió filtración Prisma', icon: <Sparkles size={10} /> });
+                        if ((player.leakedSifonHints?.length ?? 0) > 0) modifiers.push({ label: 'Recibió filtración Sifón', icon: <Network size={10} /> });
 
                         return (
                             <div key={player.id}>
@@ -821,7 +888,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         )}
                                     </div>
                                     <span className="text-[10px] font-mono tabular-nums" style={{ color: suspicion.color }}>
-                                        {player.viewTime ? `${player.viewTime.toFixed(1)}s` : '-'}
+                                        {player.viewTime ? `${viewTimeSeconds(player.viewTime).toFixed(1)}s` : '-'}
                                     </span>
                                     <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${suspicion.dotColor} bg-opacity-20`} style={{ color: suspicion.color }}>
                                         {suspicion.label}
@@ -846,7 +913,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                             <div className="bg-black/10 rounded-xl p-2.5 border border-white/5">
                                                 <span className="text-[8px] font-mono uppercase opacity-55 block mb-0.5" style={{ color: theme.sub }}>Palabra asignada</span>
                                                 <span className="text-xs font-bold block truncate" style={{ color: theme.text }}>
-                                                    {player.word || 'Sabotaje'}
+                                                    {player.word ? player.word.replace(/^PISTAS?:\s*/i, 'Pista: ') : '—'}
                                                 </span>
                                             </div>
                                         </div>
@@ -873,7 +940,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Historical Stats */}
                                         <div className="space-y-2 border-t border-white/5 pt-3">
                                             <div className="flex items-center justify-between">
-                                                <span className="text-[8px] font-mono uppercase opacity-55" style={{ color: theme.sub }}>Historial de la Misión</span>
+                                                <span className="text-[8px] font-mono uppercase opacity-55" style={{ color: theme.sub }}>Historial de repartos</span>
                                                 {civilStreak > 0 && (
                                                     <span className="text-[8px] font-mono uppercase tracking-wider bg-green-500/10 text-green-400 border border-green-500/20 px-1.5 py-0.5 rounded">
                                                         Racha Civil: {civilStreak}

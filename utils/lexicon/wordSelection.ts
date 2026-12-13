@@ -4,7 +4,7 @@ import { CATEGORIES_DATA } from '../../categories';
 import { CategoryData, GameState } from '../../types';
 import { shuffleArray } from '../utils/helpers';
 import { CATEGORY_AFFINITY_GROUPS } from '../../constants';
-import { resolveCategoryIds } from '../categoryId';
+import { globalWordUsageCount, resolveCategoryIds } from '../categoryId';
 import { CATEGORY_ID_SET } from '../../categories';
 
 interface LexiconSelection {
@@ -59,20 +59,26 @@ export const generateArchitectOptions = (
     const pickFrom = (cat: string, taken: Set<string>): CategoryData | null => {
         const words = CATEGORIES_DATA[cat] || [];
         const used = usedInCategory(cat);
-        let candidates = words.filter(w =>
-            !taken.has(w.civ) && !excluded.has(w.civ) && !used.has(w.civ) && !recentWords.has(w.civ)
+        const unused = words.filter(w => !used.has(w.civ));
+        // Las no usadas mandan siempre: una categoría agotada no se
+        // ofrece si quedan otras (el fallback final cubre el caso de
+        // que TODAS estén agotadas).
+        if (unused.length === 0) return null;
+        const basePool = unused;
+        let candidates = basePool.filter(w =>
+            !taken.has(w.civ) && !excluded.has(w.civ) && !recentWords.has(w.civ)
         );
         if (candidates.length === 0) {
-            // Relajar solo anti-repetición reciente, nunca la exhaustión.
-            candidates = words.filter(w =>
-                !taken.has(w.civ) && !excluded.has(w.civ) && !used.has(w.civ)
+            // Relajar solo anti-repetición reciente.
+            candidates = basePool.filter(w =>
+                !taken.has(w.civ) && !excluded.has(w.civ)
             );
         }
         if (candidates.length === 0) return null;
-        // Peso inverso al uso global, como la selección normal.
+        // Peso inverso al uso global (clave categoría|civ), como la normal.
         const weighted = candidates.map(w => ({
             word: w,
-            weight: 1 / ((history?.globalWordUsage?.[w.civ] || 0) + 1),
+            weight: 1 / (globalWordUsageCount(history?.globalWordUsage, cat, w.civ) + 1),
         }));
         const total = weighted.reduce((sum, item) => sum + item.weight, 0);
         let ticket = Math.random() * total;
@@ -96,8 +102,12 @@ export const generateArchitectOptions = (
         }
     }
     while (options.length < 2) {
+        // Fallback: todo el pool agotado/excluido. Se ofrece cualquier
+        // palabra no repetida entre las dos opciones.
         const cat = pool[Math.floor(Math.random() * pool.length)];
-        const wordPair = pickFrom(cat, taken) || CATEGORIES_DATA[cat][0];
+        const wordPair = pickFrom(cat, taken)
+            || (CATEGORIES_DATA[cat] || []).find(w => !taken.has(w.civ))
+            || CATEGORIES_DATA[cat][0];
         options.push({ categoryName: cat, wordPair });
         taken.add(wordPair.civ);
     }
@@ -122,10 +132,18 @@ const calculateCategoryWeights = (
         // Penalizar categorías exhaustas (>80% palabras usadas)
         const exhaustionRate = catStats?.exhaustionRate || 0;
         const exhaustionPenalty = exhaustionRate > 0.8 ? 0.3 : 1.0;
-        
-        // Fórmula: Peso inversamente proporcional al uso
-        // Categorías nunca usadas tienen peso máximo
-        const baseWeight = timesUsed === 0 ? 100 : (1 / (timesUsed + 1)) * 100;
+
+        // Peso = uso suavizado × tamaño.
+        // - Uso: 100/√(usos+1): la primera vez ya no vale 100× la
+        //   segunda (antes 100 frente a 50, y 1 uso = 1/100 de peso
+        //   frente a nunca usada); decae despacio y nunca se apaga.
+        // - Tamaño: √(n/50): un stub de 5 pares pesa ~0,32 y una de
+        //   134 pares ~1,64 (≈5× más), en vez de salir igual de a
+        //   menudo y quemar sus 5 palabras en seguida. La raíz evita
+        //   que las grandes aplasten al resto del catálogo.
+        const size = CATEGORIES_DATA[catName]?.length || 0;
+        const sizeFactor = Math.sqrt(Math.max(1, size) / 50);
+        const baseWeight = (100 / Math.sqrt(timesUsed + 1)) * sizeFactor;
         const finalWeight = baseWeight * exhaustionPenalty;
         
         return {
@@ -352,17 +370,26 @@ export const selectLexiconWord = (
 
     // --- 0. ROTATION MODE OVERRIDE ---
     if (settings?.rotationMode && selectedCats.length > 0) {
-        // En modo rotación, ignoramos el filtrado inteligente y usamos el orden estricto
+        // Rotación estricta sobre el pool válido (blacklist aplicada),
+        // con las favoritas primero en el orden de cada ciclo: salen
+        // antes, pero todas rotan. (En explorador el boost de
+        // favoritas ya entra por los pesos de abajo.)
+        const favorites = settings?.favorites || [];
+        const rotationPool = favorites.length > 0
+            ? [
+                ...workingPool.filter(cat => favorites.includes(cat)),
+                ...workingPool.filter(cat => !favorites.includes(cat)),
+            ]
+            : workingPool;
         const index = history.rotationIndex || 0;
-        // Solo rotamos sobre el pool válido (filtrado por blacklist si aplica)
-        chosenCategoryName = workingPool[index % workingPool.length];
+        chosenCategoryName = rotationPool[index % rotationPool.length];
         
         // Update Rotation Index for next time
         rotationIndexAfter = index + 1;
         selectionReason = "rotation_mode";
         
         // Mock weights for telemetry
-        activePoolCategories = workingPool;
+        activePoolCategories = rotationPool;
     } else if (settings?.explorerMode) {
         // --- 0.5. EXPLORER MODE OVERRIDE (Baraja de Cartas) ---
         // Garantiza que todo salga una vez antes de repetir
@@ -458,18 +485,24 @@ export const selectLexiconWord = (
     const categoryWords = CATEGORIES_DATA[chosenCategoryName] || [];
     const exhaustion = history.categoryExhaustion?.[chosenCategoryName];
     const usedWords = new Set(exhaustion?.usedWords || []);
-    // Si la categoría está agotada (>95%), el pool se considera
-    // reiniciado a efectos de selección; el reset se materializa al
-    // confirmar (confirmRound), no aquí.
-    const exhausted = categoryWords.length > 0 &&
-        usedWords.size / categoryWords.length > 0.95;
-    let availableWords = exhausted
-        ? categoryWords
-        : categoryWords.filter(w => !usedWords.has(w.civ));
-    if (availableWords.length === 0) availableWords = categoryWords;
+    // Reset de exhaustión conservando las no usadas como prioritarias:
+    // mientras quede alguna palabra sin usar en el ciclo, solo salen
+    // esas (aunque sean el 4% final); el ciclo solo se reinicia
+    // cuando no queda ninguna. Antes, al pasar del 95% se reiniciaba
+    // todo y las nunca usadas competían con las ya quemadas.
+    const unusedWords = categoryWords.filter(w => !usedWords.has(w.civ));
+    let availableWords = unusedWords.length > 0 ? unusedWords : categoryWords;
+    // Anti-repetición de últimas palabras también en selección normal
+    // (antes solo la aplicaba el Arquitecto): se excluyen las civ de
+    // lastWords si queda alternativa; si no, se relaja.
+    const recentWords = new Set(history.lastWords || []);
+    const notRecent = availableWords.filter(w => !recentWords.has(w.civ));
+    if (notRecent.length > 0) availableWords = notRecent;
 
     const weightedPool = availableWords.map(w => {
-        const globalUsage = history.globalWordUsage[w.civ] || 0;
+        const globalUsage = globalWordUsageCount(
+            history.globalWordUsage, chosenCategoryName, w.civ
+        );
         return { word: w, weight: 1 / (globalUsage + 1) };
     });
     const totalWordWeight = weightedPool.reduce((sum, item) => sum + item.weight, 0);
@@ -510,4 +543,31 @@ export const generateVanguardHints = (pair: CategoryData): string => {
     const selected = shuffled.slice(0, 2);
     
     return `PISTAS: ${selected[0]} | ${selected[1]}`;
+};
+/**
+ * Recorta la telemetría de selección para persistirla: guardar los
+ * pesos y probabilidades de las 52 categorías en cada uno de los 100
+ * matchLogs es el grueso del historial. Se conservan las 8 categorías
+ * de mayor peso (y la elegida, si se conoce) con su probabilidad.
+ */
+export const MAX_TELEMETRY_CATEGORIES = 8;
+export const trimCategorySelectionTelemetry = (
+    telemetry: CategorySelectionTelemetry | undefined,
+    chosenCategory?: string
+): CategorySelectionTelemetry | undefined => {
+    if (!telemetry) return undefined;
+    const weights = telemetry.weights || {};
+    const ranked = Object.keys(weights)
+        .sort((a, b) => (weights[b] || 0) - (weights[a] || 0));
+    const keep = new Set(ranked.slice(0, MAX_TELEMETRY_CATEGORIES));
+    if (chosenCategory && chosenCategory in weights) keep.add(chosenCategory);
+    const kept = ranked.filter(cat => keep.has(cat));
+    return {
+        candidateCategories: kept,
+        weights: Object.fromEntries(kept.map(cat => [cat, weights[cat]])),
+        finalProbabilities: Object.fromEntries(
+            kept.map(cat => [cat, telemetry.finalProbabilities?.[cat] || 0])
+        ),
+        selectionReason: telemetry.selectionReason,
+    };
 };

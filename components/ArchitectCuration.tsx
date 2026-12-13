@@ -14,7 +14,7 @@ interface Props {
 
 // Auth step removed — the Hold-to-Bloom gate in RevealingView.tsx already
 // acts as the privacy barrier. This component shows only the selection screen.
-export const ArchitectCuration: React.FC<Props> = ({ currentOptions, onRegenerate, onConfirm, regenCount, theme }) => {
+export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, onRegenerate, onConfirm, regenCount, theme }) => {
     const [selectedOption, setSelectedOption] = useState<{ categoryName: string, wordPair: CategoryData } | null>(null);
 
     const handleRegenerate = () => {
@@ -26,6 +26,9 @@ export const ArchitectCuration: React.FC<Props> = ({ currentOptions, onRegenerat
         <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+                    Carta de {architect.name}
+                </span>
                 <span className="text-xs font-black text-green-500 uppercase tracking-widest animate-pulse">
                     Eres un civil
                 </span>
@@ -104,7 +107,7 @@ export const ArchitectCuration: React.FC<Props> = ({ currentOptions, onRegenerat
                         }}
                         className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
                     >
-                        Confirmar y pasar al siguiente jugador
+                        Confirmar y pasar el móvil
                     </button>
                 </div>
 

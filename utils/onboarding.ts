@@ -27,7 +27,7 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
         id: 'hints',
         name: 'Pistas',
         short: 'El impostor no ve la palabra, pero recibe una pista de una palabra.',
-        detail: 'La pista ayuda a disimular sin saber la palabra exacta. Escucha cómo describe cada uno: quien solo repite la pista, sospecha.',
+        detail: 'La pista ayuda a disimular sin saber la palabra exacta. Sin Pistas, el impostor no recibe ninguna.',
     },
     troll: {
         id: 'troll',
@@ -44,8 +44,8 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
     memory: {
         id: 'memory',
         name: 'Memoria',
-        short: 'Tu palabra aparece entre varias y desaparece.',
-        detail: 'Memorízala antes de que se apague la carta. El impostor ve la suya igual de fugaz: nadie tiene ventaja de tiempo.',
+        short: 'Varias palabras aparecen unos segundos y desaparecen.',
+        detail: 'Si eres civil, tu palabra está entre distractores de la misma categoría: memorízala. Si eres impostor, solo ves distractores: ninguna de esas palabras es la secreta.',
     },
     oracle: {
         id: 'oracle',
@@ -62,32 +62,32 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
     magistrado: {
         id: 'magistrado',
         name: 'Magistrado',
-        short: 'Hay un alcalde anunciado cuyo voto desempata.',
-        detail: 'Al terminar el revelado la app anuncia quién es el alcalde. Es la única regla que la app anuncia: el debate y la votación siguen siendo vuestros, en la mesa.',
+        short: 'Hay un alcalde civil que se anuncia en público y desempata.',
+        detail: 'Al terminar el revelado la app anuncia quién es el alcalde: todo el mundo sabe que es civil. Si vuestra votación empata, su voto cuenta doble para desempatar; no es un voto doble permanente. El debate sigue siendo vuestro, en la mesa.',
     },
     renuncia: {
         id: 'renuncia',
         name: 'Renuncia',
-        short: 'Un impostor puede rechazar su rol.',
-        detail: 'Si te toca, puedes aceptarlo, rechazarlo (pasas a civil y hay un testigo que lo sabe) o transferirlo a otro jugador que aún no ha revelado. Nadie más se entera por la app.',
+        short: 'Un impostor puede aceptar, rechazar o transferir su rol.',
+        detail: 'Si te toca decidir: aceptar te deja como impostor; rechazar te pasa a civil sin que nadie sea testigo; transferir te pasa a civil y testigo —sabes que hubo cambio, pero no a quién fue el rol, que recae en un civil que aún no ha revelado—. Solo se ofrece con 2 o más impostores.',
     },
     sifon: {
         id: 'sifon',
         name: 'Sifón',
-        short: 'Un impostor puede filtrar pistas a los civiles.',
-        detail: 'Si te toca decidir: sifonar filtra pistas a algunos civiles, el silencio no filtra nada y la integridad protege a los tuyos. Es un dilema entre impostores, no un examen.',
+        short: 'Un impostor puede quedarse dos pistas a costa de los suyos.',
+        detail: 'Si te toca decidir: sifonar te da dos pistas, deja a tus compañeros impostores sin ninguna y filtra esas pistas a los civiles que revelen después de ti; el silencio te deja sin pistas y no cambia nada más; la integridad conserva tu pista y pasa el dilema al siguiente impostor elegible.',
     },
     prisma: {
         id: 'prisma',
         name: 'Prisma',
-        short: 'El impostor solitario puede refractar su pista.',
-        detail: 'Sobrecargar filtra dos pistas a civiles al azar; el eclipse las oculta a cambio de dejar un testigo. Tú decides en tu carta, en secreto.',
+        short: 'El impostor solitario elige: dos pistas filtradas o ninguna.',
+        detail: 'Sobrecarga: recibes dos pistas, pero se filtran a todos los civiles que revelen después de ti. Eclipse: juegas sin pistas, sin filtración y sin testigo. Tú decides en tu carta, en secreto.',
     },
     prismaLite: {
         id: 'prismaLite',
         name: 'Prisma Lite',
         short: 'Como Prisma, pero la filtración llega a un solo civil.',
-        detail: 'Sobrecargar filtra tus pistas a un civil al azar; el eclipse las oculta dejando un testigo. Tú decides en tu carta, en secreto.',
+        detail: 'Sobrecarga: recibes dos pistas, filtradas a un solo civil de los que revelen después de ti. Eclipse: juegas sin pistas, sin filtración y sin testigo. Tú decides en tu carta, en secreto.',
     },
     nexus: {
         id: 'nexus',
@@ -98,8 +98,8 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
     vanguardia: {
         id: 'vanguardia',
         name: 'Vanguardia',
-        short: 'El impostor que empieza a hablar recibe una pista extra.',
-        detail: 'Compensa abrir el debate sin saber la palabra: dos pistas en vez de una. Solo lo sabe quien lo lleva en su carta.',
+        short: 'El impostor sugerido para empezar recibe una pista extra.',
+        detail: 'Compensa abrir la conversación sin saber la palabra: dos pistas en vez de una. La sugerencia de quién empieza es opcional para la mesa.',
     },
 };
 

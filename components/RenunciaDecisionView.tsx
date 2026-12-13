@@ -11,6 +11,7 @@ interface Props {
 }
 
 export const RenunciaDecisionView: React.FC<Props> = ({
+  candidatePlayer,
   theme,
   canTransfer,
   onDecision
@@ -27,6 +28,9 @@ export const RenunciaDecisionView: React.FC<Props> = ({
     <div className="flex flex-col h-full items-center justify-between p-6 pb-12 relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
       {/* Header */}
       <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
+        <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+          Carta de {candidatePlayer.name}
+        </span>
         <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
           Eres un Impostor
         </span>
@@ -38,7 +42,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
           Protocolo Renuncia
         </h3>
         <p style={{ color: theme.sub }} className="text-sm font-medium max-w-xs mx-auto leading-relaxed">
-          Elige una opción y pasa el teléfono al siguiente jugador.
+          Elige una opción. Después verás tu carta antes de pasar el móvil.
         </p>
       </div>
 
@@ -105,7 +109,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
               Ser Civil
             </h3>
             <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
-              Tu plaza de impostor queda vacante. El grupo jugará con menos impostores.
+              Serás civil, pero tu plaza pasará a un sustituto forzado entre quienes aún no han revelado su carta. No sabrás quién es.
             </p>
           </div>
         </button>
@@ -168,7 +172,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             }}
             className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
           >
-            Confirmar y pasar al siguiente jugador
+            Confirmar y ver tu carta
           </button>
         </div>
 

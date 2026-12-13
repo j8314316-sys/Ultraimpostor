@@ -752,6 +752,7 @@ const GodModeTab: React.FC<{
                         
                         {/* Selector de rol */}
                         <select
+                            aria-label={`Rol forzado de ${player.name}`}
                             value={assignments[player.id] || 'auto'}
                             onChange={(e) => setAssignments(prev => ({
                                 ...prev,

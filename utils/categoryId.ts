@@ -80,3 +80,25 @@ export const resolveCategoryIds = (
 /** Clave normalizada de un par civ/imp para deduplicar (acentos/mayúsculas). */
 export const wordPairKey = (civ: string, imp: string): string =>
     `${normalizeCategoryKey(civ)}|${normalizeCategoryKey(imp)}`;
+
+/**
+ * Clave de `globalWordUsage`: `categoría|civ`. La misma palabra civil
+ * existe en varias categorías («Silla» en 4) y su uso en una no debe
+ * penalizarla en otra. Migración suave: las claves antiguas eran solo
+ * la civ; `globalWordUsageCount` acepta ambas y al confirmar una ronda
+ * se escribe la clave nueva partiendo del máximo de las dos, sin
+ * borrar la antigua (otras categorías aún pueden leerla).
+ */
+export const globalWordUsageKey = (categoryId: string, civ: string): string =>
+    `${categoryId}|${civ}`;
+
+export const globalWordUsageCount = (
+    usage: Record<string, number> | undefined,
+    categoryId: string,
+    civ: string
+): number => {
+    if (!usage) return 0;
+    const current = usage[globalWordUsageKey(categoryId, civ)] || 0;
+    const legacy = usage[civ] || 0;
+    return Math.max(current, legacy);
+};

@@ -1,4 +1,3 @@
-
 import { CardData } from './ManualCard';
 import { CodeBlockData } from './ManualCodeBlock';
 
@@ -16,129 +15,81 @@ export interface ManualSection {
   subsections: ManualSubsection[];
 }
 
+/**
+ * Manual de Entrevelo, reescrito desde la lógica real del reparto.
+ *
+ * Principio que lo ordena todo: la app solo reparte y revela roles en
+ * secreto. La partida —describir, sospechar, debatir y decidir— ocurre
+ * en la vida real, en la mesa. La app no vota, no arbitra, no sabe
+ * quién ha ganado y no dirige la conversación. El temporizador es un
+ * reloj ambiental opcional y el iniciador sugerido (Vocalis) es solo
+ * eso: una sugerencia que la mesa puede ignorar.
+ */
 export const manualSections: ManualSection[] = [
   {
     id: 'introduccion',
     title: 'Introducción',
-    content: 'Entrevelo es un juego de deducción social diseñado para grupos de 3 a 20 jugadores. La app asigna roles secretos y gestiona la partida de forma inteligente.',
+    content: 'Entrevelo reparte roles secretos para el juego del impostor, de 3 a 20 jugadores en un mismo dispositivo. Todos saben la palabra. Menos uno.\n\nLa app se encarga del reparto y del revelado secreto; la partida se juega hablando, en persona.',
     subsections: [
       {
-        title: '¿Qué es Entrevelo?',
-        content: 'Basado en el clásico "Undercover", la app asigna roles secretos a cada jugador: la mayoría recibe la palabra Civil, mientras que uno o más jugadores reciben el rol de Impostor con una pista relacionada. El objetivo es descubrir quién es el impostor a través de conversación, debate y votaciones.',
+        title: 'Qué hace la app (y qué no)',
+        content: 'La app elige la palabra, asigna quién es civil y quién impostor, aplica los protocolos que hayáis activado y guarda el historial de repartos para equilibrar las siguientes rondas.\n\nLa app no recoge votos, no elimina a nadie, no declara ganadores y no sabe cómo ha terminado vuestra partida. Eso lo decidís vosotros en la mesa, con vuestras reglas.',
         cards: [
           {
             type: 'highlight',
-            title: 'Lo Que Hace Especial a Entrevelo',
+            title: 'El principio de Entrevelo',
             content: [
-              '🧠 Motor INFINITUM: IA que aprende de cada partida',
-              '🎲 Protocolos de Crisis: Sistemas que detectan patrones',
-              '🎭 Modos Adaptativos: Más de 8 modos de juego dinámicos',
-              '📊 Transparencia Total: Sistema de telemetría completo'
+              'El móvil reparte y revela; la mesa juega.',
+              'Ningún texto de la app es una orden: las sugerencias (quién podría empezar, el reloj) son opcionales.',
+              'La progresión premia participar y vivir protocolos, nunca «ganar», porque la app no conoce el resultado.',
             ]
           }
         ]
       },
       {
-        title: 'Controles Táctiles',
-        content: 'Cómo interactuar con las pantallas del juego.',
-        cards: [
-          {
-            type: 'info',
-            title: 'Gestos Principales',
-            content: [
-              '👆 MANTENER: Para revelar tu carta de identidad',
-              '👈 SWIPE: Para pasar a la siguiente persona',
-              '🔒 MANTENER (Resultados): Para desbloquear la pantalla final',
-              '↕️ ARRASTRAR: Para reordenar jugadores en setup (mantén el icono ≡)'
-            ]
-          }
-        ]
+        title: 'La ronda, en cuatro pasos',
+        content: '1. Preparación: nombres, número de impostores, categorías y protocolos.\n2. Revelado: pasad el móvil; cada uno mira su carta en secreto.\n3. Mesa: describid, preguntad y sospechad en persona. La app solo muestra un reloj ambiental opcional y una sugerencia de quién podría empezar.\n4. Cierre: cuando la mesa lo decida, mantened pulsado para ver la palabra y los impostores… o salid sin revelar, si preferís dejar el misterio.',
       },
       {
-        title: 'Índice de Temas Populares',
-        content: 'Accesos directos a las preguntas más comunes:',
+        title: 'Gestos',
+        content: 'Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nSi activáis «pasar el teléfono», entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales.',
         cards: [
           {
-            type: 'info',
-            title: 'Busco...',
-            content: [
-              '🔍 "¿Cómo funciona el impostor?" → Ver: Roles > Impostor',
-              '🔍 "¿Por qué siempre me toca?" → Ver: Sistema INFINITUM',
-              '🔍 "¿Cómo activo modos?" → Ver: Configuración > Ajustes Avanzados',
-              '🔍 "¿Qué es el Magistrado?" → Ver: Roles > Magistrado',
-              '🔍 "Estrategias para ganar" → Ver: Estrategias y Consejos'
-            ]
-          }
-        ]
-      },
-      {
-        title: 'Momentos Épicos de la Comunidad',
-        content: 'Historias reales de jugadores que han vivido situaciones inolvidables.',
-        cards: [
-          {
-            type: 'highlight',
-            title: '🏆 La Gran Traición',
-            content: 'Un jugador transfirió su rol de impostor en el último segundo. El nuevo impostor era su mejor amigo, quien lo acusó inmediatamente para ganar credibilidad. Nadie lo vio venir.'
-          },
-          {
-            type: 'success',
-            title: '🎭 El Fantasma',
-            content: 'Un Testigo Silencioso guardó su secreto hasta el final. Cuando acusó al impostor correcto, nadie le creyó... hasta que los resultados lo confirmaron.'
-          },
-          {
-            type: 'danger',
-            title: '💥 El Caos del Troll',
-            content: 'Protocolo Pandora activado: todos eran impostores. El grupo pasó 15 minutos acusándose sin entender qué pasaba. Cuando se reveló, fue la risa más grande de la noche.'
+            type: 'warning',
+            title: 'Privacidad',
+            content: 'Nadie debería ver la carta de otro durante el revelado. Y ojo con «revisar rol» si lo activáis: permite abrir la carta de cualquier jugador de la lista, también las ajenas. Usadlo solo si la mesa está de acuerdo.'
           }
         ]
       }
     ]
   },
-  
+
   {
     id: 'reglas',
     title: 'Reglas Básicas',
-    content: 'Aprende cómo se juega Entrevelo paso a paso, desde la configuración hasta la votación final.',
+    content: 'No hay un reglamento impuesto por la app: hay un reparto justo y unas costumbres de mesa que podéis adaptar.',
     subsections: [
       {
-        title: 'Configuración Inicial',
-        content: '1. Agregar Jugadores: Introduce los nombres (3-20 jugadores).\n2. Seleccionar Impostores: Elige cuántos infiltrados habrá.\n3. Elegir Categorías: Selecciona los temas de las palabras.\n4. Activar Modos: Configura las opciones especiales.',
+        title: 'Preparación',
+        content: 'Añadid de 3 a 20 jugadores y elegid cuántos impostores habrá. Como referencia orientativa —no una norma—: 1 impostor funciona bien hasta 6 jugadores, 2 entre 7 y 12, y 3 o más en grupos grandes.\n\nSin filtro de categorías, entran todas. Si marcáis algunas, la palabra saldrá solo de las marcadas.',
+      },
+      {
+        title: 'El revelado',
+        content: 'Cada jugador ve su carta en secreto: los civiles, la palabra; el impostor, solo que lo es y, si el modo Pistas está activo, una pista relacionada. Sin Pistas, el impostor no recibe ninguna pista.\n\nAlgunos protocolos piden una decisión secreta en la propia carta (Renuncia, Sifón, Prisma). Esa decisión solo la conoce quien la toma, salvo lo que el propio protocolo filtre a otros jugadores en sus cartas.',
+      },
+      {
+        title: 'En la mesa',
+        content: 'A partir de ahí, la partida es vuestra: turnos de descripción, preguntas, acusaciones, votaciones a mano alzada o lo que acordéis.\n\nLa app sugiere un iniciador (protocolo Vocalis) para romper el hielo —«si queréis, puede empezar…»— y muestra un reloj ambiental que podéis pausar o ignorar. Ninguna de las dos cosas obliga a nada ni pone límite a la conversación.',
+      },
+      {
+        title: 'Cerrar la ronda',
+        content: 'Cuando la mesa decida que la ronda ha terminado, mantened pulsado el botón de resultados para ver la palabra, los impostores y un resumen del reparto.\n\nTambién podéis salir sin revelar: la salida pide una doble confirmación y no destapa nada. La app no registra quién ganó en ninguno de los dos casos.',
         cards: [
           {
             type: 'info',
-            title: 'Recomendación de Impostores',
-            content: [
-              '1 Impostor: 3-6 jugadores',
-              '2 Impostores: 7-12 jugadores',
-              '3+ Impostores: 13+ jugadores (Caos controlado)'
-            ]
+            title: 'Ejemplo de descripciones',
+            content: 'Palabra: PIZZA\nCivil: «Lleva queso y tomate».\nCivil: «Suele ser redonda».\nImpostor (con pista «horno»): «Se hace al horno y se comparte».\nLa gracia está en ser reconocible para los civiles sin regalar la palabra al impostor.'
           }
-        ]
-      },
-      {
-        title: 'Flujo de la Partida',
-        content: 'FASE 1: Revelación. Pasa el dispositivo para que cada uno vea su rol secreto.\nFASE 2: Descripción. El jugador designado inicia. Cada uno dice una palabra o frase relacionada.\nFASE 3: Discusión. Debate abierto para buscar sospechosos.\nFASE 4: Votación y Resolución.',
-        codeBlocks: [
-          {
-            title: 'Ejemplo de Ronda',
-            content: `Palabra: PIZZA
-
-- Civil 1: "Tiene queso y tomate"
-- Civil 2: "Es redonda normalmente"
-- Impostor: "Se come en grupo" (Pista genérica)
-- Civil 3: "Tiene masa horneada"`
-          }
-        ]
-      },
-      {
-        title: 'Condiciones de Victoria',
-        content: 'Victoria Civil: Eliminan a todos los impostores mediante votación.\nVictoria Impostor: No son eliminados tras las rondas pactadas o adivinan la palabra secreta al final (opcional).',
-        cards: [
-            {
-                type: 'warning',
-                title: 'Importante',
-                content: 'Nadie debe ver la carta de otro jugador durante la fase de revelación.'
-            }
         ]
       }
     ]
@@ -146,184 +97,138 @@ export const manualSections: ManualSection[] = [
 
   {
     id: 'ejemplos',
-    title: 'Ejemplos de Partidas',
-    content: 'Aprende viendo cómo se desarrollan partidas reales con diferentes modos activados.',
+    title: 'Ejemplos',
+    content: 'Tres repartos posibles para ver cómo se combinan los protocolos. Son ejemplos ilustrativos, no partidas registradas.',
     subsections: [
       {
-        title: 'Partida Clásica (4 jugadores, 1 impostor)',
-        content: 'Palabra: MÓVIL\n\nJugadores: Ana (Civil), Luis (Impostor), Marta (Civil), Carlos (Civil Arquitecto)\n\n**RONDA DE DESCRIPCIONES:**\n- Carlos: "Lo usas todos los días"\n- Ana: "Tiene pantalla táctil"\n- Luis: "Se carga con cable" (pista: dispositivo electrónico)\n- Marta: "Tiene aplicaciones y cámara"\n\n**ANÁLISIS:** Luis fue demasiado genérico. Todos votaron por él.\n\n**RESULTADO:** Victoria Civil.',
+        title: 'Ronda clásica (5 jugadores, 1 impostor, con Pistas)',
+        content: 'Palabra: MÓVIL. Cuatro civiles la ven; el impostor solo recibe una pista, por ejemplo «pantalla».\n\nEn la mesa, los civiles describen sin decir la palabra y el impostor intenta sonar específico con lo poco que sabe. La app no interviene hasta que decidáis revelar el resultado.',
+      },
+      {
+        title: 'Renuncia con transferencia (6 jugadores, 2 impostores)',
+        content: 'Renuncia exige al menos 2 impostores. A uno de ellos, al ver su carta, se le ofrece en secreto: aceptar el rol, rechazarlo o transferirlo.\n\nSi transfiere, pasa a ser civil y testigo: sabe que el rol cambió de manos, pero no a quién. El nuevo impostor será un civil que aún no ha revelado su carta, elegido por la app sin anunciarlo. El otro impostor original sigue siéndolo.\n\nSi en cambio rechaza, pasa a civil sin que nadie sea testigo de ello; la ronda continúa con el otro impostor.',
         cards: [
           {
             type: 'info',
-            title: 'Lección',
-            content: 'Como impostor, sé específico después de escuchar suficientes pistas. "Tiene pantalla" habría sido mejor que "se carga".'
+            title: 'Por qué hacen falta 2 impostores',
+            content: 'Con un solo impostor, rechazar o transferir dejaría el reparto sin sentido o delataría el cambio. Por eso Renuncia (y Sifón) solo se ofrecen con 2 o más impostores.'
           }
         ]
       },
       {
-        title: 'Partida con Nexus (6 jugadores, 2 impostores)',
-        content: 'Palabra: PIZZA\n\nImpostores con Nexus saben que ambos son cómplices.\n\n**ESTRATEGIA COORDINADA:**\n- Impostor 1 acusa sutilmente a un civil\n- Impostor 2 "defiende" al civil pero planta duda\n- Resultado: Dividen al grupo',
-        cards: [
-          {
-            type: 'success',
-            title: 'Sinergia',
-            content: 'Nexus permite juegos mentales avanzados. Coordinaos con miradas o patrones de voto.'
-          }
-        ]
-      },
-      {
-        title: 'Partida con Renuncia Activada (5 jugadores)',
-        content: 'Impostor original: Pedro\n\nPedro ve su carta de impostor pero activa "TRANSFERIR".\n\nAhora Pedro es Testigo Silencioso (sabe que hubo cambio).\nEl nuevo impostor es María (no sabe que Pedro lo sabe).\n\n**DRAMA:** Pedro puede acusar sabiendo que hay impostor, pero sin saber quién.',
-        cards: [
-          {
-            type: 'danger',
-            title: 'Riesgo',
-            content: 'Si transfieres, pierdes el control pero ganas información única. Úsalo tácticamente.'
-          }
-        ]
+        title: 'Prisma (5 jugadores, 1 impostor)',
+        content: 'Prisma es el dilema del impostor solitario, y solo aparece si no es el último en revelar.\n\nSobrecarga: recibe dos pistas, pero esas mismas pistas se filtran a los civiles que revelen después de él. En Prisma Lite, la filtración llega a un solo civil de los que revelan después.\n\nEclipse: juega sin ninguna pista y nadie recibe filtración ni queda como testigo. Es la opción valiente… o la temeraria.',
       }
     ]
   },
 
   {
     id: 'roles',
-    title: 'Roles del Juego',
-    content: 'Además de Civiles e Impostores, existen roles especiales que añaden profundidad estratégica.',
+    title: 'Roles',
+    content: 'Además de civiles e impostores, algunos protocolos añaden papeles especiales. Todos se reparten en secreto, salvo el alcalde del Magistrado, que se anuncia en público.',
     subsections: [
       {
         title: 'Civil',
-        content: 'Conoce la palabra secreta. Debe describir sin ser obvio para no ayudar al impostor, pero lo suficiente para que otros civiles le reconozcan.',
-        cards: [
-            {
-                type: 'success',
-                title: 'Estrategia',
-                content: 'Haz preguntas cerradas y busca inconsistencias en las historias de los demás. No digas la palabra directamente.'
-            }
-        ]
+        content: 'Conoce la palabra secreta. Su carta puede incluir información extra si un protocolo se la filtra (por ejemplo, las pistas de una Sobrecarga de Prisma o de un Sifón).',
       },
       {
         title: 'Impostor',
-        content: 'No conoce la palabra (recibe una pista o nada). Debe aparentar ser civil y deducir la palabra escuchando las descripciones de los demás.',
-        cards: [
-            {
-                type: 'danger',
-                title: 'Estrategia',
-                content: 'Sé genérico al principio. Copia el estilo de los demás pero no sus palabras exactas. Acusa a otros para desviar sospechas.'
-            }
-        ]
+        content: 'No conoce la palabra. Con el modo Pistas recibe una pista de una palabra; sin Pistas, solo sabe que es el impostor. Algunos protocolos pueden darle dos pistas (Vanguardia, Sobrecarga, Sifón) o ninguna (Eclipse, Silencio).',
       },
       {
-        title: 'Arquitecto (Protocolo Architect)',
-        content: 'Un civil especial que tiene acceso temporal a información privilegiada antes de que comience la ronda. Elige cuál será la palabra de la ronda entre dos opciones. Nadie sabe quién es.',
-        cards: [
-            {
-                type: 'highlight',
-                title: 'Ventaja',
-                content: 'Puede elegir una palabra que favorezca al grupo. Tiene certeza absoluta de no ser impostor.'
-            }
-        ]
+        title: 'Arquitecto',
+        content: 'Un civil que, antes que nadie, elige la palabra de la ronda entre dos opciones. Nadie más sabe quién es ni qué palabra descartó. Aunque el modo esté activo, el Arquitecto no aparece en todas las rondas: su aparición es probabilística.',
       },
       {
-        title: 'Magistrado (Protocolo Magistrado)',
-        content: 'Un civil especial elegido aleatoriamente que actúa como "alcalde" de la partida. Su voto cuenta doble en la votación final. Solo se activa con 6+ jugadores.',
+        title: 'Oráculo',
+        content: 'Un civil que elige en secreto qué pista recibirá el impostor. Al revelar su carta ve la palabra y tres pistas candidatas, y escoge una: una generosa ayuda al impostor a disimular; una críptica lo deja más vendido.\n\nRequiere el modo Pistas y un civil elegible que revele antes que el primer impostor; si no lo hay, esa ronda no hay Oráculo. La elección no se anuncia a la mesa.',
+      },
+      {
+        title: 'Magistrado (alcalde)',
+        content: 'Un civil confirmado cuyo nombre se anuncia en público al terminar el revelado: es el único rol que la app anuncia. Su papel en la mesa es desempatar: si vuestra votación empata, su voto cuenta doble para romper el empate. No es un voto doble permanente ni un árbitro del debate.\n\nNecesita un mínimo de jugadores (6 por defecto, configurable). Como se anuncia, todo el mundo sabe que es civil: también los impostores.',
         cards: [
           {
             type: 'highlight',
-            title: 'Responsabilidad',
-            content: [
-              '🗳️ Voto Doble: Su decisión tiene el doble de peso',
-              '⚖️ Árbitro Natural: Debe mantener el orden en el debate',
-              '👁️ Blanco Fácil: Los impostores pueden intentar desacreditarle',
-              '💡 Estrategia: No reveles tu identidad prematuramente'
-            ]
-          },
-          {
-            type: 'warning',
-            title: 'Activación',
-            content: 'Requiere mínimo 6 jugadores y debe activarse en los ajustes del modo "Protocolos".'
+            title: 'Anuncio público',
+            content: 'A diferencia del resto de roles, el alcalde no debe esconderse: la app lo presenta a toda la mesa. Su única ventaja es el desempate.'
           }
         ]
       },
       {
-        title: 'Oráculo (Protocolo Oráculo)',
-        content: 'Un civil especial que puede dar una pista mejorada a los demás civiles. Ve posibles pistas y lee una en voz alta antes de que el impostor vea su carta.',
-        cards: [
-            {
-                type: 'info',
-                title: 'Función',
-                content: 'Permite "calibrar" el nivel de dificultad de la ronda en tiempo real dando contexto extra.'
-            }
-        ]
+        title: 'Vanguardia',
+        content: 'Si el jugador sugerido para empezar a hablar resulta ser impostor, recibe una pista extra (dos en vez de una) para compensar que abre la conversación sin saber la palabra. Requiere el modo Pistas.',
       },
       {
-        title: 'Vanguardia (Protocolo Vanguardia)',
-        content: 'Un impostor especial que recibe dos pistas en lugar de una. Solo se activa si el Iniciador de la ronda es un impostor.',
-        cards: [
-            {
-                type: 'warning',
-                title: 'Poder',
-                content: 'Le da más información para hacer descripciones creíbles al tener que hablar primero.'
-            }
-        ]
+        title: 'Testigo (Renuncia)',
+        content: 'Quien transfiere su rol de impostor pasa a civil y testigo: sabe que hubo un cambio, pero no quién recibió el rol. Rechazar el rol, en cambio, no deja testigo: nadie más lo sabe por la app.',
       },
       {
-        title: 'Testigo Silencioso (Protocolo Renuncia)',
-        content: 'Si usas TRANSFERIR en el Protocolo Renuncia, te conviertes en un Testigo Silencioso durante esa ronda.',
-        cards: [
-          {
-            type: 'highlight',
-            title: 'Características',
-            content: [
-              '✅ Sabes que EXISTE un impostor (certeza)',
-              '❌ NO sabes quién es el nuevo impostor',
-              '🎭 Puedes acusar con más confianza que otros civiles',
-              '⚠️ Si acusas mal, perderás credibilidad',
-              '💡 Tu palabra secreta sigue siendo la del civil'
-            ]
-          },
-          {
-            type: 'warning',
-            title: 'Estrategia',
-            content: 'Observa quién actúa más nervioso. Tú sabes que hubo un cambio, así que busca comportamiento extraño.'
-          }
-        ]
+        title: 'Nexus',
+        content: 'Con 2 o más impostores, cada uno ve en su carta quiénes son sus compañeros. Pueden cubrirse… o venderse. Los civiles no reciben ningún aviso.',
       },
       {
-        title: 'Nexus (Protocolo Nexus)',
-        content: 'Los impostores pueden ver la identidad de sus compañeros durante la revelación de cartas. Solo si hay 2+ impostores.',
-        cards: [
-            {
-                type: 'success',
-                title: 'Sinergia',
-                content: 'Permite coordinarse sutilmente, apoyarse en descripciones o evitar acusarse accidentalmente.'
-            }
-        ]
+        title: 'Sifonador y sifonados',
+        content: 'En el protocolo Sifón, un impostor puede quedarse dos pistas dejando a sus compañeros impostores sin ninguna (sifonados) y filtrando esas pistas a los civiles que revelen después de él.',
       },
       {
-        title: 'Sifonador (Protocolo Sifón)',
-        content: 'El impostor activo que debe decidir sobre el dilema del Sifón. Puede elegir recibir más pistas a costa de sus aliados o mantener silencio.',
-        cards: [
-          {
-            type: 'highlight',
-            title: 'Dilema',
-            content: 'Elegir "Sifón" te da ventaja individual (2 pistas), pero expone pistas al grupo si hay civiles revelando después.'
-          }
-        ]
+        title: 'Roles de Fiesta',
+        content: 'El modo Fiesta reparte papeles sociales encima del rol normal (pueden caer en civiles o impostores):\n\n• Bartender: siempre hay uno; se elige evitando repetir al de rondas recientes.\n• VIP: con 4 o más jugadores, quien más proporción de veces ha sido impostor.\n• Alguacil: con 4 o más jugadores, quien lleva mayor racha de civil.\n• Bufón: con 4 o más jugadores, un jugador al azar de los que quedan.\n\nCon menos de 4 jugadores solo se reparte el Bartender. Son papeles para animar la mesa; cualquier reto asociado es una propuesta, nunca una obligación.',
+      }
+    ]
+  },
+
+  {
+    id: 'modos',
+    title: 'Modos y Protocolos',
+    content: 'Cada modo cambia el reparto, no la forma de jugar en la mesa. Algunos solo se ofrecen cuando el reparto lo permite, y varios son probabilísticos: activarlos no garantiza que aparezcan en una ronda concreta.',
+    subsections: [
+      {
+        title: 'Pistas',
+        content: 'El impostor recibe una pista de una palabra en lugar de quedarse a ciegas. Es la base de Oráculo, Vanguardia y Sifón, que necesitan que exista una pista.',
       },
       {
-        title: 'Impostor Sifonado',
-        content: 'Un impostor aliado que ha quedado sin pista ("a ciegas") debido a que su compañero activó el Sifón sobre él.',
-        cards: [
-          {
-            type: 'danger',
-            title: 'Desventaja',
-            content: 'Deberás deducir la palabra escuchando muy atentamente a los civiles y a tu compañero.'
-          }
-        ]
+        title: 'Troll (Pandora)',
+        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base ronda el 7,5 % por ronda y puede subir según el historial (muchas rondas normales seguidas, partidas muy rápidas, patrones previsibles) y con el modo Fiesta en rondas avanzadas. Jugad normal: el descubrimiento forma parte de la broma.',
       },
       {
-        title: 'Roles del Modo Party',
-        content: 'Bartender: Inicia la ronda e introduce caos. VIP: Jugador con mayor racha de civil. Alguacil: Jugador con más victorias como impostor.',
+        title: 'Memoria',
+        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores de la misma categoría. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas.',
+      },
+      {
+        title: 'Arquitecto',
+        content: 'Un civil elige la palabra entre dos opciones antes del revelado general. Aparición probabilística, no garantizada cada ronda.',
+      },
+      {
+        title: 'Oráculo',
+        content: 'Un civil elige en secreto, entre tres candidatas, la pista que recibirá el impostor. Requiere Pistas y un civil elegible antes del primer impostor en el orden de revelado.',
+      },
+      {
+        title: 'Vanguardia',
+        content: 'Pista extra para el impostor si le toca ser el iniciador sugerido. Requiere Pistas.',
+      },
+      {
+        title: 'Nexus',
+        content: 'Los impostores se conocen entre sí. Solo tiene efecto con 2 o más impostores en el reparto final.',
+      },
+      {
+        title: 'Fiesta',
+        content: 'Roles sociales (Bartender, VIP, Alguacil y Bufón) y propuestas de retos entre rondas. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
+      },
+      {
+        title: 'Renuncia',
+        content: 'Con 2 o más impostores y al menos 4 jugadores, a un impostor puede ofrecérsele en secreto aceptar su rol, rechazarlo (pasa a civil, sin testigo) o transferirlo a un civil que aún no ha revelado (pasa a civil y testigo, sin saber a quién fue el rol).\n\nLa oferta es probabilística y depende, entre otras cosas, de su racha previa de civil. No aparece en todas las rondas ni para cualquier impostor.',
+      },
+      {
+        title: 'Sifón',
+        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores quedan sin pista y las pistas se filtran a los civiles que revelen después de él.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal y el dilema pasa al siguiente impostor elegible.',
+      },
+      {
+        title: 'Prisma y Prisma Lite',
+        content: 'Dilema del impostor solitario: exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él. En Prisma Lite, la filtración llega a un solo civil de los posteriores.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
+      },
+      {
+        title: 'Magistrado',
+        content: 'Alcalde civil anunciado en público al acabar el revelado, con voto de desempate si la votación de la mesa empata. Mínimo de jugadores configurable (6 por defecto).',
       }
     ]
   },
@@ -331,296 +236,103 @@ export const manualSections: ManualSection[] = [
   {
     id: 'infinitum',
     title: 'Sistema INFINITUM',
-    content: 'El motor matemático que garantiza la justicia estadística a largo plazo.',
+    content: 'El motor que reparte los roles buscando equilibrio a largo plazo, para que no siempre le toque al mismo.',
     subsections: [
       {
-        title: 'La Bóveda de Infinidad',
-        content: 'Cada jugador tiene un perfil persistente que almacena su historial: total de sesiones, ratio de impostor, racha de civil (Karma), historial de roles, afinidad de categoría y compañeros previos.',
+        title: 'Cómo reparte',
+        content: 'Cada jugador tiene un historial local (rondas jugadas, proporción de veces impostor, racha de civil, roles recientes). INFINITUM pondera la elección: quien lleva mucho sin ser impostor tiene más probabilidad; quien lo acaba de ser, mucha menos. No es azar puro ni una garantía: sigue habiendo sorteo.\n\nEl historial se guarda en el dispositivo y solo se actualiza cuando el revelado se completa, con los roles finales tras las decisiones de protocolo.',
       },
       {
-        title: 'Cálculo de Peso',
-        content: 'INFINITUM calcula un "peso" para cada jugador. Alta racha de civil y bajo ratio de impostor aumentan la probabilidad. Haber sido impostor recientemente la reduce drásticamente.',
-        codeBlocks: [
-            {
-                title: 'Ecuación Simplificada',
-                content: 'Peso Base = 100 × log(Racha + 2) × (1 / Ratio)\n\nRecencia:\n- Última ronda: Peso × 0.05\n- Hace 2 rondas: Peso × 0.30'
-            }
-        ]
+        title: 'Paranoia y rupturas de patrón',
+        content: 'Si el reparto se vuelve demasiado predecible, el sistema puede romper el patrón una ronda: atenuar el historial que usa para ponderar (Leteo), favorecer a quien menos probable era (Espejo) o sortear sin ponderar (Ciego). Son ajustes internos del reparto; la app no los anuncia durante la ronda.',
       },
       {
-        title: 'Protocolos de Crisis',
-        content: 'Sistemas de emergencia que se activan cuando detecta anomalías o patrones predecibles.',
-        cards: [
-            {
-                type: 'danger',
-                title: 'Tipos de Crisis',
-                content: [
-                    '🌀 Protocolo Leteo: Borra memoria del sistema para romper patrones.',
-                    '🎭 Protocolo Pandora: Activa eventos caóticos (Modo Troll).',
-                    '🔄 Protocolo Espejo: Invierte las probabilidades (el menos probable es elegido).',
-                    '👁️ Protocolo Ciego: Selección totalmente aleatoria.'
-                ]
-            }
-        ]
-      },
-      {
-        title: 'Factor Paranoia',
-        content: 'Mide (0-100%) qué tan predecible ha sido la selección. Si supera el 70%, se activa una crisis. Factores: secuencias lineales, repetición de jugadores o parejas.',
+        title: 'Vocalis: el iniciador sugerido',
+        content: 'Vocalis sugiere quién podría empezar a hablar, evitando repetir a quien empezó en rondas recientes. Es una sugerencia para romper el hielo: la mesa puede empezar por quien quiera.',
       }
     ]
   },
 
   {
-    id: 'modos',
-    title: 'Modos de Juego',
-    content: 'Personaliza tu experiencia activando diferentes modos en los ajustes.',
+    id: 'progresion',
+    title: 'Progresión',
+    content: 'XP, niveles, medallas, trofeos, coleccionables y prestigio por jugar rondas y vivir protocolos. Sin victorias: la app no sabe quién gana, así que nada de la progresión depende de ganar.',
     subsections: [
       {
-        title: 'Comparativa Rápida de Modos',
-        content: 'Tabla que te ayuda a decidir qué activar según tu grupo.',
-        cards: [
-          {
-            type: 'highlight',
-            title: 'Guía de Activación',
-            content: [
-              '🟢 Principiantes → Modo Pista + Arquitecto',
-              '🟡 Intermedios → Pista + Oráculo + Nexus',
-              '🔴 Expertos → Sin Pista + Troll + Vanguardia + Renuncia',
-              '🍺 Fiesta → Party + Troll + Oráculo',
-              '🧠 Hardcore → Memoria (Difícil) + Sin Pista + Troll'
-            ]
-          }
-        ]
+        title: 'De dónde sale la XP',
+        content: 'Participar en una ronda repartida, ser impostor o alcalde, estrenar una categoría, jugar con protocolos activos, mantener rachas de civil o de impostor, vivir una Renuncia o un evento Troll… Todo se calcula con lo que la app sí conoce: el reparto.',
       },
       {
-        title: 'Modo Pista',
-        content: 'Los impostores reciben una pista relacionada con la palabra secreta en lugar de "ERES EL IMPOSTOR". Recomendado para principiantes o grupos casuales.',
-      },
-      {
-        title: 'Modo Troll (Protocolo Pandora)',
-        content: 'Eventos caóticos ultra raros que rompen las reglas. Ocurren con baja probabilidad (~5-10%).',
-        cards: [
-            {
-                type: 'warning',
-                title: 'Eventos Posibles',
-                content: [
-                    '🪞 Espejo Total: ¡Todos son impostores!',
-                    '👤 Civil Solitario: Solo un civil, el resto impostores.',
-                    '✨ Falsa Alarma: Todos son civiles.'
-                ]
-            }
-        ]
-      },
-      {
-        title: 'Modo Memoria (Protocolo Mnemosyne)',
-        content: 'Sustituye la carta de identidad estática por un desafío de memoria efímero. Los jugadores verán una lista de palabras durante unos segundos y deben memorizar la correcta. El Impostor solo verá palabras falsas (distractores).',
-        cards: [
-            {
-                type: 'highlight',
-                title: 'Reto Cognitivo',
-                content: 'Si el Impostor falla al recordar una palabra falsa coherente, será descubierto. Configurable en ajustes (Tiempo, Cantidad de palabras).'
-            }
-        ]
-      },
-      {
-        title: 'Modo Arquitecto',
-        content: 'Un civil aleatorio recibe el poder de elegir la palabra de la ronda. Aumenta la estrategia.',
-      },
-      {
-        title: 'Modo Oráculo',
-        content: 'Un civil puede dar una pista en voz alta antes de que el primer impostor vea su carta. Equilibra la dificultad.',
-      },
-      {
-        title: 'Modo Vanguardia',
-        content: 'Si el iniciador es impostor, recibe dos pistas. Compensa la desventaja de empezar.',
-      },
-      {
-        title: 'Modo Nexus',
-        content: 'Los impostores conocen la identidad de sus compañeros. Permite juego en equipo.',
-      },
-      {
-        title: 'Modo Party (Protocolo Bacchus)',
-        content: 'Añade roles sociales (Bartender, VIP) y castigos de bebida. Ideal para fiestas.',
-      },
-      {
-        title: 'Protocolo Renuncia',
-        content: 'Un impostor puede alterar su destino antes de revelar su carta: Aceptar, Rechazar (ser civil) o Transferir (pasar el rol a otro sin saber a quién).',
-        cards: [
-            {
-                type: 'highlight',
-                title: 'Dinámica',
-                content: 'Si transfieres, te conviertes en un "Testigo Silencioso" que sabe que hubo un cambio pero no conoce al nuevo impostor.'
-            }
-        ]
-      },
-      {
-        title: 'Protocolo Sifón (Dilema del Impostor)',
-        content: 'Un dilema del prisionero asimétrico para los impostores. Si hay al menos 2 impostores y se activa el protocolo, el impostor activo (excepto el último del orden de revelación) debe tomar una decisión secreta al ver su carta:\n\n1. 🌀 SIFÓN: El jugador recibe 2 pistas. Sus aliados impostores quedan Sifonados (sin pista/a ciegas). Las pistas se filtran a todos los civiles que revelen después de él.\n2. 🤫 SILENCIO: El jugador juega sin ninguna pista (modo fantasma). Sus aliados no se ven afectados.\n3. ⚖️ INTEGRIDAD: El jugador conserva su pista normal y el dilema se pasa en cascada al siguiente impostor elegible.',
-        cards: [
-          {
-            type: 'warning',
-            title: 'Equilibrio de Suma Cero',
-            content: 'El Sifón da un gran poder al sifonador, pero a costa de dejar a ciegas a su equipo y regalar información a los civiles tardíos.'
-          }
-        ]
-      },
-      {
-        title: 'Modo Explorador (Baraja de Categorías)',
-        content: 'Evita la repetición de categorías al tratarlas como una baraja de cartas. El sistema baraja todas las categorías del pool activo y las va descartando a medida que se juegan. Solo cuando se agota toda la baraja se vuelve a mezclar el pool completo.',
-        cards: [
-          {
-            type: 'success',
-            title: 'Variedad Absoluta',
-            content: 'Ideal para grupos que juegan sesiones largas y quieren garantizar ver todos los temas sin repeticiones intermedias.'
-          }
-        ]
-      },
-      {
-        title: 'Modo Rotación',
-        content: 'Ignora el motor probabilístico y selecciona las categorías de manera estrictamente secuencial en el orden en que aparecen en el selector de categorías.',
-      },
-      {
-        title: 'Modo Pasar Teléfono',
-        content: 'Añade una pantalla de confirmación intermedia entre los turnos de revelación de cartas. Muestra un fondo de color neutro y el nombre del siguiente jugador, permitiendo entregar el dispositivo de mano en mano sin riesgo de miradas accidentales.',
-        cards: [
-          {
-            type: 'info',
-            title: 'Privacidad',
-            content: 'Muy recomendado si los jugadores no están sentados uno al lado del otro.'
-          }
-        ]
-      }
-    ]
-  },
-
-  {
-    id: 'logros',
-    title: 'Logros y Desafíos',
-    content: 'Objetivos secretos que desbloquear jugando. (Próximamente en v11.0)',
-    subsections: [
-      {
-        title: 'Logros de Supervivencia',
-        content: 'Colecciona estos hitos durante tu carrera como jugador.',
-        cards: [
-          {
-            type: 'success',
-            title: 'Ejemplos',
-            content: [
-              '🛡️ Inamovible: 10 partidas como civil seguidas',
-              '👑 Maestro del Engaño: Ganar 5 veces como impostor',
-              '🎭 Camaleón: Sobrevivir siendo impostor sin pistas',
-              '🔥 Racha Imposible: 20 sesiones sin ser impostor',
-              '💀 Némesis: Eliminar correctamente a 10 impostores'
-            ]
-          }
-        ]
-      },
-      {
-        title: 'Desafíos Semanales',
-        content: 'Retos limitados en el tiempo que recompensan con insignias.',
-        cards: [
-          {
-            type: 'highlight',
-            title: 'Esta Semana',
-            content: [
-              '🎯 El Silencioso: Gana sin hablar más de 5 palabras',
-              '🧠 Memoria Perfecta: Completa 3 rondas en Modo Memoria sin fallar',
-              '🍺 Fiestero: Juega 10 rondas en Modo Party'
-            ]
-          }
-        ]
+        title: 'Medallas, trofeos y prestigio',
+        content: 'Los hitos se desbloquean por acumulación (rondas, roles, categorías, protocolos), no por resultados en la mesa. Al completar el recorrido de niveles se puede prestigiar y seguir acumulando con multiplicadores mayores.',
       }
     ]
   },
 
   {
     id: 'categorias',
-    title: 'Categorías y Palabras',
-    content: 'El banco de datos del juego incluye más de 50 categorías clasificadas.',
+    title: 'Categorías',
+    content: 'El catálogo reúne decenas de categorías con pares de palabras y pistas. También podéis crear las vuestras.',
     subsections: [
       {
-        title: 'Tipos de Categorías',
-        content: 'Concretas (Fácil): Objetos, Animales.\nAbstractas (Medio): Emociones, Profesiones.\nComplejas (Difícil): Películas, Conceptos científicos.',
+        title: 'Sin filtro: todas',
+        content: 'Si no marcáis ninguna categoría, entran todas: es el estado «Todas (sin filtro)», no «ninguna». Al marcar algunas, la palabra sale solo de las marcadas. Volver a dejar la selección vacía restaura el sin filtro.',
       },
       {
-        title: 'Gestión de Palabras',
-        content: 'El sistema evita repetir palabras usadas recientemente y pondera las palabras menos usadas para que aparezcan más.',
+        title: 'Cómo se elige la categoría',
+        content: 'La app evita repetir categorías y palabras recientes y favorece las menos jugadas. Hay ajustes para la intensidad de esa anti-repetición, para dar más peso a favoritas o a categorías raras, y dos modos de orden: Explorador (baraja: cada categoría sale una vez antes de repetir) y Rotación (orden secuencial de tu selección).',
       },
       {
-        title: 'Modos de Selección',
-        content: 'Omnisciente (Todas las categorías), Temático (Selección específica) o Único (Una sola categoría).',
+        title: 'Favoritas y bloqueo temporal',
+        content: 'Marcar una categoría como favorita aumenta su peso en el sorteo. Bloquearla la aparta temporalmente del reparto durante unas rondas. Si el bloqueo dejara el conjunto vacío, la app lo ignora para poder repartir.',
+      },
+      {
+        title: 'Categorías propias y conjuntos',
+        content: 'Podéis crear categorías de vuestra mesa (la familia, el curro, vuestro barrio), importarlas y exportarlas en JSON, y guardar selecciones como conjuntos reutilizables. Las categorías propias entran en el reparto como una más, también en el estado sin filtro.',
       }
     ]
   },
 
   {
     id: 'configuracion',
-    title: 'Configuración y Ajustes',
-    content: 'Opciones disponibles en el menú de Setup y Ajustes.',
+    title: 'Configuración',
+    content: 'Ajustes de preparación, revelado e interfaz. Todo se guarda en el dispositivo.',
     subsections: [
       {
-        title: 'Pantalla de Setup',
-        content: 'Permite añadir/quitar jugadores, seleccionar el número de impostores y elegir categorías.',
+        title: 'Presets de experiencia',
+        content: 'Combinaciones de protocolos listas para un toque según el tipo de mesa. Al aplicar uno, la app ajusta los modos a lo que el reparto permite (por ejemplo, Renuncia solo con 2 o más impostores).',
       },
       {
-        title: 'Ajustes Avanzados',
-        content: 'Activa/desactiva modos (Pista, Troll, Party...), configura temporizadores, sonidos y el sistema INFINITUM.',
+        title: 'Revelado',
+        content: 'Método de revelado (mantener o deslizar), modo discreto, pantalla de «pasar el teléfono» y, si lo activáis, «revisar rol» durante la conversación. Ojo: revisar rol permite abrir la carta de cualquier jugador de la lista, también las ajenas; activadlo solo si la mesa está de acuerdo.',
       },
       {
-        title: 'Gestión Avanzada de Categorías',
-        content: 'La app incluye heurísticas avanzadas para seleccionar las palabras de la ronda:\n\n• Evitar Repetición: Configura la agresividad (Suave, Media, Fuerte) para impedir que categorías jugadas recientemente vuelvan a salir en las próximas rondas.\n• Boost de Categorías Raras: Multiplica por 3 el peso de las categorías jugadas menos de 3 veces para forzar la novedad.\n• Categorías Favoritas: Agrega un multiplicador de 2x de peso para tus categorías marcadas con estrella en el selector.',
+        title: 'Reloj ambiental',
+        content: 'El temporizador de la pantalla de conversación es solo un reloj de ambiente: cuenta el tiempo, se puede pausar y no pone límite ni ordena terminar. La ronda dura lo que la mesa quiera.',
       },
       {
-        title: 'Ajustes de Revelación e Interfaz',
-        content: 'Personaliza la forma en que interactúas con el juego:\n\n• Método de Revelación: Configura si los jugadores revelan su carta manteniendo pulsado (Hold) o deslizando (Swipe), además de ajustar la sensibilidad o velocidad.\n• Permitir Re-revelar: Permite a los jugadores ver sus cartas originales en la pantalla de resultados para disipar dudas durante el debate final.\n• Modo Rendimiento: Optimiza el consumo de batería y la fluidez visual desactivando animaciones de fondo costosas y efectos de partículas 3D en dispositivos de gama media (e.g. OnePlus 9).',
-      },
-      {
-        title: 'Modo Debug',
-        content: 'Herramienta para desarrolladores o curiosos. Muestra las entrañas del sistema.',
-        codeBlocks: [
-            {
-                title: 'Cómo Activar',
-                content: 'En la pantalla de título, toca el logo "IMPOSTOR" 5 veces rápido.\nVerás "DEBUG MODE ENABLED".'
-            }
-        ]
+        title: 'Herramienta de depuración',
+        content: 'Existe una consola de depuración para desarrollo y diagnóstico del reparto. Es una herramienta técnica, no un modo de juego ni un truco: forzar eventos con ella altera el reparto y puede estropear la ronda.',
       }
     ]
   },
 
   {
     id: 'estrategias',
-    title: 'Estrategias y Consejos',
-    content: 'Tácticas para mejorar tu juego en ambos bandos.',
+    title: 'Estrategias',
+    content: 'Consejos de mesa, no reglas. Adaptadlos a vuestro grupo.',
     subsections: [
       {
-        title: 'Para Civiles',
-        content: 'Sé específico pero no obvio. Observa quién copia descripciones. Haz preguntas cerradas ("¿Es comida?"). Busca contradicciones.',
-        cards: [
-            {
-                type: 'success',
-                title: 'Técnica del Ancla',
-                content: 'Si el primero es muy general, observa quién copia ese estilo vago.'
-            }
-        ]
+        title: 'Para civiles',
+        content: 'Sé reconocible sin ser obvio: una descripción que solo encaje con la palabra regala la ronda al impostor, y una demasiado vaga te hace sospechoso. Las preguntas cerradas («¿se come?») ayudan a cazar inconsistencias.',
       },
       {
-        title: 'Para Impostores',
-        content: 'Sé genérico al principio. Escucha activamente palabras clave. Copia el estilo, no las palabras exactas. Acusa con confianza sutil.',
-        cards: [
-            {
-                type: 'danger',
-                title: 'Técnica del Eco',
-                content: 'Repite un patrón común que hayas escuchado pero con diferentes palabras.'
-            }
-        ]
+        title: 'Para el impostor',
+        content: 'Escucha antes de concretar: el estilo de los demás dice mucho del tema. Copia el registro, no las palabras exactas, y ten una explicación plausible para tu pista si la tienes.',
       },
       {
-        title: 'Para el Arquitecto',
-        content: 'Elige según la experiencia del grupo. Nunca reveles tu identidad. Usa tu certeza de civil para acusar agresivamente.',
-      },
-      {
-        title: 'Estrategias de Grupo',
-        content: 'Sistema de Votación Justa (defensa en empate), Regla de Dos Rondas (más información), Modo Silencioso (solo gestos).',
+        title: 'Con protocolos',
+        content: 'Oráculo: piensa qué pista quieres que tenga el impostor, no solo cuál suena mejor.\nPrisma: la Sobrecarga ayuda hoy pero informa a los civiles que revelan después; el Eclipse no deja rastro.\nRenuncia: transferir te da información única (sabes que hubo cambio) a cambio de perder el control.\nMagistrado: el alcalde es civil confirmado; los impostores lo saben y tratarán de ganárselo.',
       }
     ]
   },
@@ -628,49 +340,15 @@ export const manualSections: ManualSection[] = [
   {
     id: 'troubleshooting',
     title: 'Solución de Problemas',
-    content: 'Qué hacer cuando algo no funciona como esperabas.',
+    content: 'Cosas que parecen fallos y no lo son, y qué revisar si algo va mal.',
     subsections: [
       {
-        title: 'Problemas Comunes',
-        content: 'Lista de errores frecuentes y sus soluciones.',
-        cards: [
-          {
-            type: 'warning',
-            title: '🔴 La app se cierra sola',
-            content: 'Solución: Limpia la caché del navegador o reinstala la PWA. Si persiste, desactiva Modo Memoria.'
-          },
-          {
-            type: 'warning',
-            title: '🔴 No guarda mi progreso',
-            content: 'Solución: Verifica que las cookies estén habilitadas. El juego usa localStorage para guardar.'
-          },
-          {
-            type: 'warning',
-            title: '🔴 El drag & drop no funciona en móvil',
-            content: 'Solución: Mantén presionado el icono ≡ durante 0.5s antes de arrastrar. Si sigue fallando, desactiva gestos del navegador.'
-          },
-          {
-            type: 'warning',
-            title: '🔴 Pantalla blanca después de actualizar',
-            content: 'Solución: Fuerza la recarga (Ctrl+Shift+R en escritorio, o limpia caché en móvil).'
-          }
-        ]
+        title: 'No es un fallo',
+        content: '• «Siempre me toca a mí»: INFINITUM corrige desequilibrios; no es azar puro, pero tampoco hay garantía.\n• «Activé un protocolo y no apareció»: varios son probabilísticos o necesitan condiciones del reparto (número de impostores, orden de revelado, Pistas activas).\n• «No hay ninguna categoría marcada»: eso significa «Todas (sin filtro)».\n• «El reloj sigue contando»: es ambiental; pausadlo o ignoradlo.\n• «No salió ganador»: la app no lo sabe ni lo registra; lo decide la mesa.',
       },
       {
-        title: 'Contacto y Reportar Bugs',
-        content: 'Si encuentras un problema no listado aquí:',
-        cards: [
-          {
-            type: 'info',
-            title: 'Cómo Reportar',
-            content: [
-              '📧 Email: bugs@impostor9.app (ficticio)',
-              '🐛 GitHub: github.com/javirerffggg/Impostor-9.0/issues',
-              '💬 Discord: discord.gg/impostor9 (ficticio)',
-              '📸 Adjunta: Captura + pasos para reproducir + dispositivo'
-            ]
-          }
-        ]
+        title: 'Si algo no carga o no guarda',
+        content: 'Entrevelo guarda jugadores, ajustes e historial en el almacenamiento local del navegador. Si el progreso no se guarda, revisa que el navegador no esté en modo privado ni bloqueando el almacenamiento del sitio. Tras una actualización, recargar la página suele bastar para ver la versión nueva.',
       }
     ]
   },
@@ -678,154 +356,36 @@ export const manualSections: ManualSection[] = [
   {
     id: 'faq',
     title: 'Preguntas Frecuentes',
-    content: 'Solución a dudas comunes.',
-    subsections: [
-        {
-            title: 'Generales',
-            content: '¿Mínimo de jugadores? 3. ¿Duración? 5-15 min/ronda. ¿Internet? No necesario. ¿Guardado? Automático.',
-        },
-        {
-            title: 'Sobre INFINITUM',
-            content: '¿Me tiene manía? No, busca equilibrio. Si has sido impostor mucho, tu probabilidad baja. Si nunca lo has sido, sube.',
-        },
-        {
-            title: 'Sobre el Protocolo Renuncia',
-            content: '¿Saben los demás que renuncié? No. ¿Si transfiero, sé a quién? No, es ciego.',
-        },
-        {
-            title: 'Técnicas',
-            content: '¿Puedo mentir? Sí, sobre todo si eres impostor. ¿Puedo buscar en Google? No, arruina el juego.',
-        },
-        {
-          title: 'Comportamientos Confusos Explicados',
-          content: 'Cosas que parecen bugs pero son intencionales.',
-          cards: [
-            {
-              type: 'info',
-              title: 'No es un bug',
-              content: [
-                '✓ "Siempre me toca a mí": INFINITUM corrige desequilibrios, no es aleatorio puro',
-                '✓ "No puedo añadir más de 20 jugadores": Límite de diseño para mantener el ritmo',
-                '✓ "El timer sigue después de revelar": Es para presión psicológica intencional',
-                '✓ "No veo mis estadísticas": Usa Debug Mode para ver datos (toca logo 5 veces)'
-              ]
-            }
-          ]
-        }
-    ]
-  },
-
-  {
-    id: 'changelog',
-    title: 'Historial de Versiones',
-    content: 'Registro de cambios y mejoras del sistema.',
+    content: 'Dudas rápidas sobre el reparto y la mesa.',
     subsections: [
       {
-        title: 'v10.0 - Magistrado & Memoria',
-        content: 'Febrero 2026\n\n• Nuevo rol: Magistrado con voto doble\n• Modo Memoria implementado\n• Sistema INFINITUM mejorado\n• Corrección de bugs en Renuncia',
+        title: 'Generales',
+        content: '¿Mínimo de jugadores? 3, y hasta 20 en un dispositivo.\n¿Hace falta internet para jugar? La app está pensada para funcionar en el dispositivo una vez cargada.\n¿La app sabe quién gana? No: no recoge votos ni resultados.',
       },
       {
-        title: 'v9.0 - Refactorización Core',
-        content: 'Enero 2026\n\n• Modularización del código (vault, lexicon, protocols)\n• Protocolo Renuncia estabilizado\n• Mejoras de rendimiento en móvil',
+        title: 'Sobre los protocolos',
+        content: '¿Saben los demás que renuncié? Al rechazar, nadie es testigo. Al transferir, tú eres el testigo y no sabes a quién fue el rol.\n¿El alcalde se esconde? No: se anuncia en público y su voto solo desempata.\n¿La pista del Oráculo se anuncia? No: el Oráculo elige en secreto la pista del impostor.\n¿Prisma deja testigo en Eclipse? No: sin pistas, sin filtración y sin testigo.',
       },
       {
-        title: 'v8.5 - Party Mode 2.0',
-        content: 'Diciembre 2025\n\n• Intensidad variable en Modo Fiesta\n• Bartender y roles sociales\n• Sistema de hidratación forzada',
-      }
-    ]
-  },
-
-  {
-    id: 'dev-docs',
-    title: 'Documentación para Desarrolladores',
-    content: 'Guía técnica para contribuidores o curiosos del código.',
-    subsections: [
-      {
-        title: 'Arquitectura del Sistema',
-        content: 'Entrevelo está construido con React + TypeScript. La lógica está separada en módulos core.',
-        codeBlocks: [
-          {
-            title: 'Estructura de Carpetas',
-            content: `/hooks → Estado global (useGameState)
-/utils/core → Módulos principales
-  /vault → Historial de jugadores
-  /infinitum → Motor de selección
-  /paranoia → Detección de patrones
-  /lexicon → Gestión de palabras
-  /protocols → Renuncia, Magistrado, etc.
-/components → UI Components
-/types → TypeScript Interfaces`
-          }
-        ]
-      },
-      {
-        title: 'Contribuir al Proyecto',
-        content: 'El proyecto es open-source. Acepta pull requests con:',
-        cards: [
-          {
-            type: 'info',
-            title: 'Requisitos',
-            content: [
-              '✓ Fork del repo: github.com/javirerffggg/Impostor-9.0',
-              '✓ Tests pasando (npm test)',
-              '✓ Documentación actualizada',
-              '✓ Commits con formato: feat/fix/docs(scope): message'
-            ]
-          }
-        ]
-      }
-    ]
-  },
-
-  {
-    id: 'secretos',
-    title: 'Secretos y Easter Eggs',
-    content: 'Cosas ocultas que descubrir por tu cuenta... o leer aquí si no tienes paciencia.',
-    subsections: [
-      {
-        title: 'Debug Mode',
-        content: 'Toca el logo "IMPOSTOR" en la pantalla principal 5 veces rápido. Verás las entrañas del sistema.',
-      },
-      {
-        title: 'Tema Secreto "Void"',
-        content: 'Cambia tu dispositivo a modo oscuro + activa modo avión + reinicia la app. Aparecerá un tema completamente negro con acentos morados.',
-      },
-      {
-        title: 'Palabra Imposible',
-        content: 'Si la palabra secreta es "IMPOSTOR", el sistema activa automáticamente Modo Troll. Probabilidad: 0.01%.',
-      },
-      {
-        title: 'Protocolo Ciego',
-        content: 'Si INFINITUM detecta paranoia extrema (>65%), puede activar "Protocolo Ciego" donde la selección es totalmente aleatoria por una ronda.',
-      },
-      {
-        title: 'Código Konami (Modo Centinela)',
-        content: 'Introduce el código legendario con un teclado conectado a tu dispositivo en la pantalla principal: Arriba, Arriba, Abajo, Abajo, Izquierda, Derecha, Izquierda, Derecha, B, A. Desbloqueará inmediatamente el Modo Debug y el Modo Centinela Legendario con vibración y confeti.',
+        title: 'Sobre el reparto',
+        content: '¿Por qué no me toca nunca? INFINITUM sube tu probabilidad cuanto más tiempo llevas de civil, pero el sorteo manda en cada ronda.\n¿Puedo salir de una ronda sin revelar? Sí, con doble confirmación; no se destapa nada.',
       }
     ]
   },
 
   {
     id: 'glosario',
-    title: 'Glosario Técnico',
-    content: 'Definiciones de los términos del sistema.',
+    title: 'Glosario',
+    content: 'Nombres que aparecen en cartas, ajustes y resúmenes.',
     subsections: [
-        {
-            title: 'Términos de INFINITUM',
-            content: 'ARE Score: Peso en la lotería. Bóveda: Historial del jugador. Karma: Racha de civil. Ratio: % de veces impostor.',
-        },
-        {
-            title: 'Términos de Protocolos',
-            content: 'Leteo: Borrado de memoria. Pandora: Eventos troll. Vocalis: Selección de iniciador. Nexus: Alianza de impostores. Sifón: Dilema asimétrico. Renuncia: Traspaso de rol.',
-        },
-        {
-            title: 'Términos de Selección',
-            content: 'Baraja (Explorer): Ciclo de categorías sin repetición. Rotación: Orden estrictamente secuencial. Blacklist: Categoría bloqueada temporalmente.',
-        },
-        {
-            title: 'Términos de Eventos',
-            content: 'Espejo Total: Todos impostores. Falsa Alarma: Todos civiles.',
-        }
+      {
+        title: 'Protocolos',
+        content: 'Vocalis: sugerencia de iniciador. Nexus: los impostores se conocen. Renuncia: aceptar, rechazar o transferir el rol. Sifón: dilema entre impostores. Prisma: dilema del impostor solitario. Magistrado: alcalde anunciado con desempate. Pandora: eventos Troll.',
+      },
+      {
+        title: 'Reparto',
+        content: 'INFINITUM: motor de equilibrio del reparto. Paranoia: cuánto de predecible se ha vuelto el reparto. Leteo, Espejo y Ciego: rupturas internas de patrón. Explorador: baraja de categorías sin repetición hasta agotar el conjunto.',
+      }
     ]
   }
 ];

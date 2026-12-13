@@ -1,11 +1,8 @@
 
 
 import { Player, InfinityVault, GameState } from '../../types';
-import { getVault } from './vault';
-import { statsKeyForName } from '../identity';
 import {
     calculateInfinitumWeightValue,
-    capWeightsRelative,
     smoothedImpostorRatio,
 } from './balance';
 
@@ -104,32 +101,4 @@ export const applySynergyFactor = (
         synergyFactor = penalty;
     }
     return candidateWeight * synergyFactor;
-};
-
-export const getDebugPlayerStats = (
-    players: Player[], 
-    stats: Record<string, InfinityVault>, 
-    round: number
-): { name: string, weight: number, prob: number, streak: number }[] => {
-    const weights: number[] = [];
-    const dummyCat = "General"; 
-    
-    const playerWeights = players.map(p => {
-        const key = statsKeyForName(p.name);
-        const vault = getVault(key, stats);
-        const w = calculateInfinitumWeight(p, vault, dummyCat, round, 1.0, 100, 0, undefined, players.length);
-        weights.push(w);
-        return { p, w, v: vault };
-    });
-
-    const capped = capWeightsRelative(weights);
-    playerWeights.forEach((item, i) => { item.w = capped[i]; });
-    const totalW = capped.reduce((a, b) => a + b, 0);
-
-    return playerWeights.map(item => ({
-        name: item.p.name,
-        weight: Math.round(item.w),
-        prob: totalW > 0 ? (item.w / totalW) * 100 : 0,
-        streak: item.v.metrics.civilStreak
-    })).sort((a, b) => b.weight - a.weight);
 };

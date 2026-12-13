@@ -4,6 +4,7 @@ import { ThemeConfig } from '../../types';
 import { ManualSidebar } from './ManualSidebar';
 import { ManualSection } from './ManualSection';
 import { manualSections } from './manualData';
+import { matchesSearch } from './manualSearch';
 import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
@@ -28,20 +29,33 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
     }
   }, [activeSection]);
 
-  // Fix 1: Sync activeSection with first search result
-  useEffect(() => {
-    if (!searchQuery) return;
-    const first = manualSections.find(
-      s =>
-        s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.subsections.some(
-          sub =>
-            sub.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            sub.content.toLowerCase().includes(searchQuery.toLowerCase())
+  // Una sección coincide si la búsqueda (sin acentos) aparece en su
+  // título, su texto, sus subsecciones o el contenido de sus tarjetas.
+  const sectionMatches = (section: (typeof manualSections)[number]) =>
+    matchesSearch(section.title, searchQuery) ||
+    matchesSearch(section.content, searchQuery) ||
+    section.subsections.some(
+      sub =>
+        matchesSearch(sub.title, searchQuery) ||
+        matchesSearch(sub.content, searchQuery) ||
+        (sub.cards ?? []).some(card =>
+          matchesSearch(card.title ?? '', searchQuery) ||
+          (Array.isArray(card.content) ? card.content : [card.content]).some(text =>
+            matchesSearch(text, searchQuery)
+          )
+        ) ||
+        (sub.codeBlocks ?? []).some(block =>
+          matchesSearch(block.title ?? '', searchQuery) ||
+          matchesSearch(block.content, searchQuery)
         )
     );
+
+  useEffect(() => {
+    if (!searchQuery.trim()) return;
+    const first = manualSections.find(sectionMatches);
     if (first) setActiveSection(first.id);
+    // sectionMatches depende de searchQuery; basta reaccionar a la búsqueda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery]);
 
   const handleScroll = () => {
@@ -54,18 +68,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   };
 
   const filteredSections = useMemo(() =>
-    searchQuery
-      ? manualSections.filter(
-          section =>
-            section.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            section.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            section.subsections.some(
-              sub =>
-                sub.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                sub.content.toLowerCase().includes(searchQuery.toLowerCase())
-            )
-        )
-      : [manualSections.find(s => s.id === activeSection)!]
+    searchQuery.trim()
+      ? manualSections.filter(sectionMatches)
+      : [manualSections.find(s => s.id === activeSection) ?? manualSections[0]]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   , [searchQuery, activeSection]);
 
   // Fix 2: quickNavItems derivado de manualSections, no hardcoded
@@ -114,8 +120,9 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         {/* Mobile Menu Toggle */}
         <button
           type="button"
-          aria-label="Abrir índice del manual"
+          aria-label={isSidebarOpen ? 'Cerrar índice del manual' : 'Abrir índice del manual'}
           aria-expanded={isSidebarOpen}
+          aria-controls="manual-sidebar"
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           className="lg:hidden p-2 rounded-lg transition-all active:scale-95 bg-white/5"
           style={{ color: theme.text }}
@@ -129,7 +136,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             className="w-8 h-8 rounded-lg flex items-center justify-center shadow-lg"
             style={{ backgroundColor: theme.accent }}
           >
-            <span className="text-white font-black text-sm">i9</span>
+            <span className="text-white font-black text-sm" aria-hidden="true">E</span>
           </div>
           <h1
             className="hidden sm:block text-xl font-black uppercase tracking-wider"
@@ -144,9 +151,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-lg border mr-4"
           style={{ backgroundColor: 'rgba(0,0,0,0.1)', borderColor: theme.border }}
         >
-          <Search size={16} style={{ color: theme.sub }} />
+          <Search size={16} style={{ color: theme.sub }} aria-hidden="true" />
+          <label htmlFor="manual-search-desktop" className="sr-only">Buscar en el manual</label>
           <input
-            type="text"
+            id="manual-search-desktop"
+            type="search"
             placeholder="Buscar..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -155,6 +164,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           />
           {searchQuery && (
             <button
+              type="button"
+              aria-label="Limpiar búsqueda"
               onClick={() => setSearchQuery('')}
               className="ml-1 opacity-50 hover:opacity-100 transition-opacity"
             >
@@ -187,9 +198,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           className="flex items-center gap-2 px-4 py-2 rounded-lg border"
           style={{ backgroundColor: 'rgba(0,0,0,0.1)', borderColor: theme.border }}
         >
-          <Search size={16} style={{ color: theme.sub }} />
+          <Search size={16} style={{ color: theme.sub }} aria-hidden="true" />
+          <label htmlFor="manual-search-mobile" className="sr-only">Buscar en el manual</label>
           <input
-            type="text"
+            id="manual-search-mobile"
+            type="search"
             placeholder="Buscar en el manual..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -197,7 +210,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             style={{ color: theme.text }}
           />
           {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="opacity-50 hover:opacity-100 transition-opacity">
+            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery('')} className="opacity-50 hover:opacity-100 transition-opacity">
               <X size={12} style={{ color: theme.sub }} />
             </button>
           )}
@@ -255,7 +268,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             style={{ borderColor: theme.border }}
           >
             <p className="text-[10px] font-mono opacity-30 uppercase tracking-widest" style={{ color: theme.text }}>
-              Entrevelo v12.5 — Manual Actualizado Marzo 2026
+              Entrevelo — Todos saben la palabra. Menos uno.
             </p>
           </div>
         </div>

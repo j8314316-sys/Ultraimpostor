@@ -32,8 +32,9 @@ import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { getVault } from './core/vault';
 import { statsKeyForName } from './identity';
 import { generateMemoryWords } from './memoryWordGenerator';
-import { generateSmartHint, generateVanguardHints } from './lexicon/wordSelection';
-import { appendNightRecord, nightRecordFromLog } from './nightSummary';
+import { generateSmartHint, generateVanguardHints, trimCategorySelectionTelemetry } from './lexicon/wordSelection';
+import { globalWordUsageCount, globalWordUsageKey } from './categoryId';
+import { appendNightRecord, nightRecordFromLog, nightTotalAfterAppend } from './nightSummary';
 
 /** Topes de crecimiento del historial (poda al confirmar y al cargar). */
 export const HISTORY_CAPS = {
@@ -45,7 +46,7 @@ export const HISTORY_CAPS = {
     pastImpostorIds: 20,
     roleSequence: 20,
     confirmedRoundIds: 200,
-    globalWordUsageEntries: 1500,
+    globalWordUsageEntries: 3000,
     usedTrollHints: 500,
 } as const;
 
@@ -140,14 +141,19 @@ const markWordUsed = (
     word: string
 ): GameState['history']['categoryExhaustion'] => {
     const categoryWords = CATEGORIES_DATA[categoryId] || [];
-    const totalWords = categoryWords.length;
+    // totalWords cuenta civ ÚNICAS: hay civ repetidas con otro imp y
+    // la exhaustión se marca por civ; con pares como denominador
+    // algunas categorías nunca llegaban al 100%.
     const validCivs = new Set(categoryWords.map(w => w.civ));
+    const totalWords = validCivs.size;
     const previous = history.categoryExhaustion?.[categoryId];
-    let usedWords = (previous?.usedWords || []).filter(w => validCivs.has(w));
+    let usedWords = [...new Set((previous?.usedWords || []).filter(w => validCivs.has(w)))];
     let cycleCount = previous?.cycleCount || 0;
     let lastReset = previous?.lastReset || Date.now();
-    // Categoría agotada: nuevo ciclo antes de marcar la palabra actual.
-    if (totalWords > 0 && usedWords.length / totalWords > 0.95 && !usedWords.includes(word)) {
+    // Nuevo ciclo SOLO cuando ya no queda ninguna palabra sin usar:
+    // las no usadas del ciclo anterior conservan su prioridad hasta
+    // salir (antes el reset al 95% las mezclaba con las quemadas).
+    if (totalWords > 0 && usedWords.length >= totalWords) {
         usedWords = [];
         cycleCount += 1;
         lastReset = Date.now();
@@ -293,7 +299,10 @@ const buildMatchLog = (
         renunciaTransferredTo: nameOf(final.renunciaData?.transferredToId),
         renunciaTelemetry: pending.renunciaTelemetry,
         magistrado: final.magistradoData?.alcaldePlayerName,
-        categorySelectionTelemetry: pending.categorySelectionTelemetry,
+        // Telemetría recortada al guardar: no 52 pesos × 100 logs.
+        categorySelectionTelemetry: trimCategorySelectionTelemetry(
+            pending.categorySelectionTelemetry, pending.categoryId
+        ),
         exhaustionWarning: exhaustionRate > 0.95 ? 'critical'
             : exhaustionRate > 0.8 ? 'high'
             : exhaustionRate > 0.6 ? 'medium' : 'none',
@@ -347,12 +356,17 @@ export const confirmRound = (
         : 0;
     const log = buildMatchLog(pending, final, exhaustionRate);
 
+    // Uso global claveado categoría|civ (migración suave desde la
+    // clave antigua solo-civ: se parte del máximo de ambas).
+    const usageKey = globalWordUsageKey(pending.categoryId, pending.wordPair.civ);
     const globalWordUsage = pruneGlobalWordUsage(
         {
             ...history.globalWordUsage,
-            [pending.wordPair.civ]: (history.globalWordUsage[pending.wordPair.civ] || 0) + 1,
+            [usageKey]: globalWordUsageCount(
+                history.globalWordUsage, pending.categoryId, pending.wordPair.civ
+            ) + 1,
         },
-        pending.wordPair.civ
+        usageKey
     );
 
     const temporaryBlacklist: Record<string, number> = {};
@@ -378,6 +392,10 @@ export const confirmRound = (
         categoryUsageStats,
         playerStats: applyFinalPlayerStats(history, pending, final),
         lastTrollRound: pending.isTrollEvent ? pending.roundNumber : history.lastTrollRound,
+        // Contador de Pandora al confirmar (antes solo al descifrar).
+        consecutiveNormalRounds: pending.isTrollEvent
+            ? 0
+            : (history.consecutiveNormalRounds || 0) + 1,
         lastArchitectRound: pending.architectId ? pending.roundNumber : history.lastArchitectRound,
         lastStartingPlayers: [pending.designatedStarterId, ...history.lastStartingPlayers]
             .slice(0, HISTORY_CAPS.lastStartingPlayers),
@@ -389,8 +407,12 @@ export const confirmRound = (
         coolingDownRounds: pending.coolingDownRounds,
         lastBreakProtocol: pending.breakProtocol,
         matchLogs: [log, ...(history.matchLogs || [])].slice(0, HISTORY_CAPS.matchLogs),
-        // Resumen de la noche: solo rondas confirmadas, acotado.
+        // Resumen de la noche: solo rondas confirmadas, acotado; el
+        // total de la noche se guarda aparte del cap de registros.
         nightRounds: appendNightRecord(history.nightRounds, nightRecordFromLog(log)),
+        nightRoundsTotal: nightTotalAfterAppend(
+            history.nightRounds, nightRecordFromLog(log), history.nightRoundsTotal
+        ),
         lastLeteoRound: pending.breakProtocol === 'leteo' ? pending.roundNumber : history.lastLeteoRound,
         rotationIndex: pending.rotationMode && pending.rotationIndexAfter !== undefined
             ? pending.rotationIndexAfter

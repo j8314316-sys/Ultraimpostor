@@ -73,6 +73,7 @@ export interface GamePlayer extends Player {
     category: string;
     areScore: number;
     impostorProbability: number;
+    /** Tiempo mirando la carta en MILISEGUNDOS (origen: Date.now en las cartas). La progresión lo convierte a segundos al consumirlo. */
     viewTime: number;
     isOracle?: boolean;
     isVanguardia?: boolean;
@@ -428,6 +429,8 @@ export interface GameState {
         confirmedRoundIds?: string[];
         /** Rondas confirmadas de la noche actual (resumen, tope 60). */
         nightRounds?: NightRoundRecord[];
+        /** Total real de rondas de la noche, aparte del cap de registros. */
+        nightRoundsTotal?: number;
     };
     settings: {
         hintMode: boolean;
