@@ -1,5 +1,10 @@
 import { PlayerProgression, ProgressionCounters } from '../../types';
-import { rekeyByNormalizedName } from '../identity';
+import {
+    loadVersioned,
+    saveVersioned,
+    sanitizeProgressions,
+    MAX_XP_LOG,
+} from '../persistence';
 
 const STORAGE_KEY = 'impostor_progression_v1';
 
@@ -29,6 +34,9 @@ export function createDefaultCounters(): ProgressionCounters {
         sameGroupExact15Count: 0, rotationCompleteCount: 0, roundsWithDebugOff: 0,
         impAsKonamiCount: 0, maxPlayersInRound: 0, roundsInDay: 0,
         completedCollectionIds: [], favoriteCategoryMaxCount: 0, diversityInSessionMax: 0,
+        lastSessionId: '', lastDayKey: '', maxRoundsInDay: 0, civilStreakMax: 0,
+        sifonIntegrityCount: 0, sifonSilenceCount: 0,
+        prismaOverloadCount: 0, prismaEclipseCount: 0,
     };
 }
 
@@ -52,47 +60,38 @@ export function createNewProgression(uid: string): PlayerProgression {
 }
 
 export function loadAllProgressions(): Record<string, PlayerProgression> {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            if (parsed && typeof parsed === 'object') {
-                // Migración suave a clave normalizada (sin acentos).
-                return rekeyByNormalizedName<PlayerProgression>(
-                    parsed,
-                    (prog) => prog?.totalXpAllTime || 0
-                );
-            }
-        }
-    } catch (e) {
-        console.error('Error loading progressions:', e);
-    }
-    return {};
+    // Persistencia versionada (Fase 2): JSON corrupto se respalda y no
+    // sobrescribe la progresión; el formato legado se migra al guardar.
+    const { data } = loadVersioned<unknown>(STORAGE_KEY);
+    if (data === null) return {};
+    return sanitizeProgressions(data, createNewProgression);
 }
 
 export function saveAllProgressions(data: Record<string, PlayerProgression>): boolean {
-    try {
-        // Trim xpLog to last 50 entries per player to save space
-        const trimmed = { ...data };
-        for (const uid of Object.keys(trimmed)) {
-            if (trimmed[uid].xpLog && trimmed[uid].xpLog.length > 50) {
-                trimmed[uid] = { ...trimmed[uid], xpLog: trimmed[uid].xpLog.slice(0, 50) };
-            }
-        }
-        const serialized = JSON.stringify(trimmed);
-        const sizeInMB = new Blob([serialized]).size / (1024 * 1024);
-        if (sizeInMB > 4.5) {
-            console.warn(`Progression data too large (${sizeInMB.toFixed(2)}MB). Trimming logs...`);
-            for (const uid of Object.keys(trimmed)) {
-                trimmed[uid] = { ...trimmed[uid], xpLog: trimmed[uid].xpLog.slice(0, 10) };
-            }
-        }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
-        return true;
-    } catch (e) {
-        console.error('Error saving progressions:', e);
-        return false;
+    const trimmed: Record<string, PlayerProgression> = {};
+    for (const [uid, prog] of Object.entries(data)) {
+        trimmed[uid] = {
+            ...prog,
+            xpLog: (prog.xpLog || []).slice(0, MAX_XP_LOG),
+            appliedRoundIds: (prog.appliedRoundIds || []).slice(-200),
+        };
     }
+    const result = saveVersioned(STORAGE_KEY, trimmed, {
+        prune: (value, level) => {
+            const pruned: Record<string, PlayerProgression> = {};
+            for (const [uid, prog] of Object.entries(value)) {
+                pruned[uid] = {
+                    ...prog,
+                    xpLog: prog.xpLog.slice(0, level === 1 ? 10 : 0),
+                    counters: level >= 3
+                        ? { ...prog.counters, viewTimesLast10: [], soloImpostorWithNPlayers: [] }
+                        : prog.counters,
+                };
+            }
+            return pruned;
+        },
+    });
+    return result.ok;
 }
 
 export function getProgression(uid: string, all?: Record<string, PlayerProgression>): PlayerProgression {

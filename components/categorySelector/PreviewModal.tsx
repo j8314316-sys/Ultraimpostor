@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { ThemeConfig } from '../../types';
-import { CATEGORIES_DATA } from '../../categories';
+import { CATEGORIES_DATA, categoryDisplayName } from '../../categories';
 
 interface Props {
     category: string;
@@ -39,7 +39,7 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
                 <div className="flex items-center justify-between mb-4">
                     <div>
                         <p className="text-[9px] font-black uppercase tracking-widest opacity-60" style={{ color: theme.sub }}>VISTA PREVIA</p>
-                        <h3 className="text-xl font-black uppercase" style={{ color: theme.text }}>{category}</h3>
+                        <h3 className="text-xl font-black uppercase" style={{ color: theme.text }}>{categoryDisplayName(category)}</h3>
                         <p className="text-[10px] mt-0.5" style={{ color: theme.sub }}>{totalCount} palabras en total</p>
                     </div>
                     <button onClick={onClose} className="p-2 rounded-full hover:bg-white/5" style={{ color: theme.text }}>

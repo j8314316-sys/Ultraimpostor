@@ -1,25 +1,22 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { 
-    GameState, 
-    Player, 
-    CategoryData, 
+import {
+    GameState,
+    Player,
+    CategoryData,
     RenunciaDecision,
     SifonDecision,
     PrismaDecision,
-    SettingsPreset
+    SettingsPreset,
+    PendingRound
 } from '../types';
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
 import { generateGameData } from '../utils/gameLogic';
-import { 
-    generateArchitectOptions,
-    generateSmartHint,
-    generateVanguardHints
-} from '../utils/lexicon/wordSelection';
+import { generateArchitectOptions } from '../utils/lexicon/wordSelection';
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
-import { getVault } from '../utils/core/vault';
-import { CATEGORIES_DATA } from '../categories';
+import { CATEGORY_ID_SET } from '../categories';
+import { resolveCategoryId, resolveCategoryIds } from '../utils/categoryId';
 import { calculatePartyIntensity } from '../utils/partyLogic';
 import { shuffleArray } from '../utils/utils/helpers';
 import {
@@ -27,12 +24,30 @@ import {
     createPlayerId,
     findDuplicatePlayer,
     normalizePlayerName,
-    rekeyByNormalizedName,
-    sanitizeCategoryList,
     sanitizePlayers,
-    statsKeyForName,
 } from '../utils/identity';
 import { shouldApplyDecision } from '../utils/protocols/decisionGuard';
+import {
+    applyWordToGameData,
+    confirmRound,
+    recomputeNexusPartners,
+    regenerateMemoryWords,
+} from '../utils/roundTransaction';
+import {
+    InProgressRound,
+    StoredPlayerProfile,
+    emptyHistory,
+    loadVersioned,
+    migrateProfiles,
+    profileForName,
+    pruneHistoryForQuota,
+    sanitizeHistory,
+    sanitizeInProgressRound,
+    sanitizeProfiles,
+    sanitizeSettings,
+    sanitizeSettingsPresets,
+    saveVersioned,
+} from '../utils/persistence';
 
 const DEFAULT_SETTINGS: GameState['settings'] = {
     hintMode: false,
@@ -76,262 +91,269 @@ const DEFAULT_SETTINGS: GameState['settings'] = {
     disableUnlockPopups: false,
 };
 
+// Claves de siempre (impostor_*): el sobre versionado va dentro.
 const STORAGE_KEY_HISTORY = 'impostor_game_history_v2';
 const STORAGE_KEY_SETTINGS = 'impostor_settings_persist_v1';
 const STORAGE_KEY_SESSION = 'impostor_session_state_v1';
+const STORAGE_KEY_SAVED_PLAYERS = 'impostor_saved_players';
+const STORAGE_KEY_PROFILES = 'impostor_player_profiles_v1';
+const STORAGE_KEY_PRESETS = 'impostor_settings_presets';
+export const STORAGE_KEY_IN_PROGRESS = 'impostor_in_progress_round_v1';
 
-// --- SAFE STORAGE HELPER ---
-const safeLocalStorageSet = (key: string, value: any): boolean => {
-    try {
-        const serialized = JSON.stringify(value);
-        const sizeInBytes = new Blob([serialized]).size;
-        const sizeInMB = sizeInBytes / (1024 * 1024);
-        
-        if (sizeInMB > 4.5) {
-            console.warn(`Data too large (${sizeInMB.toFixed(2)}MB). Compressing...`);
-            const parsed = JSON.parse(serialized);
-            if (parsed.matchLogs && parsed.matchLogs.length > 50) {
-                parsed.matchLogs = parsed.matchLogs.slice(0, 50);
-                localStorage.setItem(key, JSON.stringify(parsed));
-                return true;
-            }
-        }
-        
-        localStorage.setItem(key, serialized);
-        return true;
-    } catch (e) {
-        if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-            try {
-                const oldKeys = ['impostor_game_history_v1', 'old_cache_key'];
-                oldKeys.forEach(k => localStorage.removeItem(k));
-                localStorage.setItem(key, JSON.stringify(value));
-                return true;
-            } catch {
-                console.warn('⚠️ Almacenamiento lleno. Algunas estadísticas no se guardarán.');
-                return false;
-            }
-        }
-        console.error('Storage error:', e);
-        return false;
-    }
+const loadInitialHistory = (): GameState['history'] => {
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_HISTORY);
+    return data === null ? emptyHistory() : sanitizeHistory(data);
 };
 
-const getInitialHistory = (): GameState['history'] => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY_HISTORY);
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            if (parsed && typeof parsed === 'object') {
-                return {
-                    ...parsed,
-                    // Migración suave: stats claveadas por nombre normalizado
-                    playerStats: rekeyByNormalizedName(
-                        parsed.playerStats || {},
-                        (vault: any) => vault?.metrics?.totalSessions || 0
-                    ),
-                    categoryExhaustion: parsed.categoryExhaustion || {},
-                    categoryUsageStats: parsed.categoryUsageStats || {},
-                    rotationIndex: parsed.rotationIndex || 0,
-                    temporaryBlacklist: parsed.temporaryBlacklist || {},
-                    explorerDeck: parsed.explorerDeck || []
-                };
-            }
-        }
-    } catch (e) {
-        console.error("Error loading game history:", e);
-    }
-
-    return {
-        roundCounter: 0,
-        lastWords: [],
-        lastCategories: [],
-        globalWordUsage: {},
-        categoryExhaustion: {},
-        categoryUsageStats: {},
-        playerStats: {},
-        lastTrollRound: 0,
-        lastArchitectRound: 0,
-        lastStartingPlayers: [],
-        pastImpostorIds: [],
-        lastBartenders: [],
-        paranoiaLevel: 0,
-        coolingDownRounds: 0,
-        lastBreakProtocol: null,
-        matchLogs: [],
-        rotationIndex: 0,
-        temporaryBlacklist: {},
-        explorerDeck: []
-    };
+const loadInitialSettings = (): GameState['settings'] => {
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_SETTINGS);
+    return data === null ? DEFAULT_SETTINGS : sanitizeSettings(data, DEFAULT_SETTINGS);
 };
 
-const getInitialSettings = (): GameState['settings'] => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY_SETTINGS);
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            const validCategories = new Set(Object.keys(CATEGORIES_DATA));
-            return {
-                ...DEFAULT_SETTINGS,
-                ...parsed,
-                discreetRevealMode: parsed.discreetRevealMode ?? true,
-                magistradoMinPlayers: Math.min(20, Math.max(3, Math.round(parsed.magistradoMinPlayers ?? DEFAULT_SETTINGS.magistradoMinPlayers))),
-                selectedCategories: sanitizeCategoryList(parsed.selectedCategories, validCategories),
-                memoryModeConfig: {
-                    ...DEFAULT_SETTINGS.memoryModeConfig,
-                    ...(parsed.memoryModeConfig || {})
-                },
-                favoriteCategories: sanitizeCategoryList(parsed.favoriteCategories, validCategories),
-                explorerMode: parsed.explorerMode ?? false,
-                allowReReveal: parsed.allowReReveal ?? false,
-                performanceMode: parsed.performanceMode ?? false,
-                useSifonMode: parsed.useSifonMode ?? false,
-                usePrismaMode: parsed.usePrismaMode ?? false,
-                usePrismaLiteMode: parsed.usePrismaLiteMode ?? false,
-                useTabbedLayout: parsed.useTabbedLayout ?? false,
-                disableUnlockPopups: parsed.disableUnlockPopups ?? false,
-            };
-        }
-    } catch (e) {
-        console.error("Error loading game settings:", e);
-    }
-    return DEFAULT_SETTINGS;
-};
-
-// Apply/remove perf mode attribute on <html> on startup
+// Modo rendimiento antes del primer render.
 (function applyPerfModeOnBoot() {
     try {
-        const stored = localStorage.getItem(STORAGE_KEY_SETTINGS);
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            if (parsed?.performanceMode === true) {
-                document.documentElement.setAttribute('data-perf', 'low');
-            }
+        if (loadInitialSettings().performanceMode) {
+            document.documentElement.setAttribute('data-perf', 'low');
         }
     } catch {
-        // silent
+        // silencioso
     }
 })();
 
-const getInitialSession = (): { players: Player[], impostorCount: number } => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY_SESSION);
-        if (stored) {
-            const parsed = JSON.parse(stored);
-            if (parsed && Array.isArray(parsed.players) && parsed.players.length > 0) {
-                const players = sanitizePlayers<Player>(parsed.players);
-                if (players.length > 0) {
-                    return {
-                        players,
-                        impostorCount: clampImpostorCount(
-                            typeof parsed.impostorCount === 'number' ? parsed.impostorCount : 1,
-                            players.length
-                        )
-                    };
-                }
-            }
+const loadInitialSession = (): { players: Player[]; impostorCount: number } => {
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_SESSION);
+    if (data && typeof data === 'object') {
+        const record = data as Record<string, unknown>;
+        const players = sanitizePlayers<Player>(record.players);
+        if (players.length > 0) {
+            return {
+                players,
+                impostorCount: clampImpostorCount(
+                    typeof record.impostorCount === 'number' ? record.impostorCount : 1,
+                    players.length
+                ),
+            };
         }
-    } catch (e) {
-        console.error("Error loading session state:", e);
     }
-    
     return {
         players: DEFAULT_PLAYERS.map((name, index) => ({
             id: createPlayerId(),
             name,
-            avatarIdx: index
+            avatarIdx: index,
         })),
-        impostorCount: 1
+        impostorCount: 1,
     };
 };
 
-const sessionInit = getInitialSession();
+const initialHistory = loadInitialHistory();
+const initialSession = loadInitialSession();
+
+const loadInitialProfiles = (): StoredPlayerProfile[] => {
+    const { data: profilesData } = loadVersioned<unknown>(STORAGE_KEY_PROFILES);
+    const existing = sanitizeProfiles(profilesData);
+    const { data: savedData } = loadVersioned<unknown>(STORAGE_KEY_SAVED_PLAYERS);
+    const savedNames = Array.isArray(savedData)
+        ? savedData.filter((n): n is string => typeof n === 'string')
+        : [];
+    // Migración desde nombre normalizado: perfiles con ID persistente
+    // vinculados a su clave de estadísticas, sin perder historiales.
+    return migrateProfiles(
+        existing,
+        savedNames,
+        Object.keys(initialHistory.playerStats),
+        initialSession.players
+    );
+};
+
+const initialProfiles = loadInitialProfiles();
+const withProfileIds = (players: Player[]): Player[] =>
+    players.map(p => ({
+        ...p,
+        profileId: p.profileId || profileForName(initialProfiles, p.name)?.profileId,
+    }));
+
+const loadRestoredRound = (): InProgressRound | null => {
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS);
+    if (data === null) return null;
+    const round = sanitizeInProgressRound(data);
+    if (!round) return null;
+    // Si la ronda ya se confirmó, no se resucita.
+    if ((initialHistory.confirmedRoundIds || []).includes(round.pendingRound.id) ||
+        initialHistory.roundCounter >= round.pendingRound.roundNumber) {
+        try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+        return null;
+    }
+    return round;
+};
 
 const INITIAL_STATE: GameState = {
     phase: 'setup',
-    players: sessionInit.players,
+    players: withProfileIds(initialSession.players),
     gameData: [],
-    impostorCount: sessionInit.impostorCount,
+    impostorCount: initialSession.impostorCount,
     currentPlayerIndex: 0,
-    startingPlayer: "",
+    startingPlayer: '',
     isTrollEvent: false,
     trollScenario: null,
     isArchitectRound: false,
     history: {
-        ...getInitialHistory(),
-        setupStartTime: Date.now()
+        ...initialHistory,
+        setupStartTime: Date.now(),
     },
-    settings: getInitialSettings(),
-    debugState: { 
-        isEnabled: false, 
-        forceTroll: null, 
+    settings: loadInitialSettings(),
+    debugState: {
+        isEnabled: false,
+        forceTroll: null,
         forceArchitect: false,
         forceRenuncia: false,
         forceSifon: false,
         forcePrisma: false,
         forceBreakProtocol: null,
-        godModeAssignments: {}
+        godModeAssignments: {},
     },
     partyState: { intensity: 'aperitivo', consecutiveHardcoreRounds: 0, isHydrationLocked: false },
-    currentDrinkingPrompt: "",
-    theme: 'luminous'
+    currentDrinkingPrompt: '',
+    theme: 'luminous',
+    pendingRound: null,
 };
 
 export const useGameState = () => {
-    const [savedPlayers, setSavedPlayers] = useState<string[]>(() => {
-        try {
-            return JSON.parse(localStorage.getItem('impostor_saved_players') || '[]');
-        } catch {
-            return [];
-        }
-    });
-
+    const [playerProfiles, setPlayerProfiles] = useState<StoredPlayerProfile[]>(initialProfiles);
     const [settingsPresets, setSettingsPresets] = useState<SettingsPreset[]>(() => {
-        try {
-            return JSON.parse(localStorage.getItem('impostor_settings_presets') || '[]');
-        } catch {
-            return [];
-        }
+        const { data } = loadVersioned<unknown>(STORAGE_KEY_PRESETS);
+        return sanitizeSettingsPresets(data, DEFAULT_SETTINGS);
     });
+    const [gameState, setGameStateRaw] = useState<GameState>(INITIAL_STATE);
+    const [restoredRound, setRestoredRound] = useState<InProgressRound | null>(() => loadRestoredRound());
 
-    const [gameState, setGameState] = useState<GameState>(INITIAL_STATE);
-    const [architectOptions, setArchitectOptions] = useState<[ { categoryName: string, wordPair: CategoryData }, { categoryName: string, wordPair: CategoryData } ] | null>(null);
-    const [architectRegenCount, setArchitectRegenCount] = useState(0);
-    const [currentWordPair, setCurrentWordPair] = useState<CategoryData | null>(null);
-    // Idempotencia de decisiones: claves ronda:protocolo:jugador ya aplicadas.
+    // Ref siempre al día: la generación y las decisiones leen de aquí,
+    // nunca dentro de un updater de setState (StrictMode puede invocar
+    // el updater dos veces y desincronizar la ronda, Fase 2).
+    const stateRef = useRef(gameState);
+    const setGameState = useCallback((
+        updater: GameState | ((prev: GameState) => GameState)
+    ) => {
+        setGameStateRaw(prev => {
+            const next = typeof updater === 'function'
+                ? (updater as (p: GameState) => GameState)(prev)
+                : updater;
+            stateRef.current = next;
+            return next;
+        });
+    }, []);
+
+    const profilesRef = useRef(playerProfiles);
+    profilesRef.current = playerProfiles;
+
+    // Idempotencia de decisiones: claves ronda:protocolo:jugador.
     const appliedDecisionKeysRef = useRef<Set<string>>(new Set());
     const claimDecision = useCallback((key: string): boolean => {
         if (appliedDecisionKeysRef.current.has(key)) return false;
         appliedDecisionKeysRef.current.add(key);
-        // Poda simple para no crecer sin límite en sesiones largas.
         if (appliedDecisionKeysRef.current.size > 200) {
             appliedDecisionKeysRef.current = new Set([key]);
         }
         return true;
     }, []);
+    const recordedDurationForRef = useRef<string>('');
+
+    const savedPlayers = playerProfiles.filter(p => p.saved).map(p => p.name);
+    // Derivados de la pendingRound: sin fuente paralela que diverja.
+    const architectOptions = gameState.pendingRound?.architectOptions ?? null;
+    const architectRegenCount = gameState.pendingRound?.architectRegenCount ?? 0;
+    const currentWordPair: CategoryData | null = gameState.pendingRound?.wordPair ?? null;
+
+    // --- Persistencia versionada ---
+    useEffect(() => {
+        saveVersioned(STORAGE_KEY_PROFILES, playerProfiles);
+        saveVersioned(
+            STORAGE_KEY_SAVED_PLAYERS,
+            playerProfiles.filter(p => p.saved).map(p => p.name)
+        );
+    }, [playerProfiles]);
 
     useEffect(() => {
-        localStorage.setItem('impostor_saved_players', JSON.stringify(savedPlayers));
-    }, [savedPlayers]);
-
-    useEffect(() => {
-        localStorage.setItem('impostor_settings_presets', JSON.stringify(settingsPresets));
+        saveVersioned(STORAGE_KEY_PRESETS, settingsPresets);
     }, [settingsPresets]);
 
     useEffect(() => {
-        safeLocalStorageSet(STORAGE_KEY_HISTORY, gameState.history);
+        saveVersioned(STORAGE_KEY_HISTORY, gameState.history, {
+            prune: pruneHistoryForQuota,
+        });
     }, [gameState.history]);
 
     useEffect(() => {
-        safeLocalStorageSet(STORAGE_KEY_SETTINGS, gameState.settings);
+        saveVersioned(STORAGE_KEY_SETTINGS, gameState.settings);
     }, [gameState.settings]);
 
     useEffect(() => {
-        const sessionData = {
+        saveVersioned(STORAGE_KEY_SESSION, {
             players: gameState.players,
-            impostorCount: gameState.impostorCount
-        };
-        safeLocalStorageSet(STORAGE_KEY_SESSION, sessionData);
+            impostorCount: gameState.impostorCount,
+        });
     }, [gameState.players, gameState.impostorCount]);
+
+    // Ronda en curso: se persiste para restaurar tras recarga/descarte/
+    // actualización del SW. Al confirmar o volver a setup se retira.
+    useEffect(() => {
+        const pending = gameState.pendingRound;
+        const inProgress = pending && !pending.confirmed &&
+            (gameState.phase === 'revealing' || gameState.phase === 'oracle');
+        if (!inProgress) {
+            if (gameState.phase === 'setup' || gameState.phase === 'results') {
+                try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+            }
+            return;
+        }
+        const snapshot: InProgressRound = {
+            schemaVersion: 2,
+            savedAt: Date.now(),
+            phase: gameState.phase === 'oracle' ? 'oracle' : 'revealing',
+            players: gameState.players,
+            gameData: gameState.gameData,
+            impostorCount: gameState.impostorCount,
+            currentPlayerIndex: gameState.currentPlayerIndex,
+            startingPlayer: gameState.startingPlayer,
+            isTrollEvent: gameState.isTrollEvent,
+            trollScenario: gameState.trollScenario,
+            isArchitectRound: gameState.isArchitectRound,
+            pendingRound: pending,
+            oracleSetup: gameState.oracleSetup,
+            renunciaData: gameState.renunciaData,
+            sifonData: gameState.sifonData,
+            prismaData: gameState.prismaData,
+            magistradoData: gameState.magistradoData,
+        };
+        saveVersioned(STORAGE_KEY_IN_PROGRESS, snapshot, {
+            prune: (value, level) => level >= 2
+                ? {
+                    ...value,
+                    pendingRound: {
+                        ...value.pendingRound,
+                        telemetry: undefined,
+                        categorySelectionTelemetry: undefined,
+                    },
+                }
+                : value,
+        });
+    }, [
+        gameState.phase,
+        gameState.pendingRound,
+        gameState.gameData,
+        gameState.currentPlayerIndex,
+        gameState.players,
+        gameState.impostorCount,
+        gameState.startingPlayer,
+        gameState.isTrollEvent,
+        gameState.trollScenario,
+        gameState.isArchitectRound,
+        gameState.oracleSetup,
+        gameState.renunciaData,
+        gameState.sifonData,
+        gameState.prismaData,
+        gameState.magistradoData,
+    ]);
 
     useEffect(() => {
         if (gameState.settings.performanceMode) {
@@ -341,567 +363,632 @@ export const useGameState = () => {
         }
     }, [gameState.settings.performanceMode]);
 
-    /** Devuelve false si el nombre ya está en la partida (normalizado) o se alcanzó el máximo. */
+    const ensureProfile = useCallback((name: string, saved: boolean, avatarIdx?: number): StoredPlayerProfile => {
+        const existing = profileForName(profilesRef.current, name);
+        if (existing) {
+            if (saved && !existing.saved) {
+                setPlayerProfiles(prev => prev.map(p =>
+                    p.profileId === existing.profileId ? { ...p, saved: true, lastSeenAt: Date.now() } : p
+                ));
+            }
+            return existing;
+        }
+        const profile: StoredPlayerProfile = {
+            profileId: createPlayerId(),
+            name: name.trim(),
+            avatarIdx,
+            createdAt: Date.now(),
+            lastSeenAt: Date.now(),
+            statsKey: normalizePlayerName(name),
+            saved,
+        };
+        setPlayerProfiles(prev => [...prev, profile].slice(-200));
+        return profile;
+    }, []);
+
+    /** Devuelve false si el nombre ya está en la partida o se alcanzó el máximo. */
     const addPlayer = useCallback((name: string): boolean => {
         const trimmed = name.trim();
         if (!trimmed) return false;
-        if (gameState.players.length >= GAME_LIMITS.MAX_PLAYERS) return false;
-        if (findDuplicatePlayer(gameState.players, trimmed)) return false;
-        setGameState(prev => {
-            // Segunda barrera dentro del updater (altas en el mismo tick).
-            if (prev.players.length >= GAME_LIMITS.MAX_PLAYERS) return prev;
-            if (findDuplicatePlayer(prev.players, trimmed)) return prev;
-            return {
-                ...prev,
-                players: [...prev.players, {
-                    id: createPlayerId(),
-                    name: trimmed,
-                    avatarIdx: prev.players.length % 12
-                }]
-            };
+        const prev = stateRef.current;
+        if (prev.players.length >= GAME_LIMITS.MAX_PLAYERS) return false;
+        if (findDuplicatePlayer(prev.players, trimmed)) return false;
+        const profile = ensureProfile(trimmed, false, prev.players.length % 12);
+        setGameState({
+            ...prev,
+            players: [...prev.players, {
+                id: createPlayerId(),
+                name: trimmed,
+                avatarIdx: profile.avatarIdx ?? prev.players.length % 12,
+                profileId: profile.profileId,
+            }],
         });
         return true;
-    }, [gameState.players]);
+    }, [ensureProfile, setGameState]);
 
     const removePlayer = useCallback((id: string) => {
-        setGameState(prev => {
-            const players = prev.players.filter(p => p.id !== id);
-            return {
-                ...prev,
-                players,
-                impostorCount: clampImpostorCount(prev.impostorCount, players.length)
-            };
+        const prev = stateRef.current;
+        const players = prev.players.filter(p => p.id !== id);
+        setGameState({
+            ...prev,
+            players,
+            impostorCount: clampImpostorCount(prev.impostorCount, players.length),
         });
-    }, []);
+    }, [setGameState]);
 
     const cyclePlayerColor = useCallback((id: string) => {
-        setGameState(prev => ({
+        const prev = stateRef.current;
+        setGameState({
             ...prev,
-            players: prev.players.map(p => {
-                if (p.id === id) {
-                    const currentIdx = p.avatarIdx ?? 0;
-                    return { ...p, avatarIdx: (currentIdx + 1) % 12 };
-                }
-                return p;
-            })
-        }));
-    }, []);
+            players: prev.players.map(p => p.id === id
+                ? { ...p, avatarIdx: ((p.avatarIdx ?? 0) + 1) % 12 }
+                : p),
+        });
+    }, [setGameState]);
 
     const saveToBank = useCallback((name: string) => {
-        const trimmed = name.trim();
-        if (!trimmed) return;
-        if (savedPlayers.some(p => normalizePlayerName(p) === normalizePlayerName(trimmed))) return;
-        setSavedPlayers(prev => [...prev, trimmed]);
-    }, [savedPlayers]);
+        if (!name.trim()) return;
+        ensureProfile(name, true);
+    }, [ensureProfile]);
 
     const deleteFromBank = useCallback((name: string) => {
-        setSavedPlayers(prev => prev.filter(p => p !== name));
+        // Se retira del banco visible; el perfil y su historial se conservan.
+        setPlayerProfiles(prev => prev.map(p =>
+            normalizePlayerName(p.name) === normalizePlayerName(name)
+                ? { ...p, saved: false }
+                : p
+        ));
     }, []);
 
     const updateSettings = useCallback((newSettings: Partial<GameState['settings']>) => {
-        setGameState(prev => ({
+        const prev = stateRef.current;
+        setGameState({
             ...prev,
-            settings: { ...prev.settings, ...newSettings }
-        }));
-    }, []);
+            settings: sanitizeSettings(
+                { ...prev.settings, ...newSettings },
+                DEFAULT_SETTINGS
+            ),
+        });
+    }, [setGameState]);
 
     const saveSettingsPreset = useCallback((name: string) => {
         if (!name.trim()) return;
-        setSettingsPresets(prev => [
-            ...prev,
-            {
-                id: createPlayerId(),
-                name: name.trim(),
-                settings: gameState.settings,
-                createdAt: Date.now()
-            }
-        ]);
-    }, [gameState.settings]);
+        setSettingsPresets(prev => [...prev, {
+            id: createPlayerId(),
+            name: name.trim(),
+            settings: stateRef.current.settings,
+            createdAt: Date.now(),
+        }].slice(-50));
+    }, []);
 
     const loadSettingsPreset = useCallback((presetId: string) => {
         const preset = settingsPresets.find(p => p.id === presetId);
-        if (preset) {
-            const validCategories = new Set(Object.keys(CATEGORIES_DATA));
-            setGameState(prev => ({
-                ...prev,
-                settings: {
-                    ...prev.settings,
-                    ...preset.settings,
-                    discreetRevealMode: preset.settings.discreetRevealMode ?? true,
-                    selectedCategories: sanitizeCategoryList(preset.settings.selectedCategories, validCategories),
-                    favoriteCategories: sanitizeCategoryList(preset.settings.favoriteCategories, validCategories),
-                }
-            }));
-        }
-    }, [settingsPresets]);
+        if (!preset) return;
+        const prev = stateRef.current;
+        setGameState({
+            ...prev,
+            settings: sanitizeSettings(preset.settings, DEFAULT_SETTINGS),
+        });
+    }, [settingsPresets, setGameState]);
 
     const deleteSettingsPreset = useCallback((presetId: string) => {
         setSettingsPresets(prev => prev.filter(p => p.id !== presetId));
     }, []);
 
-    const toggleCategory = useCallback((cat: string) => {
-        if (!(cat in CATEGORIES_DATA)) return;
-        setGameState(prev => {
-            const current = prev.settings.selectedCategories;
-            const exists = current.includes(cat);
-            return {
-                ...prev,
-                settings: {
-                    ...prev.settings,
-                    selectedCategories: exists 
-                        ? current.filter(c => c !== cat)
-                        : [...current, cat]
-                }
-            };
-        });
-    }, []);
-    const setCategories = useCallback((cats: string[]) => {
-        setGameState(prev => ({
+    const toggleCategory = useCallback((catRef: string) => {
+        const cat = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (!cat) return;
+        const prev = stateRef.current;
+        const current = prev.settings.selectedCategories;
+        setGameState({
             ...prev,
             settings: {
                 ...prev.settings,
-                selectedCategories: cats
-            }
-        }));
-    }, []);
-
-    const toggleFavoriteCategory = useCallback((cat: string) => {
-        setGameState(prev => {
-            const current = prev.settings.favoriteCategories || [];
-            const exists = current.includes(cat);
-            return {
-                ...prev,
-                settings: {
-                    ...prev.settings,
-                    favoriteCategories: exists
-                        ? current.filter(c => c !== cat)
-                        : [...current, cat]
-                }
-            };
+                selectedCategories: current.includes(cat)
+                    ? current.filter(c => c !== cat)
+                    : [...current, cat],
+            },
         });
-    }, []);
+    }, [setGameState]);
 
-    const blockCategoryTemporarily = useCallback((cat: string, rounds: number = 5) => {
-        setGameState(prev => ({
+    const setCategories = useCallback((cats: string[]) => {
+        const prev = stateRef.current;
+        setGameState({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                selectedCategories: resolveCategoryIds(cats, CATEGORY_ID_SET),
+            },
+        });
+    }, [setGameState]);
+
+    const toggleFavoriteCategory = useCallback((catRef: string) => {
+        const cat = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (!cat) return;
+        const prev = stateRef.current;
+        const current = prev.settings.favoriteCategories || [];
+        setGameState({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                favoriteCategories: current.includes(cat)
+                    ? current.filter(c => c !== cat)
+                    : [...current, cat],
+            },
+        });
+    }, [setGameState]);
+
+    const blockCategoryTemporarily = useCallback((catRef: string, rounds: number = 5) => {
+        const cat = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (!cat) return;
+        const prev = stateRef.current;
+        setGameState({
             ...prev,
             history: {
                 ...prev.history,
                 temporaryBlacklist: {
                     ...prev.history.temporaryBlacklist,
-                    [cat]: rounds
-                }
-            }
-        }));
-    }, []);
+                    [cat]: Math.min(100, Math.max(1, Math.round(rounds))),
+                },
+            },
+        });
+    }, [setGameState]);
 
     const toggleCollection = useCallback((colId: string) => {
-        setGameState(prev => {
-            const collection = CURATED_COLLECTIONS.find(c => c.id === colId);
-            if (!collection) return prev;
-            const validCollectionCats = sanitizeCategoryList(
-                collection.categories,
-                new Set(Object.keys(CATEGORIES_DATA))
-            );
-            const current = prev.settings.selectedCategories;
-            const allIn = validCollectionCats.length > 0 && validCollectionCats.every(c => current.includes(c));
-            let newCats: string[];
-            if (allIn) {
-                newCats = current.filter(c => !validCollectionCats.includes(c));
-            } else {
-                newCats = [...new Set([...current, ...validCollectionCats])];
-            }
-            return {
-                ...prev,
-                settings: { ...prev.settings, selectedCategories: newCats }
-            };
+        const collection = CURATED_COLLECTIONS.find(c => c.id === colId);
+        if (!collection) return;
+        const prev = stateRef.current;
+        const validCollectionCats = resolveCategoryIds(collection.categories, CATEGORY_ID_SET);
+        const current = prev.settings.selectedCategories;
+        const allIn = validCollectionCats.length > 0 &&
+            validCollectionCats.every(c => current.includes(c));
+        setGameState({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                selectedCategories: allIn
+                    ? current.filter(c => !validCollectionCats.includes(c))
+                    : [...new Set([...current, ...validCollectionCats])],
+            },
         });
-    }, []);
+    }, [setGameState]);
 
     const toggleAllCategories = useCallback(() => {
-        setGameState(prev => {
-            const allCats = Object.keys(CATEGORIES_DATA);
-            const current = prev.settings.selectedCategories;
-            return {
-                ...prev,
-                settings: {
-                    ...prev.settings,
-                    selectedCategories: current.length === allCats.length ? [] : allCats
-                }
-            };
+        const prev = stateRef.current;
+        const allCats = [...CATEGORY_ID_SET];
+        setGameState({
+            ...prev,
+            settings: {
+                ...prev.settings,
+                selectedCategories:
+                    prev.settings.selectedCategories.length === allCats.length ? [] : allCats,
+            },
         });
-    }, []);
+    }, [setGameState]);
 
+    /**
+     * Genera la ronda FUERA de cualquier updater (Fase 2) y sin tocar
+     * el historial: queda una PendingRound hasta completar el revelado.
+     */
     const runGameGeneration = useCallback(() => {
-        setGameState(prev => {
-            const result = generateGameData({
-                players: prev.players,
-                impostorCount: prev.impostorCount,
-                useHintMode: prev.settings.hintMode,
-                useTrollMode: prev.settings.trollMode,
-                useArchitectMode: prev.settings.architectMode,
-                useOracleMode: prev.settings.oracleMode,
-                useVanguardiaMode: prev.settings.vanguardiaMode,
-                useNexusMode: prev.settings.nexusMode,
-                useRenunciaMode: prev.settings.renunciaMode,
-                useMagistradoMode: prev.settings.protocolMagistrado,
-                magistradoMinPlayers: prev.settings.magistradoMinPlayers,
-                useSifonMode: prev.settings.useSifonMode,  // ← ADDED
-                usePrismaMode: prev.settings.usePrismaMode,
-                usePrismaLiteMode: prev.settings.usePrismaLiteMode,
-                selectedCats: prev.settings.selectedCategories,
-                history: prev.history,
-                debugOverrides: {
-                    forceTroll: prev.debugState.forceTroll,
-                    forceArchitect: prev.debugState.forceArchitect,
-                    forceRenuncia: prev.debugState.forceRenuncia,
-                    forceSifon: prev.debugState.forceSifon,
-                    forcePrisma: prev.debugState.forcePrisma,
-                    forcePrismaLite: prev.debugState.forcePrismaLite,
-                    forceBreakProtocol: prev.debugState.forceBreakProtocol
-                },
-                isPartyMode: prev.settings.partyMode,
-                memoryModeConfig: prev.settings.memoryModeConfig,
-                categorySettings: {
-                    repetitionAvoidance: prev.settings.categoryRepetitionAvoidance,
-                    rareBoost: prev.settings.rareCategoryBoost,
-                    rotationMode: prev.settings.rotationMode,
-                    favorites: prev.settings.favoriteCategories || [],
-                    explorerMode: prev.settings.explorerMode || false
-                }
-            });
+        const prev = stateRef.current;
+        if (prev.players.length < 3) return { hydrationTimer: 0 };
+        // Doble toque / doble invocación: si ya hay ronda en curso, no regenerar.
+        if (prev.pendingRound && !prev.pendingRound.confirmed &&
+            (prev.phase === 'revealing' || prev.phase === 'oracle')) {
+            return { hydrationTimer: 0 };
+        }
 
-            // Calculate setup duration and cap at 15 minutes (900s)
-            const setupStart = prev.history.setupStartTime || Date.now();
-            const rawSetupDuration = (Date.now() - setupStart) / 1000;
-            const finalSetupDuration = Math.min(rawSetupDuration, 900);
-
-            result.newHistory.lastSetupDuration = finalSetupDuration;
-            result.newHistory.roundStartTime = Date.now();
-
-            setCurrentWordPair(result.wordPair);
-
-            if (result.isArchitectTriggered) {
-                const options = generateArchitectOptions(prev.settings.selectedCategories);
-                setArchitectOptions(options);
-                setArchitectRegenCount(0);
-                return {
-                    ...prev,
-                    phase: result.oracleSetup ? 'oracle' : 'revealing',
-                    gameData: result.players,
-                    isTrollEvent: result.isTrollEvent,
-                    trollScenario: result.trollScenario,
-                    isArchitectRound: true,
-                    startingPlayer: result.designatedStarter,
-                    currentPlayerIndex: 0,
-                    history: result.newHistory,
-                    partyState: { ...prev.partyState, intensity: calculatePartyIntensity(result.newHistory.roundCounter) },
-                    oracleSetup: result.oracleSetup,
-                    renunciaData: result.renunciaData,
-                    magistradoData: result.magistradoData,
-                    sifonData: result.sifonData,
-                    prismaData: result.prismaData
-                };
-            }
-
-            return {
-                ...prev,
-                phase: result.oracleSetup ? 'oracle' : 'revealing',
-                gameData: result.players,
-                isTrollEvent: result.isTrollEvent,
-                trollScenario: result.trollScenario,
-                isArchitectRound: false,
-                startingPlayer: result.designatedStarter,
-                currentPlayerIndex: 0,
-                history: result.newHistory,
-                partyState: { ...prev.partyState, intensity: calculatePartyIntensity(result.newHistory.roundCounter) },
-                oracleSetup: result.oracleSetup,
-                renunciaData: result.renunciaData,
-                magistradoData: result.magistradoData,
-                sifonData: result.sifonData,
-                prismaData: result.prismaData
-            };
+        const result = generateGameData({
+            players: prev.players,
+            impostorCount: prev.impostorCount,
+            useHintMode: prev.settings.hintMode,
+            useTrollMode: prev.settings.trollMode,
+            useArchitectMode: prev.settings.architectMode,
+            useOracleMode: prev.settings.oracleMode,
+            useVanguardiaMode: prev.settings.vanguardiaMode,
+            useNexusMode: prev.settings.nexusMode,
+            useRenunciaMode: prev.settings.renunciaMode,
+            useMagistradoMode: prev.settings.protocolMagistrado,
+            magistradoMinPlayers: prev.settings.magistradoMinPlayers,
+            useSifonMode: prev.settings.useSifonMode,
+            usePrismaMode: prev.settings.usePrismaMode,
+            usePrismaLiteMode: prev.settings.usePrismaLiteMode,
+            selectedCats: prev.settings.selectedCategories,
+            history: prev.history,
+            debugOverrides: {
+                forceTroll: prev.debugState.forceTroll,
+                forceArchitect: prev.debugState.forceArchitect,
+                forceRenuncia: prev.debugState.forceRenuncia,
+                forceSifon: prev.debugState.forceSifon,
+                forcePrisma: prev.debugState.forcePrisma,
+                forcePrismaLite: prev.debugState.forcePrismaLite,
+                forceBreakProtocol: prev.debugState.forceBreakProtocol,
+            },
+            isPartyMode: prev.settings.partyMode,
+            memoryModeConfig: prev.settings.memoryModeConfig,
+            categorySettings: {
+                repetitionAvoidance: prev.settings.categoryRepetitionAvoidance,
+                rareBoost: prev.settings.rareCategoryBoost,
+                rotationMode: prev.settings.rotationMode,
+                favorites: prev.settings.favoriteCategories || [],
+                explorerMode: prev.settings.explorerMode || false,
+            },
         });
 
-        return { hydrationTimer: 0 }; 
-    }, []);
+        const setupStart = prev.history.setupStartTime || Date.now();
+        const setupDurationSeconds = Math.min((Date.now() - setupStart) / 1000, 900);
+
+        let pendingRound: PendingRound = {
+            ...result.pendingRound,
+            setupDurationSeconds,
+            roundStartTime: Date.now(),
+        };
+        if (result.isArchitectTriggered) {
+            const options = generateArchitectOptions(
+                prev.settings.selectedCategories,
+                prev.history,
+                [result.wordPair.civ]
+            );
+            pendingRound = {
+                ...pendingRound,
+                architectOptions: options,
+                architectRegenCount: 0,
+                architectOfferedWords: options.map(o => o.wordPair.civ),
+            };
+        }
+
+        setGameState({
+            ...prev,
+            // Con Arquitecto, primero revela él y elige palabra; el
+            // Oráculo elige pista después sobre la palabra final.
+            phase: result.isArchitectTriggered
+                ? 'revealing'
+                : result.oracleSetup ? 'oracle' : 'revealing',
+            gameData: result.players,
+            isTrollEvent: result.isTrollEvent,
+            trollScenario: result.trollScenario,
+            isArchitectRound: result.isArchitectTriggered,
+            startingPlayer: result.designatedStarter,
+            currentPlayerIndex: 0,
+            // El historial NO cambia al generar.
+            partyState: {
+                ...prev.partyState,
+                intensity: calculatePartyIntensity(pendingRound.roundNumber),
+            },
+            oracleSetup: result.oracleSetup,
+            renunciaData: result.renunciaData,
+            magistradoData: result.magistradoData,
+            sifonData: result.sifonData,
+            prismaData: result.prismaData,
+            pendingRound,
+        });
+
+        return { hydrationTimer: 0 };
+    }, [setGameState]);
 
     const handleArchitectRegenerate = useCallback(() => {
-        if (architectRegenCount >= 3) return;
-        const newOptions = generateArchitectOptions(gameState.settings.selectedCategories);
-        setArchitectOptions(newOptions);
-        setArchitectRegenCount(prev => prev + 1);
-    }, [architectRegenCount, gameState.settings.selectedCategories]);
-
-    const handleArchitectConfirm = useCallback((selection: { categoryName: string, wordPair: CategoryData }) => {
-        if (!claimDecision(`arquitecto:${gameState.history.roundCounter}`)) return;
-        setCurrentWordPair(selection.wordPair);
-        setGameState(prev => {
-            const newGameData = prev.gameData.map(p => {
-                if (!p.isImp) {
-                    return { 
-                        ...p, 
-                        realWord: selection.wordPair.civ, 
-                        word: selection.wordPair.civ, 
-                        category: selection.categoryName 
-                    };
-                } else {
-                    let newWord = "ERES EL IMPOSTOR";
-                    if (prev.settings.hintMode) {
-                        if (p.isVanguardia) {
-                            newWord = generateVanguardHints(selection.wordPair);
-                        } else {
-                             newWord = `PISTA: ${generateSmartHint(selection.wordPair)}`;
-                        }
-                    }
-                    return { 
-                        ...p, 
-                        realWord: selection.wordPair.civ, 
-                        word: newWord, 
-                        category: selection.categoryName 
-                    };
-                }
-            });
-
-            let updatedOracleSetup = prev.oracleSetup;
-            if (updatedOracleSetup) {
-                const hints = selection.wordPair.hints && selection.wordPair.hints.length >= 3 
-                    ? selection.wordPair.hints.slice(0, 3) 
-                    : shuffleArray([
-                        ...(selection.wordPair.hints || []), 
-                        selection.wordPair.hint || "Sin Pista", 
-                        "RUIDO"
-                    ]).slice(0, 3);
-
-                updatedOracleSetup = {
-                    ...updatedOracleSetup,
-                    availableHints: hints,
-                    civilWord: selection.wordPair.civ 
-                };
-            }
-
-            return {
-                ...prev,
-                gameData: newGameData,
-                oracleSetup: updatedOracleSetup,
-                phase: updatedOracleSetup ? 'oracle' : 'revealing',
-                currentPlayerIndex: 1
-            };
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        if (!pending || pending.architectRegenCount >= 3) return;
+        const options = generateArchitectOptions(
+            prev.settings.selectedCategories,
+            prev.history,
+            [...pending.architectOfferedWords, pending.initialWordPair.civ]
+        );
+        setGameState({
+            ...prev,
+            pendingRound: {
+                ...pending,
+                architectOptions: options,
+                architectRegenCount: pending.architectRegenCount + 1,
+                architectOfferedWords: [
+                    ...pending.architectOfferedWords,
+                    ...options.map(o => o.wordPair.civ),
+                ],
+            },
         });
-    }, [claimDecision, gameState.history.roundCounter]);
+    }, [setGameState]);
+
+    const handleArchitectConfirm = useCallback((
+        selection: { categoryName: string; wordPair: CategoryData }
+    ) => {
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        if (!pending) return;
+        if (!claimDecision(`arquitecto:${pending.id}`)) return;
+        const categoryId = resolveCategoryId(selection.categoryName, CATEGORY_ID_SET);
+        if (!categoryId) return;
+
+        // Palabra finalmente elegida; la provisional no se quema.
+        const gameData = applyWordToGameData(prev.gameData, categoryId, selection.wordPair, {
+            hintMode: pending.hintMode,
+            memoryModeConfig: pending.memoryModeConfig,
+            oracleHint: pending.oracleHint,
+        });
+
+        let oracleSetup = prev.oracleSetup;
+        if (oracleSetup) {
+            const hints = selection.wordPair.hints && selection.wordPair.hints.length >= 3
+                ? selection.wordPair.hints.slice(0, 3)
+                : shuffleArray([
+                    ...(selection.wordPair.hints || []),
+                    selection.wordPair.hint || 'Sin Pista',
+                    'RUIDO',
+                ]).slice(0, 3);
+            oracleSetup = { ...oracleSetup, availableHints: hints, civilWord: selection.wordPair.civ };
+        }
+
+        setGameState({
+            ...prev,
+            gameData,
+            oracleSetup,
+            pendingRound: {
+                ...pending,
+                categoryId,
+                wordPair: selection.wordPair,
+                architectOptions: null,
+            },
+            // El Arquitecto revela primero: tras elegir, sigue el segundo.
+            phase: oracleSetup ? 'oracle' : 'revealing',
+            currentPlayerIndex: oracleSetup ? 0 : Math.min(1, gameData.length - 1),
+        });
+    }, [claimDecision, setGameState]);
+
+    /** Aplica la pista del Oráculo a los impostores (una sola vez). */
+    const applyOracleHint = useCallback((selectedHint: string): GameState | null => {
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        if (!pending || pending.oracleHint) return null;
+        if (!claimDecision(`oraculo:${pending.id}`)) return null;
+        const gameData = prev.gameData.map(p => {
+            if (p.isImp) {
+                return { ...p, word: `PISTA: ${selectedHint}`, oracleChosen: true, oracleTriggered: true };
+            }
+            if (p.isOracle) return { ...p, oracleHintChosen: true };
+            return p;
+        });
+        return {
+            ...prev,
+            gameData,
+            pendingRound: { ...pending, oracleHint: selectedHint },
+        };
+    }, [claimDecision]);
 
     const handleOracleSelection = useCallback((selectedHint: string) => {
-        if (!claimDecision(`oraculo:${gameState.history.roundCounter}`)) return;
-        setGameState(prev => {
-            if (!prev.oracleSetup) return prev;
-            const newGameData = prev.gameData.map(p => {
-                if (p.isImp) {
-                    return {
-                        ...p,
-                        word: `PISTA: ${selectedHint}`,
-                        oracleChosen: true,
-                        oracleTriggered: true
-                    };
-                }
-                return p;
-            });
-
-            return {
-                ...prev,
-                gameData: newGameData,
-                phase: 'revealing',
-                currentPlayerIndex: 0,
-                oracleSetup: undefined
-            };
+        const prev = stateRef.current;
+        const next = applyOracleHint(selectedHint);
+        if (!next) {
+            // Ya elegida (p. ej. en su carta): solo avanzar de fase.
+            if (prev.phase === 'oracle') {
+                setGameState({ ...prev, phase: 'revealing', oracleSetup: undefined });
+            }
+            return;
+        }
+        // Si el Arquitecto ya reveló y eligió palabra, se sigue por el segundo.
+        const architectAlreadyRevealed = !!next.pendingRound?.architectId &&
+            !next.pendingRound.architectOptions;
+        setGameState({
+            ...next,
+            phase: 'revealing',
+            currentPlayerIndex: architectAlreadyRevealed
+                ? Math.min(1, next.gameData.length - 1)
+                : 0,
+            oracleSetup: undefined,
         });
-    }, [claimDecision, gameState.history.roundCounter]);
+    }, [applyOracleHint, setGameState]);
 
+    /** Oráculo en su carta (hold/swipe): propaga sin reiniciar el índice. */
     const handleOracleConfirm = useCallback((hint: string) => {
-        handleOracleSelection(hint);
-    }, [handleOracleSelection]);
+        const next = applyOracleHint(hint);
+        if (next) setGameState(next);
+    }, [applyOracleHint, setGameState]);
 
     const handleRenunciaDecision = useCallback((decision: RenunciaDecision) => {
-        if (!gameState.renunciaData || !currentWordPair) return;
-        if (!shouldApplyDecision(gameState.renunciaData.decision, gameState.renunciaData.candidatePlayerId)) return;
-        if (!claimDecision(`renuncia:${gameState.history.roundCounter}:${gameState.renunciaData.candidatePlayerId}`)) return;
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        if (!prev.renunciaData || !pending) return;
+        if (!shouldApplyDecision(prev.renunciaData.decision, prev.renunciaData.candidatePlayerId)) return;
+        if (!claimDecision(`renuncia:${pending.id}:${prev.renunciaData.candidatePlayerId}`)) return;
 
-        const candidateRevealIndex = gameState.gameData.findIndex(
-            p => p.id === gameState.renunciaData!.candidatePlayerId
+        const candidateRevealIndex = prev.gameData.findIndex(
+            p => p.id === prev.renunciaData!.candidatePlayerId
         );
-
         const result = applyRenunciaDecision(
             decision,
-            gameState.gameData,
-            gameState.renunciaData,
-            currentWordPair,
-            gameState.history.playerStats,
-            gameState.settings.hintMode,
+            prev.gameData,
+            prev.renunciaData,
+            pending.wordPair,
+            prev.history.playerStats,
+            pending.hintMode,
             candidateRevealIndex,
-            gameState.gameData.find(p => p.isArchitect)?.id,
-            gameState.oracleSetup?.oraclePlayerId
+            prev.gameData.find(p => p.isArchitect)?.id,
+            prev.oracleSetup?.oraclePlayerId
         );
-
-        setGameState(prev => {
-            const updatedMatchLogs = [...prev.history.matchLogs];
-            if (updatedMatchLogs.length > 0) {
-                const latestLog = updatedMatchLogs[0];
-                updatedMatchLogs[0] = {
-                    ...latestLog,
-                    renunciaDecision: result.updatedRenunciaData.decision,
-                    renunciaWitness: result.updatedRenunciaData.witnessPlayerId 
-                        ? result.updatedGameData.find(p => p.id === result.updatedRenunciaData.witnessPlayerId)?.name
-                        : undefined
-                };
-            }
-
-            return {
-                ...prev,
-                phase: 'revealing',
-                gameData: result.updatedGameData,
-                renunciaData: result.updatedRenunciaData,
-                history: {
-                    ...prev.history,
-                    matchLogs: updatedMatchLogs
-                }
-            };
+        // Reconciliar Nexus y memoria con los roles finales. El log y
+        // las estadísticas se construyen al confirmar, no aquí.
+        const withMemory = regenerateMemoryWords(
+            result.updatedGameData,
+            pending.categoryId,
+            pending.wordPair,
+            pending.memoryModeConfig
+        );
+        const gameData = recomputeNexusPartners(withMemory, pending.nexusMode);
+        setGameState({
+            ...prev,
+            phase: 'revealing',
+            gameData,
+            renunciaData: result.updatedRenunciaData,
         });
-    }, [claimDecision, gameState.renunciaData, gameState.gameData, gameState.history, gameState.settings.hintMode, gameState.oracleSetup, currentWordPair]);
+    }, [claimDecision, setGameState]);
 
     const handleRenunciaRoleSeen = useCallback(() => {
-        setGameState(prev => {
-            if (!prev.renunciaData) return prev;
-            return {
-                ...prev,
-                renunciaData: {
-                    ...prev.renunciaData,
-                    hasSeenInitialRole: true
-                }
-            };
+        const prev = stateRef.current;
+        if (!prev.renunciaData) return;
+        setGameState({
+            ...prev,
+            renunciaData: { ...prev.renunciaData, hasSeenInitialRole: true },
         });
-    }, []);
+    }, [setGameState]);
 
-    // -------------------------------------------------------------------------
-    // handleSifonDecision — pure functional updater
-    // All state reads happen inside setGameState(prev => ...) to avoid stale
-    // closures. currentWordPair is kept as a ref-like useState outside GameState
-    // so we still read it from the outer scope, but guard against null inside.
-    // -------------------------------------------------------------------------
     const handleSifonDecision = useCallback((decision: SifonDecision, expectedActivePlayerId?: string) => {
-        const activeId = expectedActivePlayerId ?? gameState.sifonData?.activePlayerId;
-        if (!activeId) return;
-        if (!claimDecision(`sifon:${gameState.history.roundCounter}:${activeId}:${decision}`)) return;
-        setGameState(prev => {
-            if (!prev.sifonData || !currentWordPair) return prev;
-
-            const { updatedGameData, updatedSifonData } = applySifonDecision(
-                decision,
-                prev.gameData,
-                prev.sifonData,
-                currentWordPair,
-                activeId
-            );
-
-            return {
-                ...prev,
-                gameData: updatedGameData,
-                sifonData: updatedSifonData
-            };
-        });
-    }, [claimDecision, currentWordPair, gameState.history.roundCounter, gameState.sifonData?.activePlayerId]);
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        const activeId = expectedActivePlayerId ?? prev.sifonData?.activePlayerId;
+        if (!prev.sifonData || !pending || !activeId) return;
+        if (!shouldApplyDecision(prev.sifonData.decision, prev.sifonData.activePlayerId, activeId)) return;
+        if (!claimDecision(`sifon:${pending.id}:${activeId}`)) return;
+        const { updatedGameData, updatedSifonData } = applySifonDecision(
+            decision,
+            prev.gameData,
+            prev.sifonData,
+            pending.wordPair,
+            activeId
+        );
+        setGameState({ ...prev, gameData: updatedGameData, sifonData: updatedSifonData });
+    }, [claimDecision, setGameState]);
 
     const handlePrismaDecision = useCallback((decision: PrismaDecision, expectedActivePlayerId?: string) => {
-        const activeId = expectedActivePlayerId ?? gameState.prismaData?.activePlayerId;
-        if (!activeId) return;
-        if (!claimDecision(`prisma:${gameState.history.roundCounter}:${activeId}`)) return;
-        setGameState(prev => {
-            if (!prev.prismaData || !currentWordPair) return prev;
-            if (!shouldApplyDecision(prev.prismaData.decision, prev.prismaData.activePlayerId, activeId)) return prev;
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        const activeId = expectedActivePlayerId ?? prev.prismaData?.activePlayerId;
+        if (!prev.prismaData || !pending || !activeId) return;
+        if (!shouldApplyDecision(prev.prismaData.decision, prev.prismaData.activePlayerId, activeId)) return;
+        if (!claimDecision(`prisma:${pending.id}:${activeId}`)) return;
+        const { updatedGameData, updatedPrismaData } = applyPrismaDecision(
+            decision,
+            prev.gameData,
+            prev.prismaData,
+            pending.wordPair,
+            prev.history.playerStats,
+            prev.startingPlayer,
+            prev.history.paranoiaLevel,
+            prev.history.matchLogs.slice(0, 3),
+            activeId
+        );
+        // Sin tocar estadísticas ni log: eso ocurre al confirmar.
+        setGameState({ ...prev, gameData: updatedGameData, prismaData: updatedPrismaData });
+    }, [claimDecision, setGameState]);
 
-            const last3Logs = prev.history.matchLogs.slice(0, 3);
-            const { updatedGameData, updatedPrismaData } = applyPrismaDecision(
-                decision,
-                prev.gameData,
-                prev.prismaData,
-                currentWordPair,
-                prev.history.playerStats,
-                prev.startingPlayer,
-                prev.history.paranoiaLevel,
-                last3Logs,
-                activeId
-            );
-
-            // Increment player stats for overload/eclipse count
-            const newPlayerStats = { ...prev.history.playerStats };
-            const activeImp = prev.gameData.find(p => p.id === prev.prismaData!.activePlayerId);
-            if (activeImp) {
-                const key = statsKeyForName(activeImp.name);
-                const originalVault = getVault(key, newPlayerStats);
-                const vault = { ...originalVault, metrics: { ...originalVault.metrics } };
-                if (decision === 'overload') {
-                    vault.metrics.prismaOverloadCount = (vault.metrics.prismaOverloadCount || 0) + 1;
-                } else if (decision === 'eclipse') {
-                    vault.metrics.prismaEclipseCount = (vault.metrics.prismaEclipseCount || 0) + 1;
-                }
-                newPlayerStats[key] = vault;
-            }
-
-            const newLogs = [...prev.history.matchLogs];
-            if (newLogs.length > 0 && updatedPrismaData.witnessPlayerId) {
-                const witness = updatedGameData.find(p => p.id === updatedPrismaData.witnessPlayerId);
-                if (witness) {
-                    newLogs[0] = { ...newLogs[0], prismaWitness: witness.name };
-                }
-            }
-
-            return {
-                ...prev,
-                gameData: updatedGameData,
-                prismaData: updatedPrismaData,
-                history: {
-                    ...prev.history,
-                    playerStats: newPlayerStats,
-                    matchLogs: newLogs
-                }
-            };
+    /**
+     * Único punto de confirmación: al completar el revelado. Idempotente.
+     * Devuelve true si la ronda quedó confirmada (ahora o antes).
+     */
+    const confirmCurrentRound = useCallback((finalGameData?: GameState['gameData']): boolean => {
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        if (!pending) return false;
+        if (pending.confirmed) return true;
+        const result = confirmRound(prev.history, pending, {
+            gameData: finalGameData ?? prev.gameData,
+            renunciaData: prev.renunciaData,
+            sifonData: prev.sifonData,
+            prismaData: prev.prismaData,
+            magistradoData: prev.magistradoData,
         });
-    }, [claimDecision, currentWordPair, gameState.history.roundCounter, gameState.prismaData?.activePlayerId]);
+        setGameState({
+            ...prev,
+            gameData: finalGameData ?? prev.gameData,
+            history: result.history,
+            pendingRound: { ...pending, confirmed: true },
+            phase: 'results',
+            currentDrinkingPrompt: '',
+        });
+        return true;
+    }, [setGameState]);
+
+    /** Abandonar sin confirmar: no quema palabra ni mueve contadores. */
+    const abandonRound = useCallback(() => {
+        const prev = stateRef.current;
+        try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+        setRestoredRound(null);
+        setGameState({
+            ...prev,
+            phase: 'setup',
+            gameData: [],
+            currentPlayerIndex: 0,
+            pendingRound: null,
+            oracleSetup: undefined,
+            renunciaData: undefined,
+            sifonData: undefined,
+            prismaData: undefined,
+            magistradoData: undefined,
+            isArchitectRound: false,
+            isTrollEvent: false,
+            trollScenario: null,
+            currentDrinkingPrompt: '',
+            history: { ...prev.history, setupStartTime: Date.now() },
+        });
+    }, [setGameState]);
+
+    /** Reanuda la ronda restaurada (tras la pantalla neutra anti-spoiler). */
+    const resumeRestoredRound = useCallback(() => {
+        const round = restoredRound;
+        if (!round) return;
+        const prev = stateRef.current;
+        setRestoredRound(null);
+        setGameState({
+            ...prev,
+            phase: round.phase,
+            players: round.players,
+            gameData: round.gameData,
+            impostorCount: round.impostorCount,
+            currentPlayerIndex: round.currentPlayerIndex,
+            startingPlayer: round.startingPlayer,
+            isTrollEvent: round.isTrollEvent,
+            trollScenario: round.trollScenario,
+            isArchitectRound: round.isArchitectRound,
+            pendingRound: round.pendingRound,
+            oracleSetup: round.oracleSetup,
+            renunciaData: round.renunciaData,
+            sifonData: round.sifonData,
+            prismaData: round.prismaData,
+            magistradoData: round.magistradoData,
+        });
+    }, [restoredRound, setGameState]);
+
+    const discardRestoredRound = useCallback(() => {
+        try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+        setRestoredRound(null);
+    }, []);
 
     const recordRoundDuration = useCallback((durationSeconds: number) => {
-        setGameState(prev => {
-            const cappedDuration = Math.min(durationSeconds, 3600); // Max 1 hour
-            const newDurations = [...(prev.history.lastRoundDurations || [])];
-            newDurations.push(cappedDuration);
-            if (newDurations.length > 3) newDurations.shift();
-
-            // If we are here, a round finished without Pandora triggering (if it was a normal round)
-            // Wait, this is called at the END of a round. 
-            // We should increment consecutiveNormalRounds if this was a NORMAL round.
-            // But we actually evaluate it at the START of the NEXT round.
-            // So we can increment it here.
-            let consecutiveNormal = prev.history.consecutiveNormalRounds || 0;
-            if (!prev.isTrollEvent) {
-                consecutiveNormal += 1;
-            } else {
-                consecutiveNormal = 0;
-            }
-
-            return {
-                ...prev,
-                history: {
-                    ...prev.history,
-                    lastRoundDurations: newDurations,
-                    consecutiveNormalRounds: consecutiveNormal
-                }
-            };
+        const prev = stateRef.current;
+        const pending = prev.pendingRound;
+        // Solo rondas confirmadas, una vez por ronda.
+        if (!pending?.confirmed) return;
+        if (recordedDurationForRef.current === pending.id) return;
+        recordedDurationForRef.current = pending.id;
+        const cappedDuration = Math.min(Math.max(0, durationSeconds), 3600);
+        const newDurations = [...(prev.history.lastRoundDurations || []), cappedDuration].slice(-3);
+        const consecutiveNormal = prev.isTrollEvent
+            ? 0
+            : (prev.history.consecutiveNormalRounds || 0) + 1;
+        setGameState({
+            ...prev,
+            history: {
+                ...prev.history,
+                lastRoundDurations: newDurations,
+                consecutiveNormalRounds: consecutiveNormal,
+                setupStartTime: Date.now(),
+            },
         });
+    }, [setGameState]);
+
+    const setArchitectRegenCount = useCallback((_count: number) => {
+        // Compatibilidad: el contador vive en pendingRound.
     }, []);
 
     return {
         gameState,
         setGameState,
         savedPlayers,
+        playerProfiles,
         settingsPresets,
         architectOptions,
         architectRegenCount,
+        currentWordPair,
+        restoredRound,
         actions: {
             updateSettings,
             saveSettingsPreset,
@@ -928,7 +1015,11 @@ export const useGameState = () => {
             handleRenunciaRoleSeen,
             handleSifonDecision,
             handlePrismaDecision,
-            recordRoundDuration
-        }
+            recordRoundDuration,
+            confirmCurrentRound,
+            abandonRound,
+            resumeRestoredRound,
+            discardRestoredRound,
+        },
     };
 };

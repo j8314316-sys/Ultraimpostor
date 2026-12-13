@@ -44,25 +44,25 @@ export const COLLECTIBLES: CollectibleDef[] = [
     { id: 'col_15', name: 'ID Nivel 200', icon: '🪪', setId: 's03', evaluate: (_c, v) => v.metrics.totalSessions >= 200 },
 
     // Set 4 — NATURALEZA
-    { id: 'col_16', name: 'El Depredador', icon: '🐺', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['Animales'] || 0) >= 20 },
-    { id: 'col_17', name: 'La Planta', icon: '🌿', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['Clima y naturaleza'] || 0) >= 15 },
-    { id: 'col_18', name: 'El Oceánico', icon: '🌊', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['Islas del Archipiélago'] || 0) >= 10 },
-    { id: 'col_19', name: 'El Elemento', icon: '🔥', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['Clima Extremo'] || 0) >= 5 },
-    { id: 'col_20', name: 'El Naturalista', icon: '🌍', setId: 's04', evaluate: (c) => ((c.categoryRoundCounts['Animales'] || 0) + (c.categoryRoundCounts['Clima y naturaleza'] || 0) + (c.categoryRoundCounts['Clima Extremo'] || 0)) >= 50 },
+    { id: 'col_16', name: 'El Depredador', icon: '🐺', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['animales'] || 0) >= 20 },
+    { id: 'col_17', name: 'La Planta', icon: '🌿', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['clima-y-naturaleza'] || 0) >= 15 },
+    { id: 'col_18', name: 'El Oceánico', icon: '🌊', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['islas-del-archipielago'] || 0) >= 10 },
+    { id: 'col_19', name: 'El Elemento', icon: '🔥', setId: 's04', evaluate: (c) => (c.categoryRoundCounts['clima-extremo'] || 0) >= 5 },
+    { id: 'col_20', name: 'El Naturalista', icon: '🌍', setId: 's04', evaluate: (c) => ((c.categoryRoundCounts['animales'] || 0) + (c.categoryRoundCounts['clima-y-naturaleza'] || 0) + (c.categoryRoundCounts['clima-extremo'] || 0)) >= 50 },
 
     // Set 5 — CULTURA
-    { id: 'col_21', name: 'El Director', icon: '🎬', setId: 's05', evaluate: (c) => ((c.categoryRoundCounts['Películas y series'] || 0) + (c.categoryRoundCounts['Series de Éxito'] || 0)) >= 20 },
-    { id: 'col_22', name: 'El Compositor', icon: '🎵', setId: 's05', evaluate: (c) => (c.categoryRoundCounts['Música y bandas'] || 0) >= 20 },
-    { id: 'col_23', name: 'El Lector', icon: '📚', setId: 's05', evaluate: (c) => (c.categoryRoundCounts['Filosofía'] || 0) >= 15 },
-    { id: 'col_24', name: 'El Artista', icon: '🎨', setId: 's05', evaluate: (c) => (c.categoryRoundCounts['Iconos del Pop'] || 0) >= 15 },
-    { id: 'col_25', name: 'El Académico', icon: '🏛️', setId: 's05', evaluate: (c) => c.distinctCategoriesPlayed.filter(cat => ['Películas y series','Música y bandas','Filosofía','Iconos del Pop'].includes(cat)).length >= 4 },
+    { id: 'col_21', name: 'El Director', icon: '🎬', setId: 's05', evaluate: (c) => ((c.categoryRoundCounts['peliculas-y-series'] || 0) + (c.categoryRoundCounts['series-de-exito'] || 0)) >= 20 },
+    { id: 'col_22', name: 'El Compositor', icon: '🎵', setId: 's05', evaluate: (c) => (c.categoryRoundCounts['musica-y-bandas'] || 0) >= 20 },
+    { id: 'col_23', name: 'El Lector', icon: '📚', setId: 's05', evaluate: (c) => (c.categoryRoundCounts['filosofia'] || 0) >= 15 },
+    { id: 'col_24', name: 'El Artista', icon: '🎨', setId: 's05', evaluate: (c) => (c.categoryRoundCounts['iconos-del-pop'] || 0) >= 15 },
+    { id: 'col_25', name: 'El Académico', icon: '🏛️', setId: 's05', evaluate: (c) => c.distinctCategoriesPlayed.filter(cat => ['peliculas-y-series','musica-y-bandas','filosofia','iconos-del-pop'].includes(cat)).length >= 4 },
 
     // Set 6 — COTIDIANO
-    { id: 'col_26', name: 'El Gourmet', icon: '🍕', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['Comidas y bebidas'] || 0) + (c.categoryRoundCounts['Cocina y gastronomía'] || 0)) >= 25 },
-    { id: 'col_27', name: 'El Atleta', icon: '🏟️', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['Deportes'] || 0) + (c.categoryRoundCounts['Deportes de Raqueta'] || 0)) >= 20 },
-    { id: 'col_28', name: 'El Viajero', icon: '✈️', setId: 's06', evaluate: (c) => (c.categoryRoundCounts['Países y ciudades'] || 0) >= 20 },
-    { id: 'col_29', name: 'El Científico', icon: '🧪', setId: 's06', evaluate: (c) => (c.categoryRoundCounts['Ciencia y tecnología'] || 0) >= 15 },
-    { id: 'col_30', name: 'El Tecnólogo', icon: '💻', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['Ciencia y tecnología'] || 0) + (c.categoryRoundCounts['Tecnología del Mañana'] || 0)) >= 20 },
+    { id: 'col_26', name: 'El Gourmet', icon: '🍕', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['comidas-y-bebidas'] || 0) + (c.categoryRoundCounts['cocina-y-gastronomia'] || 0)) >= 25 },
+    { id: 'col_27', name: 'El Atleta', icon: '🏟️', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['deportes'] || 0) + (c.categoryRoundCounts['deportes-de-raqueta'] || 0)) >= 20 },
+    { id: 'col_28', name: 'El Viajero', icon: '✈️', setId: 's06', evaluate: (c) => (c.categoryRoundCounts['paises-y-ciudades'] || 0) >= 20 },
+    { id: 'col_29', name: 'El Científico', icon: '🧪', setId: 's06', evaluate: (c) => (c.categoryRoundCounts['ciencia-y-tecnologia'] || 0) >= 15 },
+    { id: 'col_30', name: 'El Tecnólogo', icon: '💻', setId: 's06', evaluate: (c) => ((c.categoryRoundCounts['ciencia-y-tecnologia'] || 0) + (c.categoryRoundCounts['tecnologia-del-manana'] || 0)) >= 20 },
 
     // Set 7 — TIEMPO Y VELOCIDAD
     { id: 'col_31', name: 'Milisegundo', icon: '⚡', setId: 's07', evaluate: (c) => c.viewTimesLast10.filter(t => t < 0.5).length >= 3 },

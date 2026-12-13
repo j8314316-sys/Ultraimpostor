@@ -60,6 +60,7 @@ export const applySifonDecision = (
         ...sifonData,
         leakedHints: [...sifonData.leakedHints],
         siphonedImpostorsIds: [...sifonData.siphonedImpostorsIds],
+        integrityPlayerIds: [...(sifonData.integrityPlayerIds || [])],
         decision,
         timestamp: Date.now()
     };
@@ -112,6 +113,9 @@ export const applySifonDecision = (
             return p;
         });
     } else if (decision === 'integrity') {
+        if (!updatedSifonData.integrityPlayerIds!.includes(sifonData.activePlayerId)) {
+            updatedSifonData.integrityPlayerIds!.push(sifonData.activePlayerId);
+        }
         // --- INTEGRIDAD EN CASCADA ---
         // El activo conserva su pista estándar.
         // El dilema se propaga al siguiente impostor elegible.

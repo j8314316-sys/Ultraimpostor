@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ThemeConfig, CategoryPreset } from '../types';
-import { CATEGORIES_DATA } from '../categories';
+import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { loadVersioned, saveVersioned, sanitizeCategoryPresets } from '../utils/persistence';
 import {
     X, CheckCheck, Library, List, Shuffle, Save,
     Search, LayoutGrid, Grid3x3
@@ -53,11 +54,8 @@ export const CategorySelector: React.FC<Props> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [isCompactMode, setIsCompactMode] = useState(false);
     const [presets, setPresets] = useState<CategoryPreset[]>(() => {
-        try {
-            return JSON.parse(localStorage.getItem('impostor_category_presets') || '[]');
-        } catch {
-            return [];
-        }
+        const { data } = loadVersioned<unknown>('impostor_category_presets');
+        return sanitizeCategoryPresets(data);
     });
     const [showSavePresetModal, setShowSavePresetModal] = useState(false);
     const [previewCategory, setPreviewCategory] = useState<string | null>(null);
@@ -73,7 +71,7 @@ export const CategorySelector: React.FC<Props> = ({
 
     // Persist presets
     useEffect(() => {
-        localStorage.setItem('impostor_category_presets', JSON.stringify(presets));
+        saveVersioned('impostor_category_presets', presets);
     }, [presets]);
 
     const handleScroll = useCallback(() => {
@@ -88,7 +86,7 @@ export const CategorySelector: React.FC<Props> = ({
     }, []);
 
     const filteredCategories = useMemo(
-        () => searchQuery.trim() ? allCats.filter(cat => fuzzyMatch(cat, searchQuery)) : allCats,
+        () => searchQuery.trim() ? allCats.filter(cat => fuzzyMatch(categoryDisplayName(cat), searchQuery)) : allCats,
         [allCats, searchQuery]
     );
 

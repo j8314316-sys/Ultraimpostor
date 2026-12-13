@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Eye, Heart, Ban } from 'lucide-react';
 import { ThemeConfig } from '../../types';
-import { CATEGORIES_DATA } from '../../categories';
+import { CATEGORIES_DATA, categoryDisplayName } from '../../categories';
 
 interface Props {
     categories: string[];
@@ -112,7 +112,7 @@ export const CategoryGrid: React.FC<Props> = ({
                         )}
 
                         <span className="uppercase tracking-tighter leading-tight line-clamp-2 px-1 z-10">
-                            {cat}
+                            {categoryDisplayName(cat)}
                         </span>
 
                         {/* Hover overlay actions — only non-compact and non-blacklisted */}

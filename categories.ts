@@ -1,6 +1,7 @@
 
 import { CategoryData } from './types';
 import { CUSTOM_CATEGORIES } from './customCategories';
+import { slugifyCategory, wordPairKey } from './utils/categoryId';
 
 /**
  * BASE DE DATOS ORIGINAL
@@ -786,13 +787,13 @@ const BASE_CATEGORIES: Record<string, CategoryData[]> = {
     ],
     "Series de Éxito": [
         { civ: "La Casa de Papel", imp: "Vis a Vis", hints: ["Netflix", "Prisión", "España"] },
-        { civ: "Stranger Things", imp: "Dark", hints: ["Niños", "Misterio", "Años 80"] },
+        { civ: "Stranger Things", imp: "Dark", hints: ["Niños", "Misterio", "Ochenta"] },
         { civ: "Juego de Tronos", imp: "The Witcher", hints: ["Fantasía", "Dragones", "Espadas"] },
         { civ: "Breaking Bad", imp: "Narcos", hints: ["Drogas", "Química", "Crimen"] },
         { civ: "Élite", imp: "Rebelde", hints: ["Instituto", "Ricos", "Drama"] }
     ],
     "Dibujos Animados Retro": [
-        { civ: "Oliver y Benji", imp: "Campeones", hints: ["Fútbol", "Infancia", "Campo Infinito"] },
+        { civ: "Oliver y Benji", imp: "Campeones", hints: ["Fútbol", "Infancia", "Infinito"] },
         { civ: "Dragon Ball", imp: "Caballeros del Zodiaco", hints: ["Lucha", "Anime", "Bolas"] },
         { civ: "Doraemon", imp: "Shin Chan", hints: ["Japón", "Niño", "Inventos"] },
         { civ: "Pokémon", imp: "Digimon", hints: ["Monstruos", "Evolución", "Colección"] },
@@ -850,7 +851,7 @@ const BASE_CATEGORIES: Record<string, CategoryData[]> = {
     "Islas del Archipiélago": [
         { civ: "Ibiza", imp: "Mallorca", hints: ["Baleares", "Mar", "Fiesta"] },
         { civ: "Tenerife", imp: "Gran Canaria", hints: ["Canarias", "Volcán", "Sol"] },
-        { civ: "Formentera", imp: "Menorca", hints: ["Cala", "Tranquilo", "Agua Turquesa"] },
+        { civ: "Formentera", imp: "Menorca", hints: ["Cala", "Tranquilo", "Turquesa"] },
         { civ: "Lanzarote", imp: "Fuerteventura", hints: ["Viento", "Arena", "Canarias"] },
         { civ: "La Gomera", imp: "El Hierro", hints: ["Pequeña", "Isla", "Naturaleza"] }
     ],
@@ -869,7 +870,7 @@ const BASE_CATEGORIES: Record<string, CategoryData[]> = {
         { civ: "Estómago", imp: "Intestino", hints: ["Comida", "Digestión", "Vientre"] }
     ],
     "Astronomía": [
-        { civ: "Agujero Negro", imp: "Supernova", hints: ["Espacio", "Gravedad", "Muerte Estelar"] },
+        { civ: "Agujero Negro", imp: "Supernova", hints: ["Espacio", "Gravedad", "Estelar"] },
         { civ: "Marte", imp: "Júpiter", hints: ["Planeta", "Rojo", "Sistema Solar"] },
         { civ: "Vía Láctea", imp: "Andrómeda", hints: ["Galaxia", "Estrellas", "Espacio"] },
         { civ: "Cometa", imp: "Asteroide", hints: ["Cielo", "Roca", "Velocidad"] },
@@ -885,7 +886,7 @@ const BASE_CATEGORIES: Record<string, CategoryData[]> = {
     "Clima Extremo": [
         { civ: "Tsunami", imp: "Marejada", hints: ["Agua", "Peligro", "Ola"] },
         { civ: "Huracán", imp: "Tornado", hints: ["Viento", "Giro", "Tormenta"] },
-        { civ: "Sequía", imp: "Ola de Calor", hints: ["Sol", "Sed", "Tierra Seca"] },
+        { civ: "Sequía", imp: "Ola de Calor", hints: ["Sol", "Sed", "Seca"] },
         { civ: "Nevada", imp: "Ventisca", hints: ["Frío", "Blanco", "Invierno"] },
         { civ: "Inundación", imp: "Riada", hints: ["Lluvia", "Agua", "Calle"] }
     ],
@@ -997,23 +998,85 @@ const BASE_CATEGORIES: Record<string, CategoryData[]> = {
 };
 
 /**
- * SISTEMA DE FUSIÓN AUTOMÁTICA
- * Combina las categorías base con las personalizadas del usuario.
+ * SISTEMA DE FUSIÓN CANÓNICA (Fase 2)
+ * -----------------------------------
+ * Base + custom se fusionan por ID estable (slug), no por nombre
+ * visible: «Objetos Cotidianos» y «Objetos cotidianos» son la misma
+ * categoría. Los pares repetidos (civ+imp normalizados, sin acentos ni
+ * mayúsculas) se deduplican quedándose la primera aparición (la base
+ * manda sobre custom). El nombre visible es el de la primera aparición.
  */
-export const CATEGORIES_DATA: Record<string, CategoryData[]> = (() => {
-    // 1. Clonar base original
-    const merged = { ...BASE_CATEGORIES };
-    
-    // 2. Iterar sobre categorías personalizadas
-    Object.keys(CUSTOM_CATEGORIES).forEach(key => {
-        if (merged[key]) {
-            // Si la categoría existe, añadir palabras (merge arrays)
-            merged[key] = [...merged[key], ...CUSTOM_CATEGORIES[key]];
-        } else {
-            // Si es nueva, añadir categoría completa
-            merged[key] = CUSTOM_CATEGORIES[key];
+export interface CategoryMergeStats {
+    sourceCategories: number;
+    canonicalCategories: number;
+    mergedDuplicateCategories: number;
+    pairsBeforeDedup: number;
+    pairsAfterDedup: number;
+    duplicatePairsRemoved: number;
+}
+
+const buildCanonicalCategories = (): {
+    data: Record<string, CategoryData[]>;
+    names: Record<string, string>;
+    stats: CategoryMergeStats;
+} => {
+    const data: Record<string, CategoryData[]> = {};
+    const names: Record<string, string> = {};
+    const seenPairs = new Map<string, Set<string>>();
+    let sourceCategories = 0;
+    let pairsBeforeDedup = 0;
+    let pairsAfterDedup = 0;
+
+    for (const source of [BASE_CATEGORIES, CUSTOM_CATEGORIES]) {
+        for (const [displayName, pairs] of Object.entries(source)) {
+            sourceCategories += 1;
+            const id = slugifyCategory(displayName);
+            if (!data[id]) {
+                data[id] = [];
+                names[id] = displayName;
+                seenPairs.set(id, new Set());
+            }
+            const seen = seenPairs.get(id)!;
+            for (const pair of pairs) {
+                pairsBeforeDedup += 1;
+                const key = wordPairKey(pair.civ, pair.imp);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                data[id].push(pair);
+                pairsAfterDedup += 1;
+            }
         }
-    });
-    
-    return merged;
-})();
+    }
+
+    return {
+        data,
+        names,
+        stats: {
+            sourceCategories,
+            canonicalCategories: Object.keys(data).length,
+            mergedDuplicateCategories: sourceCategories - Object.keys(data).length,
+            pairsBeforeDedup,
+            pairsAfterDedup,
+            duplicatePairsRemoved: pairsBeforeDedup - pairsAfterDedup,
+        },
+    };
+};
+
+const canonical = buildCanonicalCategories();
+
+/** Categorías por ID canónico (slug). Es la única fuente de verdad. */
+export const CATEGORIES_DATA: Record<string, CategoryData[]> = canonical.data;
+
+/** Nombre visible por ID canónico. */
+export const CATEGORY_NAMES: Record<string, string> = canonical.names;
+
+/** IDs canónicos en orden de aparición (base primero). */
+export const CATEGORY_IDS: string[] = Object.keys(canonical.data);
+
+export const CATEGORY_ID_SET: ReadonlySet<string> = new Set(CATEGORY_IDS);
+
+export const CATEGORY_MERGE_STATS: CategoryMergeStats = canonical.stats;
+
+/** Nombre visible de una categoría por ID (o el propio ID si no existe). */
+export const categoryDisplayName = (categoryId: string): string =>
+    CATEGORY_NAMES[categoryId] ?? categoryId;

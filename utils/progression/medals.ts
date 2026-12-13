@@ -28,13 +28,13 @@ export function evaluateMedal(def: MedalDef, c: ProgressionCounters, v: Infinity
 export const MEDALS: MedalDef[] = [
     { id: 'a01', name: 'Punto de Encuentro', block: 'A', bronze: 5, silver: 25, gold: 100, getValue: (_c, v) => v.metrics.totalSessions },
     { id: 'a02', name: 'Sin Excusas', block: 'A', bronze: 3, silver: 10, gold: 20, getValue: (c) => c.consecutiveRoundsInSession },
-    { id: 'a03', name: 'Veterano del Sector', block: 'A', bronze: 10, silver: 50, gold: 200, getValue: (_c, v) => v.metrics.totalSessions },
+    { id: 'a03', name: 'Veterano del Sector', block: 'A', bronze: 300, silver: 1800, gold: 7200, getValue: (c) => c.totalViewTimeSeconds },
     { id: 'a04', name: 'Constancia', block: 'A', bronze: 3, silver: 10, gold: 30, getValue: (c) => c.sessionsPlayed },
     { id: 'a05', name: 'El Más Temprano', block: 'A', bronze: 3, silver: 10, gold: 30, getValue: (c) => c.timesFirstInList },
     { id: 'a06', name: 'El Último en Irse', block: 'A', bronze: 3, silver: 10, gold: 25, getValue: (c) => c.timesLastReveal },
     { id: 'a07', name: 'Grupo Estable', block: 'A', bronze: 5, silver: 15, gold: 40, getValue: (c) => c.sameGroupStreakCount },
     { id: 'a08', name: 'Expansión de Red', block: 'A', bronze: 8, silver: 10, gold: 12, getValue: (c) => c.maxPlayersInRound },
-    { id: 'a09', name: 'Sesión Épica', block: 'A', bronze: 8, silver: 15, gold: 25, getValue: (c) => c.roundsInDay },
+    { id: 'a09', name: 'Sesión Épica', block: 'A', bronze: 8, silver: 15, gold: 25, getValue: (c) => c.maxRoundsInDay },
     { id: 'a10', name: 'Ritmo de Partida', block: 'A', bronze: 5, silver: 15, gold: 40, getValue: (c) => c.fastRevealCount },
     { id: 'a11', name: 'Reflexivo', block: 'A', bronze: 5, silver: 15, gold: 40, getValue: (c) => c.slowRevealCount },
     { id: 'a12', name: 'Invicto en Debates', block: 'A', bronze: 10, silver: 25, gold: 60, getValue: (c) => c.timesNotStarter },
@@ -46,16 +46,12 @@ export const MEDALS: MedalDef[] = [
     // BLOQUE B — Rol de Impostor (15)
     // ============================================================
     { id: 'b01', name: 'Sombra', block: 'B', bronze: 5, silver: 20, gold: 75, getValue: (_c, v) => Math.round(v.metrics.impostorRatio * v.metrics.totalSessions) },
-    { id: 'b02', name: 'Presencia Oscura', block: 'B', bronze: 3, silver: 10, gold: 25, getValue: (_c) => {
-        const cats = new Set<string>();
-        // Count categories where player was impostor via categoryDNA
-        return cats.size; // Will be calculated from vault in engine
-    }},
+    { id: 'b02', name: 'Presencia Oscura', block: 'B', bronze: 3, silver: 10, gold: 25, getValue: (_c, v) => Object.values(v.categoryDNA).filter(d => d.timesAsImpostor > 0).length },
     { id: 'b03', name: 'Doble Juego', block: 'B', bronze: 2, silver: 3, gold: 5, getValue: (c) => c.impStreakMax },
     { id: 'b04', name: 'La Pareja Perfecta', block: 'B', bronze: 3, silver: 8, gold: 20, getValue: (c) => Math.max(0, ...Object.values(c.coImpostorPairs)) },
     { id: 'b05', name: 'Solo contra Todos', block: 'B', bronze: 6, silver: 8, gold: 10, getValue: (c) => Math.max(0, ...c.soloImpostorWithNPlayers, 0) },
     { id: 'b06', name: 'El Trío Oscuro', block: 'B', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.tripleImpostorCount },
-    { id: 'b07', name: 'Especialista en Fauna', block: 'B', bronze: 5, silver: 15, gold: 40, getValue: (c) => c.categoryRoundCounts['Animales'] || 0 },
+    { id: 'b07', name: 'Especialista en Fauna', block: 'B', bronze: 5, silver: 15, gold: 40, getValue: (_c, v) => v.categoryDNA['animales']?.timesAsImpostor || 0 },
     { id: 'b08', name: 'Carta de Impostor Rápida', block: 'B', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.impFastRevealCount },
     { id: 'b09', name: 'Carta de Impostor Lenta', block: 'B', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.impSlowRevealCount },
     { id: 'b10', name: 'Impostores en Alta Paranoia', block: 'B', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.impWithParanoiaGt7Count },
@@ -69,7 +65,7 @@ export const MEDALS: MedalDef[] = [
     // BLOQUE C — Rol Civil (15)
     // ============================================================
     { id: 'c01', name: 'La Fachada', block: 'C', bronze: 5, silver: 12, gold: 30, getValue: (_c, v) => v.metrics.civilStreak },
-    { id: 'c02', name: 'Racha Limpia', block: 'C', bronze: 5, silver: 10, gold: 20, getValue: (_c, v) => v.metrics.civilStreak },
+    { id: 'c02', name: 'Racha Limpia', block: 'C', bronze: 5, silver: 10, gold: 20, getValue: (c, v) => Math.max(c.civilStreakMax || 0, v.metrics.civilStreak) },
     { id: 'c03', name: 'Confiable', block: 'C', bronze: 3, silver: 7, gold: 18, getValue: (c) => c.sameGroupStreakCount },
     { id: 'c04', name: 'Oráculo Designado', block: 'C', bronze: 1, silver: 3, gold: 10, getValue: (c) => c.oracleCount },
     { id: 'c05', name: 'Pista Valiosa', block: 'C', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.oracleConfirmedCount },
@@ -89,18 +85,18 @@ export const MEDALS: MedalDef[] = [
     // ============================================================
     { id: 'd01', name: 'Catálogo Abierto', block: 'D', bronze: 10, silver: 30, gold: 70, getValue: (c) => c.distinctCategoriesPlayed.length },
     { id: 'd02', name: 'Monomaníaco', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => c.favoriteCategoryMaxCount },
-    { id: 'd03', name: 'Gastrónomo', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['Comidas y bebidas'] || 0) + (c.categoryRoundCounts['Cocina y gastronomía'] || 0) + (c.categoryRoundCounts['Gastronomía Regional'] || 0) },
-    { id: 'd04', name: 'Cinéfilo', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['Películas y series'] || 0) + (c.categoryRoundCounts['Series de Éxito'] || 0) + (c.categoryRoundCounts['Cine de Terror'] || 0) },
-    { id: 'd05', name: 'Naturaleza Salvaje', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['Animales'] || 0) + (c.categoryRoundCounts['Clima y naturaleza'] || 0) },
-    { id: 'd06', name: 'Mundo Digital', block: 'D', bronze: 10, silver: 15, gold: 40, getValue: (c) => (c.categoryRoundCounts['Ciencia y tecnología'] || 0) + (c.categoryRoundCounts['Tecnología del Mañana'] || 0) },
-    { id: 'd07', name: 'Deportista', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['Deportes'] || 0) + (c.categoryRoundCounts['Deportes de Raqueta'] || 0) },
-    { id: 'd08', name: 'Turista', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['Países y ciudades'] || 0) + (c.categoryRoundCounts['Monumentos Nacionales'] || 0) },
-    { id: 'd09', name: 'Artista', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['Música y bandas'] || 0) },
+    { id: 'd03', name: 'Gastrónomo', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['comidas-y-bebidas'] || 0) + (c.categoryRoundCounts['cocina-y-gastronomia'] || 0) + (c.categoryRoundCounts['gastronomia-regional'] || 0) },
+    { id: 'd04', name: 'Cinéfilo', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['peliculas-y-series'] || 0) + (c.categoryRoundCounts['series-de-exito'] || 0) + (c.categoryRoundCounts['cine-de-terror'] || 0) },
+    { id: 'd05', name: 'Naturaleza Salvaje', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['animales'] || 0) + (c.categoryRoundCounts['clima-y-naturaleza'] || 0) },
+    { id: 'd06', name: 'Mundo Digital', block: 'D', bronze: 10, silver: 15, gold: 40, getValue: (c) => (c.categoryRoundCounts['ciencia-y-tecnologia'] || 0) + (c.categoryRoundCounts['tecnologia-del-manana'] || 0) },
+    { id: 'd07', name: 'Deportista', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['deportes'] || 0) + (c.categoryRoundCounts['deportes-de-raqueta'] || 0) },
+    { id: 'd08', name: 'Turista', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['paises-y-ciudades'] || 0) + (c.categoryRoundCounts['monumentos-nacionales'] || 0) },
+    { id: 'd09', name: 'Artista', block: 'D', bronze: 10, silver: 25, gold: 60, getValue: (c) => (c.categoryRoundCounts['musica-y-bandas'] || 0) },
     { id: 'd10', name: 'Alerta de Agotamiento', block: 'D', bronze: 1, silver: 3, gold: 8, getValue: (c) => c.exhaustionCriticalCount },
     { id: 'd11', name: 'Palabra Repetida', block: 'D', bronze: 1, silver: 5, gold: 15, getValue: (c) => c.repeatedWordCount },
-    { id: 'd12', name: 'Categoría Favorita', block: 'D', bronze: 15, silver: 40, gold: 100, getValue: (c) => c.favoriteCategoryMaxCount },
+    { id: 'd12', name: 'Sesión Variada', block: 'D', bronze: 3, silver: 6, gold: 10, getValue: (c) => c.diversityInSessionMax },
     { id: 'd13', name: 'Diversidad Total', block: 'D', bronze: 5, silver: 8, gold: 12, getValue: (c) => c.diversityInSessionMax },
-    { id: 'd14', name: 'Rareza', block: 'D', bronze: 1, silver: 5, gold: 20, getValue: () => 0 }, // Tracked separately
+    { id: 'd14', name: 'Rareza', block: 'D', bronze: 1, silver: 5, gold: 20, getValue: (c) => Object.values(c.categoryRoundCounts).filter(n => n === 1).length },
     { id: 'd15', name: 'Explorador de Viñetas', block: 'D', bronze: 1, silver: 3, gold: 7, getValue: (c) => c.completedCollectionIds.length },
 
     // ============================================================
@@ -117,7 +113,7 @@ export const MEDALS: MedalDef[] = [
     { id: 'e09', name: 'Modo Fiesta', block: 'E', bronze: 5, silver: 15, gold: 25, getValue: (c) => c.partyModeCount },
     { id: 'e10', name: 'After Hours', block: 'E', bronze: 1, silver: 3, gold: 10, getValue: (c) => c.partyAfterHoursCount },
     { id: 'e11', name: 'Resaca', block: 'E', bronze: 1, silver: 3, gold: 5, getValue: (c) => c.partyResacaCount },
-    { id: 'e12', name: 'Konami', block: 'E', bronze: 0, silver: 1, gold: null, getValue: (c) => c.konamiActivated ? 1 : 0 },
+    { id: 'e12', name: 'Konami', block: 'E', bronze: 1, silver: 1, gold: null, getValue: (c) => c.konamiActivated ? 1 : 0 },
     { id: 'e13', name: 'Hydration Lock', block: 'E', bronze: 1, silver: 3, gold: null, getValue: (c) => c.hydrationLockedCount },
     { id: 'e14', name: 'Modo Debug', block: 'E', bronze: 1, silver: 5, gold: null, getValue: (c) => c.debugModeCount },
     { id: 'e15', name: 'Anomalía del Sistema', block: 'E', bronze: 1, silver: 2, gold: 5, getValue: (c) => c.leteoGrade3Count },

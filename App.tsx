@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense, useMemo, useCallback, startTransition } from 'react';
-import { PLAYER_COLORS, getTheme } from './constants';
+import { PLAYER_COLORS, THEMES, getTheme } from './constants';
 import { ThemeName } from './types';
 import { useGameState } from './hooks/useGameState';
 import { useAudioSystem } from './hooks/useAudioSystem';
@@ -7,6 +7,8 @@ import { usePartyPrompts } from './hooks/usePartyPrompts';
 import { useProgression } from './hooks/useProgression';
 import confetti from 'canvas-confetti';
 import { LoadingSpinner } from './components/LoadingSpinner';
+import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/persistence';
+import { sanitizePlayers } from './utils/identity';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
 const Background = lazy(() => import('./components/Background').then(m => ({ default: m.Background })));
@@ -32,19 +34,33 @@ const preloadResultsView = () =>
 const KONAMI_CODE = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];
 
 function App() {
-    const { 
+    const {
         gameState, setGameState, savedPlayers, settingsPresets, architectOptions, architectRegenCount,
-        actions 
+        restoredRound, actions
     } = useGameState();
+    const [storageWarning, setStorageWarning] = useState(false);
+
+    useEffect(() => {
+        const onWarning = () => {
+            setStorageWarning(true);
+            setTimeout(() => setStorageWarning(false), 6000);
+        };
+        window.addEventListener('entrevelo:storage-warning', onWarning);
+        return () => window.removeEventListener('entrevelo:storage-warning', onWarning);
+    }, []);
 
     const [themeName, setThemeName] = useState<ThemeName>(() => {
-        try { return (localStorage.getItem('impostor_theme_v1') as ThemeName) || 'luminous'; }
-        catch { return 'luminous'; }
+        try {
+            const stored = localStorage.getItem('impostor_theme_v1');
+            return stored && stored in THEMES ? stored as ThemeName : 'luminous';
+        } catch { return 'luminous'; }
     });
 
     const [volume, setVolume] = useState<number>(() => {
-        try { return parseFloat(localStorage.getItem('impostor_volume_v1') || '0.15'); }
-        catch { return 0.15; }
+        try {
+            const parsed = parseFloat(localStorage.getItem('impostor_volume_v1') || '0.15');
+            return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.15;
+        } catch { return 0.15; }
     });
 
     const theme = useMemo(() => getTheme(themeName), [themeName]);
@@ -170,7 +186,7 @@ function App() {
                     }
 
                     const nextIndex = prev.currentPlayerIndex + 1;
-                    const isLast = nextIndex >= prev.players.length;
+                    const isLast = nextIndex >= prev.gameData.length;
 
                     if (isLast) {
                         // FIX: No saltar a 'results' si hay una decisión Renuncia pendiente.
@@ -181,8 +197,13 @@ function App() {
                             return { ...prev, gameData: newData };
                         }
 
+                        // Revelado completo: único punto de confirmación
+                        // de la ronda (estadísticas/log/exhaustión).
                         if (prev.magistradoData) {
-                            setShowMagistradoAnnouncement(true);
+                            setTimeout(() => {
+                                actions.confirmCurrentRound(newData);
+                                setShowMagistradoAnnouncement(true);
+                            }, 0);
                             setIsExiting(false);
                             return { ...prev, gameData: newData };
                         }
@@ -190,7 +211,8 @@ function App() {
                             setTimeout(() => triggerPartyMessage('discussion'), 500);
                         }
                         setIsExiting(false);
-                        return { ...prev, gameData: newData, phase: 'results', currentDrinkingPrompt: '' };
+                        setTimeout(() => actions.confirmCurrentRound(newData), 0);
+                        return { ...prev, gameData: newData };
                     }
 
                     if (prev.settings.partyMode) {
@@ -198,7 +220,7 @@ function App() {
                     }
 
                     if (prev.settings.passPhoneMode) {
-                        setTransitionName(prev.players[nextIndex].name);
+                        setTransitionName(prev.gameData[nextIndex].name);
                         setTimeout(() => {
                             setIsExiting(true);
                             setTimeout(() => {
@@ -218,14 +240,16 @@ function App() {
                 });
             });
         }, 300);
-    }, [isExiting, triggerPartyMessage]);
+    }, [isExiting, triggerPartyMessage, actions]);
 
     const handleBackToSetup = () => {
         setIsPixelating(true);
         if (navigator.vibrate) navigator.vibrate(10);
         setTimeout(() => {
             startTransition(() => {
-                setGameState(prev => ({ ...prev, phase: 'setup', currentDrinkingPrompt: '' }));
+                // Si la ronda no se confirmó, abandonarla no quema la
+                // palabra ni mueve contadores; si se confirmó, solo limpia.
+                actions.abandonRound();
             });
             setIsPixelating(false);
         }, 400);
@@ -320,8 +344,20 @@ function App() {
                         onImportState={(stateStr) => {
                             try {
                                 const imported = JSON.parse(stateStr);
-                                setGameState(imported);
-                                alert('Estado importado correctamente');
+                                if (!imported || typeof imported !== 'object') throw new Error('formato');
+                                setGameState(prev => ({
+                                    ...prev,
+                                    ...imported,
+                                    phase: 'setup',
+                                    pendingRound: null,
+                                    players: sanitizePlayers(imported.players).length >= 3
+                                        ? sanitizePlayers(imported.players)
+                                        : prev.players,
+                                    gameData: [],
+                                    history: sanitizeHistory(imported.history),
+                                    settings: sanitizeSettings(imported.settings, prev.settings),
+                                }));
+                                alert('Estado importado y saneado correctamente');
                             } catch { alert('Error al importar estado'); }
                         }}
                         onResetStats={() => {
@@ -405,6 +441,7 @@ function App() {
                         onPrismaDecision={actions.handlePrismaDecision}
                         architectOptions={architectOptions}
                         architectRegenCount={architectRegenCount}
+                        onAbandonRound={actions.abandonRound}
                         isExiting={isExiting}
                         transitionName={transitionName}
                     />
@@ -428,6 +465,46 @@ function App() {
                     />
                 )}
             </Suspense>
+
+            {storageWarning && (
+                <div className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl"
+                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
+                    Almacenamiento casi lleno: se ha podado el historial para seguir guardando.
+                </div>
+            )}
+
+            {/* Ronda restaurada tras recarga: pantalla neutra anti-spoiler */}
+            {restoredRound && gameState.phase === 'setup' && (
+                <div className="absolute inset-0 z-[250] flex items-center justify-center p-6"
+                    style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}>
+                    <div className="w-full max-w-sm rounded-3xl border p-6 text-center space-y-4"
+                        style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}>
+                        <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
+                            Ronda en curso recuperada · {resumePromptFor(restoredRound).index + 1}/{resumePromptFor(restoredRound).total}
+                        </p>
+                        <h2 className="text-2xl font-black uppercase leading-tight">
+                            Pasa el móvil a {resumePromptFor(restoredRound).nextPlayerName}
+                        </h2>
+                        <p className="text-xs opacity-70">
+                            Nadie ha visto ningún rol en esta pantalla. Reanuda donde iba el revelado o abandona la ronda sin confirmar estadísticas.
+                        </p>
+                        <button
+                            onClick={actions.resumeRestoredRound}
+                            className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs active:scale-95 transition-transform"
+                            style={{ backgroundColor: theme.accent, color: '#fff' }}
+                        >
+                            Reanudar revelado
+                        </button>
+                        <button
+                            onClick={actions.discardRestoredRound}
+                            className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs border active:scale-95 transition-transform"
+                            style={{ borderColor: theme.border, color: theme.sub }}
+                        >
+                            Abandonar sin confirmar
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Progression Unlock Overlay */}
             {pendingUnlocks.length > 0 && (

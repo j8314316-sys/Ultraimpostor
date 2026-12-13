@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
-import { CATEGORIES_DATA } from '../categories';
+import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { revealImpostorEffect } from '../utils/effects';
 
 interface SwipeRevealCardProps {
@@ -17,6 +17,8 @@ interface SwipeRevealCardProps {
     isParty?: boolean;
     partyIntensity?: PartyIntensity;
     isRenunciaPending?: boolean;
+    /** Propaga la pista elegida por el Oráculo a los impostores. */
+    onOracleConfirm?: (hint: string) => void;
 }
 
 const SWIPE_THRESHOLDS = {
@@ -34,7 +36,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     settings,
     isParty,
     partyIntensity,
-    isRenunciaPending
+    isRenunciaPending,
+    onOracleConfirm
 }) => {
     const [isRevealed, setIsRevealed] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -76,14 +79,14 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         setDragY(0);
         setProgress(0);
         setIsExiting(false);
-        setOracleSelectionMade(false);
+        setOracleSelectionMade(!!player.oracleHintChosen);
         setIsTransmitting(false);
         totalViewTime.current = 0;
 
         if (player.isOracle && !player.isImp) {
             const catDataList = CATEGORIES_DATA[player.category];
             const pair = catDataList?.find(c => c.civ === player.realWord);
-            if (pair) setOracleOptions(pair.hints || [player.category, "Sin Pista", "Ruido"]);
+            if (pair) setOracleOptions(pair.hints || [categoryDisplayName(player.category), "Sin Pista", "Ruido"]);
         }
 
         return () => {
@@ -218,8 +221,11 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         }
     };
 
-    const handleOracleOptionSelect = (_hint: string) => {
+    const handleOracleOptionSelect = (hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;
+        // Fase 2: la pista elegida se propaga de verdad a los impostores
+        // (antes el swipe la descartaba y nunca llegaba).
+        onOracleConfirm?.(hint);
         setIsTransmitting(true);
         if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
         setTimeout(() => {

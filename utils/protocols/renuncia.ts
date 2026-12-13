@@ -109,11 +109,23 @@ export const applyRenunciaDecision = (
             
             const newImpostorCount = updatedGameData.filter(p => p.isImp).length;
             if (newImpostorCount === 0) {
-                const forcedImpostorIndex = updatedGameData.findIndex(p => 
-                    p.id !== candidateId && 
-                    p.id !== architectId && 
+                // Preferir a alguien que aún no ha revelado (índice
+                // posterior al candidato); solo si no hay nadie, se
+                // recurre a un civil ya revelado para no dejar la
+                // ronda sin impostor.
+                let forcedImpostorIndex = updatedGameData.findIndex((p, idx) =>
+                    idx > candidateRevealIndex &&
+                    p.id !== candidateId &&
+                    p.id !== architectId &&
                     p.id !== oracleId
                 );
+                if (forcedImpostorIndex === -1) {
+                    forcedImpostorIndex = updatedGameData.findIndex(p =>
+                        p.id !== candidateId &&
+                        p.id !== architectId &&
+                        p.id !== oracleId
+                    );
+                }
                 
                 if (forcedImpostorIndex !== -1) {
                     const hint = generateSmartHint(wordPair);

@@ -206,7 +206,7 @@ export const CUSTOM_CATEGORIES_PART_6: Record<string, CategoryData[]> = {
         { civ: "Gimnasia", imp: "Baile", hints: ["Flexible", "Música", "Movimiento"] },
         { civ: "Yoga", imp: "Pilates", hints: ["Suelo", "Estirar", "Relax"] },
         { civ: "Boxeo", imp: "Karate", hints: ["Golpes", "Lucha", "Ring/Tatami"] },
-        { civ: "Judo", imp: "Taekwondo", hints: ["Cinturón", "Kimono", "Arte Marcial"] },
+        { civ: "Judo", imp: "Taekwondo", hints: ["Cinturón", "Kimono", "Marcial"] },
         { civ: "Lucha", imp: "Sumo", hints: ["Agarrar", "Fuerza", "Suelo"] },
         { civ: "Esgrima", imp: "Espada", hints: ["Arma", "Tocar", "Blanco"] },
         { civ: "Ciclismo", imp: "Spinning", hints: ["Bici", "Pedales", "Ruedas"] },

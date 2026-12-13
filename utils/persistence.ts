@@ -1,0 +1,944 @@
+/**
+ * Persistencia versionada y saneada (Fase 2).
+ *
+ * - Cada almacén se guarda en un sobre { schemaVersion, savedAt, data }
+ *   bajo la MISMA clave de siempre (impostor_*): los datos antiguos sin
+ *   sobre se leen como formato legado y se migran al guardar.
+ * - Al parsear se valida y sanea cada almacén (tipos, rangos, NaN e
+ *   undefined → defaults), incluidas las referencias a categorías, que
+ *   migran de nombre visible antiguo a ID canónico sin perder
+ *   favoritos, bloqueos ni selección.
+ * - JSON corrupto NO sobrescribe la progresión: la clave corrupta se
+ *   respalda como `<clave>.corrupt-<ts>` (máx. 3 respaldos por clave) y
+ *   se arranca con defaults sin tocar los demás almacenes.
+ * - Errores de cuota al guardar: poda progresiva y reintento; si aun
+ *   así falla, se avisa con un evento no bloqueante
+ *   (`entrevelo:storage-warning`) en vez de romper la partida.
+ *
+ * Topes de crecimiento (poda al cargar y al confirmar):
+ * matchLogs 100, confirmedRoundIds 200, xpLog 50/perfil,
+ * appliedRoundIds 200/perfil, globalWordUsage 1500 entradas,
+ * lastWords 15, lastCategories 5, roleSequence 20, pastImpostorIds 20,
+ * perfiles del banco 200, presets 50, respaldos corruptos 3/clave.
+ */
+import {
+    GamePlayer,
+    GameState,
+    InfinityVault,
+    MatchLog,
+    PendingRound,
+    Player,
+    PlayerProfile,
+    PlayerProgression,
+    SettingsPreset,
+} from '../types';
+import { CATEGORIES_DATA, CATEGORY_ID_SET } from '../categories';
+import { resolveCategoryId, resolveCategoryIds } from './categoryId';
+import {
+    createPlayerId,
+    normalizePlayerName,
+    rekeyByNormalizedName,
+    sanitizePlayers,
+    statsKeyForName,
+} from './identity';
+import { HISTORY_CAPS } from './roundTransaction';
+
+export const SCHEMA_VERSION = 2;
+export const MAX_CORRUPT_BACKUPS = 3;
+export const MAX_PROFILES = 200;
+export const MAX_PRESETS = 50;
+export const MAX_XP_LOG = 50;
+export const MAX_APPLIED_ROUND_IDS = 200;
+
+export interface StorageLike {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+    removeItem(key: string): void;
+    key?(index: number): string | null;
+    readonly length?: number;
+}
+
+const defaultStorage = (): StorageLike | null => {
+    try {
+        return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch {
+        return null;
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Primitivas de saneado
+// ---------------------------------------------------------------------------
+
+export const asRecord = (value: unknown): Record<string, unknown> =>
+    value && typeof value === 'object' && !Array.isArray(value)
+        ? value as Record<string, unknown>
+        : {};
+
+export const asNumber = (value: unknown, fallback = 0, min = -Infinity, max = Infinity): number => {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+};
+
+export const asInt = (value: unknown, fallback = 0, min = -Infinity, max = Infinity): number =>
+    Math.round(asNumber(value, fallback, min, max));
+
+export const asBool = (value: unknown, fallback = false): boolean =>
+    typeof value === 'boolean' ? value : fallback;
+
+export const asString = (value: unknown, fallback = ''): string =>
+    typeof value === 'string' ? value : fallback;
+
+export const asStringArray = (value: unknown, cap = 500): string[] =>
+    Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string').slice(0, cap)
+        : [];
+
+const asEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+    typeof value === 'string' && (allowed as readonly string[]).includes(value)
+        ? value as T
+        : fallback;
+
+// ---------------------------------------------------------------------------
+// Sobre versionado + respaldo de corruptos + cuota
+// ---------------------------------------------------------------------------
+
+export interface LoadResult<T> {
+    data: T | null;
+    /** true si había datos corruptos y se respaldaron. */
+    recoveredFromCorrupt: boolean;
+    /** Versión detectada (1 = legado sin sobre). */
+    fromVersion: number;
+}
+
+const pruneCorruptBackups = (storage: StorageLike, key: string): void => {
+    if (typeof storage.key !== 'function' || typeof storage.length !== 'number') return;
+    const prefix = `${key}.corrupt-`;
+    const backups: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (k && k.startsWith(prefix)) backups.push(k);
+    }
+    backups.sort();
+    while (backups.length > MAX_CORRUPT_BACKUPS) {
+        const oldest = backups.shift();
+        if (oldest) storage.removeItem(oldest);
+    }
+};
+
+/** Respalda el contenido corrupto de una clave (acotado) y la retira. */
+export const backupCorruptValue = (
+    storage: StorageLike,
+    key: string,
+    raw: string,
+    now = Date.now()
+): string | null => {
+    const backupKey = `${key}.corrupt-${now}`;
+    try {
+        storage.setItem(backupKey, raw);
+        pruneCorruptBackups(storage, key);
+        return backupKey;
+    } catch {
+        return null;
+    }
+};
+
+export const loadVersioned = <T>(
+    key: string,
+    storage: StorageLike | null = defaultStorage()
+): LoadResult<T> => {
+    if (!storage) return { data: null, recoveredFromCorrupt: false, fromVersion: SCHEMA_VERSION };
+    let raw: string | null = null;
+    try {
+        raw = storage.getItem(key);
+    } catch {
+        return { data: null, recoveredFromCorrupt: false, fromVersion: SCHEMA_VERSION };
+    }
+    if (raw === null || raw === '') {
+        return { data: null, recoveredFromCorrupt: false, fromVersion: SCHEMA_VERSION };
+    }
+    try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && 'data' in parsed) {
+            return {
+                data: parsed.data as T,
+                recoveredFromCorrupt: false,
+                fromVersion: asInt(parsed.schemaVersion, 1, 1, 999),
+            };
+        }
+        // Formato legado (sin sobre): se acepta y se migra al guardar.
+        return { data: parsed as T, recoveredFromCorrupt: false, fromVersion: 1 };
+    } catch {
+        backupCorruptValue(storage, key, raw);
+        try { storage.removeItem(key); } catch { /* sin más */ }
+        return { data: null, recoveredFromCorrupt: true, fromVersion: 1 };
+    }
+};
+
+export interface SaveResult {
+    ok: boolean;
+    pruned: boolean;
+}
+
+const isQuotaError = (e: unknown): boolean =>
+    e instanceof Error && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+
+const notifyStorageWarning = (key: string): void => {
+    try {
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('entrevelo:storage-warning', { detail: { key } }));
+        }
+    } catch { /* aviso no bloqueante */ }
+};
+
+/**
+ * Guarda con sobre versionado. Ante cuota, aplica `prune` en niveles
+ * crecientes (1, 2, 3) y reintenta; nunca lanza.
+ */
+export const saveVersioned = <T>(
+    key: string,
+    data: T,
+    options: {
+        storage?: StorageLike | null;
+        prune?: (data: T, level: number) => T;
+    } = {}
+): SaveResult => {
+    const storage = options.storage === undefined ? defaultStorage() : options.storage;
+    if (!storage) return { ok: false, pruned: false };
+    const serialize = (value: T) => JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        savedAt: Date.now(),
+        data: value,
+    });
+    try {
+        storage.setItem(key, serialize(data));
+        return { ok: true, pruned: false };
+    } catch (e) {
+        if (!isQuotaError(e) || !options.prune) {
+            if (isQuotaError(e)) notifyStorageWarning(key);
+            return { ok: false, pruned: false };
+        }
+        for (let level = 1; level <= 3; level++) {
+            try {
+                storage.setItem(key, serialize(options.prune(data, level)));
+                return { ok: true, pruned: true };
+            } catch (retryError) {
+                if (!isQuotaError(retryError)) break;
+            }
+        }
+        notifyStorageWarning(key);
+        return { ok: false, pruned: true };
+    }
+};
+
+/** Poda de historial para cuota: logs y telemetría primero. */
+export const pruneHistoryForQuota = (
+    history: GameState['history'],
+    level: number
+): GameState['history'] => {
+    const logCap = level === 1 ? 50 : level === 2 ? 20 : 1;
+    return {
+        ...history,
+        matchLogs: (history.matchLogs || []).slice(0, logCap).map(log => (
+            level >= 2
+                ? { ...log, telemetry: undefined, categorySelectionTelemetry: undefined }
+                : log
+        )),
+        globalWordUsage: level >= 3 ? {} : history.globalWordUsage,
+        usedTrollHints: level >= 2 ? [] : history.usedTrollHints,
+    };
+};
+
+// ---------------------------------------------------------------------------
+// Saneado de almacenes
+// ---------------------------------------------------------------------------
+
+const sanitizeVault = (raw: unknown, uid: string): InfinityVault => {
+    const vault = asRecord(raw);
+    const metrics = asRecord(vault.metrics);
+    const categoryDNA: InfinityVault['categoryDNA'] = {};
+    for (const [catRef, dnaRaw] of Object.entries(asRecord(vault.categoryDNA))) {
+        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (!catId) continue;
+        const dna = asRecord(dnaRaw);
+        const entry = {
+            timesAsImpostor: asInt(dna.timesAsImpostor, 0, 0, 100000),
+            lastTimeAsImpostor: asNumber(dna.lastTimeAsImpostor, 0, 0),
+            affinityScore: asNumber(dna.affinityScore, 1, 0, 100),
+        };
+        const existing = categoryDNA[catId];
+        categoryDNA[catId] = existing
+            ? {
+                timesAsImpostor: existing.timesAsImpostor + entry.timesAsImpostor,
+                lastTimeAsImpostor: Math.max(existing.lastTimeAsImpostor, entry.lastTimeAsImpostor),
+                affinityScore: entry.affinityScore,
+            }
+            : entry;
+    }
+    const sequence = asRecord(vault.sequenceAnalytics);
+    return {
+        uid,
+        metrics: {
+            totalSessions: asInt(metrics.totalSessions, 0, 0, 1000000),
+            impostorRatio: asNumber(metrics.impostorRatio, 0, 0, 1),
+            civilStreak: asInt(metrics.civilStreak, 0, 0, 100000),
+            // La app no conoce victorias: se conserva el campo legado
+            // saneado pero ya no se incrementa ni se premia.
+            totalImpostorWins: asInt(metrics.totalImpostorWins, 0, 0, 100000),
+            quarantineRounds: asInt(metrics.quarantineRounds, 0, 0, 100),
+            timesAsAlcalde: asInt(metrics.timesAsAlcalde, 0, 0, 100000),
+            prismaActiveCount: asInt(metrics.prismaActiveCount, 0, 0, 100000),
+            prismaOverloadCount: asInt(metrics.prismaOverloadCount, 0, 0, 100000),
+            prismaEclipseCount: asInt(metrics.prismaEclipseCount, 0, 0, 100000),
+        },
+        categoryDNA,
+        sequenceAnalytics: {
+            lastImpostorPartners: asStringArray(sequence.lastImpostorPartners, 20),
+            roleSequence: Array.isArray(sequence.roleSequence)
+                ? sequence.roleSequence.filter((v): v is boolean => typeof v === 'boolean')
+                    .slice(0, HISTORY_CAPS.roleSequence)
+                : [],
+            averageWaitTime: asNumber(sequence.averageWaitTime, 0, 0, 86400),
+        },
+    };
+};
+
+const sanitizeMatchLog = (raw: unknown): MatchLog | null => {
+    const log = asRecord(raw);
+    if (typeof log.id !== 'string' || !log.id) return null;
+    const categoryId = resolveCategoryId(
+        log.categoryId ?? log.category,
+        CATEGORY_ID_SET
+    ) ?? undefined;
+    const { winner: _winner, ...rest } = log as Record<string, unknown>;
+    return {
+        ...(rest as unknown as MatchLog),
+        id: log.id,
+        timestamp: asNumber(log.timestamp, Date.now(), 0),
+        round: asInt(log.round, 0, 0, 1000000),
+        category: asString(log.category, categoryId ?? ''),
+        categoryId,
+        word: asString(log.word),
+        impostors: asStringArray(log.impostors, 20),
+        civilians: asStringArray(log.civilians, 20),
+        isTroll: asBool(log.isTroll),
+        trollScenario: typeof log.trollScenario === 'string'
+            ? log.trollScenario as MatchLog['trollScenario']
+            : null,
+        paranoiaLevel: asNumber(log.paranoiaLevel, 0, 0, 100),
+        breakProtocol: typeof log.breakProtocol === 'string' ? log.breakProtocol : null,
+        architect: typeof log.architect === 'string' ? log.architect : null,
+    };
+};
+
+export const emptyHistory = (): GameState['history'] => ({
+    roundCounter: 0,
+    lastWords: [],
+    lastCategories: [],
+    globalWordUsage: {},
+    categoryExhaustion: {},
+    categoryUsageStats: {},
+    playerStats: {},
+    lastTrollRound: 0,
+    lastArchitectRound: 0,
+    lastStartingPlayers: [],
+    pastImpostorIds: [],
+    lastBartenders: [],
+    paranoiaLevel: 0,
+    coolingDownRounds: 0,
+    lastBreakProtocol: null,
+    matchLogs: [],
+    rotationIndex: 0,
+    temporaryBlacklist: {},
+    explorerDeck: [],
+    confirmedRoundIds: [],
+});
+
+/** Sanea/migra el historial (categorías a ID, topes, tipos). */
+export const sanitizeHistory = (raw: unknown): GameState['history'] => {
+    const h = asRecord(raw);
+    const base = emptyHistory();
+
+    const playerStatsRaw = rekeyByNormalizedName(
+        asRecord(h.playerStats) as Record<string, unknown>,
+        (vault) => asNumber(asRecord(asRecord(vault).metrics).totalSessions, 0, 0)
+    );
+    const playerStats: Record<string, InfinityVault> = {};
+    for (const [key, vault] of Object.entries(playerStatsRaw)) {
+        playerStats[key] = sanitizeVault(vault, key);
+    }
+
+    const categoryExhaustion: NonNullable<GameState['history']['categoryExhaustion']> = {};
+    for (const [catRef, entryRaw] of Object.entries(asRecord(h.categoryExhaustion))) {
+        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (!catId) continue;
+        const entry = asRecord(entryRaw);
+        const validCivs = new Set((CATEGORIES_DATA[catId] || []).map(w => w.civ));
+        const usedWords = [...new Set(asStringArray(entry.usedWords, 10000))]
+            .filter(w => validCivs.has(w));
+        const existing = categoryExhaustion[catId];
+        categoryExhaustion[catId] = {
+            usedWords: existing
+                ? [...new Set([...existing.usedWords, ...usedWords])]
+                : usedWords,
+            totalWords: CATEGORIES_DATA[catId]?.length || 0,
+            lastReset: Math.max(existing?.lastReset || 0, asNumber(entry.lastReset, 0, 0)),
+            cycleCount: Math.max(existing?.cycleCount || 0, asInt(entry.cycleCount, 0, 0, 100000)),
+        };
+    }
+
+    const categoryUsageStats: NonNullable<GameState['history']['categoryUsageStats']> = {};
+    for (const [catRef, entryRaw] of Object.entries(asRecord(h.categoryUsageStats))) {
+        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (!catId) continue;
+        const entry = asRecord(entryRaw);
+        const existing = categoryUsageStats[catId];
+        categoryUsageStats[catId] = {
+            totalTimesSelected: (existing?.totalTimesSelected || 0) +
+                asInt(entry.totalTimesSelected, 0, 0, 1000000),
+            lastSelectedRound: Math.max(
+                existing?.lastSelectedRound || 0,
+                asInt(entry.lastSelectedRound, 0, 0, 1000000)
+            ),
+            averageWordsPerSelection: asNumber(entry.averageWordsPerSelection, 0, 0, 10000),
+            exhaustionRate: asNumber(entry.exhaustionRate, 0, 0, 1),
+        };
+    }
+
+    const temporaryBlacklist: Record<string, number> = {};
+    for (const [catRef, rounds] of Object.entries(asRecord(h.temporaryBlacklist))) {
+        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        const value = asInt(rounds, 0, 0, 100);
+        if (catId && value > 0) {
+            temporaryBlacklist[catId] = Math.max(temporaryBlacklist[catId] || 0, value);
+        }
+    }
+
+    const globalWordUsage: Record<string, number> = {};
+    for (const [word, count] of Object.entries(asRecord(h.globalWordUsage))) {
+        const value = asInt(count, 0, 0, 1000000);
+        if (word && value > 0) globalWordUsage[word] = value;
+    }
+    const usageEntries = Object.entries(globalWordUsage)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, HISTORY_CAPS.globalWordUsageEntries);
+
+    const matchLogs = (Array.isArray(h.matchLogs) ? h.matchLogs : [])
+        .map(sanitizeMatchLog)
+        .filter((log): log is MatchLog => log !== null)
+        .slice(0, HISTORY_CAPS.matchLogs);
+
+    return {
+        ...base,
+        roundCounter: asInt(h.roundCounter, 0, 0, 1000000),
+        lastWords: asStringArray(h.lastWords, HISTORY_CAPS.lastWords),
+        lastCategories: resolveCategoryIds(h.lastCategories, CATEGORY_ID_SET)
+            .slice(0, HISTORY_CAPS.lastCategories),
+        globalWordUsage: Object.fromEntries(usageEntries),
+        categoryExhaustion,
+        categoryUsageStats,
+        playerStats,
+        lastTrollRound: asInt(h.lastTrollRound, 0, 0, 1000000),
+        lastArchitectRound: asInt(h.lastArchitectRound, 0, 0, 1000000),
+        lastStartingPlayers: asStringArray(h.lastStartingPlayers, HISTORY_CAPS.lastStartingPlayers),
+        pastImpostorIds: asStringArray(h.pastImpostorIds, HISTORY_CAPS.pastImpostorIds),
+        lastBartenders: asStringArray(h.lastBartenders, HISTORY_CAPS.lastBartenders),
+        paranoiaLevel: asNumber(h.paranoiaLevel, 0, 0, 100),
+        coolingDownRounds: asInt(h.coolingDownRounds, 0, 0, 100),
+        lastBreakProtocol: typeof h.lastBreakProtocol === 'string' ? h.lastBreakProtocol : null,
+        matchLogs,
+        lastLeteoRound: h.lastLeteoRound === undefined
+            ? undefined
+            : asInt(h.lastLeteoRound, 0, 0, 1000000),
+        rotationIndex: asInt(h.rotationIndex, 0, 0, 1000000),
+        temporaryBlacklist,
+        explorerDeck: resolveCategoryIds(h.explorerDeck, CATEGORY_ID_SET),
+        roundStartTime: h.roundStartTime === undefined ? undefined : asNumber(h.roundStartTime, 0, 0),
+        setupStartTime: h.setupStartTime === undefined ? undefined : asNumber(h.setupStartTime, 0, 0),
+        lastRoundDurations: Array.isArray(h.lastRoundDurations)
+            ? h.lastRoundDurations
+                .map(v => asNumber(v, NaN, 0, 3600))
+                .filter(v => Number.isFinite(v))
+                .slice(-3)
+            : [],
+        lastSetupDuration: h.lastSetupDuration === undefined
+            ? undefined
+            : asNumber(h.lastSetupDuration, 0, 0, 900),
+        consecutiveNormalRounds: asInt(h.consecutiveNormalRounds, 0, 0, 100000),
+        usedTrollHints: asStringArray(h.usedTrollHints, HISTORY_CAPS.usedTrollHints),
+        confirmedRoundIds: asStringArray(h.confirmedRoundIds, HISTORY_CAPS.confirmedRoundIds),
+    };
+};
+
+/** Sanea/migra ajustes; `defaults` aporta los valores por defecto. */
+export const sanitizeSettings = (
+    raw: unknown,
+    defaults: GameState['settings']
+): GameState['settings'] => {
+    const s = asRecord(raw);
+    const memory = asRecord(s.memoryModeConfig);
+    const bool = (key: keyof GameState['settings']) =>
+        asBool(s[key as string], defaults[key] as boolean);
+    return {
+        hintMode: bool('hintMode'),
+        trollMode: bool('trollMode'),
+        partyMode: bool('partyMode'),
+        architectMode: bool('architectMode'),
+        oracleMode: bool('oracleMode'),
+        vanguardiaMode: bool('vanguardiaMode'),
+        nexusMode: bool('nexusMode'),
+        passPhoneMode: bool('passPhoneMode'),
+        shuffleEnabled: bool('shuffleEnabled'),
+        impostorEffects: bool('impostorEffects'),
+        revealMethod: asEnum(s.revealMethod, ['hold', 'swipe'] as const, defaults.revealMethod),
+        swipeSensitivity: asEnum(
+            s.swipeSensitivity, ['low', 'medium', 'high'] as const, defaults.swipeSensitivity
+        ),
+        holdRevealSpeed: asEnum(
+            s.holdRevealSpeed, ['low', 'medium', 'high'] as const, defaults.holdRevealSpeed
+        ),
+        hapticFeedback: bool('hapticFeedback'),
+        soundEnabled: bool('soundEnabled'),
+        discreetRevealMode: asBool(s.discreetRevealMode, true),
+        selectedCategories: resolveCategoryIds(s.selectedCategories, CATEGORY_ID_SET),
+        renunciaMode: bool('renunciaMode'),
+        protocolMagistrado: bool('protocolMagistrado'),
+        magistradoMinPlayers: asInt(
+            s.magistradoMinPlayers, defaults.magistradoMinPlayers, 3, 20
+        ),
+        memoryModeConfig: {
+            enabled: asBool(memory.enabled, defaults.memoryModeConfig.enabled),
+            difficulty: asEnum(
+                memory.difficulty,
+                ['easy', 'normal', 'hard', 'extreme'] as const,
+                defaults.memoryModeConfig.difficulty
+            ),
+            displayTime: asNumber(memory.displayTime, defaults.memoryModeConfig.displayTime, 1, 120),
+            wordCount: asInt(memory.wordCount, defaults.memoryModeConfig.wordCount, 2, 15),
+            highlightIntensity: asNumber(
+                memory.highlightIntensity, defaults.memoryModeConfig.highlightIntensity, 0, 1
+            ),
+        },
+        categoryRepetitionAvoidance: asEnum(
+            s.categoryRepetitionAvoidance,
+            ['none', 'soft', 'medium', 'hard'] as const,
+            defaults.categoryRepetitionAvoidance
+        ),
+        rareCategoryBoost: bool('rareCategoryBoost'),
+        rotationMode: asBool(s.rotationMode, false),
+        favoriteCategories: resolveCategoryIds(s.favoriteCategories, CATEGORY_ID_SET),
+        explorerMode: asBool(s.explorerMode, false),
+        allowReReveal: asBool(s.allowReReveal, false),
+        performanceMode: asBool(s.performanceMode, false),
+        useSifonMode: asBool(s.useSifonMode, false),
+        usePrismaMode: asBool(s.usePrismaMode, false),
+        usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),
+        useTabbedLayout: asBool(s.useTabbedLayout, false),
+        disableUnlockPopups: asBool(s.disableUnlockPopups, false),
+    };
+};
+
+export const sanitizeSettingsPresets = (
+    raw: unknown,
+    defaults: GameState['settings']
+): SettingsPreset[] => {
+    if (!Array.isArray(raw)) return [];
+    const presets: SettingsPreset[] = [];
+    for (const entry of raw.slice(0, MAX_PRESETS)) {
+        const preset = asRecord(entry);
+        const name = asString(preset.name).trim();
+        if (!name) continue;
+        presets.push({
+            id: asString(preset.id) || createPlayerId(),
+            name,
+            settings: sanitizeSettings(preset.settings, defaults),
+            createdAt: asNumber(preset.createdAt, Date.now(), 0),
+        });
+    }
+    return presets;
+};
+
+/** Presets de categorías del selector (impostor_category_presets). */
+export const sanitizeCategoryPresets = (raw: unknown): Array<{
+    id: string; name: string; emoji: string; categories: string[]; createdAt: number;
+}> => {
+    if (!Array.isArray(raw)) return [];
+    const presets = [];
+    for (const entry of raw.slice(0, MAX_PRESETS)) {
+        const preset = asRecord(entry);
+        const name = asString(preset.name).trim();
+        if (!name) continue;
+        presets.push({
+            id: asString(preset.id) || createPlayerId(),
+            name,
+            emoji: asString(preset.emoji, '⭐'),
+            categories: resolveCategoryIds(preset.categories, CATEGORY_ID_SET),
+            createdAt: asNumber(preset.createdAt, Date.now(), 0),
+        });
+    }
+    return presets;
+};
+
+// ---------------------------------------------------------------------------
+// Perfiles estables (banco de jugadores)
+// ---------------------------------------------------------------------------
+
+export interface StoredPlayerProfile extends PlayerProfile {
+    /** Clave de estadísticas vinculada (nombre normalizado al crear). */
+    statsKey: string;
+    /** true si está en el banco visible de jugadores guardados. */
+    saved: boolean;
+}
+
+export const sanitizeProfiles = (raw: unknown): StoredPlayerProfile[] => {
+    if (!Array.isArray(raw)) return [];
+    const byStatsKey = new Map<string, StoredPlayerProfile>();
+    for (const entry of raw) {
+        const profile = asRecord(entry);
+        const name = asString(profile.name).trim();
+        if (!name) continue;
+        const statsKey = asString(profile.statsKey) || statsKeyForName(name);
+        if (byStatsKey.has(statsKey)) continue;
+        byStatsKey.set(statsKey, {
+            profileId: asString(profile.profileId) || createPlayerId(),
+            name,
+            avatarIdx: profile.avatarIdx === undefined
+                ? undefined
+                : asInt(profile.avatarIdx, 0, 0, 11),
+            createdAt: asNumber(profile.createdAt, Date.now(), 0),
+            lastSeenAt: asNumber(profile.lastSeenAt, Date.now(), 0),
+            statsKey,
+            saved: asBool(profile.saved, false),
+        });
+        if (byStatsKey.size >= MAX_PROFILES) break;
+    }
+    return [...byStatsKey.values()];
+};
+
+/**
+ * Migración desde el banco antiguo (lista de nombres) y las claves de
+ * estadísticas existentes: crea perfiles con ID persistente vinculado
+ * a su statsKey sin perder historiales. Idempotente.
+ */
+export const migrateProfiles = (
+    existing: StoredPlayerProfile[],
+    savedNames: string[],
+    statsKeys: string[],
+    sessionPlayers: Player[] = []
+): StoredPlayerProfile[] => {
+    const byStatsKey = new Map(existing.map(p => [p.statsKey, { ...p }]));
+    const ensure = (name: string, saved: boolean, avatarIdx?: number) => {
+        const trimmed = name.trim();
+        if (!trimmed) return;
+        const statsKey = statsKeyForName(trimmed);
+        const current = byStatsKey.get(statsKey);
+        if (current) {
+            if (saved) current.saved = true;
+            return;
+        }
+        if (byStatsKey.size >= MAX_PROFILES) return;
+        byStatsKey.set(statsKey, {
+            profileId: createPlayerId(),
+            name: trimmed,
+            avatarIdx,
+            createdAt: Date.now(),
+            lastSeenAt: Date.now(),
+            statsKey,
+            saved,
+        });
+    };
+    for (const name of savedNames) ensure(name, true);
+    for (const player of sessionPlayers) ensure(player.name, false, player.avatarIdx);
+    for (const key of statsKeys) {
+        if (!byStatsKey.has(key) && key) ensure(key, false);
+    }
+    return [...byStatsKey.values()];
+};
+
+export const profileForName = (
+    profiles: StoredPlayerProfile[],
+    name: string
+): StoredPlayerProfile | undefined =>
+    profiles.find(p => p.statsKey === statsKeyForName(name));
+
+// ---------------------------------------------------------------------------
+// Ronda en curso (restauración anti-spoiler)
+// ---------------------------------------------------------------------------
+
+export interface InProgressRound {
+    schemaVersion: number;
+    savedAt: number;
+    phase: 'revealing' | 'oracle';
+    players: Player[];
+    gameData: GamePlayer[];
+    impostorCount: number;
+    currentPlayerIndex: number;
+    startingPlayer: string;
+    isTrollEvent: boolean;
+    trollScenario: GameState['trollScenario'];
+    isArchitectRound: boolean;
+    pendingRound: PendingRound;
+    oracleSetup?: GameState['oracleSetup'];
+    renunciaData?: GameState['renunciaData'];
+    sifonData?: GameState['sifonData'];
+    prismaData?: GameState['prismaData'];
+    magistradoData?: GameState['magistradoData'];
+}
+
+/**
+ * Estado neutro de reanudación: lo único que se muestra al volver es
+ * «pasa el móvil a X». No contiene rol ni palabra de nadie.
+ */
+export const resumePromptFor = (round: InProgressRound): { nextPlayerName: string; index: number; total: number } => ({
+    nextPlayerName: round.gameData[round.currentPlayerIndex]?.name ?? '',
+    index: round.currentPlayerIndex,
+    total: round.gameData.length,
+});
+
+const sanitizeWordPair = (raw: unknown): PendingRound['wordPair'] | null => {
+    const pair = asRecord(raw);
+    if (typeof pair.civ !== 'string' || !pair.civ) return null;
+    return {
+        civ: pair.civ,
+        imp: asString(pair.imp),
+        hints: asStringArray(pair.hints, 10),
+        hint: typeof pair.hint === 'string' ? pair.hint : undefined,
+    };
+};
+
+export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null => {
+    const data = asRecord(raw);
+    const pendingRaw = asRecord(data.pendingRound);
+    const wordPair = sanitizeWordPair(pendingRaw.wordPair);
+    const initialWordPair = sanitizeWordPair(pendingRaw.initialWordPair) || wordPair;
+    const categoryId = resolveCategoryId(pendingRaw.categoryId, CATEGORY_ID_SET);
+    if (!wordPair || !initialWordPair || !categoryId) return null;
+    if (typeof pendingRaw.id !== 'string' || !pendingRaw.id) return null;
+    // Una ronda ya confirmada nunca se resucita.
+    if (pendingRaw.confirmed === true) return null;
+
+    const gameDataRaw = Array.isArray(data.gameData) ? data.gameData : [];
+    const gameData = sanitizePlayers<GamePlayer>(gameDataRaw).map(p => {
+        const record = p as unknown as Record<string, unknown>;
+        return {
+            ...p,
+            role: record.role === 'Impostor' ? 'Impostor' as const : 'Civil' as const,
+            word: asString(record.word),
+            realWord: asString(record.realWord, wordPair.civ),
+            isImp: asBool(record.isImp),
+            category: resolveCategoryId(record.category, CATEGORY_ID_SET) ?? categoryId,
+            areScore: asNumber(record.areScore, 0),
+            impostorProbability: asNumber(record.impostorProbability, 0, 0, 100),
+            viewTime: asNumber(record.viewTime, 0, 0, 3600),
+        };
+    });
+    if (gameData.length < 3) return null;
+    const players = sanitizePlayers<Player>(data.players);
+    const currentPlayerIndex = asInt(data.currentPlayerIndex, 0, 0, gameData.length - 1);
+
+    const pendingRound: PendingRound = {
+        id: pendingRaw.id,
+        roundNumber: asInt(pendingRaw.roundNumber, 1, 1, 1000000),
+        createdAt: asNumber(pendingRaw.createdAt, Date.now(), 0),
+        categoryId,
+        wordPair,
+        initialCategoryId: resolveCategoryId(pendingRaw.initialCategoryId, CATEGORY_ID_SET) ?? categoryId,
+        initialWordPair,
+        isTrollEvent: asBool(pendingRaw.isTrollEvent),
+        trollScenario: typeof pendingRaw.trollScenario === 'string'
+            ? pendingRaw.trollScenario as PendingRound['trollScenario']
+            : null,
+        breakProtocol: typeof pendingRaw.breakProtocol === 'string' ? pendingRaw.breakProtocol : null,
+        leteoGrade: asInt(pendingRaw.leteoGrade, 0, 0, 3) as PendingRound['leteoGrade'],
+        entropyLevel: asNumber(pendingRaw.entropyLevel, 0, 0, 10),
+        paranoiaLevel: asNumber(pendingRaw.paranoiaLevel, 0, 0, 100),
+        coolingDownRounds: asInt(pendingRaw.coolingDownRounds, 0, 0, 100),
+        designatedStarterId: asString(pendingRaw.designatedStarterId),
+        designatedStarterName: asString(pendingRaw.designatedStarterName),
+        architectId: typeof pendingRaw.architectId === 'string' ? pendingRaw.architectId : undefined,
+        oracleId: typeof pendingRaw.oracleId === 'string' ? pendingRaw.oracleId : undefined,
+        alcaldeId: typeof pendingRaw.alcaldeId === 'string' ? pendingRaw.alcaldeId : undefined,
+        bartenderId: typeof pendingRaw.bartenderId === 'string' ? pendingRaw.bartenderId : undefined,
+        telemetry: Array.isArray(pendingRaw.telemetry)
+            ? pendingRaw.telemetry as PendingRound['telemetry']
+            : undefined,
+        renunciaTelemetry: pendingRaw.renunciaTelemetry as PendingRound['renunciaTelemetry'],
+        categorySelectionTelemetry:
+            pendingRaw.categorySelectionTelemetry as PendingRound['categorySelectionTelemetry'],
+        nexusMode: asBool(pendingRaw.nexusMode),
+        hintMode: asBool(pendingRaw.hintMode),
+        memoryModeConfig: pendingRaw.memoryModeConfig as PendingRound['memoryModeConfig'],
+        rotationMode: asBool(pendingRaw.rotationMode),
+        explorerMode: asBool(pendingRaw.explorerMode),
+        rotationIndexAfter: pendingRaw.rotationIndexAfter === undefined
+            ? undefined
+            : asInt(pendingRaw.rotationIndexAfter, 0, 0, 1000000),
+        explorerDeckAfter: pendingRaw.explorerDeckAfter === undefined
+            ? undefined
+            : resolveCategoryIds(pendingRaw.explorerDeckAfter, CATEGORY_ID_SET),
+        usedTrollHintsAfter: pendingRaw.usedTrollHintsAfter === undefined
+            ? undefined
+            : asStringArray(pendingRaw.usedTrollHintsAfter, HISTORY_CAPS.usedTrollHints),
+        setupDurationSeconds: pendingRaw.setupDurationSeconds === undefined
+            ? undefined
+            : asNumber(pendingRaw.setupDurationSeconds, 0, 0, 900),
+        roundStartTime: asNumber(pendingRaw.roundStartTime, Date.now(), 0),
+        architectOptions: Array.isArray(pendingRaw.architectOptions) &&
+            pendingRaw.architectOptions.length === 2
+            ? pendingRaw.architectOptions as PendingRound['architectOptions']
+            : null,
+        architectRegenCount: asInt(pendingRaw.architectRegenCount, 0, 0, 3),
+        architectOfferedWords: asStringArray(pendingRaw.architectOfferedWords, 20),
+        oracleHint: typeof pendingRaw.oracleHint === 'string' ? pendingRaw.oracleHint : undefined,
+        protocols: asStringArray(pendingRaw.protocols, 30),
+        confirmed: false,
+    };
+
+    return {
+        schemaVersion: SCHEMA_VERSION,
+        savedAt: asNumber(data.savedAt, Date.now(), 0),
+        phase: data.phase === 'oracle' ? 'oracle' : 'revealing',
+        players: players.length >= 3 ? players : gameData.map(p => ({
+            id: p.id, name: p.name, avatarIdx: p.avatarIdx, profileId: p.profileId,
+        })),
+        gameData,
+        impostorCount: asInt(data.impostorCount, 1, 1, 5),
+        currentPlayerIndex,
+        startingPlayer: asString(data.startingPlayer, pendingRound.designatedStarterName),
+        isTrollEvent: asBool(data.isTrollEvent),
+        trollScenario: typeof data.trollScenario === 'string'
+            ? data.trollScenario as GameState['trollScenario']
+            : null,
+        isArchitectRound: asBool(data.isArchitectRound),
+        pendingRound,
+        oracleSetup: data.oracleSetup as GameState['oracleSetup'],
+        renunciaData: data.renunciaData as GameState['renunciaData'],
+        sifonData: data.sifonData as GameState['sifonData'],
+        prismaData: data.prismaData as GameState['prismaData'],
+        magistradoData: data.magistradoData as GameState['magistradoData'],
+    };
+};
+
+// ---------------------------------------------------------------------------
+// Progresión
+// ---------------------------------------------------------------------------
+
+export const sanitizeProgression = (
+    raw: unknown,
+    uid: string,
+    createDefault: (uid: string) => PlayerProgression
+): PlayerProgression => {
+    const prog = asRecord(raw);
+    const fallback = createDefault(uid);
+    const countersRaw = asRecord(prog.counters);
+    const counters = { ...fallback.counters } as unknown as Record<string, unknown>;
+    for (const [key, defaultValue] of Object.entries(fallback.counters)) {
+        const value = countersRaw[key];
+        if (value === undefined) continue;
+        if (typeof defaultValue === 'number') {
+            counters[key] = asNumber(value, defaultValue, 0, 100000000);
+        } else if (typeof defaultValue === 'boolean') {
+            counters[key] = asBool(value, defaultValue);
+        } else if (typeof defaultValue === 'string') {
+            counters[key] = asString(value, defaultValue);
+        } else if (Array.isArray(defaultValue)) {
+            counters[key] = Array.isArray(value) ? value.slice(0, 500) : defaultValue;
+        } else if (defaultValue && typeof defaultValue === 'object') {
+            counters[key] = asRecord(value);
+        }
+    }
+    // Contadores por categoría: claves antiguas → ID canónico (sumando).
+    const categoryRoundCounts: Record<string, number> = {};
+    for (const [catRef, count] of Object.entries(asRecord(counters.categoryRoundCounts))) {
+        const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
+        if (catId) {
+            categoryRoundCounts[catId] = (categoryRoundCounts[catId] || 0) +
+                asInt(count, 0, 0, 1000000);
+        }
+    }
+    counters.categoryRoundCounts = categoryRoundCounts;
+    counters.distinctCategoriesPlayed = resolveCategoryIds(
+        counters.distinctCategoriesPlayed, CATEGORY_ID_SET
+    );
+    counters.distinctCategoriesInSession = resolveCategoryIds(
+        counters.distinctCategoriesInSession, CATEGORY_ID_SET
+    );
+    counters.protocolsSeenDistinct = asStringArray(counters.protocolsSeenDistinct, 50);
+    counters.viewTimesLast10 = (Array.isArray(counters.viewTimesLast10)
+        ? counters.viewTimesLast10
+        : [])
+        .map(v => asNumber(v, NaN, 0, 3600))
+        .filter(v => Number.isFinite(v))
+        .slice(0, 10);
+    counters.soloImpostorWithNPlayers = (Array.isArray(counters.soloImpostorWithNPlayers)
+        ? counters.soloImpostorWithNPlayers
+        : [])
+        .map(v => asInt(v, 0, 0, 20))
+        .filter(v => v > 0)
+        .slice(0, 200);
+
+    const medals: PlayerProgression['medals'] = {};
+    for (const [id, tier] of Object.entries(asRecord(prog.medals))) {
+        if (tier === 'bronze' || tier === 'silver' || tier === 'gold' || tier === 'locked') {
+            medals[id] = tier;
+        }
+    }
+    const xpLog = (Array.isArray(prog.xpLog) ? prog.xpLog : [])
+        .map(entry => {
+            const e = asRecord(entry);
+            return {
+                round: asInt(e.round, 0, 0, 1000000),
+                amount: asNumber(e.amount, 0, -100000, 100000),
+                reason: asString(e.reason),
+                timestamp: asNumber(e.timestamp, 0, 0),
+            };
+        })
+        .slice(0, MAX_XP_LOG);
+
+    return {
+        ...fallback,
+        uid,
+        xp: asNumber(prog.xp, 0, 0, 100000000),
+        totalXpAllTime: asNumber(prog.totalXpAllTime, 0, 0, 100000000),
+        level: asInt(prog.level, 1, 0, 1000),
+        era: asEnum(
+            prog.era,
+            ['base', 'prestidigitacion', 'prestidigitacion_elite', 'supremo'] as const,
+            'base'
+        ),
+        prestigeCount: asInt(prog.prestigeCount, 0, 0, 100),
+        rank: prog.rank && typeof prog.rank === 'object'
+            ? { ...fallback.rank, ...(prog.rank as object) }
+            : fallback.rank,
+        // Conservador: nunca se quitan medallas/trofeos ya ganados.
+        medals,
+        trophies: [...new Set(asStringArray(prog.trophies, 500))],
+        collectibles: [...new Set(asStringArray(prog.collectibles, 500))],
+        supremoTitle: typeof prog.supremoTitle === 'string' ? prog.supremoTitle : undefined,
+        legacyPoints: asNumber(prog.legacyPoints, 0, 0, 1000000),
+        firstSeenAt: asNumber(prog.firstSeenAt, fallback.firstSeenAt, 0),
+        lastSeenAt: asNumber(prog.lastSeenAt, fallback.lastSeenAt, 0),
+        xpLog,
+        counters: counters as unknown as PlayerProgression['counters'],
+        appliedRoundIds: asStringArray(prog.appliedRoundIds, MAX_APPLIED_ROUND_IDS),
+    };
+};
+
+export const sanitizeProgressions = (
+    raw: unknown,
+    createDefault: (uid: string) => PlayerProgression
+): Record<string, PlayerProgression> => {
+    const rekeyed = rekeyByNormalizedName(
+        asRecord(raw) as Record<string, unknown>,
+        (prog) => asNumber(asRecord(prog).totalXpAllTime, 0, 0)
+    );
+    const result: Record<string, PlayerProgression> = {};
+    for (const [uid, prog] of Object.entries(rekeyed)) {
+        result[uid] = sanitizeProgression(prog, uid, createDefault);
+    }
+    return result;
+};
+
+/** Nombre normalizado re-exportado para consumidores de persistencia. */
+export { normalizePlayerName };

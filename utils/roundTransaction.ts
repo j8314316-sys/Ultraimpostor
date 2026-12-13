@@ -1,0 +1,407 @@
+/**
+ * Ronda transaccional (Fase 2).
+ *
+ * Generar una ronda crea una `PendingRound` y NO toca el historial:
+ * ni estadísticas, ni exhaustión de palabra/categoría, ni log, ni
+ * rachas/cuarentena/sesiones. `confirmRound` es el único punto de
+ * confirmación: se llama cuando el revelado se completa y aplica el
+ * estado FINAL tras las decisiones de protocolo (Renuncia puede
+ * cambiar quién es impostor, el Arquitecto la palabra/categoría,
+ * Sifón/Prisma dejan víctimas/testigos). Es idempotente: confirmar
+ * dos veces la misma ronda equivale a una (clave: pending.id, guardada
+ * en history.confirmedRoundIds).
+ *
+ * Abandonar, regenerar o volver a setup antes de completar el
+ * revelado simplemente descarta la PendingRound: la palabra no se
+ * quema y ningún contador se mueve.
+ */
+import {
+    CategoryData,
+    GamePlayer,
+    GameState,
+    InfinityVault,
+    MagistradoData,
+    MatchLog,
+    MemoryModeConfig,
+    PendingRound,
+    PrismaData,
+    RenunciaData,
+    SifonData,
+} from '../types';
+import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { getVault } from './core/vault';
+import { statsKeyForName } from './identity';
+import { generateMemoryWords } from './memoryWordGenerator';
+import { generateSmartHint, generateVanguardHints } from './lexicon/wordSelection';
+
+/** Topes de crecimiento del historial (poda al confirmar y al cargar). */
+export const HISTORY_CAPS = {
+    matchLogs: 100,
+    lastWords: 15,
+    lastCategories: 5,
+    lastStartingPlayers: 10,
+    lastBartenders: 10,
+    pastImpostorIds: 20,
+    roleSequence: 20,
+    confirmedRoundIds: 200,
+    globalWordUsageEntries: 1500,
+    usedTrollHints: 500,
+} as const;
+
+export interface FinalRoundState {
+    gameData: GamePlayer[];
+    renunciaData?: RenunciaData;
+    sifonData?: SifonData;
+    prismaData?: PrismaData;
+    magistradoData?: MagistradoData;
+}
+
+/** Regenera palabras de memoria coherentes con rol/categoría/palabra. */
+export const regenerateMemoryWords = (
+    gameData: GamePlayer[],
+    categoryId: string,
+    wordPair: CategoryData,
+    memoryModeConfig?: MemoryModeConfig
+): GamePlayer[] => {
+    if (!memoryModeConfig?.enabled) return gameData;
+    return gameData.map(p => {
+        const mem = generateMemoryWords(
+            categoryId,
+            wordPair.civ,
+            p.isImp,
+            memoryModeConfig.difficulty,
+            memoryModeConfig.wordCount
+        );
+        return { ...p, memoryWords: mem.displayWords, memoryCorrectIndex: mem.correctIndex };
+    });
+};
+
+/** Parejas Nexus según los impostores finales (tras Renuncia). */
+export const recomputeNexusPartners = (
+    gameData: GamePlayer[],
+    nexusMode: boolean
+): GamePlayer[] => {
+    const impostors = gameData.filter(p => p.isImp);
+    return gameData.map(p => ({
+        ...p,
+        nexusPartners: nexusMode && p.isImp && impostors.length > 1
+            ? impostors.filter(other => other.id !== p.id).map(other => other.name)
+            : undefined,
+    }));
+};
+
+/**
+ * Aplica una palabra/categoría a toda la ronda (Arquitecto): civiles
+ * ven la palabra, impostores su pista según modo, memoria regenerada.
+ * La palabra descartada no se marca en ningún sitio.
+ */
+export const applyWordToGameData = (
+    gameData: GamePlayer[],
+    categoryId: string,
+    wordPair: CategoryData,
+    options: { hintMode: boolean; memoryModeConfig?: MemoryModeConfig; oracleHint?: string }
+): GamePlayer[] => {
+    const updated = gameData.map(p => {
+        let word: string;
+        if (!p.isImp) {
+            word = wordPair.civ;
+        } else if (options.oracleHint) {
+            word = `PISTA: ${options.oracleHint}`;
+        } else if (!options.hintMode) {
+            word = 'ERES EL IMPOSTOR';
+        } else if (p.isVanguardia) {
+            word = generateVanguardHints(wordPair);
+        } else {
+            word = `PISTA: ${generateSmartHint(wordPair)}`;
+        }
+        return { ...p, realWord: wordPair.civ, word, category: categoryId };
+    });
+    return regenerateMemoryWords(updated, categoryId, wordPair, options.memoryModeConfig);
+};
+
+const pruneGlobalWordUsage = (
+    usage: Record<string, number>,
+    keepWord: string
+): Record<string, number> => {
+    const entries = Object.entries(usage);
+    if (entries.length <= HISTORY_CAPS.globalWordUsageEntries) return usage;
+    entries.sort((a, b) => b[1] - a[1]);
+    const kept = entries.slice(0, HISTORY_CAPS.globalWordUsageEntries);
+    const result = Object.fromEntries(kept);
+    if (!(keepWord in result)) result[keepWord] = usage[keepWord] || 1;
+    return result;
+};
+
+/** Marca la palabra finalmente usada en la exhaustión de su categoría. */
+const markWordUsed = (
+    history: GameState['history'],
+    categoryId: string,
+    word: string
+): GameState['history']['categoryExhaustion'] => {
+    const categoryWords = CATEGORIES_DATA[categoryId] || [];
+    const totalWords = categoryWords.length;
+    const validCivs = new Set(categoryWords.map(w => w.civ));
+    const previous = history.categoryExhaustion?.[categoryId];
+    let usedWords = (previous?.usedWords || []).filter(w => validCivs.has(w));
+    let cycleCount = previous?.cycleCount || 0;
+    let lastReset = previous?.lastReset || Date.now();
+    // Categoría agotada: nuevo ciclo antes de marcar la palabra actual.
+    if (totalWords > 0 && usedWords.length / totalWords > 0.95 && !usedWords.includes(word)) {
+        usedWords = [];
+        cycleCount += 1;
+        lastReset = Date.now();
+    }
+    if (!usedWords.includes(word)) usedWords = [...usedWords, word];
+    return {
+        ...(history.categoryExhaustion || {}),
+        [categoryId]: { usedWords, totalWords, lastReset, cycleCount },
+    };
+};
+
+const updateCategoryUsage = (
+    history: GameState['history'],
+    categoryId: string,
+    roundNumber: number,
+    exhaustion: GameState['history']['categoryExhaustion']
+): GameState['history']['categoryUsageStats'] => {
+    const stats = history.categoryUsageStats || {};
+    const current = stats[categoryId] || {
+        totalTimesSelected: 0,
+        lastSelectedRound: 0,
+        averageWordsPerSelection: 0,
+        exhaustionRate: 0,
+    };
+    const entry = exhaustion?.[categoryId];
+    return {
+        ...stats,
+        [categoryId]: {
+            totalTimesSelected: current.totalTimesSelected + 1,
+            lastSelectedRound: roundNumber,
+            averageWordsPerSelection: current.averageWordsPerSelection || 0,
+            exhaustionRate: entry && entry.totalWords > 0
+                ? entry.usedWords.length / entry.totalWords
+                : 0,
+        },
+    };
+};
+
+/** Estadísticas finales por jugador según su rol FINAL (tras protocolos). */
+const applyFinalPlayerStats = (
+    history: GameState['history'],
+    pending: PendingRound,
+    final: FinalRoundState
+): Record<string, InfinityVault> => {
+    // Evento troll/Pandora: como antes, no afecta a INFINITUM
+    // (affectsINFINITUM=false); la palabra/categoría/log sí se confirman.
+    if (pending.isTrollEvent) return history.playerStats;
+
+    const stats: Record<string, InfinityVault> = { ...history.playerStats };
+    const impostorIds = final.gameData.filter(p => p.isImp).map(p => p.id);
+
+    for (const player of final.gameData) {
+        const key = statsKeyForName(player.name);
+        const vault: InfinityVault = JSON.parse(JSON.stringify(getVault(key, stats)));
+        vault.metrics.totalSessions += 1;
+        if (vault.metrics.quarantineRounds > 0) vault.metrics.quarantineRounds -= 1;
+
+        if (player.isImp) {
+            vault.metrics.civilStreak = 0;
+            vault.metrics.quarantineRounds = pending.breakProtocol ? 4 : 2;
+        } else if (vault.metrics.quarantineRounds === 0) {
+            vault.metrics.civilStreak += 1;
+        }
+
+        const impostorTimes = Math.round(
+            vault.metrics.impostorRatio * (vault.metrics.totalSessions - 1)
+        ) + (player.isImp ? 1 : 0);
+        vault.metrics.impostorRatio = impostorTimes / vault.metrics.totalSessions;
+
+        if (!vault.categoryDNA[pending.categoryId]) {
+            vault.categoryDNA[pending.categoryId] = {
+                timesAsImpostor: 0,
+                lastTimeAsImpostor: 0,
+                affinityScore: 1,
+            };
+        }
+        if (player.isImp) {
+            vault.categoryDNA[pending.categoryId].timesAsImpostor += 1;
+            vault.categoryDNA[pending.categoryId].lastTimeAsImpostor = Date.now();
+        }
+
+        vault.sequenceAnalytics.roleSequence = [
+            player.isImp,
+            ...vault.sequenceAnalytics.roleSequence,
+        ].slice(0, HISTORY_CAPS.roleSequence);
+        if (player.isImp) {
+            vault.sequenceAnalytics.lastImpostorPartners =
+                impostorIds.filter(id => id !== player.id);
+        }
+
+        if (player.isAlcalde) {
+            vault.metrics.timesAsAlcalde = (vault.metrics.timesAsAlcalde || 0) + 1;
+        }
+        if (final.prismaData && player.id === final.prismaData.activePlayerId) {
+            vault.metrics.prismaActiveCount = (vault.metrics.prismaActiveCount || 0) + 1;
+            if (final.prismaData.decision === 'overload') {
+                vault.metrics.prismaOverloadCount = (vault.metrics.prismaOverloadCount || 0) + 1;
+            } else if (final.prismaData.decision === 'eclipse') {
+                vault.metrics.prismaEclipseCount = (vault.metrics.prismaEclipseCount || 0) + 1;
+            }
+        }
+        stats[key] = vault;
+    }
+    return stats;
+};
+
+const buildMatchLog = (
+    pending: PendingRound,
+    final: FinalRoundState,
+    exhaustionRate: number
+): MatchLog => {
+    const nameOf = (id?: string) =>
+        id ? final.gameData.find(p => p.id === id)?.name : undefined;
+    const architect = final.gameData.find(p => p.isArchitect);
+    const oracle = final.gameData.find(p => p.isOracle);
+    const discarded = pending.initialWordPair.civ !== pending.wordPair.civ
+        ? pending.initialWordPair.civ
+        : undefined;
+    return {
+        id: pending.id,
+        timestamp: Date.now(),
+        round: pending.roundNumber,
+        category: categoryDisplayName(pending.categoryId),
+        categoryId: pending.categoryId,
+        word: pending.wordPair.civ,
+        impostors: final.gameData.filter(p => p.isImp).map(p => p.name),
+        civilians: final.gameData.filter(p => !p.isImp).map(p => p.name),
+        isTroll: pending.isTrollEvent,
+        trollScenario: pending.trollScenario,
+        paranoiaLevel: pending.isTrollEvent ? 0 : pending.paranoiaLevel,
+        breakProtocol: pending.isTrollEvent ? null : pending.breakProtocol,
+        architect: architect?.name ?? null,
+        architectDiscardedWord: discarded,
+        oracle: oracle?.name ?? null,
+        oracleHint: pending.oracleHint,
+        leteoGrade: pending.leteoGrade,
+        entropyLevel: pending.entropyLevel,
+        telemetry: pending.telemetry,
+        affectsINFINITUM: !pending.isTrollEvent,
+        renunciaTriggered: !!final.renunciaData,
+        renunciaDecision: final.renunciaData?.decision,
+        renunciaWitness: nameOf(final.renunciaData?.witnessPlayerId),
+        renunciaTransferredTo: nameOf(final.renunciaData?.transferredToId),
+        renunciaTelemetry: pending.renunciaTelemetry,
+        magistrado: final.magistradoData?.alcaldePlayerName,
+        categorySelectionTelemetry: pending.categorySelectionTelemetry,
+        exhaustionWarning: exhaustionRate > 0.95 ? 'critical'
+            : exhaustionRate > 0.8 ? 'high'
+            : exhaustionRate > 0.6 ? 'medium' : 'none',
+        categoryExhaustionRate: exhaustionRate,
+        sifonTriggered: !!final.sifonData,
+        sifonDecision: final.sifonData?.decision,
+        sifonSiphoner: final.sifonData
+            ? nameOf(final.gameData.find(p => p.isSiphoner)?.id ?? final.sifonData.activePlayerId)
+            : undefined,
+        sifonVictims: final.sifonData
+            ? final.sifonData.siphonedImpostorsIds
+                .map(id => nameOf(id))
+                .filter((n): n is string => !!n)
+            : undefined,
+        prismaTriggered: !!final.prismaData,
+        prismaDecision: final.prismaData?.decision,
+        prismaExposureCount: final.gameData.filter(p => (p.leakedPrismaHints?.length ?? 0) > 0).length,
+        prismaWitness: nameOf(final.prismaData?.witnessPlayerId),
+        protocols: pending.protocols,
+    };
+};
+
+export interface ConfirmRoundResult {
+    history: GameState['history'];
+    log: MatchLog | null;
+    alreadyConfirmed: boolean;
+}
+
+/**
+ * Único punto de confirmación de una ronda. Idempotente por pending.id.
+ * No muta `history` ni `pending`.
+ */
+export const confirmRound = (
+    history: GameState['history'],
+    pending: PendingRound,
+    final: FinalRoundState
+): ConfirmRoundResult => {
+    const confirmedIds = history.confirmedRoundIds || [];
+    if (pending.confirmed || confirmedIds.includes(pending.id) ||
+        history.roundCounter >= pending.roundNumber) {
+        return { history, log: null, alreadyConfirmed: true };
+    }
+
+    const categoryExhaustion = markWordUsed(history, pending.categoryId, pending.wordPair.civ);
+    const categoryUsageStats = updateCategoryUsage(
+        history, pending.categoryId, pending.roundNumber, categoryExhaustion
+    );
+    const exhaustionEntry = categoryExhaustion?.[pending.categoryId];
+    const exhaustionRate = exhaustionEntry && exhaustionEntry.totalWords > 0
+        ? exhaustionEntry.usedWords.length / exhaustionEntry.totalWords
+        : 0;
+    const log = buildMatchLog(pending, final, exhaustionRate);
+
+    const globalWordUsage = pruneGlobalWordUsage(
+        {
+            ...history.globalWordUsage,
+            [pending.wordPair.civ]: (history.globalWordUsage[pending.wordPair.civ] || 0) + 1,
+        },
+        pending.wordPair.civ
+    );
+
+    const temporaryBlacklist: Record<string, number> = {};
+    for (const [cat, rounds] of Object.entries(history.temporaryBlacklist || {})) {
+        if (typeof rounds === 'number' && rounds > 1) temporaryBlacklist[cat] = rounds - 1;
+    }
+
+    const pastImpostorIds = pending.isTrollEvent
+        ? [...(history.pastImpostorIds || [])]
+        : [
+            ...final.gameData.filter(p => p.isImp).map(p => p.id),
+            ...(history.pastImpostorIds || []),
+        ].slice(0, HISTORY_CAPS.pastImpostorIds);
+
+    const newHistory: GameState['history'] = {
+        ...history,
+        roundCounter: pending.roundNumber,
+        lastWords: [pending.wordPair.civ, ...history.lastWords].slice(0, HISTORY_CAPS.lastWords),
+        lastCategories: [pending.categoryId, ...history.lastCategories]
+            .slice(0, HISTORY_CAPS.lastCategories),
+        globalWordUsage,
+        categoryExhaustion,
+        categoryUsageStats,
+        playerStats: applyFinalPlayerStats(history, pending, final),
+        lastTrollRound: pending.isTrollEvent ? pending.roundNumber : history.lastTrollRound,
+        lastArchitectRound: pending.architectId ? pending.roundNumber : history.lastArchitectRound,
+        lastStartingPlayers: [pending.designatedStarterId, ...history.lastStartingPlayers]
+            .slice(0, HISTORY_CAPS.lastStartingPlayers),
+        lastBartenders: pending.bartenderId
+            ? [pending.bartenderId, ...history.lastBartenders].slice(0, HISTORY_CAPS.lastBartenders)
+            : history.lastBartenders,
+        pastImpostorIds,
+        paranoiaLevel: pending.isTrollEvent || pending.breakProtocol ? 0 : pending.paranoiaLevel,
+        coolingDownRounds: pending.coolingDownRounds,
+        lastBreakProtocol: pending.breakProtocol,
+        matchLogs: [log, ...(history.matchLogs || [])].slice(0, HISTORY_CAPS.matchLogs),
+        lastLeteoRound: pending.breakProtocol === 'leteo' ? pending.roundNumber : history.lastLeteoRound,
+        rotationIndex: pending.rotationMode && pending.rotationIndexAfter !== undefined
+            ? pending.rotationIndexAfter
+            : history.rotationIndex,
+        temporaryBlacklist,
+        explorerDeck: pending.explorerMode && pending.explorerDeckAfter !== undefined
+            ? pending.explorerDeckAfter
+            : history.explorerDeck,
+        usedTrollHints: (pending.usedTrollHintsAfter ?? history.usedTrollHints ?? [])
+            .slice(-HISTORY_CAPS.usedTrollHints),
+        confirmedRoundIds: [...confirmedIds, pending.id].slice(-HISTORY_CAPS.confirmedRoundIds),
+        lastSetupDuration: pending.setupDurationSeconds ?? history.lastSetupDuration,
+        roundStartTime: pending.roundStartTime,
+    };
+
+    return { history: newHistory, log, alreadyConfirmed: false };
+};

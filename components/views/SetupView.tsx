@@ -180,7 +180,7 @@ export const SetupView: React.FC<Props> = ({
                 const vault = getVault(key, gameState.history.playerStats);
                 return [p.id, vault.metrics.totalSessions > 0 ? {
                     games: vault.metrics.totalSessions,
-                    wins: vault.metrics.totalImpostorWins,
+                    impostorTimes: Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions),
                     civilStreak: vault.metrics.civilStreak,
                 } : null];
             })
