@@ -1,0 +1,456 @@
+/**
+ * Categorías propias del usuario (Fase 3): validación, saneado,
+ * importar/exportar JSON y fusión sin duplicar.
+ *
+ * Módulo puro: el catálogo canónico se recibe como contexto (nombres y
+ * claves de pares) para poder probarlo sin estado global. La
+ * persistencia usa el sobre versionado de Fase 2 bajo la clave nueva
+ * `impostor_user_categories_v1`; el registro en el catálogo vive en
+ * categories.ts (`registerUserCategories`).
+ */
+import { CategoryData, UserCategory } from '../types';
+import { normalizeCategoryKey, slugifyCategory, wordPairKey } from './categoryId';
+
+export const USER_CATEGORIES_STORAGE_KEY = 'impostor_user_categories_v1';
+export const MAX_USER_CATEGORIES = 30;
+export const MAX_PAIRS_PER_USER_CATEGORY = 200;
+export const MAX_USER_CATEGORY_NAME = 40;
+export const MAX_USER_WORD = 60;
+export const MAX_USER_HINT = 30;
+
+export interface UserCategoryInput {
+    name: string;
+    pairs: CategoryData[];
+}
+
+export interface UserCategoryContext {
+    /** Nombres visibles canónicos (para unicidad normalizada). */
+    canonicalNames: string[];
+    /** Claves civ|imp normalizadas de pares canónicos (aviso duplicado). */
+    canonicalPairKeys?: ReadonlySet<string>;
+    /** Categorías propias existentes. */
+    existing: UserCategory[];
+    /** ID en edición (se excluye de la unicidad). */
+    editingId?: string;
+}
+
+export interface ValidationResult {
+    errors: string[];
+    warnings: string[];
+    /** Entrada normalizada (recortada) si no hay errores. */
+    value: UserCategoryInput | null;
+}
+
+const clean = (value: unknown, max: number): string =>
+    typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+
+/** Pistas de un par: acepta hints[] o hint suelto, recorta y deduplica. */
+export const pairHints = (pair: CategoryData): string[] => {
+    const raw = [
+        ...(Array.isArray(pair.hints) ? pair.hints : []),
+        ...(pair.hint ? [pair.hint] : []),
+    ];
+    const seen = new Set<string>();
+    const hints: string[] = [];
+    for (const hint of raw) {
+        const value = clean(hint, MAX_USER_HINT);
+        const key = normalizeCategoryKey(value);
+        if (value && !seen.has(key)) {
+            seen.add(key);
+            hints.push(value);
+        }
+    }
+    return hints.slice(0, 3);
+};
+
+export const normalizePair = (pair: CategoryData): CategoryData => ({
+    civ: clean(pair.civ, MAX_USER_WORD),
+    imp: clean(pair.imp, MAX_USER_WORD),
+    hints: pairHints(pair),
+});
+
+/**
+ * Valida una categoría propia. Errores bloquean guardar; avisos
+ * (duplicados con el catálogo, pista de dos palabras…) se muestran
+ * pero no bloquean: la mesa decide.
+ */
+export const validateUserCategory = (
+    input: UserCategoryInput,
+    context: UserCategoryContext
+): ValidationResult => {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+
+    const name = clean(input.name, MAX_USER_CATEGORY_NAME);
+    if (!name) errors.push('La categoría necesita un nombre.');
+    const nameKey = normalizeCategoryKey(name);
+    if (name && context.canonicalNames.some(n => normalizeCategoryKey(n) === nameKey)) {
+        errors.push(`«${name}» ya existe en el catálogo de Entrevelo. Elige otro nombre.`);
+    }
+    if (name && context.existing.some(c =>
+        c.id !== context.editingId && normalizeCategoryKey(c.name) === nameKey
+    )) {
+        errors.push(`Ya tienes una categoría propia llamada «${name}».`);
+    }
+
+    const pairs = (Array.isArray(input.pairs) ? input.pairs : []).map(normalizePair);
+    if (pairs.length === 0) {
+        errors.push('Añade al menos un par de palabras (civil / impostor).');
+    }
+    if (pairs.length > MAX_PAIRS_PER_USER_CATEGORY) {
+        errors.push(`Máximo ${MAX_PAIRS_PER_USER_CATEGORY} pares por categoría.`);
+    }
+
+    const seenPairKeys = new Set<string>();
+    const seenCivs = new Map<string, number>();
+    const otherOwnPairKeys = new Set<string>();
+    for (const category of context.existing) {
+        if (category.id === context.editingId) continue;
+        for (const pair of category.pairs) {
+            otherOwnPairKeys.add(wordPairKey(pair.civ, pair.imp));
+        }
+    }
+
+    pairs.forEach((pair, index) => {
+        const label = `Par ${index + 1}`;
+        if (!pair.civ || !pair.imp) {
+            errors.push(`${label}: faltan la palabra civil o la del impostor.`);
+            return;
+        }
+        if (normalizeCategoryKey(pair.civ) === normalizeCategoryKey(pair.imp)) {
+            errors.push(`${label}: la palabra civil y la del impostor no pueden ser la misma («${pair.civ}»).`);
+        }
+        const hints = pair.hints || [];
+        if (hints.length === 0) {
+            errors.push(`${label} («${pair.civ}»): añade al menos una pista de una palabra.`);
+        }
+        for (const hint of hints) {
+            const words = hint.split(' ').filter(Boolean);
+            if (words.length > 2) {
+                errors.push(`${label}: la pista «${hint}» tiene ${words.length} palabras; la pista debe ser una sola palabra.`);
+            } else if (words.length === 2) {
+                warnings.push(`${label}: la pista «${hint}» tiene dos palabras. Solo debería pasar con nombres propios.`);
+            }
+            if (normalizeCategoryKey(hint) === normalizeCategoryKey(pair.civ) ||
+                normalizeCategoryKey(hint) === normalizeCategoryKey(pair.imp)) {
+                errors.push(`${label}: la pista «${hint}» repite una de las palabras y delataría la ronda.`);
+            }
+        }
+        const key = wordPairKey(pair.civ, pair.imp);
+        if (seenPairKeys.has(key)) {
+            errors.push(`${label}: el par «${pair.civ} / ${pair.imp}» está repetido en esta categoría.`);
+        }
+        seenPairKeys.add(key);
+        const civKey = normalizeCategoryKey(pair.civ);
+        if (seenCivs.has(civKey)) {
+            warnings.push(`${label}: la palabra civil «${pair.civ}» ya aparece en el par ${(seenCivs.get(civKey) ?? 0) + 1}.`);
+        } else {
+            seenCivs.set(civKey, index);
+        }
+        if (context.canonicalPairKeys?.has(key)) {
+            warnings.push(`${label}: «${pair.civ} / ${pair.imp}» ya existe en el catálogo de Entrevelo.`);
+        }
+        if (otherOwnPairKeys.has(key)) {
+            warnings.push(`${label}: «${pair.civ} / ${pair.imp}» ya está en otra de tus categorías.`);
+        }
+    });
+
+    return {
+        errors,
+        warnings,
+        value: errors.length === 0 ? { name, pairs } : null,
+    };
+};
+
+/** ID estable `custom:<slug>` (con sufijo si el slug ya está usado). */
+export const createUserCategoryId = (
+    name: string,
+    existingIds: ReadonlySet<string>,
+    suffix: () => string = () => Math.random().toString(36).slice(2, 6)
+): string => {
+    const slug = slugifyCategory(name) || 'categoria';
+    const base = `custom:${slug}`;
+    if (!existingIds.has(base)) return base;
+    let candidate = `${base}-${suffix()}`;
+    while (existingIds.has(candidate)) candidate = `${base}-${suffix()}`;
+    return candidate;
+};
+
+/**
+ * Saneado al cargar (integridad Fase 2): tipos, topes, IDs con
+ * prefijo, nombres únicos normalizados y pares válidos. Lo inválido
+ * se descarta sin tocar el resto.
+ */
+export const sanitizeUserCategories = (
+    raw: unknown,
+    canonicalNames: string[] = []
+): UserCategory[] => {
+    if (!Array.isArray(raw)) return [];
+    const result: UserCategory[] = [];
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const canonicalKeys = new Set(canonicalNames.map(normalizeCategoryKey));
+    for (const entry of raw) {
+        if (result.length >= MAX_USER_CATEGORIES) break;
+        if (!entry || typeof entry !== 'object') continue;
+        const record = entry as Record<string, unknown>;
+        const name = clean(record.name, MAX_USER_CATEGORY_NAME);
+        const nameKey = normalizeCategoryKey(name);
+        if (!name || seenNames.has(nameKey) || canonicalKeys.has(nameKey)) continue;
+        const rawPairs = Array.isArray(record.pairs) ? record.pairs : [];
+        const pairs: CategoryData[] = [];
+        const seenPairKeys = new Set<string>();
+        for (const rawPair of rawPairs) {
+            if (pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) break;
+            if (!rawPair || typeof rawPair !== 'object') continue;
+            const pair = normalizePair(rawPair as CategoryData);
+            if (!pair.civ || !pair.imp) continue;
+            if (normalizeCategoryKey(pair.civ) === normalizeCategoryKey(pair.imp)) continue;
+            if (!pair.hints?.length) continue;
+            const key = wordPairKey(pair.civ, pair.imp);
+            if (seenPairKeys.has(key)) continue;
+            seenPairKeys.add(key);
+            pairs.push(pair);
+        }
+        if (pairs.length === 0) continue;
+        let id = typeof record.id === 'string' ? record.id.trim() : '';
+        if (!id.startsWith('custom:') || seenIds.has(id)) {
+            id = createUserCategoryId(name, seenIds);
+        }
+        seenIds.add(id);
+        seenNames.add(nameKey);
+        const now = Date.now();
+        result.push({
+            id,
+            name,
+            pairs,
+            createdAt: typeof record.createdAt === 'number' && Number.isFinite(record.createdAt)
+                ? record.createdAt : now,
+            updatedAt: typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt)
+                ? record.updatedAt : now,
+        });
+    }
+    return result;
+};
+
+// ---------------------------------------------------------------------------
+// Exportar / importar
+// ---------------------------------------------------------------------------
+
+export interface UserCategoriesExport {
+    app: 'entrevelo';
+    kind: 'user-categories';
+    version: 1;
+    exportedAt: string;
+    categories: Array<{ name: string; pairs: CategoryData[] }>;
+}
+
+export const exportUserCategories = (
+    categories: UserCategory[],
+    now = new Date()
+): string => JSON.stringify({
+    app: 'entrevelo',
+    kind: 'user-categories',
+    version: 1,
+    exportedAt: now.toISOString(),
+    categories: categories.map(c => ({
+        name: c.name,
+        pairs: c.pairs.map(p => ({ civ: p.civ, imp: p.imp, hints: pairHints(p) })),
+    })),
+} satisfies UserCategoriesExport, null, 2);
+
+export interface ImportEntryError {
+    index: number;
+    name: string;
+    message: string;
+}
+
+export interface ImportParseResult {
+    inputs: UserCategoryInput[];
+    errors: ImportEntryError[];
+    warnings: string[];
+}
+
+const pairFromUnknown = (raw: unknown): CategoryData | null => {
+    if (!raw || typeof raw !== 'object') return null;
+    const record = raw as Record<string, unknown>;
+    const civ = record.civ ?? record.civil ?? record.palabra;
+    const imp = record.imp ?? record.impostor ?? record.impostora;
+    const hintsRaw = record.hints ?? record.pistas ?? record.hint ?? record.pista;
+    const hints = Array.isArray(hintsRaw)
+        ? hintsRaw.filter((h): h is string => typeof h === 'string')
+        : typeof hintsRaw === 'string' ? [hintsRaw] : [];
+    if (typeof civ !== 'string' || typeof imp !== 'string') return null;
+    return { civ, imp, hints };
+};
+
+/**
+ * Parsea un JSON importado (formato de exportación, {categories:[…]}
+ * o array suelto) y valida cada entrada por separado: las buenas
+ * entran y las malas se reportan con su índice y motivo.
+ */
+export const parseUserCategoriesImport = (
+    text: string,
+    context: Omit<UserCategoryContext, 'editingId'>
+): ImportParseResult => {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        return {
+            inputs: [],
+            errors: [{ index: -1, name: '', message: 'El texto no es JSON válido.' }],
+            warnings: [],
+        };
+    }
+    const entries: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray((parsed as Record<string, unknown>)?.categories)
+            ? (parsed as Record<string, unknown>).categories as unknown[]
+            : [];
+    if (entries.length === 0) {
+        return {
+            inputs: [],
+            errors: [{
+                index: -1,
+                name: '',
+                message: 'No se encontró ninguna categoría. Se espera el JSON exportado por Entrevelo.',
+            }],
+            warnings: [],
+        };
+    }
+
+    const inputs: UserCategoryInput[] = [];
+    const errors: ImportEntryError[] = [];
+    const warnings: string[] = [];
+    // Las entradas ya aceptadas cuentan para la unicidad de las siguientes,
+    // salvo que compartan nombre con una existente (eso fusiona, no duplica).
+    const acceptedNames = new Set<string>();
+
+    entries.forEach((entry, index) => {
+        if (!entry || typeof entry !== 'object') {
+            errors.push({ index, name: '', message: 'Entrada no válida (se esperaba un objeto).' });
+            return;
+        }
+        const record = entry as Record<string, unknown>;
+        const name = typeof record.name === 'string' ? record.name
+            : typeof record.nombre === 'string' ? record.nombre : '';
+        const rawPairs = Array.isArray(record.pairs) ? record.pairs
+            : Array.isArray(record.pares) ? record.pares : [];
+        const pairs: CategoryData[] = [];
+        rawPairs.forEach((rawPair, pairIndex) => {
+            const pair = pairFromUnknown(rawPair);
+            if (pair) pairs.push(pair);
+            else errors.push({
+                index,
+                name,
+                message: `Par ${pairIndex + 1} ilegible (faltan civ/imp). Se ha omitido ese par.`,
+            });
+        });
+
+        const nameKey = normalizeCategoryKey(name);
+        const mergesWithExisting = context.existing.some(
+            c => normalizeCategoryKey(c.name) === nameKey
+        );
+        if (acceptedNames.has(nameKey) && !mergesWithExisting) {
+            // Segunda entrada con el mismo nombre en el archivo: se fusiona
+            // con la primera aceptada en vez de duplicar la categoría.
+            const first = inputs.find(i => normalizeCategoryKey(i.name) === nameKey);
+            if (first) {
+                const known = new Set(first.pairs.map(p => wordPairKey(p.civ, p.imp)));
+                for (const pair of pairs) {
+                    const normalized = normalizePair(pair);
+                    if (!known.has(wordPairKey(normalized.civ, normalized.imp))) {
+                        first.pairs.push(normalized);
+                    }
+                }
+                warnings.push(`«${name}» venía dos veces en el archivo: se han fusionado sus pares.`);
+                return;
+            }
+        }
+
+        const validation = validateUserCategory(
+            { name, pairs },
+            {
+                ...context,
+                // Si fusiona con una existente, su nombre no es un conflicto.
+                existing: mergesWithExisting
+                    ? context.existing.filter(c => normalizeCategoryKey(c.name) !== nameKey)
+                    : context.existing,
+            }
+        );
+        warnings.push(...validation.warnings.map(w => `«${name || `entrada ${index + 1}`}»: ${w}`));
+        if (!validation.value) {
+            for (const message of validation.errors) {
+                errors.push({ index, name, message });
+            }
+            return;
+        }
+        acceptedNames.add(nameKey);
+        inputs.push(validation.value);
+    });
+
+    return { inputs, errors, warnings };
+};
+
+export interface MergeReport {
+    created: string[];
+    mergedInto: Array<{ name: string; addedPairs: number; skippedPairs: number }>;
+    skipped: Array<{ name: string; reason: string }>;
+}
+
+/**
+ * Fusiona entradas importadas con las categorías propias: mismo
+ * nombre normalizado = misma categoría (se añaden solo pares nuevos);
+ * nombre nuevo = categoría nueva con ID estable. Nunca duplica.
+ */
+export const mergeUserCategories = (
+    existing: UserCategory[],
+    inputs: UserCategoryInput[],
+    now = Date.now()
+): { categories: UserCategory[]; report: MergeReport } => {
+    const categories = existing.map(c => ({ ...c, pairs: [...c.pairs] }));
+    const report: MergeReport = { created: [], mergedInto: [], skipped: [] };
+    const ids = new Set(categories.map(c => c.id));
+
+    for (const input of inputs) {
+        const nameKey = normalizeCategoryKey(input.name);
+        const target = categories.find(c => normalizeCategoryKey(c.name) === nameKey);
+        if (target) {
+            const known = new Set(target.pairs.map(p => wordPairKey(p.civ, p.imp)));
+            let addedPairs = 0;
+            let skippedPairs = 0;
+            for (const pair of input.pairs) {
+                const key = wordPairKey(pair.civ, pair.imp);
+                if (known.has(key) || target.pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) {
+                    skippedPairs += 1;
+                    continue;
+                }
+                known.add(key);
+                target.pairs.push(pair);
+                addedPairs += 1;
+            }
+            target.updatedAt = now;
+            report.mergedInto.push({ name: target.name, addedPairs, skippedPairs });
+            continue;
+        }
+        if (categories.length >= MAX_USER_CATEGORIES) {
+            report.skipped.push({
+                name: input.name,
+                reason: `Ya tienes ${MAX_USER_CATEGORIES} categorías propias (el máximo).`,
+            });
+            continue;
+        }
+        const id = createUserCategoryId(input.name, ids);
+        ids.add(id);
+        categories.push({
+            id,
+            name: input.name,
+            pairs: input.pairs.slice(0, MAX_PAIRS_PER_USER_CATEGORY),
+            createdAt: now,
+            updatedAt: now,
+        });
+        report.created.push(input.name);
+    }
+    return { categories, report };
+};

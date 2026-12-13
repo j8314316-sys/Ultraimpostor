@@ -1,0 +1,175 @@
+/**
+ * Resumen de la noche (Fase 3): rondas repartidas, categorías y
+ * protocolos vividos. Sin resultados: la app no sabe quién ganó y no
+ * lo pregunta.
+ *
+ * Anti-spoiler por construcción:
+ * - Solo entran rondas CONFIRMADAS (el registro se escribe en
+ *   confirmRound; una ronda en curso o abandonada no existe aquí).
+ * - La vista por defecto no contiene palabra ni impostores; solo
+ *   aparecen si se pide explícitamente `revealSpoilers`, tras la
+ *   confirmación de la interfaz.
+ * - El texto para compartir no lleva spoilers salvo petición expresa.
+ */
+import { GameState, MatchLog, NightRoundRecord } from '../types';
+import { protocolLabel } from './onboarding';
+
+export const NIGHT_ROUNDS_CAP = 60;
+/** Hueco sin jugar que separa una noche de la siguiente. */
+export const NIGHT_GAP_MS = 8 * 60 * 60 * 1000;
+
+export const nightRecordFromLog = (log: MatchLog): NightRoundRecord => ({
+    id: log.id,
+    timestamp: log.timestamp,
+    round: log.round,
+    categoryId: log.categoryId ?? '',
+    categoryName: log.category,
+    protocols: [...(log.protocols || [])],
+    word: log.word,
+    impostors: [...log.impostors],
+    playersCount: log.impostors.length + log.civilians.length,
+    isTroll: log.isTroll,
+});
+
+/**
+ * Añade una ronda confirmada a la noche. Si la última fue hace más
+ * del hueco de sesión, empieza una noche nueva. Idempotente por id y
+ * acotado a NIGHT_ROUNDS_CAP.
+ */
+export const appendNightRecord = (
+    records: NightRoundRecord[] | undefined,
+    record: NightRoundRecord,
+    cap = NIGHT_ROUNDS_CAP,
+    gapMs = NIGHT_GAP_MS
+): NightRoundRecord[] => {
+    const current = records || [];
+    if (current.some(r => r.id === record.id)) return current;
+    const last = current[current.length - 1];
+    const base = last && record.timestamp - last.timestamp > gapMs ? [] : current;
+    return [...base, record].slice(-cap);
+};
+
+/**
+ * Registros de la noche desde el historial. Datos antiguos sin
+ * registro de sesión: se derivan de los logs confirmados recientes
+ * (últimas 12 h); lo más viejo queda «antes de esta noche» y no se
+ * mezcla.
+ */
+export const deriveNightRecords = (
+    history: GameState['history'],
+    now = Date.now()
+): { records: NightRoundRecord[]; legacyRounds: number } => {
+    if (history.nightRounds && history.nightRounds.length > 0) {
+        const last = history.nightRounds[history.nightRounds.length - 1];
+        if (now - last.timestamp <= NIGHT_GAP_MS) {
+            return { records: history.nightRounds, legacyRounds: 0 };
+        }
+        return { records: [], legacyRounds: history.nightRounds.length };
+    }
+    const logs = history.matchLogs || [];
+    const recent = logs
+        .filter(log => now - log.timestamp <= 12 * 60 * 60 * 1000)
+        .slice()
+        .reverse()
+        .map(nightRecordFromLog);
+    return { records: recent, legacyRounds: logs.length - recent.length };
+};
+
+export interface NightRoundView {
+    id: string;
+    round: number;
+    timestamp: number;
+    categoryName: string;
+    protocols: string[];
+    playersCount: number;
+    isTroll: boolean;
+    /** Solo con revealSpoilers. */
+    word?: string;
+    /** Solo con revealSpoilers. */
+    impostors?: string[];
+}
+
+export interface NightSummary {
+    totalRounds: number;
+    startedAt: number | null;
+    endedAt: number | null;
+    categories: Array<{ name: string; count: number }>;
+    protocols: Array<{ id: string; label: string; count: number }>;
+    rounds: NightRoundView[];
+    spoilersRevealed: boolean;
+}
+
+export const summarizeNight = (
+    records: NightRoundRecord[],
+    options: {
+        revealSpoilers?: boolean;
+        /** Ronda en curso sin confirmar: se excluye siempre. */
+        excludeRoundId?: string | null;
+    } = {}
+): NightSummary => {
+    const revealSpoilers = options.revealSpoilers === true;
+    const included = records.filter(r => r.id !== options.excludeRoundId);
+    const categoryCounts = new Map<string, number>();
+    const protocolCounts = new Map<string, number>();
+    for (const record of included) {
+        categoryCounts.set(record.categoryName, (categoryCounts.get(record.categoryName) || 0) + 1);
+        for (const protocol of record.protocols) {
+            protocolCounts.set(protocol, (protocolCounts.get(protocol) || 0) + 1);
+        }
+    }
+    const byCountThenName = <T extends { count: number }>(a: T, b: T) => b.count - a.count;
+    return {
+        totalRounds: included.length,
+        startedAt: included[0]?.timestamp ?? null,
+        endedAt: included[included.length - 1]?.timestamp ?? null,
+        categories: [...categoryCounts.entries()]
+            .map(([name, count]) => ({ name, count }))
+            .sort(byCountThenName),
+        protocols: [...protocolCounts.entries()]
+            .map(([id, count]) => ({ id, label: protocolLabel(id), count }))
+            .sort(byCountThenName),
+        rounds: included.map(record => ({
+            id: record.id,
+            round: record.round,
+            timestamp: record.timestamp,
+            categoryName: record.categoryName,
+            protocols: record.protocols.map(protocolLabel),
+            playersCount: record.playersCount,
+            isTroll: record.isTroll,
+            ...(revealSpoilers
+                ? { word: record.word, impostors: [...record.impostors] }
+                : {}),
+        })),
+        spoilersRevealed: revealSpoilers,
+    };
+};
+
+/**
+ * Texto para compartir. Sin spoilers por defecto; con spoilers solo
+ * si se pide y el resumen ya los reveló, con aviso en la primera línea.
+ */
+export const nightSummaryShareText = (
+    summary: NightSummary,
+    options: { includeSpoilers?: boolean } = {}
+): string => {
+    const includeSpoilers = options.includeSpoilers === true && summary.spoilersRevealed;
+    const lines: string[] = [];
+    if (includeSpoilers) {
+        lines.push('⚠️ Ojo: este resumen enseña palabras e impostores de rondas ya repartidas.');
+    }
+    lines.push(`🌙 Resumen de la noche en Entrevelo: ${summary.totalRounds} ronda${summary.totalRounds === 1 ? '' : 's'} repartida${summary.totalRounds === 1 ? '' : 's'}.`);
+    if (summary.categories.length > 0) {
+        lines.push(`Categorías: ${summary.categories.map(c => `${c.name} ×${c.count}`).join(', ')}.`);
+    }
+    if (summary.protocols.length > 0) {
+        lines.push(`Protocolos vividos: ${summary.protocols.map(p => `${p.label} ×${p.count}`).join(', ')}.`);
+    }
+    for (const round of summary.rounds) {
+        const base = `· Ronda ${round.round}: ${round.categoryName}${round.isTroll ? ' (Pandora)' : ''}`;
+        lines.push(includeSpoilers && round.word
+            ? `${base} — palabra «${round.word}», impostor${(round.impostors?.length ?? 0) > 1 ? 'es' : ''}: ${(round.impostors || []).join(', ')}`
+            : base);
+    }
+    lines.push('Todos saben la palabra. Menos uno.');
+    return lines.join('\n');
+};

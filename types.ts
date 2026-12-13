@@ -133,6 +133,65 @@ export interface CategoryData {
     hint?: string;
 }
 
+/**
+ * Categoría creada por el usuario (Fase 3). ID estable con prefijo
+ * `custom:` que no colisiona con los slugs canónicos y no cambia
+ * aunque se renombre la categoría.
+ */
+export interface UserCategory {
+    id: string;
+    name: string;
+    pairs: CategoryData[];
+    createdAt: number;
+    updatedAt: number;
+}
+
+/**
+ * Registro acotado de una ronda CONFIRMADA para el resumen de la
+ * noche (Fase 3). Solo se escribe en confirmRound: una ronda en
+ * curso o abandonada nunca aparece aquí.
+ */
+export interface NightRoundRecord {
+    id: string;
+    timestamp: number;
+    round: number;
+    categoryId: string;
+    categoryName: string;
+    protocols: string[];
+    word: string;
+    impostors: string[];
+    playersCount: number;
+    isTroll: boolean;
+}
+
+/** Foto de la configuración que toca un preset de experiencia. */
+export interface ExperienceConfigSnapshot {
+    impostorCount: number;
+    hintMode: boolean;
+    trollMode: boolean;
+    partyMode: boolean;
+    architectMode: boolean;
+    oracleMode: boolean;
+    vanguardiaMode: boolean;
+    nexusMode: boolean;
+    passPhoneMode: boolean;
+    shuffleEnabled: boolean;
+    discreetRevealMode: boolean;
+    selectedCategories: string[];
+    renunciaMode: boolean;
+    protocolMagistrado: boolean;
+    magistradoMinPlayers: number;
+    memoryModeConfig: MemoryModeConfig;
+    categoryRepetitionAvoidance: 'none' | 'soft' | 'medium' | 'hard';
+    rareCategoryBoost: boolean;
+    rotationMode: boolean;
+    explorerMode: boolean;
+    allowReReveal: boolean;
+    useSifonMode: boolean;
+    usePrismaMode: boolean;
+    usePrismaLiteMode: boolean;
+}
+
 export interface OracleSetupData {
     oraclePlayerId: string;
     availableHints: string[];
@@ -367,6 +426,8 @@ export interface GameState {
         usedTrollHints?: string[];
         /** IDs de rondas ya confirmadas (idempotencia, tope 200). */
         confirmedRoundIds?: string[];
+        /** Rondas confirmadas de la noche actual (resumen, tope 60). */
+        nightRounds?: NightRoundRecord[];
     };
     settings: {
         hintMode: boolean;
@@ -410,6 +471,12 @@ export interface GameState {
         useTabbedLayout: boolean;
         /** Silenciar popups de subida de nivel y desbloqueos */
         disableUnlockPopups: boolean;
+        /** Preset de experiencia aplicado (Fase 3); null = personalizado. */
+        experiencePresetId?: string | null;
+        /** Configuración anterior al preset, para deshacer. */
+        experiencePresetBackup?: ExperienceConfigSnapshot | null;
+        /** Configuración exacta que dejó el preset (detectar «tocado»). */
+        experiencePresetApplied?: ExperienceConfigSnapshot | null;
     };
     debugState: {
         isEnabled: boolean;

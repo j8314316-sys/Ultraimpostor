@@ -19,7 +19,7 @@ const ERA_MESSAGES: Record<ProgressionEra, { title: string; subtitle: string; ic
     },
     prestidigitacion_elite: {
         title: 'PRESTIDIGITACIÓN ÉLITE',
-        subtitle: 'Solo los que dominan el engaño llegan aquí. Nada será igual.',
+        subtitle: 'Solo quien ha estado en muchas mesas llega aquí. Nada será igual.',
         icon: '✦✦',
         color: '#fbbf24'
     },

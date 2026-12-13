@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { ThemeConfig, CategoryPreset } from '../types';
+import { ThemeConfig, CategoryPreset, UserCategory } from '../types';
 import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { loadVersioned, saveVersioned, sanitizeCategoryPresets } from '../utils/persistence';
 import {
@@ -10,6 +10,8 @@ import { CategoryGrid } from './categorySelector/CategoryGrid';
 import { CollectionGrid } from './categorySelector/CollectionGrid';
 import { PreviewModal } from './categorySelector/PreviewModal';
 import { SavePresetModal } from './categorySelector/SavePresetModal';
+import { UserCategoriesPanel } from './UserCategoriesPanel';
+import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
 
 interface Props {
     isOpen: boolean;
@@ -27,6 +29,19 @@ interface Props {
     // Exposes a direct setter to avoid buggy multi-toggle logic
     onSetCategories?: (cats: string[]) => void;
     isInline?: boolean;
+    // Categorías propias del usuario (Fase 3)
+    userCategories?: UserCategory[];
+    onUpsertUserCategory?: (
+        input: UserCategoryInput,
+        editingId?: string
+    ) => { ok: boolean; errors: string[]; warnings: string[]; id?: string };
+    onDeleteUserCategory?: (id: string) => void;
+    onImportUserCategories?: (text: string) => {
+        report: MergeReport;
+        errors: ImportEntryError[];
+        warnings: string[];
+    };
+    onExportUserCategoriesText?: () => string;
 }
 
 const fuzzyMatch = (text: string, query: string): boolean => {
@@ -48,7 +63,12 @@ export const CategorySelector: React.FC<Props> = ({
     favoriteCategories = [], onToggleFavoriteCategory, onBlockCategory,
     temporaryBlacklist = {},
     onSetCategories,
-    isInline = false
+    isInline = false,
+    userCategories = [],
+    onUpsertUserCategory,
+    onDeleteUserCategory,
+    onImportUserCategories,
+    onExportUserCategoriesText
 }) => {
     const [viewMode, setViewMode] = useState<'collections' | 'list'>('list');
     const [searchQuery, setSearchQuery] = useState('');
@@ -66,7 +86,7 @@ export const CategorySelector: React.FC<Props> = ({
     const searchInputRef = useRef<HTMLInputElement>(null);
 
     const isGradientBg = theme.bg.toLowerCase().includes('gradient');
-    const allCats = useMemo(() => Object.keys(CATEGORIES_DATA), []);
+    const allCats = useMemo(() => Object.keys(CATEGORIES_DATA), [userCategories]);
     const totalSelectedCount = selectedCategories.length;
 
     // Persist presets
@@ -337,6 +357,19 @@ export const CategorySelector: React.FC<Props> = ({
 
                     {/* Main content */}
                     <div className="px-6 pb-48">
+                        {viewMode === 'list' && !searchQuery && onUpsertUserCategory && onDeleteUserCategory &&
+                            onImportUserCategories && onExportUserCategoriesText && (
+                            <UserCategoriesPanel
+                                theme={theme}
+                                userCategories={userCategories}
+                                selectedCategories={selectedCategories}
+                                onToggleCategory={onToggleCategory}
+                                onUpsert={onUpsertUserCategory}
+                                onDelete={onDeleteUserCategory}
+                                onImport={onImportUserCategories}
+                                onExportText={onExportUserCategoriesText}
+                            />
+                        )}
                         {viewMode === 'collections' ? (
                             <CollectionGrid
                                 selectedCategories={selectedCategories}

@@ -22,10 +22,12 @@
  * perfiles del banco 200, presets 50, respaldos corruptos 3/clave.
  */
 import {
+    ExperienceConfigSnapshot,
     GamePlayer,
     GameState,
     InfinityVault,
     MatchLog,
+    NightRoundRecord,
     PendingRound,
     Player,
     PlayerProfile,
@@ -329,7 +331,34 @@ const sanitizeMatchLog = (raw: unknown): MatchLog | null => {
         paranoiaLevel: asNumber(log.paranoiaLevel, 0, 0, 100),
         breakProtocol: typeof log.breakProtocol === 'string' ? log.breakProtocol : null,
         architect: typeof log.architect === 'string' ? log.architect : null,
+        protocols: asStringArray(log.protocols, 30),
     };
+};
+
+/** Sanea el registro de la noche (Fase 3): topes y tipos. */
+export const sanitizeNightRounds = (raw: unknown): NightRoundRecord[] => {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    const records: NightRoundRecord[] = [];
+    for (const entry of raw) {
+        const record = asRecord(entry);
+        if (typeof record.id !== 'string' || !record.id || seen.has(record.id)) continue;
+        seen.add(record.id);
+        records.push({
+            id: record.id,
+            timestamp: asNumber(record.timestamp, Date.now(), 0),
+            round: asInt(record.round, 0, 0, 1000000),
+            categoryId: resolveCategoryId(record.categoryId, CATEGORY_ID_SET)
+                ?? asString(record.categoryId),
+            categoryName: asString(record.categoryName),
+            protocols: asStringArray(record.protocols, 30),
+            word: asString(record.word),
+            impostors: asStringArray(record.impostors, 20),
+            playersCount: asInt(record.playersCount, 0, 0, 20),
+            isTroll: asBool(record.isTroll),
+        });
+    }
+    return records.slice(-60);
 };
 
 export const emptyHistory = (): GameState['history'] => ({
@@ -353,6 +382,7 @@ export const emptyHistory = (): GameState['history'] => ({
     temporaryBlacklist: {},
     explorerDeck: [],
     confirmedRoundIds: [],
+    nightRounds: [],
 });
 
 /** Sanea/migra el historial (categorías a ID, topes, tipos). */
@@ -468,6 +498,60 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
         consecutiveNormalRounds: asInt(h.consecutiveNormalRounds, 0, 0, 100000),
         usedTrollHints: asStringArray(h.usedTrollHints, HISTORY_CAPS.usedTrollHints),
         confirmedRoundIds: asStringArray(h.confirmedRoundIds, HISTORY_CAPS.confirmedRoundIds),
+        nightRounds: sanitizeNightRounds(h.nightRounds),
+    };
+};
+
+/** Sanea la foto de configuración de un preset de experiencia. */
+export const sanitizeExperienceSnapshot = (
+    raw: unknown,
+    defaults: GameState['settings']
+): ExperienceConfigSnapshot | null => {
+    if (!raw || typeof raw !== 'object') return null;
+    const s = asRecord(raw);
+    const memory = asRecord(s.memoryModeConfig);
+    const bool = (key: string, fallback: boolean) => asBool(s[key], fallback);
+    return {
+        impostorCount: asInt(s.impostorCount, 1, 1, 5),
+        hintMode: bool('hintMode', defaults.hintMode),
+        trollMode: bool('trollMode', defaults.trollMode),
+        partyMode: bool('partyMode', defaults.partyMode),
+        architectMode: bool('architectMode', defaults.architectMode),
+        oracleMode: bool('oracleMode', defaults.oracleMode),
+        vanguardiaMode: bool('vanguardiaMode', defaults.vanguardiaMode),
+        nexusMode: bool('nexusMode', defaults.nexusMode),
+        passPhoneMode: bool('passPhoneMode', defaults.passPhoneMode),
+        shuffleEnabled: bool('shuffleEnabled', defaults.shuffleEnabled),
+        discreetRevealMode: asBool(s.discreetRevealMode, true),
+        selectedCategories: resolveCategoryIds(s.selectedCategories, CATEGORY_ID_SET),
+        renunciaMode: bool('renunciaMode', defaults.renunciaMode),
+        protocolMagistrado: bool('protocolMagistrado', defaults.protocolMagistrado),
+        magistradoMinPlayers: asInt(s.magistradoMinPlayers, defaults.magistradoMinPlayers, 3, 20),
+        memoryModeConfig: {
+            enabled: asBool(memory.enabled, defaults.memoryModeConfig.enabled),
+            difficulty: asEnum(
+                memory.difficulty,
+                ['easy', 'normal', 'hard', 'extreme'] as const,
+                defaults.memoryModeConfig.difficulty
+            ),
+            displayTime: asNumber(memory.displayTime, defaults.memoryModeConfig.displayTime, 1, 120),
+            wordCount: asInt(memory.wordCount, defaults.memoryModeConfig.wordCount, 2, 15),
+            highlightIntensity: asNumber(
+                memory.highlightIntensity, defaults.memoryModeConfig.highlightIntensity, 0, 1
+            ),
+        },
+        categoryRepetitionAvoidance: asEnum(
+            s.categoryRepetitionAvoidance,
+            ['none', 'soft', 'medium', 'hard'] as const,
+            defaults.categoryRepetitionAvoidance
+        ),
+        rareCategoryBoost: bool('rareCategoryBoost', defaults.rareCategoryBoost),
+        rotationMode: asBool(s.rotationMode, false),
+        explorerMode: asBool(s.explorerMode, false),
+        allowReReveal: asBool(s.allowReReveal, false),
+        useSifonMode: asBool(s.useSifonMode, false),
+        usePrismaMode: asBool(s.usePrismaMode, false),
+        usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),
     };
 };
 
@@ -536,6 +620,11 @@ export const sanitizeSettings = (
         usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),
         useTabbedLayout: asBool(s.useTabbedLayout, false),
         disableUnlockPopups: asBool(s.disableUnlockPopups, false),
+        experiencePresetId: typeof s.experiencePresetId === 'string' && s.experiencePresetId
+            ? s.experiencePresetId
+            : null,
+        experiencePresetBackup: sanitizeExperienceSnapshot(s.experiencePresetBackup, defaults),
+        experiencePresetApplied: sanitizeExperienceSnapshot(s.experiencePresetApplied, defaults),
     };
 };
 

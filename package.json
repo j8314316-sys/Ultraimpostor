@@ -11,9 +11,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "simulate": "node scripts/simulate-balance.mjs",
-    "test": "node scripts/simulate-balance.mjs && node scripts/validate-categories.mjs && node scripts/test-integrity.mjs",
+    "test": "node scripts/simulate-balance.mjs && node scripts/validate-categories.mjs && node scripts/test-integrity.mjs && node scripts/test-fase3.mjs",
     "validate:categories": "node scripts/validate-categories.mjs",
-    "test:integrity": "node scripts/test-integrity.mjs"
+    "test:integrity": "node scripts/test-integrity.mjs",
+    "test:fase3": "node scripts/test-fase3.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

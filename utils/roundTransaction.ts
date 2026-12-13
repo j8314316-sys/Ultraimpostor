@@ -33,6 +33,7 @@ import { getVault } from './core/vault';
 import { statsKeyForName } from './identity';
 import { generateMemoryWords } from './memoryWordGenerator';
 import { generateSmartHint, generateVanguardHints } from './lexicon/wordSelection';
+import { appendNightRecord, nightRecordFromLog } from './nightSummary';
 
 /** Topes de crecimiento del historial (poda al confirmar y al cargar). */
 export const HISTORY_CAPS = {
@@ -388,6 +389,8 @@ export const confirmRound = (
         coolingDownRounds: pending.coolingDownRounds,
         lastBreakProtocol: pending.breakProtocol,
         matchLogs: [log, ...(history.matchLogs || [])].slice(0, HISTORY_CAPS.matchLogs),
+        // Resumen de la noche: solo rondas confirmadas, acotado.
+        nightRounds: appendNightRecord(history.nightRounds, nightRecordFromLog(log)),
         lastLeteoRound: pending.breakProtocol === 'leteo' ? pending.roundNumber : history.lastLeteoRound,
         rotationIndex: pending.rotationMode && pending.rotationIndexAfter !== undefined
             ? pending.rotationIndexAfter

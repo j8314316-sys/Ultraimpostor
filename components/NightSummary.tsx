@@ -1,0 +1,264 @@
+import React, { useMemo, useState } from 'react';
+import { GameState, ThemeConfig } from '../types';
+import {
+    deriveNightRecords,
+    nightSummaryShareText,
+    summarizeNight,
+} from '../utils/nightSummary';
+import { Moon, X, Eye, EyeOff, Copy, Check, AlertTriangle } from 'lucide-react';
+
+interface Props {
+    gameState: GameState;
+    theme: ThemeConfig;
+    onClose: () => void;
+}
+
+const formatTime = (timestamp: number): string =>
+    new Date(timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * Resumen de la noche (Fase 3): rondas repartidas, categorías y
+ * protocolos vividos, sin resultados. Palabras e impostores solo tras
+ * confirmación explícita anti-spoiler, y nunca de una ronda en curso
+ * sin confirmar.
+ */
+export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => {
+    const [spoilersConfirmed, setSpoilersConfirmed] = useState(false);
+    const [askingSpoilers, setAskingSpoilers] = useState(false);
+    const [copied, setCopied] = useState(false);
+
+    const pendingUnconfirmedId = gameState.pendingRound && !gameState.pendingRound.confirmed
+        ? gameState.pendingRound.id
+        : null;
+
+    const { summary, legacyRounds } = useMemo(() => {
+        const derived = deriveNightRecords(gameState.history);
+        return {
+            summary: summarizeNight(derived.records, {
+                revealSpoilers: spoilersConfirmed,
+                excludeRoundId: pendingUnconfirmedId,
+            }),
+            legacyRounds: derived.legacyRounds,
+        };
+    }, [gameState.history, spoilersConfirmed, pendingUnconfirmedId]);
+
+    const handleCopy = async (includeSpoilers: boolean) => {
+        try {
+            await navigator.clipboard.writeText(
+                nightSummaryShareText(summary, { includeSpoilers })
+            );
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // Portapapeles no disponible: sin bloquear el resumen.
+        }
+    };
+
+    return (
+        <div
+            className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-0 sm:p-6"
+            style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Resumen de la noche"
+        >
+            <div
+                className="w-full max-w-md max-h-[92dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl border p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-300"
+                style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
+            >
+                <div className="flex items-start justify-between gap-3 mb-1">
+                    <h2 className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
+                        <Moon size={20} style={{ color: theme.accent }} />
+                        Resumen de la noche
+                    </h2>
+                    <button
+                        onClick={onClose}
+                        aria-label="Cerrar resumen"
+                        className="p-2 rounded-full border active:scale-95 transition-transform"
+                        style={{ borderColor: theme.border, color: theme.sub }}
+                    >
+                        <X size={16} />
+                    </button>
+                </div>
+                <p className="text-[11px] opacity-70 mb-4" style={{ color: theme.sub }}>
+                    Lo que se ha repartido esta noche. Sin ganadores: eso lo sabéis vosotros, en la mesa.
+                </p>
+
+                {summary.totalRounds === 0 ? (
+                    <div className="text-center py-8 space-y-2">
+                        <p className="text-sm font-black">Aún no hay rondas repartidas esta noche.</p>
+                        <p className="text-[11px] opacity-70" style={{ color: theme.sub }}>
+                            {legacyRounds > 0
+                                ? `Hay ${legacyRounds} ronda${legacyRounds === 1 ? '' : 's'} de antes de esta noche en el historial, pero no se mezclan aquí.`
+                                : 'Cuando completemos el primer revelado, aparecerá aquí.'}
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        <div className="grid grid-cols-3 gap-2 mb-4 text-center">
+                            <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
+                                <p className="text-xl font-black">{summary.totalRounds}</p>
+                                <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Rondas</p>
+                            </div>
+                            <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
+                                <p className="text-xl font-black">{summary.categories.length}</p>
+                                <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Categorías</p>
+                            </div>
+                            <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
+                                <p className="text-xl font-black">{summary.protocols.length}</p>
+                                <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Protocolos</p>
+                            </div>
+                        </div>
+
+                        {summary.startedAt && summary.endedAt && (
+                            <p className="text-[10px] font-mono opacity-60 mb-3" style={{ color: theme.sub }}>
+                                De {formatTime(summary.startedAt)} a {formatTime(summary.endedAt)}
+                                {legacyRounds > 0 ? ` · ${legacyRounds} rondas anteriores no incluidas` : ''}
+                            </p>
+                        )}
+
+                        {summary.categories.length > 0 && (
+                            <div className="mb-3">
+                                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] mb-1.5" style={{ color: theme.sub }}>
+                                    Categorías vividas
+                                </h3>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {summary.categories.map(category => (
+                                        <span
+                                            key={category.name}
+                                            className="text-[10px] font-bold px-2 py-1 rounded-full border"
+                                            style={{ borderColor: theme.border }}
+                                        >
+                                            {category.name} ×{category.count}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {summary.protocols.length > 0 && (
+                            <div className="mb-4">
+                                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] mb-1.5" style={{ color: theme.sub }}>
+                                    Protocolos vividos
+                                </h3>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {summary.protocols.map(protocol => (
+                                        <span
+                                            key={protocol.id}
+                                            className="text-[10px] font-bold px-2 py-1 rounded-full"
+                                            style={{ backgroundColor: `${theme.accent}18`, color: theme.accent }}
+                                        >
+                                            {protocol.label} ×{protocol.count}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <ul className="space-y-2 mb-4">
+                            {summary.rounds.map(round => (
+                                <li
+                                    key={round.id}
+                                    className="rounded-2xl border p-3"
+                                    style={{ borderColor: theme.border }}
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-black">
+                                            Ronda {round.round} · {round.categoryName}
+                                            {round.isTroll ? ' · Pandora' : ''}
+                                        </span>
+                                        <span className="text-[9px] font-mono opacity-60 shrink-0" style={{ color: theme.sub }}>
+                                            {formatTime(round.timestamp)}
+                                        </span>
+                                    </div>
+                                    {round.protocols.length > 0 && (
+                                        <p className="text-[10px] opacity-70 mt-0.5" style={{ color: theme.sub }}>
+                                            {round.protocols.join(' · ')}
+                                        </p>
+                                    )}
+                                    {spoilersConfirmed && round.word && (
+                                        <p className="text-[11px] mt-1.5">
+                                            Palabra: <strong>«{round.word}»</strong>
+                                            {' · '}Impostor{(round.impostors?.length ?? 0) > 1 ? 'es' : ''}:{' '}
+                                            <strong>{(round.impostors || []).join(', ')}</strong>
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </>
+                )}
+
+                {summary.totalRounds > 0 && !spoilersConfirmed && !askingSpoilers && (
+                    <button
+                        onClick={() => setAskingSpoilers(true)}
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform mb-2"
+                        style={{ borderColor: theme.border, color: theme.text }}
+                    >
+                        <Eye size={15} /> Ver palabras e impostores
+                    </button>
+                )}
+
+                {askingSpoilers && !spoilersConfirmed && (
+                    <div
+                        className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4 mb-2 animate-in fade-in duration-300"
+                        role="alertdialog"
+                        aria-label="Confirmación anti-spoiler"
+                    >
+                        <p className="text-xs font-black flex items-center gap-2 text-amber-200">
+                            <AlertTriangle size={15} /> Esto enseña palabras e impostores
+                        </p>
+                        <p className="text-[11px] text-amber-100/80 mt-1">
+                            Solo de rondas ya repartidas y confirmadas. Si alguien sigue jugando una ronda en curso, no la enseñes todavía.
+                        </p>
+                        <div className="flex gap-2 mt-3">
+                            <button
+                                onClick={() => { setSpoilersConfirmed(true); setAskingSpoilers(false); }}
+                                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            >
+                                Enseñar
+                            </button>
+                            <button
+                                onClick={() => setAskingSpoilers(false)}
+                                className="flex-1 py-2.5 rounded-xl border border-amber-500/50 text-amber-200 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            >
+                                Mejor no
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {spoilersConfirmed && (
+                    <button
+                        onClick={() => setSpoilersConfirmed(false)}
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform mb-2"
+                        style={{ borderColor: theme.border, color: theme.text }}
+                    >
+                        <EyeOff size={15} /> Ocultar palabras e impostores
+                    </button>
+                )}
+
+                {summary.totalRounds > 0 && (
+                    <div className="flex gap-2">
+                        <button
+                            onClick={() => handleCopy(false)}
+                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-[11px] font-black uppercase tracking-wider text-white active:scale-95 transition-transform"
+                            style={{ backgroundColor: theme.accent }}
+                        >
+                            {copied ? <Check size={15} strokeWidth={3} /> : <Copy size={15} />}
+                            {copied ? 'Copiado' : 'Compartir sin spoilers'}
+                        </button>
+                        {spoilersConfirmed && (
+                            <button
+                                onClick={() => handleCopy(true)}
+                                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border border-amber-500/60 text-amber-200 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            >
+                                <Copy size={15} /> Con spoilers
+                            </button>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};

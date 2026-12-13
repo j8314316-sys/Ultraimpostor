@@ -8,6 +8,8 @@ import { useProgression } from './hooks/useProgression';
 import confetti from 'canvas-confetti';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/persistence';
+import { IntroOverlay } from './components/Onboarding';
+import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayers } from './utils/identity';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
@@ -36,7 +38,7 @@ const KONAMI_CODE = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','Ar
 function App() {
     const {
         gameState, setGameState, savedPlayers, settingsPresets, architectOptions, architectRegenCount,
-        restoredRound, actions
+        restoredRound, userCategories, onboarding, activeExperiencePreset, actions
     } = useGameState();
     const [storageWarning, setStorageWarning] = useState(false);
 
@@ -410,6 +412,17 @@ function App() {
                         onSaveSettingsPreset={actions.saveSettingsPreset}
                         onLoadSettingsPreset={actions.loadSettingsPreset}
                         onDeleteSettingsPreset={actions.deleteSettingsPreset}
+                        activeExperiencePreset={activeExperiencePreset}
+                        canUndoPreset={!!gameState.settings.experiencePresetBackup}
+                        onApplyPreset={actions.applyPreset}
+                        onUndoPreset={actions.undoPreset}
+                        userCategories={userCategories}
+                        onUpsertUserCategory={actions.upsertUserCategory}
+                        onDeleteUserCategory={actions.deleteUserCategory}
+                        onImportUserCategories={actions.importUserCategories}
+                        onExportUserCategoriesText={actions.exportUserCategoriesText}
+                        onboarding={onboarding}
+                        onProtocolExplained={actions.markProtocolExplained}
                     />
                 )}
 
@@ -444,6 +457,9 @@ function App() {
                         onAbandonRound={actions.abandonRound}
                         isExiting={isExiting}
                         transitionName={transitionName}
+                        onboarding={onboarding}
+                        onProtocolExplained={actions.markProtocolExplained}
+                        onOpenManual={() => setHowToPlayOpen(true)}
                     />
                 )}
 
@@ -462,6 +478,7 @@ function App() {
                         transitionName={transitionName}
                         getPlayerProgression={getPlayerProgression}
                         onRoundComplete={actions.recordRoundDuration}
+                        timerPaused={showMagistradoAnnouncement}
                     />
                 )}
             </Suspense>
@@ -506,6 +523,15 @@ function App() {
                 </div>
             )}
 
+            {gameState.phase === 'setup' && !restoredRound &&
+                shouldShowIntro(onboarding, gameState.history.roundCounter) && (
+                <IntroOverlay
+                    theme={theme}
+                    onDone={actions.dismissIntro}
+                    onOpenManual={() => { actions.dismissIntro(); setHowToPlayOpen(true); }}
+                />
+            )}
+
             {/* Progression Unlock Overlay */}
             {pendingUnlocks.length > 0 && (
                 <Suspense fallback={null}>
@@ -544,6 +570,16 @@ function App() {
                     onToggleCollection={actions.toggleCollection}
                     onToggleAll={actions.toggleAllCategories}
                     theme={theme}
+                    favoriteCategories={gameState.settings.favoriteCategories}
+                    onToggleFavoriteCategory={actions.toggleFavoriteCategory}
+                    onBlockCategory={actions.blockCategoryTemporarily}
+                    temporaryBlacklist={gameState.history.temporaryBlacklist}
+                    onSetCategories={actions.setCategories}
+                    userCategories={userCategories}
+                    onUpsertUserCategory={actions.upsertUserCategory}
+                    onDeleteUserCategory={actions.deleteUserCategory}
+                    onImportUserCategories={actions.importUserCategories}
+                    onExportUserCategoriesText={actions.exportUserCategoriesText}
                 />
 
                 <ManualView
