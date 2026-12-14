@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { ThemeConfig, ThemeName, GameState, SettingsPreset } from '../types';
@@ -45,6 +45,22 @@ const TABS = [
 
 type TabId = typeof TABS[number]['id'];
 
+// Secciones memoizadas: teclear en el buscador no debe repintar
+// las once secciones; reciben la consulta diferida y solo se
+// actualizan cuando React tiene hueco (el input va primero).
+const VisualEngineSectionM = memo(VisualEngineSection);
+const SensorialSectionM = memo(SensorialSection);
+const RevealMethodSectionM = memo(RevealMethodSection);
+const CategoryLogicSectionM = memo(CategoryLogicSection);
+const MemorySectionM = memo(MemorySection);
+const PerformanceSectionM = memo(PerformanceSection);
+const InterfaceSectionM = memo(InterfaceSection);
+const PresetsSectionM = memo(PresetsSection);
+const StatsSectionM = memo(StatsSection);
+const MagistradoSectionM = memo(MagistradoSection);
+const SystemSectionM = memo(SystemSection);
+const PartySectionM = memo(PartySection);
+
 export const SettingsDrawer: React.FC<Props> = ({
     isOpen, onClose, theme, themeName, setThemeName,
     gameState, onUpdateSettings, onOpenHowToPlay,
@@ -54,6 +70,7 @@ export const SettingsDrawer: React.FC<Props> = ({
     const [activeTab, setActiveTab] = useState<TabId>('Juego');
     const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     const [searchQuery, setSearchQuery] = useState('');
+    const deferredSearchQuery = useDeferredValue(searchQuery);
     const searching = searchQuery.trim().length > 0;
     const tabs = useTabList(TABS.map(t => t.id), activeTab, setActiveTab);
     const searchHasResults = !searching || hasSearchResults(searchQuery);
@@ -87,7 +104,7 @@ export const SettingsDrawer: React.FC<Props> = ({
             className={isInline
                 ? "relative w-full flex flex-col animate-in fade-in duration-300"
                 : `absolute inset-0 flex flex-col overflow-hidden transition-transform duration-300 ${
-                    isOpen ? 'translate-y-0' : 'translate-y-4'
+                    isOpen ? 'translate-y-0 animate-in slide-in-from-bottom-4 fade-in duration-300' : 'translate-y-4'
                 }`
             }
             // Fondo sólido siempre: el translúcido premium dejaba textos
@@ -226,33 +243,33 @@ export const SettingsDrawer: React.FC<Props> = ({
                 {/* Sections Rendering based on activeTab or Search */}
                 {(searching || activeTab === 'Juego') && (
                     <div {...(searching ? {} : tabs.panelProps('Juego'))} className="space-y-6">
-                        <CategoryLogicSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <PartySection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <MagistradoSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
+                        <CategoryLogicSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <PartySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <MagistradoSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                     </div>
                 )}
 
                 {(searching || activeTab === 'Cartas') && (
                     <div {...(searching ? {} : tabs.panelProps('Cartas'))} className="space-y-6">
-                        <RevealMethodSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <MemorySection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
+                        <RevealMethodSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <MemorySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                     </div>
                 )}
 
                 {(searching || activeTab === 'Visual') && (
                     <div {...(searching ? {} : tabs.panelProps('Visual'))} className="space-y-6">
-                        <VisualEngineSection themeName={themeName} setThemeName={setThemeName} theme={theme} searchQuery={searchQuery} />
-                        <InterfaceSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <SensorialSection gameState={gameState} theme={theme} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
+                        <VisualEngineSectionM themeName={themeName} setThemeName={setThemeName} theme={theme} searchQuery={deferredSearchQuery} />
+                        <InterfaceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <SensorialSectionM gameState={gameState} theme={theme} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                     </div>
                 )}
 
                 {(searching || activeTab === 'Sistema') && (
                     <div {...(searching ? {} : tabs.panelProps('Sistema'))} className="space-y-6">
-                        <PerformanceSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <PresetsSection presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={searchQuery} />
-                        <SystemSection gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
-                        <StatsSection gameState={gameState} theme={theme} searchQuery={searchQuery} />
+                        <PerformanceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <PresetsSectionM presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={deferredSearchQuery} />
+                        <SystemSectionM gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={deferredSearchQuery} />
                     </div>
                 )}
 

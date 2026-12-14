@@ -73,9 +73,13 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            // Ojo: lucide-react contiene "react"; hay que comprobarlo antes.
+            // Sin manualChunk para lucide-react: forzarlo metía los
+            // iconos de todas las pantallas diferidas en un chunk
+            // modulepreloaded al arrancar (48 KiB para ~6 iconos).
+            // Devolver undefined deja que Rollup reparta cada icono
+            // en el chunk que lo usa (caer en 'vendor' haría lo mismo).
             if (id.includes('lucide-react')) {
-              return 'vendor-icons';
+              return undefined;
             }
             // Confetti solo se importa dinámicamente al disparar un
             // efecto: chunk propio fuera del arranque.

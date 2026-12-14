@@ -57,7 +57,6 @@ export const IdentityCard: React.FC<Props> = ({
     specialHoldType
 }) => {
     const [isHolding, setIsHolding] = useState(false);
-    const [hasInteracted, setHasInteracted] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     // Posición de arrastre en refs: pointermove escribe el transform
     // directamente en el DOM, sin re-render por movimiento (Fase 4).
@@ -105,7 +104,6 @@ export const IdentityCard: React.FC<Props> = ({
 
     // Reinicios y temporizador de animación al cambiar de jugador
     useEffect(() => {
-        setHasInteracted(false);
         isHoldingRef.current = false;
         setIsHolding(false);
         dragPos.current = { x: 0, y: 0 };
@@ -191,7 +189,6 @@ export const IdentityCard: React.FC<Props> = ({
         isHoldingRef.current = true;
         viewStartTime.current = Date.now();
         setIsHolding(true);
-        setHasInteracted(true);
         onRevealStart();
         // Sonido neutro idéntico para todos los roles.
         playSoundEffect('reveal');
@@ -227,13 +224,21 @@ export const IdentityCard: React.FC<Props> = ({
         startReveal();
     };
 
+    const dragRafRef = useRef<number | null>(null);
     const handlePointerMove = (e: React.PointerEvent) => {
         if (!isPointerDown.current) return;
         const deltaX = e.clientX - startPos.current.x;
         const deltaY = e.clientY - startPos.current.y;
         if (!isDragging && Math.hypot(deltaX, deltaY) > 5) setIsDragging(true);
         dragPos.current = { x: deltaX * 0.4, y: deltaY * 0.4 };
-        applyDragTransform();
+        // Coalescido a un fotograma: el muestreo táctil a 120 Hz
+        // puede superar el refresco y escribir estilo entre frames.
+        if (dragRafRef.current === null) {
+            dragRafRef.current = requestAnimationFrame(() => {
+                dragRafRef.current = null;
+                applyDragTransform();
+            });
+        }
     };
 
     // Alternativa de teclado/lector: Enter/Espacio ALTERNA revelar/
@@ -372,8 +377,8 @@ export const IdentityCard: React.FC<Props> = ({
                 </div>
             </div>
 
-            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', animation: (!isHolding && !hasInteracted && !isDragging) ? 'breathe 4s ease-in-out infinite' : 'none', transition: 'transform 0.3s ease-out' }}>
-                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: '100%', height: '100%', top: 0, left: 0, filter: 'blur(60px)', background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: 'transform' }} />
+            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
+                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: '100%', height: '100%', top: 0, left: 0, background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div
@@ -411,7 +416,7 @@ export const IdentityCard: React.FC<Props> = ({
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
                     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
                     onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}
-                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
+                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: isHolding || isDragging ? 'transform' : 'auto' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
                             <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />

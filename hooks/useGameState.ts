@@ -434,7 +434,7 @@ export const useGameState = () => {
     // doble toque en EMPEZAR no debe generar dos rondas.
     const generationInFlightRef = useRef(false);
 
-    const savedPlayers = playerProfiles.filter(p => p.saved).map(p => p.name);
+    const savedPlayers = useMemo(() => playerProfiles.filter(p => p.saved).map(p => p.name), [playerProfiles]);
     // Derivados de la pendingRound: sin fuente paralela que diverja.
     const architectOptions = gameState.pendingRound?.architectOptions ?? null;
     const architectRegenCount = gameState.pendingRound?.architectRegenCount ?? 0;

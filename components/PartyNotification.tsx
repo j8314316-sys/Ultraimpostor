@@ -196,14 +196,16 @@ export const PartyNotification: React.FC<Props> = ({
             </div>
             <style>{`
                 .party-countdown {
+                    width: 100%;
+                    transform-origin: left;
                     animation: party-shrink 8s linear forwards;
                 }
                 @keyframes party-shrink {
-                    from { width: 100%; }
-                    to { width: 0%; }
+                    from { transform: scaleX(1); }
+                    to { transform: scaleX(0); }
                 }
                 @media (prefers-reduced-motion: reduce) {
-                    .party-countdown { animation: none; width: 100%; }
+                    .party-countdown { animation: none; transform: scaleX(1); }
                 }
                 [data-motion="reduced"] .party-countdown,
                 [data-perf="low"] .party-countdown {

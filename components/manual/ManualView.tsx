@@ -18,7 +18,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   const [activeSection, setActiveSection] = useState('introduccion');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progressBarRef = useRef<HTMLDivElement>(null);
   // Secciones visitadas de verdad (índice, anterior/siguiente o
   // salto desde la búsqueda): el progreso del índice sale de aquí.
   const [visitedSections, setVisitedSections] = useState<Set<string>>(
@@ -66,7 +66,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
     );
     if (contentRef.current && !searchQueryRef.current.trim()) {
       contentRef.current.scrollTop = 0;
-      setScrollProgress(0);
+      if (progressBarRef.current) progressBarRef.current.style.transform = 'scaleX(0)';
     }
   }, [activeSection]);
 
@@ -108,13 +108,16 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
     setSearchQuery(next);
   };
 
+  // Progreso escrito directo en el DOM (transform): un setState
+  // por evento de scroll re-renderizaba todo el manual y la barra
+  // animaba width (layout) en cada fotograma.
   const handleScroll = () => {
-    if (!contentRef.current) return;
+    if (!contentRef.current || !progressBarRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = contentRef.current;
     const progress = scrollHeight - clientHeight > 0
-      ? (scrollTop / (scrollHeight - clientHeight)) * 100
+      ? Math.min(scrollTop / (scrollHeight - clientHeight), 1)
       : 0;
-    setScrollProgress(Math.min(progress, 100));
+    progressBarRef.current.style.transform = `scaleX(${progress})`;
   };
 
   const filteredSections = useMemo(() =>
@@ -180,7 +183,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
       role="dialog"
       aria-modal="true"
       aria-label="Manual de Entrevelo"
-      className="fixed inset-0 z-[200] flex flex-col animate-in slide-in-from-bottom duration-500"
+      className="fixed inset-0 z-[200] flex flex-col animate-in slide-in-from-bottom duration-300"
       style={{ background: theme.bg, color: theme.text }}
     >
       {/* Cabecera compacta de una fila, sólida y sin blur. El índice
@@ -199,9 +202,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           aria-hidden="true"
         >
           <div
-            className="h-full transition-all duration-100 ease-out"
+            ref={progressBarRef}
+            className="h-full w-full origin-left"
             style={{
-              width: `${scrollProgress}%`,
+              transform: 'scaleX(0)',
               backgroundColor: theme.accent,
             }}
           />

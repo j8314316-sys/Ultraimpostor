@@ -113,7 +113,7 @@ const onboarding = read('components/Onboarding.tsx');
 check('412px: segmentado Fiesta, temas, volumen, resumen y onboarding sin desborde',
     settingsComponents.includes('grid grid-cols-3') && partySection.includes('wrap')
     && visualSection.includes('grid grid-cols-3 gap-1.5') && !visualSection.includes('min-w-[80px]')
-    && settingsComponents.includes('touch-pan-y')
+    && settingsComponents.includes('touch-none') && settingsComponents.includes('setPointerCapture')
     && nightSummary.includes('summary.shownRounds < summary.totalRounds')
     && nightSummary.includes('min-w-0 break-words')
     && onboarding.includes('my-auto'));

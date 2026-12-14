@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
 import { ThemeConfig, CategoryPreset, UserCategory } from '../types';
 import { CATEGORY_IDS, CATEGORY_ID_SET, categoryDisplayName, isCustomCategoryId, preloadCategoryCatalog } from '../categories';
 import { normalizeSearchText } from '../utils/searchText';
@@ -86,6 +86,7 @@ export const CategorySelector: React.FC<Props> = ({
         onCategoryPresetsChange ?? (() => {});
     const [viewMode, setViewMode] = useState<'collections' | 'list'>('list');
     const [searchQuery, setSearchQuery] = useState('');
+    const deferredSearchQuery = useDeferredValue(searchQuery);
     const [isCompactMode, setIsCompactMode] = useState(false);
     const [showSavePresetModal, setShowSavePresetModal] = useState(false);
     const [previewCategory, setPreviewCategory] = useState<string | null>(null);
@@ -165,10 +166,10 @@ export const CategorySelector: React.FC<Props> = ({
     }, []);
 
     const filteredCategories = useMemo(
-        () => searchQuery.trim()
-            ? CATEGORY_IDS.filter(cat => fuzzyMatch(categoryDisplayName(cat), searchQuery))
+        () => deferredSearchQuery.trim()
+            ? CATEGORY_IDS.filter(cat => fuzzyMatch(categoryDisplayName(cat), deferredSearchQuery))
             : allCats,
-        [allCats, searchQuery, userCategories]
+        [allCats, deferredSearchQuery, userCategories]
     );
 
     const applySelection = useCallback((cats: string[]) => {
@@ -250,7 +251,7 @@ export const CategorySelector: React.FC<Props> = ({
     if (!contentMounted) return null;
 
     const content = (
-        <div style={isInline ? undefined : { background: theme.bg }} className={isInline ? "w-full flex flex-col overflow-visible animate-in fade-in duration-300" : "absolute inset-0 flex flex-col overflow-hidden"}>
+        <div style={isInline ? undefined : { background: theme.bg }} className={isInline ? "w-full flex flex-col overflow-visible animate-in fade-in duration-300" : "absolute inset-0 flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-300"}>
 
             {/* Floating close button */}
             {!isInline && (
@@ -303,9 +304,9 @@ export const CategorySelector: React.FC<Props> = ({
                         {/* Progress bar */}
                         <div className="mb-6 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: theme.border }}>
                             <div
-                                className="h-full transition-all duration-500 rounded-full"
+                                className="h-full w-full origin-left transition-transform duration-500 rounded-full"
                                 style={{
-                                    width: `${noFilter ? 100 : Math.min(100, (totalSelectedCount / Math.max(1, totalCats)) * 100)}%`,
+                                    transform: `scaleX(${noFilter ? 1 : Math.min(1, totalSelectedCount / Math.max(1, totalCats))})`,
                                     backgroundColor: theme.accent
                                 }}
                             />

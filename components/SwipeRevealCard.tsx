@@ -145,30 +145,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         }
     }, [isRevealed, player.isImp, settings.impostorEffects, settings.discreetRevealMode]);
 
-    // Bloquear scroll durante drag con optimizaciones específicas para iOS
-    useEffect(() => {
-        if (!isDragging) return;
-
-        const preventScroll = (e: TouchEvent) => {
-            if (e.cancelable) e.preventDefault();
-        };
-
-        document.documentElement.style.scrollBehavior = 'auto';
-        document.body.style.overflow = 'hidden';
-        document.body.style.position = 'fixed';
-        document.body.style.width = '100%';
-        document.body.style.setProperty('-webkit-overflow-scrolling', 'auto');
-        document.addEventListener('touchmove', preventScroll, { passive: false });
-
-        return () => {
-            document.documentElement.style.scrollBehavior = '';
-            document.body.style.overflow = '';
-            document.body.style.position = '';
-            document.body.style.width = '';
-            document.body.style.removeProperty('-webkit-overflow-scrolling');
-            document.removeEventListener('touchmove', preventScroll);
-        };
-    }, [isDragging]);
+    // Sin bloqueo de scroll del body: la tapa ya lleva touch-none y
+    // overscroll contain; fijar body forzaba reflow al empezar y
+    // terminar cada gesto y el listener no pasivo frenaba el scroll.
 
     const applyDrag = () => {
         const dragY = dragYRef.current;
@@ -181,7 +160,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             innerRef.current.style.transform =
                 `translate3d(0, ${Math.max(dragY * 0.08, -10)}px, 0) scale3d(${0.96 + progress * 0.0004}, ${0.96 + progress * 0.0004}, 1)`;
         }
-        if (barRef.current) barRef.current.style.width = `${progress}%`;
+        if (barRef.current) barRef.current.style.transform = `scaleX(${progress / 100})`;
         if (pctRef.current) {
             pctRef.current.textContent = `${Math.round(progress)} %`;
             pctRef.current.style.opacity = progress > 0 ? '1' : '0';
@@ -193,7 +172,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             hintRef.current.style.opacity = String(Math.max(0.85, 1 - progress / 40));
         }
         if (lineRef.current) {
-            lineRef.current.style.top = `${progress}%`;
+            lineRef.current.style.transform = `translateY(${progress * 4.6}px)`;
             lineRef.current.style.opacity = progress > 0 ? '1' : '0';
         }
         if (maskRef.current) {
@@ -250,6 +229,10 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             rafId.current = null;
         }
 
+        // Progreso final desde el propio pointerup: un deslizamiento
+        // rápido soltado antes del siguiente frame no debe rebotar.
+        const finalDeltaY = Math.min(0, e.clientY - startY.current);
+        progressRef.current = Math.min(100, (Math.abs(finalDeltaY) / threshold) * 100);
         setIsDragging(false);
         try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { }
 
@@ -649,9 +632,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                 <div className="relative w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: theme.border }}>
                                     <div
                                         ref={barRef}
-                                        className="absolute inset-y-0 left-0 rounded-full"
+                                        className="absolute inset-0 origin-left rounded-full"
                                         style={{
-                                            width: '0%',
+                                            transform: 'scaleX(0)',
                                             background: `linear-gradient(90deg, ${theme.accent}, ${color})`,
                                         }}
                                     >

@@ -195,9 +195,10 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         onPointerDown={handleHoldStart}
                         onPointerUp={handleHoldEnd}
                         onPointerLeave={handleHoldEnd}
+                        onPointerCancel={handleHoldEnd}
                         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); setStep('reveal'); onRevealStart?.(); } }}
                         onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleHoldEnd(); } }}
-                        className={`w-24 h-24 rounded-full border-4 flex items-center justify-center transition-all duration-300 ${isHolding ? 'scale-90' : ''}`}
+                        className={`w-24 h-24 rounded-full border-4 flex items-center justify-center touch-none transition-transform duration-150 ${isHolding ? 'scale-90' : ''}`}
                         style={{ borderColor: isHolding ? theme.accent : theme.border, backgroundColor: theme.cardBg }}
                     >
                         <Eye size={32} className={`transition-all ${isHolding ? 'scale-110 opacity-100' : 'opacity-50'}`} style={{ color: theme.text }} />
@@ -211,7 +212,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         className="w-40 h-1.5 rounded-full overflow-hidden mt-5"
                         style={{ backgroundColor: theme.border }}
                     >
-                        <div className="h-full rounded-full" style={{ width: `${holdProgress}%`, backgroundColor: theme.accent }} />
+                        <div className="h-full w-full origin-left rounded-full" style={{ transform: `scaleX(${holdProgress / 100})`, backgroundColor: theme.accent }} />
                     </div>
                     <p className="mt-3 text-xs font-bold" style={{ color: theme.text }}>
                         {isHolding ? 'Sigue manteniendo…' : 'Mantén pulsado para verlas'}
@@ -318,9 +319,9 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     {/* Progress Bar */}
                     <div role="progressbar" aria-label="Tiempo restante para memorizar" aria-valuemin={0} aria-valuemax={memoryConfig.displayTime} aria-valuenow={timeLeft} className="h-1 w-full rounded-full overflow-hidden mt-4" style={{ backgroundColor: theme.border }}>
                         <div 
-                            className="h-full transition-all duration-1000 ease-linear"
+                            className="h-full w-full origin-left transition-transform duration-1000 ease-linear"
                             style={{ 
-                                width: `${(timeLeft / memoryConfig.displayTime) * 100}%`,
+                                transform: `scaleX(${timeLeft / memoryConfig.displayTime})`,
                                 backgroundColor: timeLeft <= 3 ? '#ef4444' : theme.accent 
                             }} 
                         />

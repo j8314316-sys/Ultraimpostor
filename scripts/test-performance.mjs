@@ -285,5 +285,51 @@ check('impostor-shake finita y apagada en modo ligero',
         persistence.includes('canonicalCategoryCivCount'));
 }
 
+// --- Fluidez 2026-12-14: primer pintado, apertura y compositor ---
+{
+    const setup = read('components/views/SetupView.tsx');
+    check('fluidez: progresión y resumen fuera del primer pintado (lazy)',
+        setup.includes("lazy(() => import('../settings/StatsSection')") &&
+        setup.includes("lazy(() => import('../NightSummary')") &&
+        !setup.includes("import { StatsSection }") &&
+        !setup.includes("import { NightSummary }"));
+    check('fluidez: lucide sin manualChunk (iconos por chunk que los usa)',
+        !viteCfg.includes("return 'vendor-icons'"));
+    check('fluidez: drawers precargados en reposo escalonado',
+        app.includes('preloadSettingsDrawer') &&
+        app.includes('preloadCategorySelector') &&
+        app.includes('preloadManualView'));
+    const manual = read('components/manual/ManualView.tsx');
+    check('fluidez: progreso del manual por transform sin setState en scroll',
+        manual.includes('progressBarRef') && !manual.includes('setScrollProgress'));
+    const grid = read('components/categorySelector/CategoryGrid.tsx');
+    check('fluidez: rejilla de categorías memoizada y content-visibility',
+        grid.includes('const CategoryTile = memo(') &&
+        grid.includes('contentVisibility'));
+    const settings = read('components/SettingsDrawer.tsx');
+    check('fluidez: buscador de ajustes diferido con secciones memoizadas',
+        settings.includes('useDeferredValue') && settings.includes('memo(CategoryLogicSection)'));
+    const identity = read('components/IdentityCard.tsx');
+    check('fluidez: carta sin blur en el resplandor que sigue al gesto',
+        !identity.includes("filter: 'blur(60px)'"));
+    const party = read('components/PartyNotification.tsx');
+    check('fluidez: cuenta atrás Fiesta por scaleX, no width',
+        party.includes('transform: scaleX(0)') && !party.includes('to { width: 0%'));
+    const swipe = read('components/SwipeRevealCard.tsx');
+    check('fluidez: swipe sin fijar el body ni listener no pasivo',
+        !swipe.includes("document.body.style.position = 'fixed'") &&
+        !swipe.includes("{ passive: false }"));
+    const settingsComp = read('components/settings/SettingsComponents.tsx');
+    check('fluidez: volumen cuantizado a 1/20 con pointer events',
+        settingsComp.includes('quantizeVolume') && settingsComp.includes('onPointerDown'));
+    const memory = read('components/MemoryRevealCard.tsx');
+    check('fluidez: Memoria cancela el hold si el sistema se queda el gesto',
+        memory.includes('onPointerCancel={handleHoldEnd}'));
+    const indexTsx = read('index.tsx');
+    check('fluidez: registro SW en reposo, captura de instalación inmediata',
+        indexTsx.includes('captureInstallPrompt();') &&
+        indexTsx.includes('requestIdleCallback(() => registerEntreveloPwa()'));
+}
+
 console.log(failures === 0 ? '\nRendimiento OK.' : `\n${failures} comprobación(es) FALLO.`);
 process.exit(failures === 0 ? 0 : 1);

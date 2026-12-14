@@ -99,8 +99,8 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                             {!active && progress > 0 && (
                                 <div className="mt-2 h-1 rounded-full overflow-hidden" style={{ backgroundColor: theme.border }}>
                                     <div
-                                        className="h-full rounded-full transition-all duration-500"
-                                        style={{ width: `${progress * 100}%`, backgroundColor: theme.accent }}
+                                        className="h-full rounded-full w-full origin-left transition-transform duration-500"
+                                        style={{ transform: `scaleX(${progress})`, backgroundColor: theme.accent }}
                                     />
                                 </div>
                             )}

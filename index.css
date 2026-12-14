@@ -120,7 +120,8 @@
 [data-idle="true"]:not([data-perf="low"]) .animate-ping,
 [data-idle="true"]:not([data-perf="low"]) .animate-bounce,
 [data-idle="true"]:not([data-perf="low"]) .aura-blob-pulse,
-[data-idle="true"]:not([data-perf="low"]) [style*="infinite"] {
+[data-idle="true"]:not([data-perf="low"]) [style*="infinite"],
+[data-idle="true"]:not([data-perf="low"]) [class*="animate-["] {
   animation-play-state: paused !important;
 }
 

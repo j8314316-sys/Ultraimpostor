@@ -41,6 +41,16 @@ const preloadRevealingView = () =>
 const preloadResultsView = () =>
     import('./components/views/ResultsView').catch(() => {/* silencioso */});
 
+// Drawers de setup: precargar en reposo escalonado para que el
+// primer toque abra al instante (sin feedback el toque parecía
+// muerto mientras parseaba el chunk desde precache).
+const preloadSettingsDrawer = () =>
+    import('./components/SettingsDrawer').catch(() => {/* silencioso */});
+const preloadCategorySelector = () =>
+    import('./components/CategorySelector').catch(() => {/* silencioso */});
+const preloadManualView = () =>
+    import('./components/manual/ManualView').catch(() => {/* silencioso */});
+
 const KONAMI_CODE = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];
 
 function App() {
@@ -263,6 +273,11 @@ function App() {
         const preloadIdle = () => {
             preloadRevealingView();
             preloadCategoryCatalog();
+            // Segunda oleada escalonada: no competir con el primer
+            // pintado ni con el catálogo; cada chunk en su hueco.
+            window.setTimeout(preloadSettingsDrawer, 600);
+            window.setTimeout(preloadCategorySelector, 1200);
+            window.setTimeout(preloadManualView, 1800);
         };
         const idle = window.requestIdleCallback
             ? window.requestIdleCallback(preloadIdle, { timeout: 4000 })
@@ -582,7 +597,7 @@ function App() {
             } as React.CSSProperties}
             className={`w-full h-full relative overflow-hidden transition-colors duration-700 ${(themeName === 'aura' || themeName === 'luminous') ? 'aura-mode' : ''}`}
         >
-            <Suspense fallback={<LoadingSpinner theme={theme} />}>
+            <Suspense fallback={null}>
                 <Background
                     theme={theme}
                     phase={gameState.phase}
