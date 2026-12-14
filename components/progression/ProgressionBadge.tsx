@@ -48,8 +48,8 @@ export const ProgressionBadge: React.FC<Props> = memo(({ progression, theme, com
                 {!isSupremo && (
                     <div className="w-full h-[2px] rounded-full mt-0.5 overflow-hidden" style={{ backgroundColor: `${rank.color}15` }}>
                         <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${Math.round(progress * 100)}%`, backgroundColor: rank.color }}
+                            className="h-full rounded-full w-full origin-left transition-transform duration-500"
+                            style={{ transform: `scaleX(${progress})`, backgroundColor: rank.color }}
                         />
                     </div>
                 )}

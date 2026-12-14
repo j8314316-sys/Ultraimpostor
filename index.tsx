@@ -6,9 +6,13 @@ import './index.css';
 // en la primera carga ni sin conexión, y sin .woff muertos en dist.
 import './fonts.css';
 import { registerEntreveloPwa } from './pwa';
+import { captureInstallPrompt } from './utils/pwaSupport';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
-registerEntreveloPwa();
+// Captura de instalación inmediata (el evento puede llegar pronto);
+// el registro del SW espera a reposo para no competir con el
+// primer pintado. La actualización sigue diferida a setup.
+captureInstallPrompt();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -23,3 +27,9 @@ root.render(
     </ErrorBoundary>
   </React.StrictMode>
 );
+
+if (window.requestIdleCallback) {
+  window.requestIdleCallback(() => registerEntreveloPwa(), { timeout: 3000 });
+} else {
+  window.setTimeout(registerEntreveloPwa, 1000);
+}

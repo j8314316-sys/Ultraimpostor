@@ -231,10 +231,10 @@ export const PremiumToggle: React.FC<{
 // ---------------------------------------------------------------------------
 // AudioWaveform  — fixed: supports touch events for mobile
 // ---------------------------------------------------------------------------
-const getPctFromEvent = (el: HTMLElement, clientX: number): number => {
-    const rect = el.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-};
+// Cuantizado a 1/20 (las barras ya son 20): arrastrar el dedo ya
+// no re-renderiza la raíz de la app en cada evento, máximo 20
+// commits por arrastre completo.
+const quantizeVolume = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 20) / 20;
 
 export const AudioWaveform: React.FC<{
     volume: number;
@@ -242,9 +242,17 @@ export const AudioWaveform: React.FC<{
     theme: ThemeConfig;
 }> = ({ volume, onChange, theme }) => {
     const ref = useRef<HTMLDivElement>(null);
+    const rectRef = useRef<DOMRect | null>(null);
+    const lastSentRef = useRef(volume);
 
     const handlePointer = (clientX: number) => {
-        if (ref.current) onChange(getPctFromEvent(ref.current, clientX));
+        const rect = rectRef.current ?? ref.current?.getBoundingClientRect();
+        if (!rect) return;
+        const next = quantizeVolume((clientX - rect.left) / rect.width);
+        if (next !== lastSentRef.current) {
+            lastSentRef.current = next;
+            onChange(next);
+        }
     };
 
     const stepButton = (label: string, delta: number, disabled: boolean, icon: React.ReactNode) => (
@@ -278,26 +286,28 @@ export const AudioWaveform: React.FC<{
                 if (e.key === 'Home') { e.preventDefault(); onChange(0); }
                 if (e.key === 'End') { e.preventDefault(); onChange(1); }
             }}
-            className="relative h-11 min-h-[44px] flex-1 min-w-0 flex items-center gap-1 cursor-pointer select-none touch-pan-y"
-            // Mouse
-            onClick={e => handlePointer(e.clientX)}
-            onMouseMove={e => { if (e.buttons === 1) handlePointer(e.clientX); }}
-            // Touch — fixed for mobile
-            onTouchStart={e => handlePointer(e.touches[0].clientX)}
-            onTouchMove={e => { e.preventDefault(); handlePointer(e.touches[0].clientX); }}
+            className="relative h-11 min-h-[44px] flex-1 min-w-0 flex items-center gap-1 cursor-pointer select-none touch-none"
+            onPointerDown={e => {
+                rectRef.current = ref.current?.getBoundingClientRect() ?? null;
+                lastSentRef.current = volume;
+                try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sin captura: sigue el arrastre */ }
+                handlePointer(e.clientX);
+            }}
+            onPointerMove={e => { if (e.buttons === 1) handlePointer(e.clientX); }}
+            onPointerUp={() => { rectRef.current = null; }}
+            onPointerCancel={() => { rectRef.current = null; }}
         >
             {[...Array(20)].map((_, i) => {
                 const isActive = volume * 20 > i;
-                const height = 4 + Math.sin(i * 0.5) * 4 + (isActive ? 8 : 0);
+                const scale = (4 + Math.sin(i * 0.5) * 4 + (isActive ? 8 : 0)) / 16;
                 return (
                     <div
                         key={i}
-                        className="flex-1 rounded-full transition-all duration-200"
+                        className="flex-1 h-4 rounded-full origin-center transition-transform duration-150"
                         style={{
-                            height: `${height}px`,
+                            transform: `scaleY(${scale})`,
                             backgroundColor: isActive ? theme.accent : withAlpha(theme.sub, '66'),
                             opacity: isActive ? 1 : 0.3,
-                            boxShadow: isActive ? `0 0 8px ${theme.accent}60` : 'none'
                         }}
                     />
                 );
