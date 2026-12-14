@@ -346,15 +346,21 @@ ok(!identity.includes("width: '140%'") && identity.includes('calc((100dvh - 21re
     'carta hold: resplandor contenido y ancho acotado por alto');
 ok(read('components/SwipeRevealCard.tsx').includes('calc((100dvh - 19rem) * 0.75)'),
     'carta swipe: ancho acotado por alto');
-// Sombras sin corte lateral (bug OnePlus 9, 2026-12-14): aire de
-// 20px por lado dentro del contenedor sin scroll y spread negativo
-// para que la sombra se desvanezca antes del borde.
-ok(identity.includes('calc(100% - 2.5rem)') && identity.includes('0 0 32px -6px')
-    && !identity.includes('0 0 80px'),
-    'carta hold: aire lateral y sombra con spread negativo');
-ok(swipe.includes('calc(100% - 2.5rem)') && swipe.includes("inset: '24px'")
-    && swipe.includes('0 18px 40px -12px') && !swipe.includes('0 20px 60px'),
-    'carta swipe: aire lateral, marco de sombra y spread negativo');
+// Carta a tamaño completo sin corte de aura/sombra (Jose tras
+// PR #16, 2026-12-14): 364px a 412px en hold y swipe; el aura va a
+// todo ancho con máscara que muere en los bordes de pantalla y la
+// sombra tiene alcance (blur + spread) <=16px, dentro del margen
+// de 24px por lado. Nada de encoger la carta con aire lateral.
+ok(identity.includes("width: 'min(100%, calc((100dvh - 21rem) * 0.75))'")
+    && !identity.includes('calc(100% - 2.5rem)')
+    && identity.includes('maskImage') && identity.includes('transparent 96%')
+    && identity.includes('0 0 22px -8px') && !identity.includes('0 0 80px'),
+    'carta hold: 364px, aura enmascarada y sombra contenida');
+ok(swipe.includes("width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))'")
+    && !swipe.includes('calc(100% - 2.5rem)') && !swipe.includes("inset: '24px'")
+    && swipe.includes('maskImage') && swipe.includes('transparent 96%')
+    && swipe.includes('0 16px 32px -16px') && !swipe.includes('0 20px 60px'),
+    'carta swipe: 364px, aura enmascarada y sombra contenida');
 // Cartel «Tu carta» por encima y más elevado al mantener, para que
 // la carta elevada (40px) no lo tape ni quede por detrás.
 ok(identity.includes('relative z-20') && identity.includes('-translate-y-6'),
@@ -366,10 +372,10 @@ for (const f of ['components/DecisionShell.tsx', 'components/views/OracleSelecti
 }
 ok((results.match(/overflow-x-hidden/g) || []).length >= 2,
     'resultados: scroll solo vertical en debate y descifrado');
-// Presupuesto a 412x915: carta 324x432 (con aire lateral para la
-// sombra) + cabecera/botón/pie/padding estimados por las clases
-// actuales deben caber con safe-areas.
-const presupuesto = 432 + 88 + 16 + 16 + 56 + 12 + 28 + 12 + 48 + 28;
+// Presupuesto a 412x915: carta 364x485 (tamaño restaurado) +
+// cabecera/botón/pie/padding estimados por las clases actuales
+// deben caber con safe-areas.
+const presupuesto = 485 + 88 + 16 + 16 + 56 + 12 + 28 + 12 + 48 + 28;
 ok(presupuesto < 915 - 60, `revelación cabe en 915px con safe-areas (${presupuesto}px estimados)`);
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
