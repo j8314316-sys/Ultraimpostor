@@ -118,7 +118,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
-            <SectionHeader icon={<Save size={16} />} title="Perfiles de Configuración" subtitle="Guarda tus reglas favoritas" theme={theme} />
+            <SectionHeader icon={<Save size={16} />} title="Perfiles de configuración" subtitle="Guarda tus reglas favoritas" theme={theme} />
             <ContentCard theme={theme}>
                 <div className="space-y-3">
                     <label
@@ -150,7 +150,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                             type="button"
                             onClick={handleSave}
                             disabled={atCap}
-                            className="min-h-[44px] px-4 rounded-xl border text-xs font-black uppercase flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
+                            className="min-h-[44px] px-4 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
                             style={{ backgroundColor: `${theme.accent}15`, borderColor: `${theme.accent}40`, color: readableAccent(theme) }}
                         >
                             <Save size={14} /> Guardar
@@ -198,7 +198,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                             ? `Perfil «${confirmLoad.name}» cargado. ${result.droppedCategories} categoría${result.droppedCategories === 1 ? '' : 's'} guardada${result.droppedCategories === 1 ? '' : 's'} ya no existe${result.droppedCategories === 1 ? '' : 'n'}${result.fellBackToAll ? ': al no quedar ninguna marcada, ahora entran todas' : ' y se ha omitido de la selección'}.`
                                             : `Perfil «${confirmLoad.name}» cargado.`);
                                     })}
-                                    className="flex-1 min-h-[44px] rounded-xl text-xs font-black uppercase transition-all active:scale-95"
+                                    className="flex-1 min-h-[44px] rounded-xl text-xs font-extrabold transition-all active:scale-95"
                                     style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                                 >
                                     Cargar perfil
@@ -207,7 +207,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                     type="button"
                                     data-alert-cancel
                                     onClick={() => loadAlert.close(() => setConfirmLoadId(null))}
-                                    className="flex-1 min-h-[44px] rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
+                                    className="flex-1 min-h-[44px] rounded-xl border text-xs font-extrabold transition-all active:scale-95"
                                     style={{ borderColor: withAlpha(theme.border, '60'), color: theme.sub }}
                                 >
                                     Cancelar
@@ -243,7 +243,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                             </span>
                                             {isActive && (
                                                 <span
-                                                    className="inline-flex items-center gap-1 text-[9px] font-black uppercase mt-0.5"
+                                                    className="inline-flex items-center gap-1 text-[11px] font-extrabold mt-0.5"
                                                     style={{ color: readableAccent(theme) }}
                                                 >
                                                     <Check size={10} /> Activo ahora
@@ -256,7 +256,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => { onDelete(preset.id); setConfirmDeleteId(null); }}
-                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-[10px] font-black uppercase"
+                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-[10px] font-extrabold"
                                                         style={{ color: alertTextColor(theme.text, 'error') }}
                                                         aria-label={`Confirmar borrado del perfil ${preset.name}`}
                                                     >
@@ -265,7 +265,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => setConfirmDeleteId(null)}
-                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-black/20 text-[10px] font-black uppercase"
+                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-black/20 text-[10px] font-extrabold"
                                                         style={{ color: theme.sub }}
                                                         aria-label="Cancelar borrado"
                                                     >

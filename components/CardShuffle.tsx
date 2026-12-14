@@ -18,9 +18,12 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
     players, 
     theme, 
     onComplete,
-    duration = 3800 
+    duration = 2400 
 }) => {
     const [phase, setPhase] = useState<ShufflePhase>('birth');
+    // Máximo 8 cartas animadas: con mesa de 20 el vórtice calentaba
+    // sin aportar (es solo visual, el orden no cambia).
+    const visiblePlayers = players.slice(0, 8);
     const [progress, setProgress] = useState(0);
 
     useEffect(() => {
@@ -32,7 +35,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
         const reducedMotion = prefersReducedMotion() ||
             document.documentElement.getAttribute('data-perf') === 'low';
         const effectiveDuration = reducedMotion ? 300 : duration;
-        const scale = effectiveDuration / 3800;
+        const scale = effectiveDuration / 2400;
         const timings = {
             birth: 600 * scale,
             vortex: 1400 * scale,
@@ -75,8 +78,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
             case 'birth':
                 return {
                     transform: `translate3d(0, 0, -500px) rotateX(90deg) scale(0)`,
-                    opacity: 0,
-                    filter: 'blur(20px)'
+                    opacity: 0
                 };
 
             case 'vortex': {
@@ -87,7 +89,6 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                 return {
                     transform: `translate3d(${tx}px, ${ty}px, ${tz}px) rotateZ(${angle + progress}rad) rotateY(10deg)`,
                     opacity: 1,
-                    filter: 'blur(0px)',
                     transitionDelay: `${stagger}ms`,
                     zIndex: Math.floor(tz + 500)
                 };
@@ -111,8 +112,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
             case 'launch':
                 return {
                     transform: `translate3d(0, 0, 1000px) scale(2)`,
-                    opacity: 0,
-                    filter: 'blur(40px)'
+                    opacity: 0
                 };
 
             default:
@@ -121,25 +121,24 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
     };
 
     return (
-        <div role="status" aria-label="Barajando cartas" aria-busy="true" className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden bg-[#020202]/90 backdrop-blur-md" style={{ perspective: '1200px' }}>
+        <div role="status" aria-label="Barajando cartas" aria-busy="true" className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden bg-[#020202]/90" style={{ perspective: '1200px' }}>
             
             {/* Background Quantum Vortex */}
             <div className="absolute inset-0 flex items-center justify-center">
                 <div 
                     className="w-[150vw] h-[150vw] rounded-full opacity-20 animate-spin-slow"
                     style={{ 
-                        background: `conic-gradient(from 0deg, transparent, ${theme.accent}, transparent, ${theme.accent}, transparent)`,
-                        filter: 'blur(100px)'
+                        background: `conic-gradient(from 0deg, transparent, ${theme.accent}, transparent, ${theme.accent}, transparent)`
                     }} 
                 />
             </div>
 
             {/* HUD Overlay */}
             <div className="absolute top-1/4 w-full flex flex-col items-center gap-4 z-50">
-                <div className="flex items-center gap-3 bg-white/5 border border-white/10 px-4 py-2 rounded-full backdrop-blur-md animate-pulse">
+                <div className="flex items-center gap-3 bg-white/5 border border-white/10 px-4 py-2 rounded-full">
                     <Cpu size={14} className="text-white/60" />
-                    <span className="text-[10px] font-black uppercase tracking-[0.4em] text-white/80">
-                        Protocolo Infinitum: {progress} %
+                    <span className="ev-nums text-xs font-bold text-white/90">
+                        Barajando · {progress} %
                     </span>
                 </div>
                 <div className="h-0.5 w-48 bg-white/10 rounded-full overflow-hidden">
@@ -152,18 +151,18 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
 
             {/* The Cards */}
             <div aria-hidden="true" className="relative w-full h-full flex items-center justify-center" style={{ transformStyle: 'preserve-3d' }}>
-                {players.map((player, idx) => (
+                {visiblePlayers.map((player, idx) => (
                     <div
                         key={player.id}
                         className="absolute transition-all duration-1000 cubic-bezier(0.19, 1, 0.22, 1) will-change-transform"
                         style={{
                             width: '260px',
                             height: '360px',
-                            ...getCardStyle(idx, players.length)
+                            ...getCardStyle(idx, visiblePlayers.length)
                         }}
                     >
                         <div 
-                            className="w-full h-full rounded-[2.5rem] border-2 relative overflow-hidden backdrop-blur-2xl flex flex-col items-center justify-center p-8 shadow-2xl"
+                            className="w-full h-full rounded-[2.5rem] border-2 relative overflow-hidden flex flex-col items-center justify-center p-8 shadow-2xl"
                             style={{
                                 backgroundColor: theme.cardBg,
                                 borderColor: `${theme.accent}40`,
@@ -186,7 +185,6 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                             {phase === 'vortex' || phase === 'birth' ? (
                                 <div className="flex flex-col items-center gap-6">
                                     <div className="relative">
-                                        <div className="absolute inset-0 bg-white/20 blur-2xl rounded-full scale-150 animate-pulse" />
                                         <Shield size={60} style={{ color: readableAccent(theme) }} strokeWidth={1} className="relative z-20" />
                                     </div>
                                     <div className="w-16 h-0.5 rounded-full bg-white/20" />
@@ -197,14 +195,14 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                                         className="w-20 h-20 rounded-full border-2 flex items-center justify-center relative group" 
                                         style={{ borderColor: theme.accent }}
                                     >
-                                        <div className="absolute inset-0 rounded-full bg-white/5 animate-ping opacity-20" />
+                                        <div className="absolute inset-0 rounded-full bg-white/5 opacity-20" />
                                         <span className="text-3xl font-black" style={{ color: theme.text }}>{player.name.charAt(0)}</span>
                                     </div>
                                     <div className="text-center">
-                                        <h3 className="text-2xl font-black uppercase tracking-[0.2em] mb-1" style={{ color: theme.text }}>
+                                        <h3 className="text-2xl font-extrabold mb-1 break-words" style={{ color: theme.text }}>
                                             {player.name}
                                         </h3>
-                                        <p style={{ color: readableAccent(theme) }} className="text-[10px] font-bold uppercase tracking-[0.4em] opacity-60">Sincronizado</p>
+                                        <p style={{ color: readableAccent(theme) }} className="text-xs font-semibold">Listo</p>
                                     </div>
                                 </div>
                             )}
@@ -212,6 +210,15 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                     </div>
                 ))}
             </div>
+
+            <button
+                type="button"
+                onClick={onComplete}
+                className="ev-btn absolute bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 min-h-[52px] px-6 border text-sm text-white"
+                style={{ borderColor: 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(0,0,0,0.55)' }}
+            >
+                Toca para saltar
+            </button>
 
             <style>{`
                 @keyframes shimmer-sweep {

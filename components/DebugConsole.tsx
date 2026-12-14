@@ -153,7 +153,7 @@ export const DebugConsole: React.FC<Props> = ({
             >
                 
                 <div className="flex items-center gap-2">
-                    <Bug size={16} style={{ color: readableAccent(theme) }} className="animate-pulse" />
+                    <Bug size={16} style={{ color: readableAccent(theme) }} className="" />
                     <span className="text-xs font-black uppercase tracking-wider"
                         style={{ color: theme.text }}>
                         🛡️ Modo Centinela
@@ -444,7 +444,7 @@ const OverrideTab: React.FC<{
                                     </div>
                                 </div>
                                 {gameState.debugState.forceTroll === scenario.value && (
-                                    <Zap size={14} style={{ color: readableAccent(theme) }} className="animate-pulse" />
+                                    <Zap size={14} style={{ color: readableAccent(theme) }} className="" />
                                 )}
                             </div>
                         </button>

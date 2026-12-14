@@ -18,6 +18,9 @@ interface SwipeRevealCardProps {
     onRevealComplete: (viewTime: number) => void;
     /** Se llama al completar el gesto (el secreto ya es visible). */
     onRevealStart?: () => void;
+    /** Se llama al ocultar tras revelar (el secreto se desmonta). */
+    onRevealHide?: () => void;
+    isLastPlayer?: boolean;
     settings: GameState['settings'];
     isParty?: boolean;
     partyIntensity?: PartyIntensity;
@@ -38,6 +41,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     color,
     onRevealComplete,
     onRevealStart,
+    onRevealHide,
+    isLastPlayer,
     settings,
     isParty,
     partyIntensity,
@@ -183,8 +188,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         }
         if (hintRef.current) {
             hintRef.current.textContent =
-                progress > 70 ? '¡Casi Ahí!' : progress > 30 ? 'Sigue' : 'Arrastra';
-            hintRef.current.style.opacity = String(Math.max(0, 1 - progress / 40));
+                progress > 70 ? '¡Casi ahí!' : progress > 30 ? 'Sigue deslizando' : 'Desliza hacia arriba';
+            // La pista nunca baja de 0,85: debe leerse durante el gesto.
+            hintRef.current.style.opacity = String(Math.max(0.85, 1 - progress / 40));
         }
         if (lineRef.current) {
             lineRef.current.style.top = `${progress}%`;
@@ -285,6 +291,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     // Ocultar tras revelar: la carta vuelve a taparse (p. ej. si
     // alguien se acerca) sin avanzar de jugador. Se puede re-revelar.
     const handleHide = () => {
+        onRevealHide?.();
         accumulateViewTime();
         setIsRevealed(false);
         setIsDragging(false);
@@ -322,7 +329,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         <div
             className="w-full h-full flex flex-col items-center justify-center px-4 relative swipe-card-container"
             style={{
-                touchAction: 'none',
+                // touch-action: none solo en la tapa (clase touch-none):
+                // el resto de la pantalla puede hacer scroll.
                 WebkitOverflowScrolling: 'auto',
                 overscrollBehavior: 'contain',
                 WebkitTouchCallout: 'none',
@@ -331,7 +339,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             }}
         >
             <div
-                className="mb-8 flex flex-col items-center gap-3 animate-in fade-in slide-in-from-top duration-700"
+                className="mb-4 flex flex-col items-center gap-2 animate-in fade-in slide-in-from-top duration-700 max-w-full"
                 style={{
                     opacity: isExiting ? 0 : 1,
                     transform: isExiting ? 'translate3d(0, -20px, 0)' : 'translate3d(0, 0, 0)',
@@ -339,7 +347,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                 }}
             >
                 <div
-                    className="w-20 h-20 rounded-full border-4 flex items-center justify-center relative overflow-hidden"
+                    className="w-12 h-12 rounded-full border-4 flex items-center justify-center relative overflow-hidden shrink-0"
                     style={{
                         borderColor: color,
                         backgroundColor: `${color}15`,
@@ -347,24 +355,34 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     }}
                 >
                     <div
-                        className="absolute inset-0 rounded-full animate-ping opacity-20"
+                        className="absolute inset-0 rounded-full opacity-20"
                         style={{ backgroundColor: color, color: readableOn(color) }}
                     />
-                    <span className="text-3xl font-black relative z-10" style={{ color }}>
+                    <span className="text-xl font-black relative z-10" style={{ color }}>
                         {player.name.charAt(0).toUpperCase()}
                     </span>
                 </div>
-                <div className="text-center">
-                    <h2 className="text-2xl font-black uppercase tracking-wider mb-1" style={{ color: theme.text }}>
+                <div className="text-center max-w-full">
+                    <h2 className="font-extrabold mb-1 break-words max-w-full leading-tight" style={{ color: theme.text, fontSize: 'clamp(1.25rem, 7vw, 1.5rem)' }}>
                         {player.name}
                     </h2>
-                    <p className="text-xs font-bold uppercase tracking-[0.3em]" style={{ color: theme.sub }}>
-                        {isRevealed ? 'Identidad Revelada' : 'Tu Turno'}
+                    <p className="ev-eyebrow" style={{ color: theme.sub }}>
+                        {isRevealed ? 'Carta revelada' : 'Tu turno'}
                     </p>
                 </div>
             </div>
 
-            <div className="relative w-full max-w-[340px] aspect-[3/4] mx-auto" style={{ isolation: 'isolate', transform: 'translateZ(0)' }}>
+            <div
+                className="relative aspect-[3/4] mx-auto"
+                style={{
+                    isolation: 'isolate',
+                    transform: 'translateZ(0)',
+                    // Carta acotada por el alto real (OnePlus 9, 100dvh):
+                    // cabecera compacta + chip/puntos/abandonar fuera.
+                    width: 'min(340px, 100%, calc((100dvh - 16rem) * 0.75))',
+                    maxHeight: 'calc(100dvh - 16rem)',
+                }}
+            >
                 <div
                     className="absolute overflow-hidden"
                     style={{
@@ -390,7 +408,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             transform: 'translate3d(0, 0, 0) scale3d(0.96, 0.96, 1)',
                             transition: isDragging ? 'none' : 'transform 300ms ease',
                             zIndex: 5,
-                            backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(20px)',
+                            backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined,
                             contain: 'layout style paint',
                             willChange: isDragging ? 'transform' : 'auto'
                         }}
@@ -419,8 +437,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                         className="w-16 h-16 rounded-full border-2 border-dashed opacity-40"
                                         style={{ borderColor: color }}
                                     />
-                                    <div className="w-2/3 h-3 rounded-full bg-white/10" />
-                                    <div className="w-1/2 h-3 rounded-full bg-white/10" />
+                                    <div className="w-2/3 h-3 rounded-full" style={{ backgroundColor: theme.border }} />
+                                    <div className="w-1/2 h-3 rounded-full" style={{ backgroundColor: theme.border }} />
                                 </div>
                             )}
                         </div>
@@ -456,9 +474,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
                         {isRevealed && isRenunciaPending && (
                             <div className="absolute top-4 right-4 z-50 animate-in fade-in zoom-in duration-300">
-                                <div className={`px-3 py-1.5 rounded-full backdrop-blur-xl border ${(settings.discreetRevealMode ?? true) ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
+                                <div className={`px-3 py-1.5 rounded-full border ${(settings.discreetRevealMode ?? true) ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
                             style={(settings.discreetRevealMode ?? true) ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
-                                    <p className={`text-[9px] font-black uppercase tracking-widest ${(settings.discreetRevealMode ?? true) ? '' : 'text-purple-300 animate-pulse'}`} style={(settings.discreetRevealMode ?? true) ? { color: theme.text } : undefined}>
+                                    <p className={`text-[11px] font-black uppercase tracking-widest ${(settings.discreetRevealMode ?? true) ? '' : 'text-purple-300'}`} style={(settings.discreetRevealMode ?? true) ? { color: theme.text } : undefined}>
                                         DECISIÓN PENDIENTE
                                     </p>
                                 </div>
@@ -470,7 +488,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                 <button
                                     type="button"
                                     onClick={handleHide}
-                                    className="px-6 py-3 rounded-full border font-bold uppercase tracking-widest text-xs active:scale-95 transition-all"
+                                    className="ev-btn ev-btn-ghost border text-sm"
                                     style={{ borderColor: theme.border, color: theme.sub, backgroundColor: theme.cardBg }}
                                 >
                                     Ocultar
@@ -480,9 +498,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                         type="button"
                                         onClick={handleProceed}
                                         style={{ backgroundColor: color, color: readableOn(color) }}
-                                        className="px-8 py-3 rounded-full font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all"
+                                        className="ev-btn ev-btn-primary text-sm"
                                     >
-                                        {isRenunciaPending ? 'CONTINUAR' : 'SIGUIENTE'}
+                                        {isRenunciaPending ? 'Continuar' : isLastPlayer ? 'A la mesa' : 'Siguiente jugador'}
                                     </button>
                                 )}
                             </div>
@@ -508,7 +526,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         onPointerMove={handlePointerMove}
                         onPointerUp={handlePointerUp}
                         onPointerCancel={handlePointerUp}
-                        className={`absolute inset-0 border-2 touch-none select-none overflow-hidden ${isRevealed ? 'pointer-events-none opacity-0' : ''} ${isBouncing ? 'animate-bounce-short' : ''}`}
+                        className={`absolute inset-0 border-2 touch-none select-none overflow-hidden ${isRevealed ? 'pointer-events-none opacity-0' : ''} ${isBouncing ? '-short' : ''}`}
                         style={{
                             borderRadius: theme.radius,
                             backgroundColor: theme.cardBg,
@@ -559,11 +577,11 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         )}
 
                         <div className="relative h-full w-full flex flex-col items-center justify-between py-10 px-6 z-10">
-                            <div className="text-center space-y-3 opacity-70">
+                            <div className="text-center space-y-3">
                                 <div className="flex items-center justify-center gap-2">
                                     <div className="h-[1px] w-8 bg-gradient-to-r from-transparent to-white/30" />
-                                    <p style={{ color: theme.sub }} className="text-[9px] font-black uppercase tracking-[0.4em]">
-                                        Protocolo Revelación
+                                    <p style={{ color: theme.sub }} className="ev-eyebrow">
+                                        Tu carta
                                     </p>
                                     <div className="h-[1px] w-8 bg-gradient-to-l from-transparent to-white/30" />
                                 </div>
@@ -572,11 +590,10 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             <div className="relative flex items-center justify-center">
                                 {decorative && (
                                     <div
-                                        className={`absolute inset-0 rounded-full scale-150 ${!isDragging ? 'animate-pulse' : ''}`}
+                                        className={`absolute inset-0 rounded-full scale-150 ${!isDragging ? '' : ''}`}
                                         style={{
                                             backgroundColor: `${color}20`,
-                                            opacity: isDragging ? 0.3 : 0.6,
-                                            filter: isDragging ? 'blur(20px)' : 'blur(40px)'
+                                            opacity: isDragging ? 0.3 : 0.6
                                         }}
                                     />
                                 )}
@@ -604,7 +621,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                                 color: readableAccent(theme),
                                                 filter: `drop-shadow(0 0 4px ${theme.accent})`
                                             }}
-                                            className={isDragging ? '' : 'animate-bounce'}
+                                            className={isDragging ? '' : ''}
                                             {...(!isDragging && { style: { animationDelay: `${i * 0.15}s` } })}
                                         />
                                     ))}
@@ -612,15 +629,10 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                 <p
                                     ref={hintRef}
                                     aria-hidden="true"
-                                    className="text-sm font-black uppercase tracking-[0.2em] text-center"
-                                    style={{
-                                        background: `linear-gradient(135deg, ${theme.text}, ${theme.accent})`,
-                                        WebkitBackgroundClip: 'text',
-                                        WebkitTextFillColor: 'transparent',
-                                        backgroundClip: 'text'
-                                    }}
+                                    className="text-base font-extrabold text-center"
+                                    style={{ color: theme.text, opacity: 0.85 }}
                                 >
-                                    Arrastra
+                                    Desliza hacia arriba
                                 </p>
                             </div>
 
@@ -634,7 +646,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                         0%
                                     </span>
                                 </div>
-                                <div className="relative w-full h-2 bg-white/5 rounded-full overflow-hidden backdrop-blur-sm">
+                                <div className="relative w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: theme.border }}>
                                     <div
                                         ref={barRef}
                                         className="absolute inset-y-0 left-0 rounded-full"
@@ -662,7 +674,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                 0%, 100% { transform: translateY(0); }
                                 50% { transform: translateY(-10px); }
                             }
-                            .animate-bounce-short {
+                            .-short {
                                 animation: bounce-short 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
                             }
                             @keyframes float {
@@ -706,10 +718,10 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                 <button
                     type="button"
                     onClick={() => handleComplete()}
-                    className="mt-6 px-6 py-3 rounded-full border font-bold uppercase tracking-widest text-xs active:scale-95 transition-transform"
+                    className="ev-btn ev-btn-ghost mt-6 border text-sm"
                     style={{ borderColor: theme.border, color: theme.sub }}
                 >
-                    Mostrar carta
+                    Mostrar sin deslizar
                 </button>
             )}
         </div>

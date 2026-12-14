@@ -27,13 +27,13 @@ export const RenunciaResultBadge: React.FC<Props> = ({
             backgroundColor: discreetMode ? theme.cardBg : 'rgba(139, 92, 246, 0.15)',
             borderColor: discreetMode ? theme.border : 'rgba(139, 92, 246, 0.5)'
           }}>
-          <Eye size={12} className={discreetMode ? '' : 'text-purple-300 animate-pulse'} style={discreetMode ? { color: theme.text } : undefined} />
-          <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#d8b4fe' }}>
+          <Eye size={12} className={discreetMode ? '' : 'text-purple-300'} style={discreetMode ? { color: theme.text } : undefined} />
+          <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#d8b4fe' }}>
             TESTIGO
           </span>
         </div>
         
-        <p className="text-[8px] text-center mt-2 font-bold" style={{ color: discreetMode ? theme.sub : 'rgba(192,132,252,0.8)' }}>
+        <p className="text-[11px] text-center mt-2 font-bold" style={{ color: discreetMode ? theme.sub : 'rgba(192,132,252,0.8)' }}>
           Transferencia realizada
         </p>
       </div>
@@ -56,7 +56,7 @@ export const RenunciaResultBadge: React.FC<Props> = ({
             borderColor: discreetMode ? theme.border : 'rgba(245, 158, 11, 0.3)'
           }}>
           <Shield size={10} style={{ color: discreetMode ? theme.text : '#fcd34d' }} />
-          <span className="text-[8px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#fcd34d' }}>
+          <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#fcd34d' }}>
             ROL TRANSFERIDO
           </span>
         </div>

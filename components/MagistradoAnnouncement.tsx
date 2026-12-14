@@ -36,17 +36,15 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
             aria-modal="true"
             aria-label={`Magistrado: ${alcaldeName} es el alcalde`}
             className="fixed inset-0 z-[200] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-700"
-            style={{ 
-                backgroundColor: 'rgba(0, 0, 0, 0.95)',
-                backdropFilter: 'blur(10px)'
-            }}>
+            onClick={phase === 'fanfare' ? () => setPhase('main') : undefined}
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.95)' }}>
             
             {phase === 'fanfare' ? (
                 // Fase 1: Fanfare dramática
                 <div className="text-center animate-in zoom-in duration-500 my-auto">
                     <Crown 
                         size={100} 
-                        className="mx-auto mb-4 animate-bounce"
+                        className="mx-auto mb-4"
                         style={{ 
                             color: '#FFD700',
                             filter: 'drop-shadow(0 0 20px rgba(255, 215, 0, 0.6))'
@@ -60,6 +58,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                         }}>
                         Habemus
                     </div>
+                    <p className="mt-6 text-xs font-semibold" style={{ color: '#e8c574' }}>Toca para continuar</p>
                 </div>
             ) : (
                 // Fase 2: Revelación y explicación

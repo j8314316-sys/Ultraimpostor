@@ -176,8 +176,9 @@ ok(read('components/PlayerCardPremium.tsx').includes('data-player-action="remove
 // 11. Solo favoritas con deshacer (bloque 5): acceso rápido de mesa
 // reversible, sin tocar el sorteo ni el secreto.
 const categories = read('components/CategorySelector.tsx');
-ok(categories.includes('handleOnlyFavorites') && categories.includes('favoritesUndo') &&
-   categories.includes('Solo favoritas'),
+// Bloque C: el deshacer es común a toda acción en bloque.
+ok(categories.includes('handleOnlyFavorites') && categories.includes('selectionUndo') &&
+   categories.includes('Solo favoritas') && categories.includes('Deshacer'),
     'categorías: «Solo favoritas» en un toque, con deshacer');
 
 console.log(`\nAccesibilidad: ${checked - failures}/${checked} OK`);

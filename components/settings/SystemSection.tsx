@@ -56,7 +56,7 @@ export const MagistradoSection: React.FC<{
                 theme={theme}
             />
             <ContentCard theme={theme} variant="solid">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="min-w-0">
                         <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
                             Jugadores mínimos
@@ -67,7 +67,7 @@ export const MagistradoSection: React.FC<{
                             resuelve en la mesa, la app solo reparte el rol.
                         </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                         {stepperButton('Reducir jugadores mínimos del Magistrado', () => setMin(min - 1), min <= 3, <Minus size={16} />)}
                         <span
                             aria-live="polite"
@@ -446,7 +446,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
             ref={ref}
             type="button"
             onClick={onClick}
-            className="flex-1 min-h-[44px] px-3 rounded-xl border text-xs font-black uppercase flex items-center justify-center gap-2 transition-all active:scale-95"
+            className="flex-1 min-h-[44px] px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-95"
             style={danger
                 ? { borderColor: 'rgba(239,68,68,0.45)', color: alertTextColor(theme.text, 'error'), backgroundColor: 'rgba(239,68,68,0.08)' }
                 : { borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
@@ -459,7 +459,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<Settings2 size={16} />}
-                title="Sistema y Datos"
+                title="Sistema y datos"
                 subtitle="Copia, importación y restablecimiento"
                 theme={theme}
             />
@@ -621,7 +621,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => importAlert.close(applyImport)}
-                                    className="flex-1 min-h-[44px] rounded-xl text-xs font-black uppercase transition-all active:scale-95"
+                                    className="flex-1 min-h-[44px] rounded-xl text-xs font-extrabold transition-all active:scale-95"
                                     style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                                 >
                                     Aplicar
@@ -630,7 +630,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                     type="button"
                                     data-alert-cancel
                                     onClick={() => importAlert.close(() => setConfirmingImport(null))}
-                                    className="flex-1 min-h-[44px] rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
+                                    className="flex-1 min-h-[44px] rounded-xl border text-xs font-extrabold transition-all active:scale-95"
                                     style={{ borderColor: withAlpha(theme.border, '60'), color: theme.sub }}
                                 >
                                     Cancelar
@@ -666,7 +666,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => resetAlert.close(handleReset)}
-                                    className="flex-1 min-h-[44px] rounded-xl text-xs font-black uppercase transition-all active:scale-95"
+                                    className="flex-1 min-h-[44px] rounded-xl text-xs font-extrabold transition-all active:scale-95"
                                     style={{ backgroundColor: '#dc2626', color: '#fff' }}
                                 >
                                     Sí, restablecer
@@ -675,7 +675,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                     type="button"
                                     data-alert-cancel
                                     onClick={() => resetAlert.close(() => setConfirmingReset(false))}
-                                    className="flex-1 min-h-[44px] rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
+                                    className="flex-1 min-h-[44px] rounded-xl border text-xs font-extrabold transition-all active:scale-95"
                                     style={{ borderColor: withAlpha(theme.border, '60'), color: theme.sub }}
                                 >
                                     Cancelar

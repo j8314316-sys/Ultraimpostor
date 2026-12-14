@@ -370,8 +370,8 @@ console.log('\n== TEXTOS QUE NO MIENTEN (guardas estáticas) ==');
     check('Sifón Integridad según siguiente candidato real',
         sifonView.includes('hasNextCandidate'));
     check('Sifón/Prisma honestos con 0 pistas',
-        sifonView.includes('esta categoría no tiene') &&
-        read('components/PrismaDecisionView.tsx').includes('Sin Pista Que Ganar'));
+        sifonView.includes('Esta categoría no tiene pistas') &&
+        read('components/PrismaDecisionView.tsx').includes('Sin pista que ganar'));
     check('Memoria avisa del rol transferido',
         read('components/MemoryRevealCard.tsx').includes('Rol transferido'));
     const manual = read('components/manual/manualData.ts');

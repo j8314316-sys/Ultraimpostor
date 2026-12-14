@@ -39,10 +39,10 @@ export class ErrorBoundary extends React.Component<
                 style={{ backgroundColor: '#000000', color: '#f8fafc' }}
             >
                 <div className="w-full max-w-sm text-center space-y-4">
-                    <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: '#e8c574' }}>
+                    <p className="ev-eyebrow" style={{ color: '#e8c574' }}>
                         Entrevelo
                     </p>
-                    <h1 className="text-xl font-black leading-tight">
+                    <h1 className="ev-section-title">
                         Algo se ha quedado entrevelado
                     </h1>
                     <p className="text-sm leading-relaxed" style={{ color: '#cbd5e1' }}>
@@ -53,7 +53,7 @@ export class ErrorBoundary extends React.Component<
                     <button
                         type="button"
                         onClick={() => window.location.reload()}
-                        className="w-full min-h-[44px] rounded-2xl text-sm font-black uppercase transition-transform active:scale-95"
+                        className="ev-btn ev-btn-primary w-full min-h-[52px] text-sm"
                         style={{ backgroundColor: '#e8c574', color: '#1a1205' }}
                     >
                         Recargar Entrevelo

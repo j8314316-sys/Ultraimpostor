@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ThemeConfig, UserCategory, CategoryData } from '../types';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
 import { readableOn, alertTextColor, readableAccent } from '../utils/color';
@@ -55,6 +55,12 @@ export const UserCategoriesPanel: React.FC<Props> = ({
     const [importText, setImportText] = useState('');
     const [showImport, setShowImport] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [confirmingCancel, setConfirmingCancel] = useState(false);
+    // Foto del formulario al abrirlo: cancelar con cambios pide
+    // confirmación en vez de perderlos en silencio.
+    const initialDraftRef = useRef('');
+    const errorsRef = useRef<HTMLUListElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const deleteConfirmTimeoutRef = useRef<number | null>(null);
 
@@ -65,26 +71,59 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         setPairs([emptyPair(), emptyPair(), emptyPair()]);
         setErrors([]);
         setWarnings([]);
+        setConfirmingCancel(false);
+        initialDraftRef.current = '';
     };
 
     const startCreate = () => {
         resetForm();
+        initialDraftRef.current = JSON.stringify({
+            name: '',
+            pairs: [emptyPair(), emptyPair(), emptyPair()],
+        });
         setShowForm(true);
     };
 
     const startEdit = (category: UserCategory) => {
-        setEditingId(category.id);
-        setName(category.name);
-        setPairs(category.pairs.map(p => ({
+        const draftPairs = category.pairs.map(p => ({
             civ: p.civ,
             imp: p.imp,
             hint: (p.hints && p.hints[0]) || p.hint || '',
             extraHints: (p.hints || []).slice(1),
-        })));
+        }));
+        setEditingId(category.id);
+        setName(category.name);
+        setPairs(draftPairs);
         setErrors([]);
         setWarnings([]);
+        setConfirmingCancel(false);
+        initialDraftRef.current = JSON.stringify({ name: category.name, pairs: draftPairs });
         setShowForm(true);
     };
+
+    const isDirty = showForm &&
+        JSON.stringify({ name, pairs }) !== initialDraftRef.current;
+
+    const handleCancel = () => {
+        if (busy) return;
+        if (isDirty && !confirmingCancel) {
+            setConfirmingCancel(true);
+            return;
+        }
+        resetForm();
+    };
+
+    // Errores al guardar: se llevan a la vista y reciben el foco,
+    // no quedan escondidos bajo el teclado o fuera de pantalla.
+    useEffect(() => {
+        if (errors.length === 0) return;
+        const el = errorsRef.current;
+        if (!el) return;
+        el.focus({ preventScroll: true });
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+            document.documentElement.getAttribute('data-motion') === 'reduced';
+        el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    }, [errors]);
 
     // Guardar/importar esperan al catálogo diferido (aviso de par
     // duplicado): guarda anti-doble-toque mientras tanto.
@@ -92,6 +131,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
     const handleSave = async () => {
         if (busyRef.current) return;
         busyRef.current = true;
+        setBusy(true);
         try {
         const filled = pairs.filter(p => p.civ.trim() || p.imp.trim() || p.hint.trim());
         const input: UserCategoryInput = {
@@ -113,6 +153,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         }
         } finally {
             busyRef.current = false;
+            setBusy(false);
         }
     };
 
@@ -139,6 +180,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
     const runImport = async (text: string) => {
         if (!text.trim() || busyRef.current) return;
         busyRef.current = true;
+        setBusy(true);
         try {
         const { report, errors: importErrors, warnings: importWarnings } = await onImport(text);
         const lines: string[] = [];
@@ -160,6 +202,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         setShowImport(false);
         } finally {
             busyRef.current = false;
+            setBusy(false);
         }
     };
 
@@ -186,11 +229,11 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
         >
             <div className="flex items-center justify-between gap-2 mb-1">
-                <h3 className="text-xs font-black uppercase tracking-[0.2em] flex items-center gap-2" style={{ color: theme.sub }}>
+                <h3 className="text-[15px] font-extrabold flex items-center gap-2" style={{ color: theme.sub }}>
                     <FolderHeart size={15} style={{ color: readableAccent(theme) }} />
                     Tus categorías
                 </h3>
-                <span className="text-[9px] font-mono" style={{ color: theme.sub }}>
+                <span className="text-[11px] font-mono" style={{ color: theme.sub }}>
                     {userCategories.length} propias
                 </span>
             </div>
@@ -242,14 +285,16 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     <span className="block text-sm font-black truncate" style={{ color: theme.text }}>
                                         {category.name}
                                     </span>
-                                    <span className="block text-[9px] font-mono" style={{ color: theme.sub }}>
+                                    <span className="block text-[11px] font-mono" style={{ color: theme.sub }}>
                                         {category.pairs.length} pares · {isSelected ? 'en juego' : 'fuera del reparto'}
                                     </span>
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => startEdit(category)}
-                                    aria-label={`Editar ${category.name}`}
-                                    className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
+                                    disabled={showForm}
+                                    aria-label={showForm ? `Editar ${category.name}: cierra el formulario primero` : `Editar ${category.name}`}
+                                    className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform disabled:opacity-40"
                                     style={{ borderColor: theme.border, color: theme.sub }}
                                 >
                                     <Pencil size={14} />
@@ -264,19 +309,21 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                                 ? `«${category.name}» borrada. Era la única marcada: ahora entran todas las categorías.`
                                                 : `«${category.name}» borrada.`);
                                         }}
-                                        className="px-3 min-h-[44px] rounded-xl bg-red-500 text-white text-[10px] font-black uppercase active:scale-95 transition-transform"
+                                        className="ev-btn min-h-[48px] px-3 bg-red-500 text-white text-xs"
                                     >
                                         Borrar
                                     </button>
                                 ) : (
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             if (deleteConfirmTimeoutRef.current) clearTimeout(deleteConfirmTimeoutRef.current);
                                             setDeleteConfirmId(category.id);
                                             deleteConfirmTimeoutRef.current = window.setTimeout(() => setDeleteConfirmId(null), 10000);
                                         }}
-                                        aria-label={`Borrar ${category.name}`}
-                                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
+                                        disabled={showForm}
+                                        aria-label={showForm ? `Borrar ${category.name}: cierra el formulario primero` : `Borrar ${category.name}`}
+                                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform disabled:opacity-40"
                                         style={{ borderColor: theme.border, color: alertTextColor(theme.text, 'error') }}
                                     >
                                         <Trash2 size={14} />
@@ -292,14 +339,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                 <div className="flex flex-wrap gap-2">
                     <button
                         onClick={startCreate}
-                        className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                        className="ev-btn min-h-[48px] px-3 text-xs"
                         style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                     >
                         <Plus size={14} strokeWidth={3} /> Nueva categoría
                     </button>
                     <button
                         onClick={() => setShowImport(s => !s)} aria-expanded={showImport}
-                        className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                        className="ev-btn ev-btn-ghost min-h-[48px] px-3 border text-xs"
                         style={{ borderColor: theme.border, color: theme.text }}
                     >
                         <Upload size={14} /> Importar
@@ -308,14 +355,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         <>
                             <button
                                 onClick={handleExportDownload}
-                                className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="ev-btn ev-btn-ghost min-h-[48px] px-3 border text-xs"
                                 style={{ borderColor: theme.border, color: theme.text }}
                             >
                                 <Download size={14} /> Exportar JSON
                             </button>
                             <button
                                 onClick={handleExportCopy}
-                                className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="ev-btn ev-btn-ghost min-h-[48px] px-3 border text-xs"
                                 style={{ borderColor: theme.border, color: theme.text }}
                             >
                                 {copied ? <Check size={14} strokeWidth={3} /> : <Copy size={14} />}
@@ -343,16 +390,17 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                     />
                     <div className="flex gap-2">
                         <button
+                            type="button"
                             onClick={() => runImport(importText)}
-                            disabled={!importText.trim()}
-                            className="px-3 py-2.5 min-h-[44px] rounded-xl text-[10px] font-black uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
+                            disabled={!importText.trim() || busy}
+                            className="ev-btn min-h-[48px] px-3 text-xs disabled:opacity-40"
                             style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
-                            Importar texto
+                            {busy ? 'Importando…' : 'Importar texto'}
                         </button>
                         <button
                             onClick={() => fileInputRef.current?.click()}
-                            className="px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            className="ev-btn ev-btn-ghost min-h-[48px] px-3 border text-xs"
                             style={{ borderColor: theme.border, color: theme.text }}
                         >
                             Subir archivo
@@ -372,7 +420,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             {showForm && (
                 <div className="mt-1 space-y-3 animate-in fade-in duration-300">
                     <div>
-                        <label htmlFor="user-category-name" className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
+                        <label htmlFor="user-category-name" className="ev-eyebrow" style={{ color: theme.sub }}>
                             Nombre de la categoría
                         </label>
                         <input
@@ -381,62 +429,104 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                             onChange={e => setName(e.target.value)}
                             placeholder="Ej.: Cosas de la abuela" enterKeyHint="next" autoComplete="off"
                             maxLength={40}
-                            className="w-full mt-1 min-h-[44px] rounded-2xl border px-3 py-2.5 text-sm font-bold outline-none"
+                            disabled={busy}
+                            className="w-full mt-1 min-h-[48px] rounded-2xl border px-3 py-2.5 text-sm font-bold outline-none"
                             style={inputStyle}
                         />
                     </div>
 
-                    <div className="space-y-2">
-                        <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
-                            Pares: palabra civil · palabra señuelo (no se muestra) · pista (una palabra)
+                    <div className="space-y-3">
+                        <p className="text-xs leading-snug" style={{ color: theme.sub }}>
+                            Cada par: la palabra que ven los civiles, una señuelo que no se
+                            muestra en juego y una pista de una palabra para el impostor.
                         </p>
-                        {pairs.map((pair, index) => (
-                            <div key={index} className="flex gap-1.5 items-center">
-                                <input
-                                    value={pair.civ}
-                                    onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, civ: e.target.value } : p))}
-                                    placeholder="Civil" maxLength={60} enterKeyHint="next" autoComplete="off"
-                                    aria-label={`Par ${index + 1}: palabra civil`}
-                                    className="flex-1 min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
-                                    style={inputStyle}
-                                />
-                                <input
-                                    value={pair.imp}
-                                    onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, imp: e.target.value } : p))}
-                                    placeholder="Señuelo" maxLength={60} enterKeyHint="next" autoComplete="off"
-                                    aria-label={`Par ${index + 1}: palabra señuelo, no se muestra en juego`}
-                                    className="flex-1 min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
-                                    style={inputStyle}
-                                />
-                                <input
-                                    value={pair.hint}
-                                    onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, hint: e.target.value } : p))}
-                                    placeholder="Pista" maxLength={30} enterKeyHint="next" autoComplete="off"
-                                    aria-label={`Par ${index + 1}: pista`}
-                                    className="flex-1 min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
-                                    style={inputStyle}
-                                />
-                                <button
-                                    onClick={() => setPairs(prev => prev.filter((_, i) => i !== index))}
-                                    aria-label={`Quitar par ${index + 1}`}
-                                    className="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg opacity-60 active:scale-95"
-                                    style={{ color: theme.sub }}
-                                >
-                                    <X size={14} />
-                                </button>
-                            </div>
-                        ))}
+                        {pairs.map((pair, index) => {
+                            const setPair = (patch: Partial<PairDraft>) =>
+                                setPairs(prev => prev.map((p, i) => i === index ? { ...p, ...patch } : p));
+                            const fieldLabel = "block text-xs font-bold mb-1";
+                            const fieldInput = "w-full min-h-[48px] rounded-xl border px-3 py-2.5 text-sm font-bold outline-none";
+                            return (
+                            <fieldset
+                                key={index}
+                                aria-label={`Par ${index + 1}`}
+                                className="rounded-2xl border p-3 space-y-3"
+                                style={{ borderColor: theme.border, backgroundColor: 'rgba(0,0,0,0.08)' }}
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span aria-hidden="true" className="text-sm font-extrabold" style={{ color: theme.text }}>
+                                        Par {index + 1}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPairs(prev => prev.filter((_, i) => i !== index))}
+                                        disabled={busy}
+                                        aria-label={`Quitar par ${index + 1}`}
+                                        className="min-h-[44px] px-3 flex items-center gap-1 rounded-lg text-xs font-bold active:scale-95 disabled:opacity-40"
+                                        style={{ color: alertTextColor(theme.text, 'error') }}
+                                    >
+                                        <X size={14} aria-hidden="true" /> Quitar
+                                    </button>
+                                </div>
+                                <div>
+                                    <label htmlFor={`pair-${index}-civ`} className={fieldLabel} style={{ color: theme.text }}>
+                                        Palabra civil
+                                    </label>
+                                    <input
+                                        id={`pair-${index}-civ`}
+                                        value={pair.civ}
+                                        onChange={e => setPair({ civ: e.target.value })}
+                                        placeholder="La que ven los civiles" maxLength={60} enterKeyHint="next" autoComplete="off"
+                                        disabled={busy}
+                                        className={fieldInput}
+                                        style={inputStyle}
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div className="min-w-0">
+                                        <label htmlFor={`pair-${index}-imp`} className={fieldLabel} style={{ color: theme.text }}>
+                                            Señuelo
+                                        </label>
+                                        <input
+                                            id={`pair-${index}-imp`}
+                                            value={pair.imp}
+                                            onChange={e => setPair({ imp: e.target.value })}
+                                            placeholder="No se muestra" maxLength={60} enterKeyHint="next" autoComplete="off"
+                                            disabled={busy}
+                                            className={fieldInput}
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <label htmlFor={`pair-${index}-hint`} className={fieldLabel} style={{ color: theme.text }}>
+                                            Pista
+                                        </label>
+                                        <input
+                                            id={`pair-${index}-hint`}
+                                            value={pair.hint}
+                                            onChange={e => setPair({ hint: e.target.value })}
+                                            placeholder="Una palabra" maxLength={30} enterKeyHint="next" autoComplete="off"
+                                            disabled={busy}
+                                            className={fieldInput}
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                </div>
+                            </fieldset>
+                            );
+                        })}
                         <button
+                            type="button"
                             onClick={() => setPairs(prev => [...prev, emptyPair()])}
-                            className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
-                            style={{ color: readableAccent(theme) }}
+                            disabled={busy}
+                            className="ev-btn ev-btn-ghost min-h-[48px] px-4 border text-sm disabled:opacity-40"
+                            style={{ borderColor: theme.border, color: readableAccent(theme) }}
                         >
-                            <Plus size={13} strokeWidth={3} /> Añadir par
+                            <Plus size={15} strokeWidth={3} aria-hidden="true" /> Añadir par
                         </button>
                     </div>
 
                     {errors.length > 0 && (
-                        <ul className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 space-y-1" role="alert">
+                        <ul ref={errorsRef} tabIndex={-1} className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 space-y-1" role="alert" aria-label="Errores al guardar la categoría">
                             {errors.map(error => (
                                 <li key={error} className="text-[11px] flex gap-1.5" style={{ color: alertTextColor(theme.text, 'error') }}>
                                     <AlertTriangle size={12} className="shrink-0 mt-0.5" /> {error}
@@ -452,17 +542,50 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         </ul>
                     )}
 
+                    {confirmingCancel && (
+                        <div
+                            role="alertdialog"
+                            aria-label="Descartar los cambios del formulario"
+                            className="rounded-2xl border p-3 space-y-3"
+                            style={{ borderColor: 'rgba(239,68,68,0.4)', backgroundColor: 'rgba(239,68,68,0.06)' }}
+                        >
+                            <p className="text-sm font-bold" style={{ color: theme.text }}>
+                                ¿Descartar los cambios sin guardar?
+                            </p>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={resetForm}
+                                    className="ev-btn flex-1 min-h-[48px] text-sm bg-red-600 text-white"
+                                >
+                                    Descartar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmingCancel(false)}
+                                    className="ev-btn ev-btn-ghost flex-1 min-h-[48px] border text-sm"
+                                    style={{ borderColor: theme.border, color: theme.text }}
+                                >
+                                    Seguir editando
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     <div className="flex gap-2">
                         <button
+                            type="button"
                             onClick={handleSave}
-                            className="flex-1 py-3 min-h-[44px] rounded-2xl text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            disabled={busy}
+                            className="ev-btn ev-btn-primary flex-1 min-h-[52px] text-sm disabled:opacity-40"
                             style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
-                            {editingId ? 'Guardar cambios' : 'Crear categoría'}
+                            {busy ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear categoría'}
                         </button>
                         <button
-                            onClick={resetForm}
-                            className="px-4 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            type="button"
+                            onClick={handleCancel}
+                            disabled={busy}
+                            className="ev-btn ev-btn-ghost min-h-[52px] px-4 border text-sm disabled:opacity-40"
                             style={{ borderColor: theme.border, color: theme.sub }}
                         >
                             Cancelar

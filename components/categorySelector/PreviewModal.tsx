@@ -11,10 +11,11 @@ interface Props {
     selectedCategories: string[];
     theme: ThemeConfig;
     onClose: () => void;
-    onSelect: (cat: string) => void;
+    /** Marca o desmarca la categoría. */
+    onToggle: (cat: string) => void;
 }
 
-export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, theme, onClose, onSelect }) => {
+export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, theme, onClose, onToggle }) => {
     // Los pares canónicos pueden venir en camino (arranque ligero):
     // la vista previa espera y se rellena al cargar, sin mostrar una
     // categoría vacía que no lo es. Las propias ya están en memoria.
@@ -42,7 +43,7 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
             role="dialog"
             aria-modal="true"
             aria-label={`Vista previa de ${categoryDisplayName(category)}`}
-            className="fixed inset-0 z-[60] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-[60] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto bg-black/60 animate-in fade-in duration-200"
             onClick={onClose}
         >
             <div
@@ -52,9 +53,9 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
             >
                 <div className="flex items-center justify-between gap-3 mb-4">
                     <div className="min-w-0">
-                        <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>VISTA PREVIA</p>
-                        <h3 className="text-xl font-black uppercase break-words" style={{ color: theme.text }}>{categoryDisplayName(category)}</h3>
-                        <p className="text-[10px] mt-0.5" style={{ color: theme.sub }}>{totalCount} palabras en total</p>
+                        <p className="ev-eyebrow" style={{ color: theme.sub }}>Vista previa</p>
+                        <h3 className="text-xl font-extrabold break-words" style={{ color: theme.text }}>{categoryDisplayName(category)}</h3>
+                        <p className="text-xs mt-0.5" style={{ color: theme.sub }}>{totalCount} palabras en total</p>
                     </div>
                     <button type="button" aria-label="Cerrar vista previa" onClick={onClose} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5" style={{ color: theme.text }}>
                         <X size={20} />
@@ -81,17 +82,33 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
                     )}
                 </div>
 
-                <button
-                    onClick={() => { if (!isAlreadySelected) onSelect(category); onClose(); }}
-                    className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-widest"
-                    style={{
-                        backgroundColor: isAlreadySelected ? theme.border : theme.accent,
-                        // Blanco sobre theme.border era invisible en temas claros.
-                        color: isAlreadySelected ? theme.text : readableOn(theme.accent),
-                    }}
-                >
-                    {noFilter ? 'En juego (sin filtro) ✓' : isAlreadySelected ? 'Ya marcada ✓' : 'Marcar categoría'}
-                </button>
+                {noFilter ? (
+                    <>
+                        <p role="status" className="text-xs leading-snug mb-3" style={{ color: theme.sub }}>
+                            En juego: sin filtro entran todas las categorías. Marca alguna en la
+                            lista para filtrar solo por las marcadas.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="ev-btn ev-btn-ghost w-full min-h-[52px] border text-sm"
+                            style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
+                        >
+                            Cerrar
+                        </button>
+                    </>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => { onToggle(category); onClose(); }}
+                        className="ev-btn w-full min-h-[52px] text-sm"
+                        style={isAlreadySelected
+                            ? { backgroundColor: theme.cardBg, color: theme.text, border: `1px solid ${theme.border}` }
+                            : { backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                    >
+                        {isAlreadySelected ? 'Desmarcar categoría' : 'Marcar categoría'}
+                    </button>
+                )}
             </div>
         </div>
     );

@@ -4,6 +4,7 @@
  */
 import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
+import { Minus, Plus } from 'lucide-react';
 import { vibrate } from '../../utils/haptics';
 import { withAlpha, readableAccent, alertTextColor } from '../../utils/color';
 
@@ -33,11 +34,11 @@ export const SectionHeader: React.FC<{
                 {icon}
             </div>
             <div className="flex flex-col min-w-0">
-                <h3 className="text-xs font-black uppercase tracking-wider break-words" style={{ color: theme.text }}>
+                <h3 className="text-[15px] font-extrabold break-words leading-snug" style={{ color: theme.text }}>
                     {title}
                 </h3>
                 {subtitle && (
-                    <span className="text-[9px] font-mono leading-snug break-words" style={{ color: theme.sub }}>
+                    <span className="text-xs leading-snug break-words" style={{ color: theme.sub }}>
                         {subtitle}
                     </span>
                 )}
@@ -45,7 +46,7 @@ export const SectionHeader: React.FC<{
         </div>
         {badge && (
             <div
-                className="px-2 py-1 rounded-lg text-[8px] font-black uppercase shrink-0"
+                className="ev-chip shrink-0"
                 style={{ backgroundColor: `${theme.accent}20`, color: readableAccent(theme) }}
             >
                 {badge}
@@ -63,7 +64,7 @@ export const ContentCard: React.FC<{
     variant?: 'default' | 'glass' | 'solid';
 }> = ({ children, theme, variant = 'default' }) => (
     <div
-        className="p-5 rounded-[24px] border backdrop-blur-2xl relative overflow-hidden"
+        className="ev-card p-4 sm:p-5 border relative overflow-hidden"
         style={{
             backgroundColor: variant === 'glass' ? withAlpha(theme.cardBg, '40') : withAlpha(theme.cardBg, 'F5'),
             borderColor: theme.border,
@@ -110,7 +111,7 @@ export const SettingRow: React.FC<{
                     {badge}
                 </div>
                 {subtitle && (
-                    <span className="text-[10px] font-medium leading-snug break-words" style={{ color: theme.sub }}>
+                    <span className="text-xs leading-snug break-words" style={{ color: theme.sub }}>
                         {subtitle}
                     </span>
                 )}
@@ -139,10 +140,12 @@ export const PremiumToggle: React.FC<{
     disabled?: boolean;
     /** Nombre accesible; SettingRow lo inyecta desde su título. */
     label?: string;
+    /** Texto visible al pedir confirmación (la consecuencia va en el subtítulo). */
+    confirmText?: string;
 }> = ({
     active, onClick, theme, requiresConfirmation = false,
     confirmBeforeTurningOff = false, hapticEnabled = true,
-    disabled = false, label
+    disabled = false, label, confirmText = '¿Confirmar?'
 }) => {
     const [confirming, setConfirming] = useState(false);
 
@@ -172,9 +175,18 @@ export const PremiumToggle: React.FC<{
 
     return (
         <div className="flex items-center gap-2">
-            {confirming && (
-                <span role="status" aria-live="polite" className="text-[9px] font-black uppercase animate-pulse" style={{ color: alertTextColor(theme.text, 'error') }}>
-                    ¿Confirmar?
+            {(requiresConfirmation || confirmBeforeTurningOff) && (
+                // Ancho reservado siempre: al aparecer «¿Confirmar?»
+                // el interruptor no se desplaza y el segundo toque
+                // acierta donde estaba el primero.
+                <span
+                    role={confirming ? 'status' : undefined}
+                    aria-live={confirming ? 'polite' : undefined}
+                    aria-hidden={!confirming || undefined}
+                    className={`min-w-[4.5rem] text-right text-xs font-bold ${confirming ? '' : 'invisible'}`}
+                    style={{ color: alertTextColor(theme.text, 'error') }}
+                >
+                    {confirmText}
                 </span>
             )}
             <button
@@ -184,23 +196,28 @@ export const PremiumToggle: React.FC<{
                 aria-label={label ? `${label}${confirming ? ' (pulsa otra vez para confirmar)' : ''}` : undefined}
                 disabled={disabled}
                 onClick={handleClick}
-                className={`relative w-12 h-10 min-h-[40px] rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? ' cursor-not-allowed' : ''}`}
+                className={`relative w-[52px] h-11 min-h-[44px] rounded-full shrink-0 transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? ' cursor-not-allowed' : ''}`}
                 style={{
                     // QA: apagado era blanco sobre blanco en temas claros.
                     // Pista teñida con el color secundario y borde visible
                     // en ambos estados; el mando blanco se distingue.
-                    backgroundColor: active ? theme.accent : withAlpha(theme.sub, '59'),
-                    border: `1px solid ${active ? theme.accent : theme.sub}`,
-                    boxShadow: active
+                    // Deshabilitado no es un apagado más: pista rayada y
+                    // borde discontinuo, inconfundible sin depender del color.
+                    backgroundColor: active && !disabled ? theme.accent : withAlpha(theme.sub, '59'),
+                    backgroundImage: disabled
+                        ? `repeating-linear-gradient(45deg, transparent 0 5px, ${withAlpha(theme.sub, '59')} 5px 7px)`
+                        : undefined,
+                    border: `1px ${disabled ? 'dashed' : 'solid'} ${active && !disabled ? theme.accent : theme.sub}`,
+                    boxShadow: active && !disabled
                         ? `inset 0 2px 4px rgba(0,0,0,0.3), 0 0 10px ${theme.accent}40`
                         : 'inset 0 2px 4px rgba(0,0,0,0.25)'
                 }}
             >
                 <div
                     className={`absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full transition-all duration-300 shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
-                        active ? 'left-[22px]' : 'left-1'
+                        active ? 'left-[24px]' : 'left-1'
                     }`}
-                    style={{ backgroundColor: confirming ? '#ef4444' : 'white', border: `1px solid ${withAlpha(theme.sub, '80')}` }}
+                    style={{ backgroundColor: confirming ? '#ef4444' : disabled ? 'transparent' : 'white', border: `1px ${disabled ? 'dashed' : 'solid'} ${withAlpha(theme.sub, '80')}` }}
                 >
                     {active && !confirming && (
                         <div className="w-1.5 h-1.5 rounded-full bg-current opacity-20" style={{ color: readableAccent(theme) }} />
@@ -210,14 +227,6 @@ export const PremiumToggle: React.FC<{
         </div>
     );
 };
-
-export const ConfirmToggle: React.FC<{
-    active: boolean;
-    onClick: () => void;
-    theme: ThemeConfig;
-    hapticEnabled?: boolean;
-    label?: string;
-}> = (props) => <PremiumToggle {...props} requiresConfirmation={true} />;
 
 // ---------------------------------------------------------------------------
 // AudioWaveform  — fixed: supports touch events for mobile
@@ -238,7 +247,22 @@ export const AudioWaveform: React.FC<{
         if (ref.current) onChange(getPctFromEvent(ref.current, clientX));
     };
 
+    const stepButton = (label: string, delta: number, disabled: boolean, icon: React.ReactNode) => (
+        <button
+            type="button"
+            aria-label={label}
+            disabled={disabled}
+            onClick={() => onChange(Math.max(0, Math.min(1, Math.round((volume + delta) * 20) / 20)))}
+            className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-xl border flex items-center justify-center transition-all active:scale-95 disabled:opacity-40"
+            style={{ borderColor: withAlpha(theme.border, '60'), color: theme.text }}
+        >
+            {icon}
+        </button>
+    );
+
     return (
+        <div className="flex items-center gap-2">
+            {stepButton('Bajar volumen', -0.05, volume <= 0, <Minus size={16} aria-hidden="true" />)}
         <div
             ref={ref}
             role="slider"
@@ -254,7 +278,7 @@ export const AudioWaveform: React.FC<{
                 if (e.key === 'Home') { e.preventDefault(); onChange(0); }
                 if (e.key === 'End') { e.preventDefault(); onChange(1); }
             }}
-            className="relative h-11 min-h-[44px] w-full flex items-center gap-1 cursor-pointer select-none touch-pan-y"
+            className="relative h-11 min-h-[44px] flex-1 min-w-0 flex items-center gap-1 cursor-pointer select-none touch-pan-y"
             // Mouse
             onClick={e => handlePointer(e.clientX)}
             onMouseMove={e => { if (e.buttons === 1) handlePointer(e.clientX); }}
@@ -278,6 +302,8 @@ export const AudioWaveform: React.FC<{
                     />
                 );
             })}
+        </div>
+            {stepButton('Subir volumen', 0.05, volume >= 1, <Plus size={16} aria-hidden="true" />)}
         </div>
     );
 };
@@ -342,7 +368,7 @@ export const SegmentedControl = <T extends string>({
                 tabIndex={i === selected ? 0 : -1}
                 onKeyDown={e => onKeyDown(e, i)}
                 onClick={() => onChange(opt)}
-                className="flex-1 min-w-0 min-h-[44px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
+                className="flex-1 min-w-0 min-h-[44px] py-2.5 px-1 rounded-lg text-xs font-extrabold break-words transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
                     color: value === opt ? readableAccent(theme) : theme.sub,
@@ -399,7 +425,7 @@ export const IconSegmentedControl = <T extends string>({
             >
                 {icons[opt]}
                 {labels?.[opt] && (
-                    <span className="text-[9px] font-black uppercase leading-none">
+                    <span className="text-[11px] font-extrabold leading-none">
                         {labels[opt]}
                     </span>
                 )}

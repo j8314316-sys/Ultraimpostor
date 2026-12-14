@@ -470,6 +470,21 @@ export const PLAYER_COLORS = [
     "#14b8a6", // Teal
 ];
 
+/**
+ * Color único de jugador en toda la app (carta, puntos de progreso,
+ * resultados): manda el avatar elegido y, si no hay, la posición en
+ * el orden de paso. Antes cada pantalla calculaba el suyo y el mismo
+ * jugador cambiaba de color entre carta y resultados.
+ */
+export const playerColor = (
+    player: { avatarIdx?: number } | null | undefined,
+    index: number
+): string => {
+    const raw = player?.avatarIdx ?? index;
+    const len = PLAYER_COLORS.length;
+    return PLAYER_COLORS[((raw % len) + len) % len];
+};
+
 const CURATED_COLLECTIONS_BY_NAME: CuratedCollection[] = [
     {
         id: "impostor_original",

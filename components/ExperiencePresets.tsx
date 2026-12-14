@@ -46,7 +46,7 @@ export const ExperiencePresets: React.FC<Props> = memo(({
 
     return (
         <div
-            className="p-5 border backdrop-blur-2xl relative overflow-hidden"
+            className="ev-card p-5 border relative overflow-hidden"
             style={{
                 backgroundColor: withAlpha(theme.cardBg, 'F5'),
                 borderColor: theme.border,
@@ -57,20 +57,22 @@ export const ExperiencePresets: React.FC<Props> = memo(({
             <div className="flex items-center justify-between gap-2 mb-1 relative z-10">
                 <div className="flex items-center gap-2 min-w-0">
                     <Sparkles size={16} style={{ color: readableAccent(theme) }} />
-                    <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>
+                    <h3 className="text-[15px] font-extrabold" style={{ color: theme.text }}>
                         ¿Cómo jugamos hoy?
                     </h3>
                 </div>
                 <span
-                    className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 shrink-0"
+                    className="ev-chip shrink-0"
                     style={{ backgroundColor: `${theme.accent}18`, color: readableAccent(theme) }}
                 >
-                    {activePreset === 'personalizado' || activePreset === null
+                    {activePreset === null
+                        ? <><SlidersHorizontal size={10} /> Sin preset</>
+                        : activePreset === 'personalizado'
                         ? <><SlidersHorizontal size={10} /> Personalizado</>
                         : <><Check size={10} strokeWidth={3} /> {experiencePresetById(activePreset)?.name}</>}
                 </span>
             </div>
-            <p className="text-[10px] mb-4 relative z-10" style={{ color: theme.sub }}>
+            <p className="ev-lead mb-4 relative z-10" style={{ color: theme.sub }}>
                 {`Un toque y a repartir (${playerCount} jugadores). Si luego tocas protocolos o categorías, pasas a Personalizado sin perder nada.`}
             </p>
 
@@ -82,11 +84,13 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                             key={preset.id}
                             onClick={() => handleApply(preset.id)}
                             aria-pressed={isActive}
-                            className="text-left p-3 rounded-2xl border transition-all active:scale-95"
+                            className={`ev-pressable text-left p-3.5 rounded-2xl border ${isActive ? "ev-selected" : ""}`}
                             style={{
                                 backgroundColor: isActive ? `${theme.accent}18` : 'rgba(0,0,0,0.15)',
                                 borderColor: isActive ? theme.accent : theme.border,
-                            }}
+                                // Anillo ev-selected en el acento del tema.
+                                '--ev-ring': theme.accent,
+                            } as React.CSSProperties}
                         >
                             <span className="flex items-center justify-between gap-1">
                                 <span className="text-sm font-black" style={{ color: theme.text }}>
@@ -94,10 +98,10 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                                 </span>
                                 {isActive && <Check size={14} strokeWidth={3} style={{ color: readableAccent(theme) }} />}
                             </span>
-                            <span className="block text-[9px] font-black uppercase tracking-wider mt-0.5" style={{ color: readableAccent(theme) }}>
+                            <span className="block text-xs font-bold mt-0.5" style={{ color: readableAccent(theme) }}>
                                 {preset.tagline}
                             </span>
-                            <span className="block text-[10px] leading-snug mt-1.5" style={{ color: theme.sub }}>
+                            <span className="block text-xs leading-snug mt-1.5" style={{ color: theme.sub }}>
                                 {preset.description}
                             </span>
                         </button>
@@ -112,13 +116,13 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                     role="status"
                 >
                     <div className="flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-black uppercase tracking-wider break-words min-w-0" style={{ color: theme.text }}>
+                        <p className="text-sm font-bold break-words min-w-0" style={{ color: theme.text }}>
                             {lastAction}
                         </p>
                         {canUndo && (
                             <button
                                 onClick={handleUndo}
-                                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-full border active:scale-95 transition-transform shrink-0"
+                                className="ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs shrink-0"
                                 style={{ borderColor: theme.accent, color: readableAccent(theme) }}
                             >
                                 <Undo2 size={11} /> Deshacer
@@ -128,13 +132,13 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                     {lastChanges.length > 0 ? (
                         <ul className="mt-1.5 space-y-0.5">
                             {lastChanges.map(change => (
-                                <li key={change} className="text-[10px]" style={{ color: theme.sub }}>
+                                <li key={change} className="text-xs" style={{ color: theme.sub }}>
                                     · {change}
                                 </li>
                             ))}
                         </ul>
                     ) : (
-                        <p className="text-[10px] mt-1" style={{ color: theme.sub }}>
+                        <p className="text-xs mt-1" style={{ color: theme.sub }}>
                             Ya estaba así: no ha cambiado nada.
                         </p>
                     )}

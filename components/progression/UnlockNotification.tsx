@@ -17,6 +17,12 @@ const TIER_COLORS: Record<string, string> = {
     gold: '#ffd700',
 };
 
+const TIER_LABELS: Record<string, string> = {
+    bronze: 'Bronce',
+    silver: 'Plata',
+    gold: 'Oro',
+};
+
 const TYPE_LABELS: Record<string, string> = {
     medal_upgrade: 'MEDALLA',
     trophy: 'TROFEO',
@@ -78,6 +84,13 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
     // Panel sólido #0f172a: el color como texto se aclara hasta leerse.
     const tierTextColor = readableOnDark(tierColor);
     const typeLabel = TYPE_LABELS[current.type] || 'DESBLOQUEO';
+    // La descripción llega como «{nombre}: {detalle}» (useProgression):
+    // el nombre se muestra como destinatario, no enterrado en el texto.
+    const descRaw = current.description || '';
+    const colonIdx = descRaw.indexOf(': ');
+    const playerName = colonIdx > 0 ? descRaw.substring(0, colonIdx) : null;
+    const description = (playerName ? descRaw.substring(colonIdx + 2) : descRaw)
+        .replace(/\bGOLD\b/g, 'Oro').replace(/\bSILVER\b/g, 'Plata').replace(/\bBRONZE\b/g, 'Bronce');
     const isPrestige = current.type === 'prestige';
 
     if (isPrestige) {
@@ -117,7 +130,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                 onClick={(e) => { e.stopPropagation(); handleClose(); }}
                 className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 z-10 w-11 h-11 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
                 style={{ color: '#cbd5e1' }}
-                aria-label="Cerrar"
+                aria-label={unlocks.length > 1 ? "Omitir todos los desbloqueos" : "Cerrar"}
             >
                 <X size={18} />
             </button>
@@ -129,8 +142,13 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                 style={{ animation: !isExiting ? 'fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1)' : 'none', backgroundColor: '#0f172a', borderColor: `${tierColor}66` }}
             >
                 <div className="sr-only" role="status" aria-live="polite">
-                    {`Desbloqueo ${currentIndex + 1} de ${unlocks.length}: ${typeLabel.toLowerCase()} ${current.name}. ${current.description ?? ''}`}
+                    {`Desbloqueo ${currentIndex + 1} de ${unlocks.length}${playerName ? ` para ${playerName}` : ''}: ${typeLabel.toLowerCase()} ${current.name}. ${description}`}
                 </div>
+                {playerName && (
+                    <p className="text-sm font-extrabold text-center break-words max-w-full" style={{ color: '#e2e8f0' }}>
+                        Para {playerName}
+                    </p>
+                )}
                 {/* Type label */}
                 <span
                     className="text-[10px] font-black uppercase tracking-[0.3em] px-4 py-1.5 rounded-full border"
@@ -140,7 +158,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                         backgroundColor: `${tierColor}10`
                     }}
                 >
-                    {typeLabel}
+                    {typeLabel}{current.tier && TIER_LABELS[current.tier] ? ` · ${TIER_LABELS[current.tier]}` : ''}
                 </span>
 
                 {/* Icon */}
@@ -157,7 +175,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
                 {/* Name */}
                 <h2
-                    className="text-2xl font-black uppercase text-center tracking-wider break-words max-w-full"
+                    className="text-2xl font-extrabold text-center break-words max-w-full"
                     style={{
                         color: tierTextColor,
                         textShadow: `0 0 30px ${tierColor}60`
@@ -167,9 +185,9 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                 </h2>
 
                 {/* Description */}
-                {current.description && (
-                    <p className="text-sm text-center max-w-[250px]" style={{ color: '#e2e8f0' }}>
-                        {current.description}
+                {description && (
+                    <p className="text-sm text-center max-w-[250px] break-words" style={{ color: '#e2e8f0' }}>
+                        {description}
                     </p>
                 )}
 
@@ -187,7 +205,27 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                 )}
 
                 {/* Progress indicator */}
-                {unlocks.length > 1 && (
+                {unlocks.length > 8 ? (
+                    <div className="w-full mt-2">
+                        <div
+                            role="progressbar"
+                            aria-label="Progreso de desbloqueos"
+                            aria-valuemin={1}
+                            aria-valuemax={unlocks.length}
+                            aria-valuenow={currentIndex + 1}
+                            className="h-1.5 w-full rounded-full overflow-hidden"
+                            style={{ backgroundColor: 'rgba(203,213,225,0.25)' }}
+                        >
+                            <div
+                                className="h-full rounded-full transition-all duration-300"
+                                style={{ width: `${((currentIndex + 1) / unlocks.length) * 100}%`, backgroundColor: tierColor }}
+                            />
+                        </div>
+                        <span className="ev-nums block text-center text-xs font-semibold mt-2" style={{ color: '#cbd5e1' }}>
+                            {`${currentIndex + 1} de ${unlocks.length} desbloqueos`}
+                        </span>
+                    </div>
+                ) : unlocks.length > 1 && (
                     <div className="flex items-center gap-3 mt-2">
                         <div className="flex gap-1">
                             {unlocks.map((_, i) => (
@@ -201,8 +239,8 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                                 />
                             ))}
                         </div>
-                        <span className="text-[9px] font-mono" style={{ color: '#cbd5e1' }}>
-                            {currentIndex + 1}/{unlocks.length}
+                        <span className="ev-nums text-xs font-semibold" style={{ color: '#cbd5e1' }}>
+                            {`${currentIndex + 1} de ${unlocks.length} desbloqueos`}
                         </span>
                     </div>
                 )}
@@ -210,7 +248,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                 <button
                     type="button"
                     onClick={handleNext}
-                    className="mt-4 min-h-[44px] px-6 rounded-full border text-xs font-black uppercase tracking-widest transition-all active:scale-95"
+                    className="ev-btn ev-btn-ghost mt-4 min-h-[52px] px-7 border text-sm"
                     style={{ borderColor: tierColor, color: readableOn(tierColor), backgroundColor: tierColor }}
                 >
                     {currentIndex < unlocks.length - 1 ? 'Siguiente' : 'Cerrar'}

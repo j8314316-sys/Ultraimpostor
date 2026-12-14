@@ -37,6 +37,8 @@ const sections = manualSections.map(section => ({
 interface Props {
   theme: ThemeConfig;
   activeSection: string;
+  /** Secciones abiertas de verdad (lo cuenta ManualView). */
+  visitedSections: Set<string>;
   onSectionChange: (id: string) => void;
   isOpen: boolean;
   onClose: () => void;
@@ -45,15 +47,12 @@ interface Props {
 export const ManualSidebar: React.FC<Props> = ({
   theme,
   activeSection,
+  visitedSections: visited,
   onSectionChange,
   isOpen,
   onClose
 }) => {
-  // Fix 6: rastrear secciones visitadas para mostrar progreso
-  const [visited, setVisited] = useState<Set<string>>(new Set([activeSection]));
-
   const handleSectionClick = (id: string) => {
-    setVisited(prev => new Set([...prev, id]));
     onSectionChange(id);
     onClose();
   };
@@ -83,7 +82,7 @@ export const ManualSidebar: React.FC<Props> = ({
       {/* Overlay for mobile */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/80 z-40 lg:hidden backdrop-blur-sm animate-in fade-in"
+          className="fixed inset-0 bg-black/80 z-40 lg:hidden animate-in fade-in"
           onClick={onClose}
         />
       )}
@@ -100,9 +99,8 @@ export const ManualSidebar: React.FC<Props> = ({
           ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}
         style={{
-          backgroundColor: withAlpha(theme.cardBg, 'F5'),
+          backgroundColor: theme.cardBg,
           borderColor: theme.border,
-          backdropFilter: 'blur(20px)'
         }}
       >
         {/* Fix 7: safe-area-inset-top en mobile */}
@@ -114,7 +112,7 @@ export const ManualSidebar: React.FC<Props> = ({
             paddingBottom: '1.5rem'
           }}
         >
-          <span className="font-black text-sm uppercase tracking-wider" style={{ color: theme.text }}>
+          <span className="font-extrabold text-sm" style={{ color: theme.text }}>
             Índice
           </span>
           <button
@@ -139,12 +137,7 @@ export const ManualSidebar: React.FC<Props> = ({
                 type="button"
                 aria-current={isActive ? 'true' : undefined}
                 onClick={() => handleSectionClick(section.id)}
-                className={`
-                  w-full flex items-center gap-3 px-4 py-3 rounded-xl
-                  transition-all duration-200
-                  ${isActive ? 'scale-[1.02]' : 'hover:scale-[1.01] hover:bg-white/5'}
-                  active:scale-95
-                `}
+                className="w-full min-h-[48px] flex items-center gap-3 px-4 py-3 rounded-xl transition-colors duration-200 active:scale-[0.98]"
                 style={{
                   backgroundColor: isActive ? `${theme.accent}20` : 'transparent',
                   borderWidth: '1px',
@@ -159,13 +152,13 @@ export const ManualSidebar: React.FC<Props> = ({
 
                 {/* Title */}
                 <span
-                  className="flex-1 text-left text-xs font-bold uppercase tracking-wide"
+                  className="flex-1 text-left text-sm font-bold"
                   style={{ color: isActive ? theme.text : theme.sub }}
                 >
                   {section.title}
                 </span>
 
-                {/* Fix 5: ChevronRight estático (sin animate-pulse) */}
+                {/* Fix 5: ChevronRight estático (sin) */}
                 {isActive && (
                   <ChevronRight size={14} className="shrink-0" style={{ color: readableAccent(theme) }} />
                 )}
@@ -188,14 +181,14 @@ export const ManualSidebar: React.FC<Props> = ({
           style={{ borderColor: theme.border }}
         >
           <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-black uppercase tracking-wider opacity-40" style={{ color: theme.text }}>
-              Progreso
+            <p className="ev-eyebrow" style={{ color: theme.text }}>
+              Secciones visitadas
             </p>
             <span className="text-[10px] font-mono" style={{ color: readableAccent(theme) }}>
               {visited.size}/{sections.length}
             </span>
           </div>
-          <div role="progressbar" aria-label="Progreso de lectura del manual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct} className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '60') }}>
+          <div role="progressbar" aria-label="Secciones del manual visitadas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct} className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '60') }}>
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
@@ -205,8 +198,8 @@ export const ManualSidebar: React.FC<Props> = ({
               }}
             />
           </div>
-          <p className="text-[9px] font-mono mt-1.5" style={{ color: theme.sub }}>
-            {progressPct === 100 ? '¡Manual completado!' : `${progressPct} % explorado`}
+          <p className="text-[11px] mt-1.5" style={{ color: theme.sub }}>
+            {progressPct === 100 ? 'Has pasado por todas las secciones.' : `${progressPct} % de las secciones`}
           </p>
         </div>
       </div>

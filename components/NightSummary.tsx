@@ -66,10 +66,22 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
 
     const handleCopy = async (includeSpoilers: boolean) => {
         const key = includeSpoilers ? 'spoilers' : 'plain';
+        const text = nightSummaryShareText(summary, { includeSpoilers });
         try {
-            await navigator.clipboard.writeText(
-                nightSummaryShareText(summary, { includeSpoilers })
-            );
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                // Fallback sin Clipboard API (contextos no seguros).
+                const area = document.createElement('textarea');
+                area.value = text;
+                area.style.position = 'fixed';
+                area.style.opacity = '0';
+                document.body.appendChild(area);
+                area.select();
+                const copied = document.execCommand('copy');
+                area.remove();
+                if (!copied) throw new Error('copy failed');
+            }
             setCopyState(prev => ({ ...prev, [key]: 'copied' }));
         } catch {
             setCopyState(prev => ({ ...prev, [key]: 'error' }));
@@ -84,17 +96,18 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
         <div
             ref={dialogRef}
             className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center p-0 sm:p-6"
-            style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
+            style={{ backgroundColor: 'rgba(0,0,0,0.88)' }}
             role="dialog"
             aria-modal="true"
             aria-label="Resumen de la noche"
         >
             <div
-                className="w-full max-w-md max-h-[92dvh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-3xl border p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-300"
+                className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border animate-in slide-in-from-bottom duration-300"
                 style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
             >
+              <div className="overflow-y-auto no-scrollbar p-5 pb-2">
                 <div className="flex items-start justify-between gap-3 mb-1">
-                    <h2 className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
+                    <h2 className="ev-section-title flex items-center gap-2">
                         <Moon size={20} style={{ color: readableAccent(theme) }} />
                         Resumen de la noche
                     </h2>
@@ -125,15 +138,15 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                         <div className="grid grid-cols-3 gap-2 mb-4 text-center">
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
                                 <p className="text-xl font-black">{summary.totalRounds}{' '}</p>
-                                <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Rondas</p>
+                                <p className="ev-eyebrow" style={{ color: theme.sub }}>Rondas</p>
                             </div>
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
                                 <p className="text-xl font-black">{summary.categories.length}{' '}</p>
-                                <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Categorías</p>
+                                <p className="ev-eyebrow" style={{ color: theme.sub }}>Categorías</p>
                             </div>
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
                                 <p className="text-xl font-black">{summary.protocols.length}{' '}</p>
-                                <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Protocolos</p>
+                                <p className="ev-eyebrow" style={{ color: theme.sub }}>Protocolos</p>
                             </div>
                         </div>
 
@@ -151,7 +164,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
 
                         {summary.categories.length > 0 && (
                             <div className="mb-3">
-                                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] mb-1.5" style={{ color: theme.sub }}>
+                                <h3 className="ev-eyebrow mb-1.5" style={{ color: theme.sub }}>
                                     Categorías vividas
                                 </h3>
                                 <div className="flex flex-wrap gap-1.5">
@@ -170,7 +183,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
 
                         {summary.protocols.length > 0 && (
                             <div className="mb-4">
-                                <h3 className="text-[9px] font-black uppercase tracking-[0.2em] mb-1.5" style={{ color: theme.sub }}>
+                                <h3 className="ev-eyebrow mb-1.5" style={{ color: theme.sub }}>
                                     Protocolos vividos
                                 </h3>
                                 <div className="flex flex-wrap gap-1.5">
@@ -199,7 +212,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                             Ronda {round.round} · {round.categoryName}
                                             {round.isTroll ? ' · Pandora' : ''}
                                         </span>
-                                        <span className="text-[9px] font-mono shrink-0" style={{ color: theme.sub }}>
+                                        <span className="text-[11px] font-mono shrink-0" style={{ color: theme.sub }}>
                                             {formatTime(round.timestamp)}
                                         </span>
                                     </div>
@@ -221,11 +234,19 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                     </>
                 )}
 
+              </div>
+              {/* Pie fijo con las acciones: siempre alcanzable sin
+                  recorrer todas las rondas. */}
+              {summary.totalRounds > 0 && (
+              <div
+                className="ev-action-bar shrink-0 border-t px-5 pt-3"
+                style={{ background: theme.bg, borderColor: theme.border }}
+              >
                 {summary.totalRounds > 0 && !spoilersConfirmed && !askingSpoilers && (
                     <button
                         ref={spoilerTriggerRef}
                         onClick={() => setAskingSpoilers(true)}
-                        className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform mb-2"
+                        className="w-full flex items-center justify-center gap-2 py-3 ev-inner border text-sm font-extrabold active:scale-95 transition-transform min-h-[52px] mb-2"
                         style={{ borderColor: theme.border, color: theme.text }}
                     >
                         <Eye size={15} /> Ver palabras e impostores
@@ -251,14 +272,14 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                         <div className="flex gap-2 mt-3">
                             <button
                                 onClick={() => spoilerAlert.close(() => { setSpoilersConfirmed(true); setAskingSpoilers(false); })}
-                                className="flex-1 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="flex-1 py-2.5 ev-inner bg-amber-500 text-black text-sm font-extrabold active:scale-95 transition-transform min-h-[52px]"
                             >
                                 Enseñar
                             </button>
                             <button
                                 data-alert-cancel
                                 onClick={() => spoilerAlert.close(() => setAskingSpoilers(false))}
-                                className="flex-1 py-2.5 rounded-xl border border-amber-500/50 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="flex-1 py-2.5 ev-inner border border-amber-500/50 text-sm font-extrabold active:scale-95 transition-transform min-h-[52px]"
                                 style={{ color: alertTextColor(theme.text, 'warning') }}
                             >
                                 Mejor no
@@ -271,7 +292,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                     <button
                         ref={spoilerTriggerRef}
                         onClick={() => setSpoilersConfirmed(false)}
-                        className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform mb-2"
+                        className="w-full flex items-center justify-center gap-2 py-3 ev-inner border text-sm font-extrabold active:scale-95 transition-transform min-h-[52px] mb-2"
                         style={{ borderColor: theme.border, color: theme.text }}
                     >
                         <EyeOff size={15} /> Ocultar palabras e impostores
@@ -284,7 +305,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                             type="button"
                             onClick={() => handleCopy(false)}
                             aria-live="polite"
-                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            className="flex-1 flex items-center justify-center gap-2 py-3 ev-inner text-sm font-extrabold active:scale-95 transition-transform min-h-[52px]"
                             style={{ backgroundColor: copyState.plain === 'error' ? '#dc2626' : theme.accent, color: readableOn(copyState.plain === 'error' ? '#dc2626' : theme.accent) }}
                         >
                             {copyState.plain === 'copied'
@@ -296,14 +317,14 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                 ? 'Copiado'
                                 : copyState.plain === 'error'
                                     ? 'No se pudo copiar'
-                                    : 'Compartir sin spoilers'}
+                                    : 'Copiar resumen sin spoilers'}
                         </button>
                         {spoilersConfirmed && (
                             <button
                                 type="button"
                                 onClick={() => handleCopy(true)}
                                 aria-live="polite"
-                                className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform ${
+                                className={`flex-1 flex items-center justify-center gap-2 py-3 ev-inner border text-sm font-extrabold active:scale-95 transition-transform min-h-[52px] ${
                                     copyState.spoilers === 'error'
                                         ? 'border-red-500/70 bg-red-500/10'
                                         : 'border-amber-500/60'
@@ -319,7 +340,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                     ? 'Copiado'
                                     : copyState.spoilers === 'error'
                                         ? 'No se pudo copiar'
-                                        : 'Con spoilers'}
+                                        : 'Copiar con spoilers'}
                             </button>
                         )}
                     </div>
@@ -330,6 +351,8 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                         El navegador no permitió copiar al portapapeles. Prueba de nuevo o haz una captura del resumen.
                     </p>
                 )}
+              </div>
+              )}
             </div>
         </div>
     );

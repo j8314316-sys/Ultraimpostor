@@ -7,6 +7,7 @@ await categoriesMod.loadCategoryCatalog();
 const { buildOracleOptions } = await importTs('utils/oracleHints.ts');
 const { parseColor, withAlpha, readableOn, contrastRatio, alertTextColor, readableOnDark, readableAccent } = await importTs('utils/color.ts');
 const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
+const { matchesSearch: matchesSettings, SECTION_KEYWORDS, searchNotices, hasSearchResults } = await importTs('components/settings/settingsUtils.ts');
 const { runVocalisProtocol } = await importTs('utils/protocols/vocalis.ts');
 const { sanitizePlayers } = await importTs('utils/identity.ts');
 const { sanitizeInProgressRound } = await importTs('utils/persistence.ts');
@@ -82,6 +83,36 @@ check('buscador ignora acentos y mayúsculas',
     normalizeSearchText('Categoría') === 'categoria' &&
     matchesSearchText('Categoría propia', 'categoria') &&
     !matchesSearchText('Fiesta', 'xyz'));
+// Buscador de ajustes por prefijo de palabra (bloque C): «tema» no
+// es «sistema», «xp» no es «explorador»/«exportar»; sinónimos de
+// mesa y callejones con línea informativa.
+{
+    const hits = (q) => Object.entries(SECTION_KEYWORDS)
+        .filter(([, kw]) => matchesSettings(q, kw)).map(([id]) => id);
+    check('ajustes: «tema» solo Visual, no Sistema/Categorías',
+        JSON.stringify(hits('tema')) === JSON.stringify(['visual']));
+    check('ajustes: «xp» solo Estadísticas, no explorador/exportar',
+        JSON.stringify(hits('xp')) === JSON.stringify(['estadisticas']));
+    check('ajustes: sinónimos claro/música/privacidad',
+        hits('claro').includes('visual') && hits('música').includes('sensorial')
+        && hits('privacidad').includes('sistema'));
+    check('ajustes: medallas/desbloqueos/progresión → Estadísticas',
+        hits('medallas').includes('estadisticas')
+        && hits('desbloqueos').includes('estadisticas')
+        && hits('progresión').includes('estadisticas')
+        && !hits('progresión').includes('interfaz'));
+    check('ajustes: «borrar datos» encuentra Sistema',
+        hits('borrar datos').includes('sistema'));
+    check('ajustes: plural y guion tolerados (mínimos, anti-repetición)',
+        hits('mínimos').includes('magistrado')
+        && hits('anti-repetición').includes('categorias'));
+    check('ajustes: callejones con aviso (agua, reloj, propias, privacidad)',
+        searchNotices('pausa de agua').some(t => t.includes('cada 5 rondas'))
+        && searchNotices('reloj').some(t => t.includes('resultados'))
+        && searchNotices('crear propias').some(t => t.includes('Tus categorías'))
+        && searchNotices('borrar datos').some(t => t.includes('este dispositivo'))
+        && hasSearchResults('reloj') && !hasSearchResults('xyzzy'));
+}
 // Vocalis: anti-repetición por clave estable tras re-añadir.
 const players = ['Ana', 'Luis', 'Marta', 'Pablo'].map((name, i) => ({ id: `nuevo-${i}`, name }));
 const history = { lastStartingPlayers: ['ana', 'luis', 'marta'] };

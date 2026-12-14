@@ -22,6 +22,18 @@ export const getPlayerColor = (index: number) => {
     return PLAYER_AVATAR_COLORS[index % PLAYER_AVATAR_COLORS.length];
 };
 
+/**
+ * Color estable por nombre (banco de jugadores): filtrar la lista
+ * no recolorea a nadie, a diferencia de usar el índice filtrado.
+ */
+export const getPlayerColorForName = (name: string) => {
+    let hash = 0;
+    for (const ch of name.trim().toLowerCase()) {
+        hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+    }
+    return getPlayerColor(hash);
+};
+
 export const getPlayerInitials = (name: string): string => {
     // Espacios repetidos/tabs no deben dar «AUNDEFINED» (words[1]
     // vacío) ni partir un emoji por la mitad (par sustituto):

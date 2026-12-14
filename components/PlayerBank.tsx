@@ -2,18 +2,19 @@
 import React, { useState } from 'react';
 import { ThemeConfig, Player } from '../types';
 import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
-import { getPlayerColor, getPlayerInitials } from '../utils/playerHelpers';
+import { getPlayerColorForName, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
 import { useDialogA11y, useInitialFocus } from '../hooks/useDialog';
 import { matchesSearchText } from '../utils/searchText';
 import { withAlpha, alertTextColor, readableAccent } from '../utils/color';
+import { GAME_LIMITS } from '../constants';
 
 interface Props {
     isOpen: boolean;
     onClose: () => void;
     savedPlayers: string[];
     currentPlayers: Player[];
-    onAddPlayer: (name: string) => void;
+    onAddPlayer: (name: string) => boolean;
     onRemoveFromBank: (name: string) => void;
     theme: ThemeConfig;
 }
@@ -29,15 +30,20 @@ export const PlayerBank: React.FC<Props> = ({
 }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+    const [addNotice, setAddNotice] = useState<string | null>(null);
+    const roomFull = currentPlayers.length >= GAME_LIMITS.MAX_PLAYERS;
     const handleClose = () => {
         setSearchQuery('');
         setConfirmDelete(null);
+        setAddNotice(null);
         onClose();
     };
     const dialogRef = useDialogA11y(isOpen, handleClose);
     // Al pedir borrado, los botones se sustituyen: el foco va a
     // Cancelar (opción segura) en vez de perderse a <body>.
     const cancelDeleteRef = useInitialFocus<HTMLButtonElement>(confirmDelete);
+    // Sin foco inicial en el buscador: abrir el banco no debe robar
+    // el teclado; el foco entra en el título (data-dialog-initial).
     const searchRef = useInitialFocus<HTMLInputElement>(null);
 
     if (!isOpen) return null;
@@ -55,7 +61,7 @@ export const PlayerBank: React.FC<Props> = ({
         <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Banco de jugadores" className="fixed inset-0 z-[60] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 animate-in fade-in duration-300">
             {/* Backdrop */}
             <div 
-                className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+                className="absolute inset-0 bg-black/60 transition-opacity"
                 onClick={handleClose}
             />
 
@@ -75,8 +81,8 @@ export const PlayerBank: React.FC<Props> = ({
                             <Database size={20} style={{ color: readableAccent(theme) }} />
                         </div>
                         <div>
-                            <h2 className="text-lg font-black uppercase tracking-wide" style={{ color: theme.text }}>
-                                Banco de Agentes
+                            <h2 tabIndex={-1} data-dialog-initial className="ev-section-title" style={{ color: theme.text }}>
+                                Banco de jugadores
                             </h2>
                             <p className="text-[10px] font-bold" style={{ color: theme.sub }}>
                                 {savedPlayers.length} perfiles guardados
@@ -131,10 +137,21 @@ export const PlayerBank: React.FC<Props> = ({
                     </div>
                 </div>
 
+                {roomFull && (
+                    <p role="status" className="px-4 py-2.5 text-xs font-bold border-b shrink-0" style={{ borderColor: theme.border, backgroundColor: `${theme.accent}15`, color: readableAccent(theme) }}>
+                        Sala completa ({currentPlayers.length}/{GAME_LIMITS.MAX_PLAYERS}): quita a alguien de la mesa para añadir más.
+                    </p>
+                )}
+                {addNotice && (
+                    <p role="status" className="px-4 py-2.5 text-xs font-bold border-b shrink-0" style={{ borderColor: theme.border, color: alertTextColor(theme.text, 'warning') }}>
+                        {addNotice}
+                    </p>
+                )}
+
                 {/* List */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar" role="list" aria-label="Jugadores guardados">
                     {filteredPlayers.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-center opacity-50 py-10">
+                        <div className="flex flex-col items-center justify-center h-full text-center py-10">
                             <Database size={48} strokeWidth={1} className="mb-4 opacity-30" style={{ color: theme.text }} />
                             <p className="text-sm font-bold" style={{ color: theme.text }}>
                                 {searchQuery ? 'Sin resultados' : 'El banco está vacío'}
@@ -146,10 +163,10 @@ export const PlayerBank: React.FC<Props> = ({
                             </p>
                         </div>
                     ) : (
-                        filteredPlayers.map((name, idx) => {
+                        filteredPlayers.map((name) => {
                             const inGame = isPlayerInGame(name);
                             const isDeleting = confirmDelete === name;
-                            const avatarColor = getPlayerColor(idx);
+                            const avatarColor = getPlayerColorForName(name);
 
                             return (
                                 <div 
@@ -210,7 +227,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Eliminar a ${name} del banco`}
                                                     onClick={() => setConfirmDelete(name)}
-                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-0 group-hover: focus-visible:opacity-100 [@media(hover:none)]: hover:!opacity-100 hover:bg-red-500/20 transition-all"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:bg-red-500/20 transition-all"
                                                     style={{ color: theme.sub }}
                                                     title="Eliminar del banco"
                                                 >
@@ -219,14 +236,24 @@ export const PlayerBank: React.FC<Props> = ({
                                                 
                                                 <button
                                                     type="button"
-                                                    aria-label={inGame ? `${name} ya está en juego` : `Añadir a ${name} a la mesa`}
-                                                    onClick={() => { if (!inGame) { onAddPlayer(name); requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true })); } }}
-                                                    disabled={inGame}
+                                                    aria-label={inGame ? `${name} ya está en juego` : roomFull ? `Sala completa: no se puede añadir a ${name}` : `Añadir a ${name} a la mesa`}
+                                                    onClick={() => {
+                                                        if (inGame || roomFull) return;
+                                                        if (onAddPlayer(name)) {
+                                                            setAddNotice(null);
+                                                            requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
+                                                        } else {
+                                                            setAddNotice(`No se pudo añadir a ${name}: sala completa o ya está en la mesa.`);
+                                                        }
+                                                    }}
+                                                    disabled={inGame || roomFull}
                                                     className={`
-                                                        px-4 py-2.5 min-h-[44px] rounded-lg font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all
+                                                        ev-btn min-h-[48px] px-4 text-sm
                                                         ${inGame
                                                             ? 'bg-green-500/10 border border-green-500/20 cursor-default'
-                                                            : 'border active:scale-95 shadow-sm'
+                                                            : roomFull
+                                                                ? 'border cursor-not-allowed'
+                                                                : 'border active:scale-95 shadow-sm'
                                                         }
                                                     `}
                                                     style={inGame

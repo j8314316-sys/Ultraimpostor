@@ -46,7 +46,21 @@
 [data-perf="low"] .animate-pulse,
 [data-perf="low"] .animate-spin,
 [data-perf="low"] .animate-bounce,
+[data-perf="low"] .animate-flip-in,
+[data-perf="low"] .animate-flip-out,
+[data-perf="low"] .animate-float,
+[data-perf="low"] .animate-shimmer,
+[data-perf="low"] .animate-shimmer-sweep,
+[data-perf="low"] .animate-spin-slow,
 [data-perf="low"] .animate-impostor-shake {
+  animation: none !important;
+}
+
+/* Animaciones arbitrarias de Tailwind (animate-[spin_12s_…],
+   animate-[shimmer_…], animate-[bounce_…]): bucles decorativos que
+   el modo ligero también apaga; antes solo caían las clases con
+   nombre y estos seguían girando en la carta. */
+[data-perf="low"] [class*="animate-["] {
   animation: none !important;
 }
 
@@ -228,7 +242,6 @@
 :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* Objetivos táctiles principales ≥44px de alto. Los controles
@@ -382,4 +395,148 @@ html[data-text="large"] .text-\[11px\] {
    para que no se recorte con el borde de la pantalla. */
 [data-scroll-region]:focus-visible {
   outline-offset: -2px;
+}
+
+/* ============================================================
+   SISTEMA VISUAL ENTREVLO (interfaz 2026-12-14)
+   Una sola gramática para todas las pantallas: mismos radios,
+   misma sombra de tarjeta, mismos estados. Los colores siguen
+   viniendo del tema (inline); aquí solo forma, ritmo y estado.
+   Sin blur ni animaciones continuas nuevas: todo es finito y
+   barato, y modo ligero / movimiento reducido lo apagan arriba.
+   ============================================================ */
+:root {
+  --ev-radius-card: 1.5rem;      /* tarjeta principal */
+  --ev-radius-inner: 1rem;       /* bloque dentro de tarjeta */
+  --ev-radius-chip: 999px;
+  --ev-shadow-card: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
+  --ev-shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.55);
+  --ev-press-scale: 0.97;
+}
+
+/* Tarjeta: el contenedor por defecto de la app. El fondo y el
+   borde los pone el tema; la forma es siempre esta. */
+.ev-card {
+  border-radius: var(--ev-radius-card);
+  box-shadow: var(--ev-shadow-card);
+}
+.ev-inner {
+  border-radius: var(--ev-radius-inner);
+}
+
+/* Eyebrow: etiqueta pequeña sobre un título. Mayúsculas solo
+   aquí, con tracking moderado: si todo grita, nada destaca. */
+.ev-eyebrow {
+  /* rem, no px: crece con el ajuste de texto grande (raíz 112,5%). */
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+/* Título de sección: frase, no grito. */
+.ev-section-title {
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.ev-lead {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* Chip: estado o dato breve. Siempre pastilla, siempre ≥28px
+   de alto visual (el objetivo táctil lo da el botón padre). */
+.ev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--ev-radius-chip);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Botones: tres niveles y nada más. Primario = la acción de la
+   pantalla; secundario = alternativa; fantasma = salir/cerrar. */
+.ev-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--ev-radius-inner);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: transform 140ms ease, opacity 140ms ease, background-color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.ev-btn:active:not(:disabled) { transform: scale(var(--ev-press-scale)); }
+.ev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ev-btn-primary { box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.5); }
+.ev-btn-ghost { box-shadow: none; }
+
+/* Presionable genérico (tarjetas seleccionables, filas): feedback
+   inmediato al tocar, sin hover que en móvil se queda pegado. */
+.ev-pressable {
+  transition: transform 140ms ease, border-color 160ms ease, background-color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.ev-pressable:active { transform: scale(0.985); }
+@media (hover: hover) and (pointer: fine) {
+  .ev-pressable:hover { transform: translateY(-1px); }
+  .ev-btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .ev-btn:active:not(:disabled) { transform: scale(var(--ev-press-scale)); }
+}
+
+/* Seleccionado inconfundible sin depender solo del color: anillo
+   interior + borde. El color lo aporta el tema vía --ev-ring en
+   el componente (no currentColor: el texto nunca va en acento
+   crudo); aquí la geometría. */
+.ev-selected {
+  box-shadow: inset 0 0 0 2px var(--ev-ring, currentColor), var(--ev-shadow-card);
+}
+
+/* Diálogo/drawer: mismo radio y sombra en toda la app. */
+.ev-dialog {
+  border-radius: var(--ev-radius-card);
+  box-shadow: var(--ev-shadow-pop);
+}
+
+/* Barra de acción fija inferior: pegada al borde inferior del
+   contenedor con scroll, velo sólido (sin blur; el fondo lo pone
+   el tema inline) para que el contenido no se lea a través ni
+   compita con el botón de confirmar. */
+.ev-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding-top: 0.75rem;
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+/* Números que no bailan: contadores, tiempos, XP. */
+.ev-nums { font-variant-numeric: tabular-nums; }
+
+/* Selección de texto con la identidad (manual, nombres). */
+::selection {
+  background: rgba(139, 92, 246, 0.45);
+  color: #ffffff;
+}
+
+/* Scrollbar discreta en escritorio; en móvil no se ve. */
+@media (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 92, 246, 0.5) transparent;
+  }
 }

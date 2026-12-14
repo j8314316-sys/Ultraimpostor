@@ -44,23 +44,28 @@ export const getThemeCategory = (name: ThemeName): ThemeCategory => {
 export const normalizeSearchText = (text: string): string =>
     normalizeBase(text).replace(/\s+/g, ' ').trim();
 
-/** true si cada palabra de la consulta aparece en las palabras clave. */
+/**
+ * true si cada palabra de la consulta es prefijo de alguna palabra
+ * clave. Por prefijo y no por subcadena: «tema» no encuentra
+ * «sistema» y «xp» no encuentra «explorador» ni «exportar».
+ */
 export const matchesSearch = (query: string, keywords: string): boolean => {
-    const normalizedQuery = normalizeSearchText(query);
-    if (!normalizedQuery) return true;
-    const haystack = normalizeSearchText(keywords);
-    return normalizedQuery.split(' ').every(token =>
-        haystack.includes(token) ||
+    const tokens = normalizeSearchText(query).split(/[^a-z0-9]+/).filter(Boolean);
+    if (tokens.length === 0) return true;
+    const words = normalizeSearchText(keywords).split(/[^a-z0-9]+/).filter(Boolean);
+    return tokens.every(token =>
+        words.some(word => word.startsWith(token)) ||
         // Plural tolerante: «mínimos» encuentra «minimo», etc.
-        (token.length > 4 && token.endsWith('s') && haystack.includes(token.slice(0, -1)))
+        (token.length > 4 && token.endsWith('s') &&
+            words.some(word => word.startsWith(token.slice(0, -1))))
     );
 };
 
 export const SECTION_KEYWORDS = {
     categorias:
-        'categorias logica repeticion anti-repeticion modo rotacion modo explorador mazo rareza boost seleccion manual favoritas favorita solo favoritas',
+        'categorias logica repeticion anti-repeticion antirepeticion modo rotacion modo explorador mazo rareza seleccion manual favoritas favorita solo favoritas propias personalizadas crear',
     fiesta:
-        'fiesta party alcohol sin alcohol intensidad retos voz altavoz mensajes frecuencia aperitivo hora punta after hours resaca camarero vip alguacil bufon cronista anfitrion roles sociales brindis',
+        'fiesta party alcohol sin alcohol intensidad retos voz altavoz mensajes frecuencia aperitivo hora punta after hours resaca camarero vip alguacil bufon cronista anfitrion roles sociales brindis hidratacion agua pausa',
     magistrado:
         'magistrado alcalde minimo jugadores protocolo desempate mesa',
     revelacion:
@@ -68,23 +73,55 @@ export const SECTION_KEYWORDS = {
     memoria:
         'memoria dificultad recordar palabras fugaces retencion',
     visual:
-        'visual tema temas motor grafico colores estetica apariencia fondo brillo exclusivo sensorial oscuro vibrante retro estatico premium',
+        'visual tema temas claro clara oscuro colores estetica apariencia fondo brillo exclusivo sensorial vibrante retro estatico premium',
     interfaz:
-        'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla',
+        'interfaz diseno pestanas tabs navegacion nivel popups avisos accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla',
     sensorial:
-        'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores orden jugadores rotar',
+        'sensorial audio volumen sonido musica efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores orden jugadores rotar',
     rendimiento:
         'rendimiento performance bateria fps lag optimizacion modo ligero adaptativo automatico calor calentamiento fluidez',
     perfiles:
         'perfiles presets configuracion guardar cargar perfil',
     sistema:
-        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion',
+        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos privacidad borrar eliminar instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion',
     estadisticas:
-        'estadisticas stats infinitum progreso clasificacion ranking xp historial rondas',
+        'estadisticas stats infinitum progreso progresion clasificacion ranking xp historial rondas medallas desbloqueos trofeos objetos',
 } as const;
 
 export type SettingsSectionId = keyof typeof SECTION_KEYWORDS;
 
-/** ¿Alguna sección coincide con la consulta? (para «sin resultados»). */
+/**
+ * Callejones sin ajuste: búsquedas razonables que no tienen control
+ * en Ajustes. En vez de un «sin resultados» mudo, una línea veraz
+ * dice dónde vive eso (o que no se ajusta).
+ */
+const SEARCH_NOTICES: Array<{ match: (tokens: string[]) => boolean; text: string }> = [
+    {
+        match: tokens => tokens.some(t => t.startsWith('agua') || t.startsWith('hidrat')),
+        text: 'La pausa de agua llega sola cada 5 rondas Fiesta de la sesión y dura 15 segundos: no hay ajuste de frecuencia. El resto de Fiesta (intensidad, mensajes, sin alcohol) está en su sección.',
+    },
+    {
+        match: tokens => tokens.some(t => t.startsWith('reloj') || t.startsWith('temporizador') || t.startsWith('cronometro')),
+        text: 'El reloj de debate aparece en resultados al terminar de repartir: ahí se pausa y se reanuda. No hay ajuste de duración; cuánto debate la mesa lo decidís vosotros.',
+    },
+    {
+        match: tokens => tokens.some(t => t.startsWith('propia') || t.startsWith('personalizada')),
+        text: 'Las categorías propias se crean en la pantalla de Categorías (vista Lista), en el bloque «Tus categorías» con «Nueva categoría». Aquí solo se ajusta cómo se reparten.',
+    },
+    {
+        match: tokens => tokens.some(t => t.startsWith('privacidad') || t.startsWith('borrar') || t.startsWith('eliminar')),
+        text: 'Todo se guarda solo en este dispositivo y la app no envía nada a ningún servidor. «Restablecer a fábrica» (en Sistema) solo devuelve los ajustes: no borra jugadores ni historial. Para borrarlo todo, elimina los datos del sitio en tu navegador.',
+    },
+];
+
+/** Líneas informativas para la consulta (puede haber varias). */
+export const searchNotices = (query: string): string[] => {
+    const tokens = normalizeSearchText(query).split(/[^a-z0-9]+/).filter(Boolean);
+    if (tokens.length === 0) return [];
+    return SEARCH_NOTICES.filter(notice => notice.match(tokens)).map(notice => notice.text);
+};
+
+/** ¿Alguna sección o aviso coincide con la consulta? (para «sin resultados»). */
 export const hasSearchResults = (query: string): boolean =>
-    Object.values(SECTION_KEYWORDS).some(keywords => matchesSearch(query, keywords));
+    Object.values(SECTION_KEYWORDS).some(keywords => matchesSearch(query, keywords)) ||
+    searchNotices(query).length > 0;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense, useMemo, useCallback, useRef, startTransition } from 'react';
-import { PLAYER_COLORS, THEMES, getTheme } from './constants';
+import { playerColor, THEMES, getTheme } from './constants';
 import { ThemeName } from './types';
 import { useGameState } from './hooks/useGameState';
 import { useAudioSystem } from './hooks/useAudioSystem';
@@ -151,10 +151,7 @@ function App() {
 
     const currentPlayerColor = useMemo(() => {
         const player = gameState.gameData[gameState.currentPlayerIndex] || gameState.players[gameState.currentPlayerIndex];
-        if (player && player.avatarIdx !== undefined) {
-            return PLAYER_COLORS[player.avatarIdx % PLAYER_COLORS.length];
-        }
-        return PLAYER_COLORS[gameState.currentPlayerIndex % PLAYER_COLORS.length];
+        return playerColor(player, gameState.currentPlayerIndex);
     }, [gameState.currentPlayerIndex, gameState.gameData, gameState.players]);
 
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -213,7 +210,7 @@ function App() {
         if (gameState.settings.largeText) root.setAttribute('data-text', 'large');
         else root.removeAttribute('data-text');
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
-    const { partyPrompt, triggerPartyMessage, dismissPartyMessage } = usePartyPrompts(gameState);
+    const { partyPrompt, triggerPartyMessage, dismissPartyMessage, holdPartyMessage } = usePartyPrompts(gameState);
     // Altavoz expandido no sobrevive al mensaje ni al cambio de fase:
     // el siguiente aviso no debe salir a pantalla completa sin pedirlo.
     useEffect(() => {
@@ -614,7 +611,7 @@ function App() {
                                 soundEnabled={gameState.settings.partyVoiceEnabled && gameState.settings.soundEnabled}
                                 alcoholFree={gameState.settings.partyAlcoholFree}
                                 speaker={speaker}
-                                onExpand={safeMoment && !speaker ? () => setPartyExpanded(true) : undefined}
+                                onExpand={safeMoment && !speaker ? () => { holdPartyMessage(); setPartyExpanded(true); } : undefined}
                                 onDismiss={() => { setPartyExpanded(false); dismissPartyMessage(); }}
                             />
                         </Suspense>
@@ -800,6 +797,7 @@ function App() {
                         availableHints={gameState.oracleSetup.availableHints}
                         civilWord={gameState.oracleSetup.civilWord}
                         theme={theme}
+                        discreetMode={gameState.settings.discreetRevealMode ?? true}
                         onHintSelected={actions.handleOracleSelection}
                         onAbandonRound={actions.abandonRound}
                     />
@@ -896,10 +894,10 @@ function App() {
                         aria-label={`Ronda en curso recuperada. Pasa el móvil a ${resumePromptFor(restoredRound).nextPlayerName}`}
                         className="w-full max-w-sm m-auto rounded-3xl border p-6 text-center space-y-4"
                         style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}>
-                        <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
+                        <p className="ev-eyebrow">
                             Ronda en curso recuperada{restoredRound.phase === 'revealing' ? ` · ${resumePromptFor(restoredRound).index + 1}/${resumePromptFor(restoredRound).total}` : ''}
                         </p>
-                        <h2 className="text-2xl font-black uppercase leading-tight break-words">
+                        <h2 className="ev-section-title break-words">
                             Pasa el móvil a {resumePromptFor(restoredRound).nextPlayerName}
                         </h2>
                         <p className="text-xs opacity-70">
@@ -912,14 +910,14 @@ function App() {
                                     later(() => setCatalogWarning(false), 6000);
                                 }
                             }}
-                            className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs active:scale-95 transition-transform"
+                            className="ev-btn ev-btn-primary w-full min-h-[52px] text-sm"
                             style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
                             Reanudar revelado
                         </button>
                         <button
                             onClick={actions.discardRestoredRound}
-                            className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs border active:scale-95 transition-transform"
+                            className="ev-btn ev-btn-ghost w-full min-h-[52px] border text-sm"
                             style={{ borderColor: theme.border, color: theme.sub }}
                         >
                             Abandonar sin confirmar
@@ -934,7 +932,10 @@ function App() {
                     theme={theme}
                     hintMode={gameState.settings.hintMode}
                     onDone={actions.dismissIntro}
-                    onOpenManual={() => { actions.dismissIntro(); openManual(); }}
+                    // Abrir el manual no quema la intro: se suspende
+                    // y vuelve al cerrarlo, en el mismo paso.
+                    suspended={howToPlayOpen}
+                    onOpenManual={openManual}
                 />
             )}
 

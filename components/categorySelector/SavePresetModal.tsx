@@ -53,17 +53,18 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, ex
     };
 
     return (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar conjunto de categorías" className="fixed inset-0 z-[60] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Guardar conjunto de categorías" className="fixed inset-0 z-[60] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto bg-black/60 animate-in fade-in duration-200" onClick={onClose}>
             <div
                 className="w-full max-w-sm m-auto p-6 rounded-3xl border shadow-2xl animate-in zoom-in-95 duration-300"
                 style={{ background: theme.bg, borderColor: theme.border }}
+                onClick={e => e.stopPropagation()}
             >
-                <h3 className="text-lg font-black mb-1 uppercase" style={{ color: theme.text }}>Guardar conjunto</h3>
-                <p className="text-[10px] mb-4" style={{ color: theme.sub }}>
+                <h3 className="text-lg font-extrabold mb-1" style={{ color: theme.text }}>Guardar conjunto</h3>
+                <p className="text-xs mb-4" style={{ color: theme.sub }}>
                     {selectedCategories.length} categorías marcadas
                 </p>
 
-                <label htmlFor="category-set-name" className="sr-only">Nombre del conjunto</label>
+                <label htmlFor="category-set-name" className="block text-xs font-bold mb-1" style={{ color: theme.text }}>Nombre del conjunto</label>
                 <input
                     id="category-set-name"
                     ref={nameRef}
@@ -71,7 +72,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, ex
                     value={name}
                     onChange={e => setName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleSave()}
-                    placeholder="Nombre del conjunto (ej: Fiesta Loca)" enterKeyHint="done" autoComplete="off"
+                    placeholder="Ej.: Fiesta loca" enterKeyHint="done" autoComplete="off"
                     aria-invalid={!!error} aria-describedby={error ? 'category-set-error' : undefined}
                     className="w-full px-4 py-3 rounded-xl mb-3 outline-none text-sm font-bold border focus:border-white/50 transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: name ? theme.accent : theme.border }}
@@ -79,7 +80,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, ex
                     maxLength={30}
                 />
 
-                <label htmlFor="category-set-emoji" className="sr-only">Emoji del conjunto</label>
+                <label htmlFor="category-set-emoji" className="block text-xs font-bold mb-1" style={{ color: theme.text }}>Emoji del conjunto</label>
                 <input
                     id="category-set-emoji"
                     type="text"
@@ -87,7 +88,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, ex
                     onChange={e => setEmoji(e.target.value)}
                     placeholder="Emoji (ej: 🍕)" enterKeyHint="done" autoComplete="off"
                     maxLength={8}
-                    className="w-full px-4 py-3 rounded-xl mb-6 outline-none text-center text-2xl border focus:border-white/50 transition-colors"
+                    className="w-full px-4 py-3 min-h-[52px] rounded-xl mb-6 outline-none text-center text-2xl border transition-colors"
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: theme.border }}
                 />
 
@@ -98,16 +99,18 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, ex
                 )}
                 <div className="flex gap-3">
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="flex-1 py-3 rounded-xl font-bold text-xs uppercase"
-                        style={{ backgroundColor: theme.border, color: theme.text }}
+                        className="ev-btn ev-btn-ghost flex-1 min-h-[52px] border text-sm"
+                        style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
                     >
                         Cancelar
                     </button>
                     <button
+                        type="button"
                         onClick={handleSave}
                         disabled={!name.trim()}
-                        className="flex-1 py-3 rounded-xl font-bold text-xs uppercase shadow-lg disabled:opacity-40"
+                        className="ev-btn flex-1 min-h-[52px] text-sm shadow-lg disabled:opacity-40"
                         style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                     >
                         Guardar

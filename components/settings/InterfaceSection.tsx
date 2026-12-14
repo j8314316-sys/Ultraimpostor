@@ -19,15 +19,15 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<Smartphone size={16} />}
-                title="Diseño e Interfaz"
-                subtitle="Layout y fluidez visual"
+                title="Diseño e interfaz"
+                subtitle="Presentación y fluidez visual"
                 theme={theme}
             />
 
             <ContentCard theme={theme} variant="solid">
                 <SettingRow
                     icon={<Smartphone size={16} />}
-                    title="Layout por pestañas"
+                    title="Presentación por pestañas"
                     subtitle="Navegación inferior por pestañas y pantallas extendidas"
                     action={
                         <PremiumToggle
@@ -69,8 +69,8 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
 
                 <SettingRow
                     icon={<BellOff size={16} />}
-                    title="Silenciar Popups de Nivel"
-                    subtitle="Oculta los avisos flotantes de subida de nivel y desbloqueos de medallas/items"
+                    title="Silenciar avisos de nivel"
+                    subtitle="Oculta los avisos flotantes de subida de nivel y desbloqueos de medallas y objetos"
                     action={
                         <PremiumToggle
                             active={!!gameState.settings.disableUnlockPopups}
