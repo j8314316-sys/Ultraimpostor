@@ -519,6 +519,11 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
     if (theme.particleType === 'aura') {
         const isLuminous = theme.name.includes("Luminous");
         const useActiveColor = phase === 'revealing' && activeColor;
+        // QA 2026-12-14: las manchas lavaban el nombre del jugador y
+        // los textos del reparto. Opacidad contenida siempre y aún
+        // menor mientras se reparte o se ven resultados, donde manda
+        // la legibilidad. Sin blur nuevo: solo menos alfa.
+        const calm = phase && phase !== 'setup' ? 0.55 : 1;
 
         return (
             <div aria-hidden="true" className="fixed inset-0 overflow-hidden pointer-events-none z-0">
@@ -538,7 +543,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                         width: '50vw',
                         height: '50vw',
                         background: useActiveColor ? activeColor : (isLuminous ? '#FCD34D' : '#00D1FF'),
-                        opacity: isLuminous ? 0.6 : 0.15,
+                        opacity: (isLuminous ? 0.28 : 0.1) * calm,
                         top: '-10%',
                         left: '-10%',
                         mixBlendMode: (isLuminous && !performanceMode) ? 'multiply' : 'normal',
@@ -554,7 +559,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                         width: '40vw',
                         height: '40vw',
                         background: useActiveColor ? activeColor : (isLuminous ? '#F472B6' : '#BD00FF'),
-                        opacity: isLuminous ? 0.5 : 0.12,
+                        opacity: (isLuminous ? 0.22 : 0.08) * calm,
                         bottom: '10%',
                         right: '10%',
                         mixBlendMode: (isLuminous && !performanceMode) ? 'multiply' : 'normal',
@@ -570,7 +575,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                         width: '60vw',
                         height: '60vw',
                         background: useActiveColor ? activeColor : (isLuminous ? '#67E8F9' : '#00FF85'),
-                        opacity: isLuminous ? 0.4 : 0.08,
+                        opacity: (isLuminous ? 0.16 : 0.05) * calm,
                         top: '50%',
                         left: '50%',
                         transform: 'translate(-50%, -50%)',

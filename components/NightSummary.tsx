@@ -124,15 +124,15 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                     <>
                         <div className="grid grid-cols-3 gap-2 mb-4 text-center">
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
-                                <p className="text-xl font-black">{summary.totalRounds}</p>
+                                <p className="text-xl font-black">{summary.totalRounds}{' '}</p>
                                 <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Rondas</p>
                             </div>
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
-                                <p className="text-xl font-black">{summary.categories.length}</p>
+                                <p className="text-xl font-black">{summary.categories.length}{' '}</p>
                                 <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Categorías</p>
                             </div>
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
-                                <p className="text-xl font-black">{summary.protocols.length}</p>
+                                <p className="text-xl font-black">{summary.protocols.length}{' '}</p>
                                 <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Protocolos</p>
                             </div>
                         </div>

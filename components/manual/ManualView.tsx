@@ -170,9 +170,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
               type="button"
               aria-label="Limpiar búsqueda"
               onClick={() => setSearchQuery('')}
-              className="ml-1 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity"
+              className="ml-1 min-h-[44px] px-3 rounded-full border text-[10px] font-black uppercase tracking-wider flex items-center justify-center active:scale-95 transition-transform"
+              style={{ color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBg }}
             >
-              <X size={12} style={{ color: theme.sub }} />
+              Limpiar
             </button>
           )}
         </div>
@@ -184,8 +185,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-95 hover:bg-white/10 border"
           style={{
             color: theme.text,
-            backgroundColor: 'rgba(255,255,255,0.05)',
-            borderColor: 'rgba(255,255,255,0.1)'
+            backgroundColor: theme.cardBg,
+            borderColor: theme.border
           }}
         >
           <X size={20} />
@@ -215,8 +216,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             style={{ color: theme.text }}
           />
           {searchQuery && (
-            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery('')} className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity">
-              <X size={12} style={{ color: theme.sub }} />
+            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery('')} className="min-h-[44px] px-3 rounded-full border text-[10px] font-black uppercase tracking-wider flex items-center justify-center active:scale-95 transition-transform" style={{ color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBg }}>
+              Limpiar
             </button>
           )}
         </div>

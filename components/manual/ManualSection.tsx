@@ -45,7 +45,7 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
     <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom duration-500 mb-12">
       {/* Fix 10: título con nivel correcto */}
       <SectionTitle
-        className="text-3xl sm:text-4xl md:text-5xl font-black uppercase mb-6 sm:mb-8 leading-tight tracking-tight drop-shadow-sm"
+        className="text-3xl sm:text-4xl md:text-5xl font-black uppercase mb-6 sm:mb-8 leading-[1.2] pt-2 tracking-tight drop-shadow-sm break-words"
         style={{ color: theme.text }}
       >
         {highlightText(section.title)}

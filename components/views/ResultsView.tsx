@@ -1008,15 +1008,15 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                             </div>
                                             <div className="grid grid-cols-3 gap-2 text-center">
                                                 <div className="bg-black/20 rounded-xl py-2">
-                                                    <span className="text-xs font-black block" style={{ color: theme.text }}>{totalSessions}</span>
+                                                    <span className="text-xs font-black block" style={{ color: theme.text }}>{totalSessions}{' '}</span>
                                                     <span className="text-[7px] font-mono uppercase opacity-50 block" style={{ color: theme.sub }}>Rondas</span>
                                                 </div>
                                                 <div className="bg-black/20 rounded-xl py-2">
-                                                    <span className="text-xs font-black block" style={{ color: theme.text }}>{civilSessions}</span>
+                                                    <span className="text-xs font-black block" style={{ color: theme.text }}>{civilSessions}{' '}</span>
                                                     <span className="text-[7px] font-mono uppercase opacity-50 block" style={{ color: theme.sub }}>Civil</span>
                                                 </div>
                                                 <div className="bg-black/20 rounded-xl py-2">
-                                                    <span className="text-xs font-black block" style={{ color: theme.text }}>{impostorSessions}</span>
+                                                    <span className="text-xs font-black block" style={{ color: theme.text }}>{impostorSessions}{' '}</span>
                                                     <span className="text-[7px] font-mono uppercase opacity-50 block" style={{ color: theme.sub }}>Impostor</span>
                                                 </div>
                                             </div>

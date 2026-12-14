@@ -308,7 +308,7 @@ export const IdentityCard: React.FC<Props> = ({
         <div className="flex flex-col items-center gap-8 w-full max-w-sm z-10 relative">
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
-            <div className={`text-center transition-all duration-300 ease-out origin-center ${isHolding ? 'scale-90 opacity-80 -translate-y-2' : 'scale-100 opacity-100 translate-y-0'} mb-2`}>
+            <div className={`text-center transition-all duration-300 ease-out origin-center ${isHolding ? 'scale-90 opacity-80 -translate-y-2' : 'scale-100 opacity-100 translate-y-0'} mb-2 rounded-[2rem] border px-6 py-3 max-w-full`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                 <p style={{ color: theme.sub }} className="text-xs font-black uppercase tracking-[0.3em] mb-4">Identidad</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
@@ -335,21 +335,16 @@ export const IdentityCard: React.FC<Props> = ({
                     
                     {/* CAPA 2: NOMBRE PRINCIPAL (Con gradiente brillante animado) */}
                     <h2 
-                        className={`text-4xl font-bold relative z-10 ${isIntroAnim ? 'animate-pulse' : ''}`}
+                        className={`text-4xl font-bold relative z-10 break-words max-w-full ${isIntroAnim ? 'animate-pulse' : ''}`}
                         style={{ 
                             fontFamily: theme.font,
                             transition: 'all 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.5s ease',
-                            transform: isIntroAnim ? 'scale(1.5)' : 'scale(1)',
-                            ...(isIntroAnim ? {
-                                backgroundImage: `linear-gradient(135deg, #ffffff 0%, ${activeColor} 50%, #ffffff 100%)`,
-                                backgroundSize: '200% auto',
-                                backgroundPosition: 'center',
-                                WebkitBackgroundClip: 'text',
-                                WebkitTextFillColor: 'transparent',
-                            } : {
-                                color: activeColor,
-                                WebkitTextFillColor: 'initial', // Limpia el efecto de gradiente
-                            })
+                            transform: isIntroAnim ? 'scale(1.2)' : 'scale(1)',
+                            // QA: el degradado blanco→color se lavaba sobre
+                            // las manchas pastel. Nombre en color de texto
+                            // del tema, siempre legible sobre la pastilla.
+                            color: theme.text,
+                            WebkitTextFillColor: 'initial',
                         }}
                     >
                         {player.name}
@@ -418,7 +413,7 @@ export const IdentityCard: React.FC<Props> = ({
                         {(!isHolding && !isArchitectLoading) ? (
                             <>
                                 <div className="w-full text-center animate-sync">
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: theme.text }}>
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] inline-block px-3 py-1.5 rounded-full border" style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}>
                                         {isArchitectLoading ? 'Cargando...' : 'IDENTIDAD CLASIFICADA'}
                                     </h3>
                                 </div>
@@ -441,7 +436,7 @@ export const IdentityCard: React.FC<Props> = ({
                                             <div className="w-20 h-20 rounded-full border-2 flex items-center justify-center transition-colors duration-300 backdrop-blur-sm bg-black/10" style={{ borderColor: `${color}60` }}>
                                                 <Fingerprint size={40} color={color} className="opacity-80" />
                                             </div>
-                                            <p style={{ color: theme.sub }} className="text-[9px] font-black tracking-widest uppercase">Mantener pulsado</p>
+                                            <p style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="text-[9px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full border">Mantener pulsado</p>
                                         </>
                                     )}
                                 </div>
@@ -467,7 +462,7 @@ export const IdentityCard: React.FC<Props> = ({
                     </div>
                     {isHolding && !oracleSelectionMade && !specialHoldType && (
                         <div className="absolute bottom-8 left-0 w-full flex justify-center">
-                            <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.sub }} className="text-[9px] uppercase tracking-widest text-center flex flex-col items-center gap-1">
+                            <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="text-[9px] font-black uppercase tracking-widest text-center flex flex-col items-center gap-1 px-3 py-1.5 rounded-full border">
                                 {isOracleLockedOpen ? <><MousePointerClick size={12} className="animate-bounce" /> Selecciona una opción</> : "Soltar"}
                             </p>
                         </div>

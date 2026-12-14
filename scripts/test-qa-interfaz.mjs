@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/**
+ * Regresiones de la re-QA de interfaz (2026-12-14, escritorio;
+ * correcciones pensadas para OnePlus 9 ~412×915).
+ *
+ * Chequeos estáticos sobre el código fuente: cada arreglo de la
+ * lista de la QA deja aquí una guarda para que no vuelva en
+ * silencio. No sustituye la prueba en el móvil.
+ */
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+let failures = 0;
+let checked = 0;
+const ok = (cond, label) => {
+    checked++;
+    if (cond) console.log(`OK  ${label}`);
+    else { failures++; console.log(`FALLO  ${label}`); }
+};
+
+const ratio = (hexA, hexB) => {
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+    const lum = (c) => {
+        const v = c.map((x) => x / 255)
+            .map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)));
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    };
+    const [x, y] = [lum(rgb(hexA)), lum(rgb(hexB))].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+};
+
+console.log('\n== QA INTERFAZ 2026-12-14 ==');
+
+// 1. Manchas del fondo contenidas y nombre legible en el reparto.
+const bg = read('components/Background.tsx');
+ok(!/opacity: isLuminous \? 0\.[456]/.test(bg), 'aura sin opacidades que lavan el texto');
+ok(bg.includes("phase !== 'setup'"), 'aura atenuada fuera de setup (reparto/resultados)');
+const card = read('components/IdentityCard.tsx');
+ok(!card.includes("linear-gradient(135deg, #ffffff"), 'nombre sin degradado blanco que se lava');
+ok(card.includes('color: theme.text'), 'nombre en color de texto del tema');
+ok(card.includes('Mantener pulsado</p>') && card.includes('rounded-full border'), 'textos de acción sobre pastilla sólida');
+const revealing = read('components/views/RevealingView.tsx');
+ok(revealing.includes('background: theme.cardBg'), 'puerta neutra con fondo sólido');
+ok(/Abandonar ronda/.test(revealing) && revealing.includes('min-h-[44px] max-w-[calc(100vw-1.5rem)]'),
+    'Abandonar ronda ≥44px, sólido y sin desbordar a 412px');
+
+// 2. Medalla/desbloqueo sobre panel sólido, sin blur.
+const unlock = read('components/progression/UnlockNotification.tsx');
+ok(unlock.includes("backgroundColor: '#0f172a'"), 'desbloqueo con panel sólido');
+ok(!unlock.includes('backdropFilter'), 'desbloqueo sin backdrop-blur');
+
+// 3. Interruptor apagado distinguible.
+const toggle = read('components/settings/SettingsComponents.tsx');
+ok(!toggle.includes("'rgba(255,255,255,0.1)'"), 'toggle y volumen apagados no son blanco sobre blanco');
+ok(toggle.includes("withAlpha(theme.sub, '59')"), 'toggle apagado con pista teñida y borde');
+
+// 4. X de cierre sólida en ajustes y categorías.
+for (const [file, label] of [['components/SettingsDrawer.tsx', 'ajustes'], ['components/CategorySelector.tsx', 'categorías']]) {
+    const src = read(file);
+    ok(!src.includes("withAlpha(theme.bg, '80')"), `X de ${label} sin fondo translúcido`);
+    ok(src.includes('pt-[calc(4.75rem+env(safe-area-inset-top))]'), `${label} con aire bajo la X fija`);
+}
+
+// 5. EMPEZAR sin resplandor blur e input activo.
+const setup = read('components/views/SetupView.tsx');
+ok((setup.match(/blur-3xl/g) || []).length === 1, 'sin resplandor blur tras EMPEZAR (solo queda el radial del logo)');
+ok(!setup.includes("withAlpha(theme.border, '80')"), 'input de jugador sin fondo gris de borde');
+ok(setup.includes('placeholder:opacity-80'), 'placeholder del jugador legible');
+const css = read('index.css');
+ok(css.includes('::placeholder') && css.includes('color: inherit'), 'placeholder hereda color de texto');
+
+// 6. Textos pegados: un solo nodo con plantilla / espacio real.
+ok(read('components/ExperiencePresets.tsx').includes('(${playerCount} jugadores)'), 'presets: «(N jugadores)» con espacio');
+ok(read('components/settings/CategoryLogicSection.tsx').includes('(de 2 a ${totalCategories - 1})'), 'anti-repetición: «de 2 a N» con espacios');
+ok(read('components/settings/SystemSection.tsx').includes('hay ${players} en la mesa'), 'magistrado: «hay N en la mesa» con espacios');
+ok(read('components/NightSummary.tsx').includes("{summary.totalRounds}{' '}"), 'resumen: número y etiqueta separados');
+ok(read('components/views/ResultsView.tsx').includes("{totalSessions}{' '}"), 'resultados: número y etiqueta separados');
+
+// 7. Iconos de categoría visibles y 44px.
+const grid = read('components/categorySelector/CategoryGrid.tsx');
+ok((grid.match(/size=\{20\}/g) || []).length >= 3, 'iconos de categoría a 20px visibles');
+ok((grid.match(/w-11 h-11 shrink-0 rounded-full border/g) || []).length >= 3, 'acciones de categoría 44px con chip');
+
+// 8. Manual: resaltado AA, Limpiar con texto.
+const mark = read('components/manual/manualSearch.tsx');
+ok(mark.includes("backgroundColor: '#fde047'") && ratio('#713f12', '#fde047') >= 4.5,
+    `resaltado del manual AA (${ratio('#713f12', '#fde047').toFixed(1)}:1)`);
+const manual = read('components/manual/ManualView.tsx');
+ok((manual.match(/>\s*Limpiar\s*</g) || []).length >= 2, 'limpiar búsqueda con texto, no otra X');
+ok(read('components/manual/ManualSection.tsx').includes('leading-[1.2] pt-2'), 'título del manual sin acento recortado');
+
+// 9. Encabezado de ajustes coherente con la pestaña.
+const drawer = read('components/SettingsDrawer.tsx');
+ok(drawer.includes('activeTab.toUpperCase()'), 'encabezado de ajustes según pestaña activa');
+
+// 10. Puerta de paso descrita con veracidad.
+ok(read('components/settings/SensorialSection.tsx').includes('La primera carta siempre pide confirmar'),
+    'descripción de la puerta aclara la primera carta');
+
+console.log(`\nQA interfaz: ${checked - failures}/${checked} OK`);
+if (failures > 0) process.exit(1);

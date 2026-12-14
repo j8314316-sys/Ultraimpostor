@@ -186,17 +186,21 @@ export const PremiumToggle: React.FC<{
                 onClick={handleClick}
                 className={`relative w-12 h-10 min-h-[40px] rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                 style={{
-                    backgroundColor: active ? theme.accent : 'rgba(255,255,255,0.1)',
+                    // QA: apagado era blanco sobre blanco en temas claros.
+                    // Pista teñida con el color secundario y borde visible
+                    // en ambos estados; el mando blanco se distingue.
+                    backgroundColor: active ? theme.accent : withAlpha(theme.sub, '59'),
+                    border: `1px solid ${active ? theme.accent : theme.sub}`,
                     boxShadow: active
                         ? `inset 0 2px 4px rgba(0,0,0,0.3), 0 0 10px ${theme.accent}40`
-                        : 'inset 0 2px 4px rgba(0,0,0,0.3)'
+                        : 'inset 0 2px 4px rgba(0,0,0,0.25)'
                 }}
             >
                 <div
                     className={`absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full transition-all duration-300 shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
                         active ? 'left-[22px]' : 'left-1'
                     }`}
-                    style={{ backgroundColor: confirming ? '#ef4444' : 'white' }}
+                    style={{ backgroundColor: confirming ? '#ef4444' : 'white', border: `1px solid ${withAlpha(theme.sub, '80')}` }}
                 >
                     {active && !confirming && (
                         <div className="w-1.5 h-1.5 rounded-full bg-current opacity-20" style={{ color: theme.accent }} />
@@ -267,7 +271,7 @@ export const AudioWaveform: React.FC<{
                         className="flex-1 rounded-full transition-all duration-200"
                         style={{
                             height: `${height}px`,
-                            backgroundColor: isActive ? theme.accent : 'rgba(255,255,255,0.1)',
+                            backgroundColor: isActive ? theme.accent : withAlpha(theme.sub, '66'),
                             opacity: isActive ? 1 : 0.3,
                             boxShadow: isActive ? `0 0 8px ${theme.accent}60` : 'none'
                         }}

@@ -92,8 +92,8 @@ export const SettingsDrawer: React.FC<Props> = ({
                 <div className="absolute top-0 right-0 z-50 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pointer-events-none">
                     <button
                         onClick={onClose}
-                        className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 pointer-events-auto backdrop-blur-md border shadow-lg hover:bg-white/10"
-                        style={{ backgroundColor: withAlpha(theme.bg, '80'), borderColor: 'rgba(255,255,255,0.1)', color: theme.text }}
+                        className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 pointer-events-auto border shadow-lg"
+                        style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
                         aria-label="Cerrar ajustes"
                     >
                         <X size={20} strokeWidth={2.5} />
@@ -113,12 +113,12 @@ export const SettingsDrawer: React.FC<Props> = ({
                 : "h-full overflow-y-auto overflow-x-hidden p-6 space-y-6 pb-32 no-scrollbar"
             }>
                 {/* Header */}
-                <div className={isInline ? "pt-2" : "pt-[calc(1.5rem+env(safe-area-inset-top))]"}>
+                <div className={isInline ? "pt-2" : "pt-[calc(4.75rem+env(safe-area-inset-top))]"}>
                     <h2
                         style={{ color: theme.text }}
                         className="text-3xl font-black italic tracking-tighter drop-shadow-sm mb-2"
                     >
-                        SISTEMA
+                        {searching ? 'BUSCAR' : activeTab.toUpperCase()}
                     </h2>
                     <div className="flex items-center gap-2 mb-4">
                         <span

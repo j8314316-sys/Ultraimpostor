@@ -62,10 +62,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
                         Control Anti-Repetición
                     </span>
                     <span className="text-[10px] opacity-60 leading-snug block" style={{ color: theme.sub }}>
-                        Solo actúa dentro de una selección manual de categorías
-                        (de 2 a {totalCategories - 1}). Sin selección manual —o con
-                        todas marcadas— manda el enfriamiento automático y este
-                        ajuste no se aplica.
+                        {`Solo actúa dentro de una selección manual de categorías (de 2 a ${totalCategories - 1}). Sin selección manual —o con todas marcadas— manda el enfriamiento automático y este ajuste no se aplica.`}
                         {hasManualSelection
                             ? ` Ahora: selección manual de ${selectedCount} categorías.`
                             : ` Ahora: ${selectedCount === 0 ? 'sin selección (todas)' : `${selectedCount} seleccionada${selectedCount === 1 ? '' : 's'}`}.`}
