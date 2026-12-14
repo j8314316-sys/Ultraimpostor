@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ThemeConfig, UserCategory, CategoryData } from '../types';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
+import { readableOn } from '../utils/color';
 import {
     Plus, Pencil, Trash2, Download, Upload, Copy, Check, X, AlertTriangle, FolderHeart,
 } from 'lucide-react';
@@ -27,6 +28,8 @@ interface PairDraft {
     civ: string;
     imp: string;
     hint: string;
+    /** Pistas extra importadas: se conservan aunque la UI edite una. */
+    extraHints?: string[];
 }
 
 const emptyPair = (): PairDraft => ({ civ: '', imp: '', hint: '' });
@@ -75,6 +78,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             civ: p.civ,
             imp: p.imp,
             hint: (p.hints && p.hints[0]) || p.hint || '',
+            extraHints: (p.hints || []).slice(1),
         })));
         setErrors([]);
         setWarnings([]);
@@ -88,7 +92,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             pairs: filled.map(p => ({
                 civ: p.civ,
                 imp: p.imp,
-                hints: p.hint.trim() ? [p.hint] : [],
+                hints: [...(p.hint.trim() ? [p.hint] : []), ...(p.extraHints || [])],
             } as CategoryData)),
         };
         const result = onUpsert(input, editingId ?? undefined);
@@ -146,6 +150,10 @@ export const UserCategoriesPanel: React.FC<Props> = ({
 
     const handleFile = (file: File | undefined) => {
         if (!file) return;
+        if (file.size > 512_000) {
+            setNotice('Archivo demasiado grande (máx. 512 KB).');
+            return;
+        }
         file.text().then(runImport).catch(() =>
             setNotice('No se pudo leer el archivo.')
         );
@@ -208,7 +216,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <button
                                     onClick={() => onToggleCategory(category.id)}
                                     aria-pressed={isSelected}
-                                    className="flex-1 text-left min-w-0"
+                                    className="flex-1 text-left min-w-0 min-h-[44px]"
                                 >
                                     <span className="block text-sm font-black truncate" style={{ color: theme.text }}>
                                         {category.name}
@@ -227,8 +235,15 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 </button>
                                 {deleteConfirmId === category.id ? (
                                     <button
-                                        onClick={() => { onDelete(category.id); setDeleteConfirmId(null); setNotice(`«${category.name}» borrada.`); }}
-                                        className="px-2 py-2 rounded-xl bg-red-500 text-white text-[10px] font-black uppercase active:scale-95 transition-transform"
+                                        onClick={() => {
+                                            const eraLaUnica = selectedCategories.length === 1 && selectedCategories[0] === category.id;
+                                            onDelete(category.id);
+                                            setDeleteConfirmId(null);
+                                            setNotice(eraLaUnica
+                                                ? `«${category.name}» borrada. Era la única marcada: ahora entran todas las categorías.`
+                                                : `«${category.name}» borrada.`);
+                                        }}
+                                        className="px-3 min-h-[44px] rounded-xl bg-red-500 text-white text-[10px] font-black uppercase active:scale-95 transition-transform"
                                     >
                                         Borrar
                                     </button>
@@ -252,14 +267,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                 <div className="flex flex-wrap gap-2">
                     <button
                         onClick={startCreate}
-                        className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-white active:scale-95 transition-transform"
-                        style={{ backgroundColor: theme.accent }}
+                        className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                        style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                     >
                         <Plus size={14} strokeWidth={3} /> Nueva categoría
                     </button>
                     <button
                         onClick={() => setShowImport(s => !s)} aria-expanded={showImport}
-                        className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                        className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                         style={{ borderColor: theme.border, color: theme.text }}
                     >
                         <Upload size={14} /> Importar
@@ -268,14 +283,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         <>
                             <button
                                 onClick={handleExportDownload}
-                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                                 style={{ borderColor: theme.border, color: theme.text }}
                             >
                                 <Download size={14} /> Exportar JSON
                             </button>
                             <button
                                 onClick={handleExportCopy}
-                                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                                 style={{ borderColor: theme.border, color: theme.text }}
                             >
                                 {copied ? <Check size={14} strokeWidth={3} /> : <Copy size={14} />}
@@ -305,14 +320,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         <button
                             onClick={() => runImport(importText)}
                             disabled={!importText.trim()}
-                            className="px-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-white disabled:opacity-40 active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent }}
+                            className="px-3 py-2.5 min-h-[44px] rounded-xl text-[10px] font-black uppercase tracking-wider disabled:opacity-40 active:scale-95 transition-transform"
+                            style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
                             Importar texto
                         </button>
                         <button
                             onClick={() => fileInputRef.current?.click()}
-                            className="px-3 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            className="px-3 py-2.5 min-h-[44px] rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                             style={{ borderColor: theme.border, color: theme.text }}
                         >
                             Subir archivo
@@ -323,7 +338,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                             accept="application/json,.json"
                             aria-label="Archivo JSON de categorías"
                             className="hidden"
-                            onChange={e => handleFile(e.target.files?.[0])}
+                            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; handleFile(file); }}
                         />
                     </div>
                 </div>
@@ -341,7 +356,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                             onChange={e => setName(e.target.value)}
                             placeholder="Ej.: Cosas de la abuela" enterKeyHint="next" autoComplete="off"
                             maxLength={40}
-                            className="w-full mt-1 rounded-2xl border px-3 py-2.5 text-sm font-bold outline-none"
+                            className="w-full mt-1 min-h-[44px] rounded-2xl border px-3 py-2.5 text-sm font-bold outline-none"
                             style={inputStyle}
                         />
                     </div>
@@ -357,7 +372,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, civ: e.target.value } : p))}
                                     placeholder="Civil" maxLength={60} enterKeyHint="next" autoComplete="off"
                                     aria-label={`Par ${index + 1}: palabra civil`}
-                                    className="flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
+                                    className="flex-1 min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
                                     style={inputStyle}
                                 />
                                 <input
@@ -365,7 +380,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, imp: e.target.value } : p))}
                                     placeholder="Señuelo" maxLength={60} enterKeyHint="next" autoComplete="off"
                                     aria-label={`Par ${index + 1}: palabra señuelo, no se muestra en juego`}
-                                    className="flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
+                                    className="flex-1 min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
                                     style={inputStyle}
                                 />
                                 <input
@@ -373,7 +388,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     onChange={e => setPairs(prev => prev.map((p, i) => i === index ? { ...p, hint: e.target.value } : p))}
                                     placeholder="Pista" maxLength={30} enterKeyHint="next" autoComplete="off"
                                     aria-label={`Par ${index + 1}: pista`}
-                                    className="flex-1 min-w-0 rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
+                                    className="flex-1 min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold outline-none"
                                     style={inputStyle}
                                 />
                                 <button
@@ -415,8 +430,8 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                     <div className="flex gap-2">
                         <button
                             onClick={handleSave}
-                            className="flex-1 py-3 rounded-2xl text-[11px] font-black uppercase tracking-wider text-white active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent }}
+                            className="flex-1 py-3 min-h-[44px] rounded-2xl text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
                             {editingId ? 'Guardar cambios' : 'Crear categoría'}
                         </button>

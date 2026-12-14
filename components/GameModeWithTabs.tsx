@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, memo } from 'react';
 import { ThemeConfig } from '../types';
+import { readableOn } from '../utils/color';
 
 export interface GameModeItem {
     id: string;
@@ -64,7 +65,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
     return (
         <div className="space-y-4 animate-in fade-in duration-300">
             {/* Tab Navigation */}
-            <div role="tablist" aria-label="Grupos de modos" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
+            <div role="group" aria-label="Grupos de modos" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
                 {(Object.keys(TABS) as TabId[]).map(tabId => {
                     const tab = TABS[tabId];
                     const isActive = activeTab === tabId;
@@ -76,8 +77,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                         <button
                             key={tabId}
                             type="button"
-                            role="tab"
-                            aria-selected={isActive}
+                                                        aria-pressed={isActive}
                             aria-label={`${tab.label}${activeCount > 0 ? `, ${activeCount} activos` : ''}`}
                             onClick={() => setActiveTab(tabId)}
                             className={`
@@ -89,7 +89,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                             style={{
                                 backgroundColor: isActive ? theme.accent : theme.cardBg,
                                 borderColor: isActive ? theme.accent : theme.border,
-                                color: isActive ? 'white' : theme.sub,
+                                color: isActive ? readableOn(theme.accent) : theme.sub,
                                 opacity: isActive ? 1 : 0.6,
                                 boxShadow: isActive ? `0 4px 15px -5px ${theme.accent}50` : 'none'
                             }}
@@ -129,7 +129,6 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
 
             {/* Mode Grid */}
             <div
-                role="tabpanel"
                 aria-label={TABS[activeTab].label}
                 className="grid grid-cols-3 max-[370px]:grid-cols-2 gap-2.5 min-h-[90px]"
                 style={{

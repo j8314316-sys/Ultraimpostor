@@ -1,23 +1,43 @@
 import React, { useState, useRef } from 'react';
 import { ThemeConfig, CategoryPreset } from '../../types';
 import { useDialogA11y } from '../../hooks/useDialog';
+import { readableOn } from '../../utils/color';
+import { normalizePlayerName } from '../../utils/identity';
 
 interface Props {
     selectedCategories: string[];
     theme: ThemeConfig;
+    /** Nombres de conjuntos ya guardados (sin duplicados). */
+    existingNames?: string[];
+    /** Tope de conjuntos guardados (el saneado poda por encima). */
+    maxPresets?: number;
     onSave: (preset: CategoryPreset) => void;
     onClose: () => void;
 }
 
-export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, onSave, onClose }) => {
+export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, existingNames = [], maxPresets = 50, onSave, onClose }) => {
     const [name, setName] = useState('');
     const [emoji, setEmoji] = useState('');
+    const [error, setError] = useState<string | null>(null);
     const nameRef = useRef<HTMLInputElement>(null);
     const dialogRef = useDialogA11y(true, onClose);
 
     const handleSave = () => {
         const trimmedName = name.trim();
         if (!trimmedName) {
+            nameRef.current?.focus();
+            return;
+        }
+        // Sin esto, el conjunto 51 parecía guardarse y el saneado
+        // lo podaba en silencio al recargar; y dos conjuntos con el
+        // mismo nombre eran indistinguibles en la lista.
+        if (existingNames.length >= maxPresets) {
+            setError(`Ya hay ${maxPresets} conjuntos guardados: borra uno antes de guardar otro.`);
+            return;
+        }
+        const key = normalizePlayerName(trimmedName);
+        if (existingNames.some(existing => normalizePlayerName(existing) === key)) {
+            setError('Ya hay un conjunto con ese nombre.');
             nameRef.current?.focus();
             return;
         }
@@ -70,6 +90,11 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
                     style={{ backgroundColor: theme.cardBg, color: theme.text, borderColor: theme.border }}
                 />
 
+                {error && (
+                    <p role="alert" className="text-[11px] font-bold mb-3 text-red-400">
+                        {error}
+                    </p>
+                )}
                 <div className="flex gap-3">
                     <button
                         onClick={onClose}
@@ -82,7 +107,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, on
                         onClick={handleSave}
                         disabled={!name.trim()}
                         className="flex-1 py-3 rounded-xl font-bold text-xs uppercase shadow-lg disabled:opacity-40"
-                        style={{ backgroundColor: theme.accent, color: 'white' }}
+                        style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                     >
                         Guardar
                     </button>

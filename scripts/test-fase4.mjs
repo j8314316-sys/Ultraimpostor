@@ -54,6 +54,114 @@ check('secreto fuera del DOM antes de revelar (swipe)',
 check('sin setState de arrastre por pointermove en cartas',
     !identity.includes('setDragPosition') && !swipe.includes('setDragY') && !swipe.includes('setProgress('));
 
+// Regresión nocturna: el Oráculo que ya eligió en la fase previa no
+// puede quedar bloqueado en su turno con el método «mantener», y el
+// Arquitecto debe ver su carta normal fuera de la fase de decisión.
+const revealing = read('components/views/RevealingView.tsx');
+const roleContent = read('components/RoleContent.tsx');
+check('Oráculo ya decidido puede abrir su carta hold y avanzar',
+    !identity.includes('if (oracleSelectionMade && player.isOracle) return;')
+    && revealing.includes('!currentPlayer.isOracle || currentPlayer.oracleHintChosen'));
+check('Arquitecto ve su carta fuera de la decisión',
+    roleContent.includes('if (specialHoldType) {')
+    && !roleContent.includes('if (player.isArchitect || specialHoldType)'));
+const memoryCard = read('components/MemoryRevealCard.tsx');
+const setupView = read('components/views/SetupView.tsx');
+check('Memoria muestra pista de Oráculo/Vanguardia/Sifón/Prisma',
+    memoryCard.includes('Pista del Oráculo') && memoryCard.includes('Tus pistas:')
+    && !setupView.includes('Incompatible con Memoria'));
+check('filtración de Memoria se lee tras memorizar, con pausa',
+    revealing.includes('postMemoryViewTime') && revealing.includes('hasPostMemoryInfo')
+    && revealing.includes('renunciaAcceptedCurrent'));
+const app = read('App.tsx');
+check('salir sin revelar no destapa desbloqueos ni última ronda',
+    app.includes('lastDecryptedRoundId') && app.includes('nightSummaryExcludeRoundId')
+    && !app.includes("const unlocksVisible = gameState.phase === 'setup'"));
+const statsSection = read('components/settings/StatsSection.tsx');
+const profileView = read('components/progression/PlayerProfileView.tsx');
+check('estadísticas veraces: veces, récord y sesiones',
+    statsSection.includes('impostorTimes(vault) > impostorTimes(mostImpostor)')
+    && statsSection.includes('civilStreakMax')
+    && profileView.includes('>Sesiones</p>')
+    && !profileView.includes('sessionsPlayed || progression.counters.consecutiveRoundsInSession'));
+const settingsDrawer = read('components/SettingsDrawer.tsx');
+const presetsSection = read('components/settings/PresetsSection.tsx');
+const systemSection = read('components/settings/SystemSection.tsx');
+const manualSection = read('components/manual/ManualSection.tsx');
+const manualView = read('components/manual/ManualView.tsx');
+const unlockNotification = read('components/progression/UnlockNotification.tsx');
+check('ajustes/manual/desbloqueos accesibles sin IDs duplicados ni anidados',
+    presetsSection.includes('useId') && !presetsSection.includes('id="nuevo-perfil-nombre"')
+    && systemSection.includes('importTextId') && !systemSection.includes('id="importar-config-texto"')
+    && settingsDrawer.includes('aria-pressed={activeTab === tab.id}')
+    && !settingsDrawer.includes('role="tab"')
+    && manualSection.includes('hidden={!isOpen}') && manualSection.includes('aria-controls=')
+    && !manualSection.includes('<h3')
+    && manualView.includes('bottom-[calc(2rem+env(safe-area-inset-bottom))]')
+    && unlockNotification.includes("currentIndex < unlocks.length - 1 ? 'Siguiente' : 'Cerrar'")
+    && !unlockNotification.includes('onClick={handleNext}\n        >'));
+const settingsComponents = read('components/settings/SettingsComponents.tsx');
+const partySection = read('components/settings/PartySection.tsx');
+const visualSection = read('components/settings/VisualEngineSection.tsx');
+const nightSummary = read('components/NightSummary.tsx');
+const onboarding = read('components/Onboarding.tsx');
+check('412px: segmentado Fiesta, temas, volumen, resumen y onboarding sin desborde',
+    settingsComponents.includes('grid grid-cols-3') && partySection.includes('wrap')
+    && visualSection.includes('grid grid-cols-3 gap-1.5') && !visualSection.includes('min-w-[80px]')
+    && settingsComponents.includes('touch-pan-y')
+    && nightSummary.includes('summary.shownRounds < summary.totalRounds')
+    && nightSummary.includes('min-w-0 break-words')
+    && onboarding.includes('my-auto'));
+const debugConsole = read('components/DebugConsole.tsx');
+check('debug veraz: God Mode sin efecto, estimación rotulada y tick real',
+    debugConsole.includes('Prototipo sin efecto')
+    && debugConsole.includes('Estimación burda para depurar')
+    && debugConsole.includes('setRefreshTick')
+    && !debugConsole.includes('alert(')
+    && !debugConsole.includes('cursor-move')
+    && debugConsole.includes('env(safe-area-inset-top)'));
+const useGameState = read('hooks/useGameState.ts');
+check('perfil con categoría borrada avisa si cae a todas',
+    useGameState.includes('droppedCategories') && useGameState.includes('fellBackToAll')
+    && presetsSection.includes('ahora entran todas'));
+const swipeCard = read('components/SwipeRevealCard.tsx');
+const progressionEngine = read('utils/progression/engine.ts');
+check('viewTime comparable: swipe mide lectura y Memoria no da medallas de tiempo',
+    swipeCard.includes('viewTime mide lectura con la carta visible')
+    && swipeCard.includes('accumulateViewTime')
+    && progressionEngine.includes('memoryRound'));
+const playerCard = read('components/PlayerCardPremium.tsx');
+check('tarjeta de jugador: controles 44px, nombres accesibles y texto legible',
+    playerCard.includes('avatarColor.text')
+    && playerCard.includes('en el orden de paso')
+    && playerCard.includes('en el orden de paso')
+    && !playerCard.includes('w-7 h-7'));
+const categorySelector = read('components/CategorySelector.tsx');
+check('conjuntos de categorías en fuente única (useGameState)',
+    useGameState.includes('STORAGE_KEY_CATEGORY_PRESETS')
+    && categorySelector.includes('categoryPresets = []')
+    && !categorySelector.includes("loadVersioned<unknown>('impostor_category_presets')"));
+const appSource = read('App.tsx');
+check('sin alert/confirm nativos: avisos inline y reset en dos pasos',
+    !appSource.includes('alert(') && !debugConsole.includes('confirm(')
+    && debugConsole.includes('confirmReset'));
+const playerBank = read('components/PlayerBank.tsx');
+check('setup/banco/perfil: safe-area inferior, aria y limpiar búsqueda',
+    setupView.includes('pb-[calc(12rem+env(safe-area-inset-bottom))]')
+    && setupView.includes('aria-pressed={active}')
+    && playerBank.includes('Limpiar búsqueda del banco')
+    && playerBank.includes('handleClose'));
+const resultsView = read('components/views/ResultsView.tsx');
+check('consulta de rol tras puerta y diálogos alcanzables',
+    resultsView.includes('gateConfirmedFor')
+    && resultsView.includes('ver mi carta')
+    && debugConsole.includes('Simulación uniforme de juguete'));
+check('modo discreto: badges y pie de Memoria neutros',
+    roleContent.includes('discreetMode={discreetMode}')
+    && memoryCard.includes('MEMORIZA LAS PALABRAS')
+    && !memoryCard.includes('MEMORIZA PARA DISIMULAR')
+    && memoryCard.includes('min-h-[44px] flex items-center justify-center border'));
+
 // Math.random solo dentro de useMemo (semilla por montaje), no en JSX.
 const randomOutsideMemo = (src) => {
     const withoutMemo = src.replace(/useMemo\([\s\S]*?\n    \);/g, '');

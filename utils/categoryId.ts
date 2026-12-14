@@ -77,6 +77,32 @@ export const resolveCategoryIds = (
     return result;
 };
 
+/**
+ * Como `resolveCategoryIds`, pero contando las referencias que no
+ * corresponden a ninguna categoría conocida (p. ej. al importar
+ * ajustes de otro dispositivo con categorías propias que aquí no
+ * existen): quien importa debe poder avisar, no callarlo.
+ */
+export const resolveCategoryIdsWithReport = (
+    references: unknown,
+    knownIds: ReadonlySet<string>
+): { ids: string[]; unknown: number } => {
+    if (!Array.isArray(references)) return { ids: [], unknown: 0 };
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    let unknown = 0;
+    for (const ref of references) {
+        const id = resolveCategoryId(ref, knownIds);
+        if (!id) {
+            unknown += 1;
+        } else if (!seen.has(id)) {
+            seen.add(id);
+            ids.push(id);
+        }
+    }
+    return { ids, unknown };
+};
+
 /** Clave normalizada de un par civ/imp para deduplicar (acentos/mayúsculas). */
 export const wordPairKey = (civ: string, imp: string): string =>
     `${normalizeCategoryKey(civ)}|${normalizeCategoryKey(imp)}`;

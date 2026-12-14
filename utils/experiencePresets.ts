@@ -61,9 +61,11 @@ type Settings = GameState['settings'];
 
 export const snapshotFromSettings = (
     settings: Settings,
-    impostorCount: number
+    impostorCount: number,
+    playerCount?: number
 ): ExperienceConfigSnapshot => ({
     impostorCount,
+    playerCount,
     hintMode: settings.hintMode,
     trollMode: settings.trollMode,
     partyMode: settings.partyMode,
@@ -87,6 +89,12 @@ export const snapshotFromSettings = (
     useSifonMode: settings.useSifonMode,
     usePrismaMode: settings.usePrismaMode,
     usePrismaLiteMode: settings.usePrismaLiteMode,
+    favoriteCategories: [...(settings.favoriteCategories || [])],
+    partyIntensity: settings.partyIntensity,
+    partyMessageFrequency: settings.partyMessageFrequency,
+    partyAlcoholFree: settings.partyAlcoholFree,
+    partyVoiceEnabled: settings.partyVoiceEnabled,
+    partySpeakerMode: settings.partySpeakerMode,
 });
 
 const applySnapshot = (settings: Settings, snapshot: ExperienceConfigSnapshot): Settings => ({
@@ -114,6 +122,18 @@ const applySnapshot = (settings: Settings, snapshot: ExperienceConfigSnapshot): 
     useSifonMode: snapshot.useSifonMode,
     usePrismaMode: snapshot.usePrismaMode,
     usePrismaLiteMode: snapshot.usePrismaLiteMode,
+    ...(snapshot.favoriteCategories
+        ? { favoriteCategories: [...snapshot.favoriteCategories] } : {}),
+    ...(snapshot.partyIntensity !== undefined
+        ? { partyIntensity: snapshot.partyIntensity } : {}),
+    ...(snapshot.partyMessageFrequency !== undefined
+        ? { partyMessageFrequency: snapshot.partyMessageFrequency } : {}),
+    ...(snapshot.partyAlcoholFree !== undefined
+        ? { partyAlcoholFree: snapshot.partyAlcoholFree } : {}),
+    ...(snapshot.partyVoiceEnabled !== undefined
+        ? { partyVoiceEnabled: snapshot.partyVoiceEnabled } : {}),
+    ...(snapshot.partySpeakerMode !== undefined
+        ? { partySpeakerMode: snapshot.partySpeakerMode } : {}),
 });
 
 const clampImpostors = (count: number, playerCount: number): number =>
@@ -139,6 +159,7 @@ export const buildPresetSnapshot = (
     const magistradoEligible = players >= context.magistradoMinPlayers;
     const base: ExperienceConfigSnapshot = {
         impostorCount: 1,
+        playerCount: players,
         hintMode: true,
         trollMode: false,
         partyMode: false,
@@ -320,7 +341,12 @@ const describeChanges = (
 const snapshotsEqual = (
     a: ExperienceConfigSnapshot,
     b: ExperienceConfigSnapshot
-): boolean => JSON.stringify(a) === JSON.stringify(b);
+): boolean => {
+    const keys = Object.keys(b) as Array<keyof ExperienceConfigSnapshot>;
+    return keys.every(key =>
+        (key === 'playerCount' && a.playerCount === undefined) ||
+        JSON.stringify(a[key]) === JSON.stringify(b[key]));
+};
 
 export interface ApplyPresetResult {
     settings: Settings;
@@ -339,7 +365,7 @@ export const applyExperiencePreset = (
     presetId: ExperiencePresetId,
     context: PresetContext
 ): ApplyPresetResult => {
-    const before = snapshotFromSettings(settings, impostorCount);
+    const before = snapshotFromSettings(settings, impostorCount, context.playerCount);
     const applied = buildPresetSnapshot(presetId, context);
     const previousWasUntouchedPreset = !!settings.experiencePresetId &&
         !!settings.experiencePresetApplied &&
@@ -362,11 +388,12 @@ export const applyExperiencePreset = (
 /** Deshace el preset: restaura la configuración anterior exacta. */
 export const undoExperiencePreset = (
     settings: Settings,
-    impostorCount: number
+    impostorCount: number,
+    playerCount?: number
 ): ApplyPresetResult | null => {
     const backup = settings.experiencePresetBackup;
     if (!backup) return null;
-    const before = snapshotFromSettings(settings, impostorCount);
+    const before = snapshotFromSettings(settings, impostorCount, playerCount);
     return {
         settings: {
             ...applySnapshot(settings, backup),
@@ -385,10 +412,11 @@ export const undoExperiencePreset = (
  */
 export const detectActivePreset = (
     settings: Settings,
-    impostorCount: number
+    impostorCount: number,
+    playerCount?: number
 ): ExperiencePresetId | 'personalizado' | null => {
     if (!settings.experiencePresetId || !settings.experiencePresetApplied) return null;
-    const current = snapshotFromSettings(settings, impostorCount);
+    const current = snapshotFromSettings(settings, impostorCount, playerCount);
     return snapshotsEqual(current, settings.experiencePresetApplied)
         ? settings.experiencePresetId as ExperiencePresetId
         : 'personalizado';

@@ -44,9 +44,15 @@ import {
     statsKeyForName,
 } from './identity';
 import { HISTORY_CAPS } from './roundTransaction';
-import { MEDALS } from './progression/medals';
-import { TROPHIES } from './progression/trophies';
-import { COLLECTIBLES, SETS } from './progression/collectibles';
+// Solo IDs (manifiesto ligero): las definiciones completas de
+// medallas/trofeos/coleccionables no hacen falta para sanear y
+// arrastraban el chunk de progresión a la cadena de arranque.
+import {
+    COLLECTIBLE_IDS,
+    MEDAL_IDS,
+    SET_IDS,
+    TROPHY_IDS,
+} from './progressionManifest';
 import { calculateLevel, getRank } from './progression/xpCurves';
 import { trimCategorySelectionTelemetry } from './lexicon/wordSelection';
 import { sortNightRecords } from './nightSummary';
@@ -210,14 +216,29 @@ export interface SaveResult {
     blockedFutureVersion?: boolean;
 }
 
-/** Versión del sobre actualmente guardado en una clave (null si no hay). */
+/**
+ * Versión del sobre actualmente guardado en una clave (null si no hay).
+ * El sobre se serializa siempre con schemaVersion como primera clave,
+ * así que basta leer el prefijo: parsear el historial entero en cada
+ * guardado (saveVersioned se llama en cada cambio de estado) era el
+ * coste dominante de persistencia en mesas con mucho historial.
+ * Sin prefijo de sobre es formato legado (versión 1).
+ */
 const storedSchemaVersion = (storage: StorageLike, key: string): number | null => {
     try {
         const raw = storage.getItem(key);
         if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed) {
-            return asInt(parsed.schemaVersion, 1, 1, 999);
+        const match = /^\s*\{\s*"schemaVersion"\s*:\s*(\d+)/.exec(raw.slice(0, 64));
+        if (match) return asInt(Number(match[1]), 1, 1, 999);
+        // Sobre con otro orden de claves (no lo escribimos nosotros):
+        // si menciona schemaVersion hay que parsear a cualquier
+        // tamaño; asumir legado v1 podría pisar datos de una
+        // versión futura con el sobre reordenado.
+        if (raw.includes('"schemaVersion"')) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed) {
+                return asInt(parsed.schemaVersion, 1, 1, 999);
+            }
         }
         return 1;
     } catch {
@@ -260,8 +281,29 @@ export const saveVersioned = <T>(
         savedAt: Date.now(),
         data: value,
     });
+    // El dato se serializa una sola vez: sirve para comparar con lo
+    // guardado y, si cambió, para construir el sobre sin volver a
+    // stringificar el historial entero.
+    let dataText: string | null = null;
+    try { dataText = JSON.stringify(data); } catch { dataText = null; }
+    const serializeDataText = () => dataText === null
+        ? serialize(data)
+        : `{"schemaVersion":${SCHEMA_VERSION},"savedAt":${Date.now()},"data":${dataText}}`;
+    // Sin cambios, sin escritura: al montar, los efectos de
+    // persistencia re-guardaban todo (historial incluido) aunque el
+    // dato en disco ya era idéntico. El sobre lo escribimos siempre
+    // con este orden de claves, así que el dato guardado se puede
+    // comparar como texto sin parsear el historial entero.
     try {
-        storage.setItem(key, serialize(data));
+        const raw = storage.getItem(key);
+        const match = raw && /^\{"schemaVersion":\d+,"savedAt":\d+,"data":/.exec(raw);
+        if (match && raw.endsWith('}') && dataText !== null &&
+            raw.slice(match[0].length, -1) === dataText) {
+            return { ok: true, pruned: false };
+        }
+    } catch { /* si no se puede comparar, se guarda como siempre */ }
+    try {
+        storage.setItem(key, serializeDataText());
         return { ok: true, pruned: false };
     } catch (e) {
         if (!isQuotaError(e) || !options.prune) {
@@ -634,6 +676,26 @@ export const sanitizeExperienceSnapshot = (
         useSifonMode: asBool(s.useSifonMode, false),
         usePrismaMode: asBool(s.usePrismaMode, false),
         usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),
+        playerCount: s.playerCount === undefined
+            ? undefined : asInt(s.playerCount, 0, 0, 64),
+        favoriteCategories: s.favoriteCategories === undefined
+            ? undefined : resolveCategoryIds(s.favoriteCategories, CATEGORY_ID_SET),
+        partyIntensity: s.partyIntensity === undefined ? undefined : asEnum(
+            s.partyIntensity,
+            ['auto', 'aperitivo', 'hora_punta', 'after_hours', 'resaca'] as const,
+            defaults.partyIntensity
+        ),
+        partyMessageFrequency: s.partyMessageFrequency === undefined ? undefined : asEnum(
+            s.partyMessageFrequency,
+            ['off', 'low', 'normal', 'high'] as const,
+            defaults.partyMessageFrequency
+        ),
+        partyAlcoholFree: s.partyAlcoholFree === undefined
+            ? undefined : asBool(s.partyAlcoholFree, defaults.partyAlcoholFree),
+        partyVoiceEnabled: s.partyVoiceEnabled === undefined
+            ? undefined : asBool(s.partyVoiceEnabled, defaults.partyVoiceEnabled),
+        partySpeakerMode: s.partySpeakerMode === undefined
+            ? undefined : asBool(s.partySpeakerMode, defaults.partySpeakerMode),
     };
 };
 
@@ -796,10 +858,34 @@ export interface StoredPlayerProfile extends PlayerProfile {
     saved: boolean;
 }
 
+/**
+ * Poda el banco a `max` perfiles protegiendo los guardados: salen
+ * primero los no guardados más antiguos (lastSeenAt). Antes salía el
+ * más antiguo aunque estuviera en el banco visible. Se conserva el
+ * orden original de los que quedan (orden del banco en pantalla).
+ */
+export const pruneProfiles = (
+    profiles: StoredPlayerProfile[],
+    max: number = MAX_PROFILES
+): StoredPlayerProfile[] => {
+    if (profiles.length <= max) return profiles;
+    const ranked = profiles
+        .map((profile, index) => ({ profile, index }))
+        .sort((a, b) =>
+            Number(b.profile.saved) - Number(a.profile.saved) ||
+            (b.profile.lastSeenAt || 0) - (a.profile.lastSeenAt || 0) ||
+            a.index - b.index
+        );
+    const keep = new Set(ranked.slice(0, max).map(r => r.index));
+    return profiles.filter((_, index) => keep.has(index));
+};
+
 export const sanitizeProfiles = (raw: unknown): StoredPlayerProfile[] => {
     if (!Array.isArray(raw)) return [];
     const byStatsKey = new Map<string, StoredPlayerProfile>();
-    for (const entry of raw) {
+    // Se escanea más allá del tope para que un guardado al final de la
+    // lista no se pierda por orden; la poda decide por saved/recencia.
+    for (const entry of raw.slice(0, MAX_PROFILES * 10)) {
         const profile = asRecord(entry);
         const name = asString(profile.name).trim();
         if (!name) continue;
@@ -816,9 +902,8 @@ export const sanitizeProfiles = (raw: unknown): StoredPlayerProfile[] => {
             statsKey,
             saved: asBool(profile.saved, false),
         });
-        if (byStatsKey.size >= MAX_PROFILES) break;
     }
-    return [...byStatsKey.values()];
+    return pruneProfiles([...byStatsKey.values()]);
 };
 
 /**
@@ -842,7 +927,19 @@ export const migrateProfiles = (
             if (saved) current.saved = true;
             return;
         }
-        if (byStatsKey.size >= MAX_PROFILES) return;
+        if (byStatsKey.size >= MAX_PROFILES) {
+            // Banco lleno: sale el no guardado más antiguo antes que
+            // perder un guardado (o a quien está en la sesión).
+            let victim: StoredPlayerProfile | undefined;
+            for (const candidate of byStatsKey.values()) {
+                if (candidate.saved) continue;
+                if (!victim || (candidate.lastSeenAt || 0) < (victim.lastSeenAt || 0)) {
+                    victim = candidate;
+                }
+            }
+            if (!victim) return;
+            byStatsKey.delete(victim.statsKey);
+        }
         byStatsKey.set(statsKey, {
             profileId: createPlayerId(),
             name: trimmed,
@@ -879,6 +976,7 @@ export interface InProgressRound {
     gameData: GamePlayer[];
     impostorCount: number;
     currentPlayerIndex: number;
+    pendingNextIndex?: number | null;
     startingPlayer: string;
     isTrollEvent: boolean;
     trollScenario: GameState['trollScenario'];
@@ -902,9 +1000,15 @@ export const resumePromptFor = (round: InProgressRound): { nextPlayerName: strin
     const oracleName = round.phase === 'oracle' && round.oracleSetup
         ? round.gameData.find(p => p.id === round.oracleSetup!.oraclePlayerId)?.name
         : undefined;
+    // Si la recarga pilló la puerta entre jugadores, el móvil ya va
+    // hacia pendingNextIndex: nombrar al anterior daría acceso a su carta.
+    const effectiveIndex = round.phase === 'revealing' &&
+        typeof round.pendingNextIndex === 'number'
+        ? round.pendingNextIndex
+        : round.currentPlayerIndex;
     return {
-        nextPlayerName: oracleName ?? round.gameData[round.currentPlayerIndex]?.name ?? '',
-        index: round.currentPlayerIndex,
+        nextPlayerName: oracleName ?? round.gameData[effectiveIndex]?.name ?? '',
+        index: effectiveIndex,
         total: round.gameData.length,
     };
 };
@@ -920,6 +1024,91 @@ const sanitizeWordPair = (raw: unknown): PendingRound['wordPair'] | null => {
     };
 };
 
+
+const sanitizeMemoryConfig = (raw: unknown): PendingRound['memoryModeConfig'] => {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const memory = asRecord(raw);
+    return {
+        enabled: asBool(memory.enabled),
+        difficulty: asEnum(memory.difficulty, ['easy', 'normal', 'hard', 'extreme'] as const, 'normal'),
+        displayTime: asNumber(memory.displayTime, 10, 1, 120),
+        wordCount: asInt(memory.wordCount, 5, 2, 15),
+        highlightIntensity: asNumber(memory.highlightIntensity, 0.5, 0, 1),
+    };
+};
+
+const sanitizeOracleSetup = (raw: unknown, validIds: Set<string>): GameState['oracleSetup'] => {
+    const data = asRecord(raw);
+    if (typeof data.oraclePlayerId !== 'string' || !validIds.has(data.oraclePlayerId)) return undefined;
+    const availableHints = asStringArray(data.availableHints, 3).filter(h => h.trim());
+    if (availableHints.length === 0 || typeof data.civilWord !== 'string' || !data.civilWord) return undefined;
+    return { oraclePlayerId: data.oraclePlayerId, availableHints, civilWord: data.civilWord };
+};
+
+const sanitizeRenunciaData = (raw: unknown, validIds: Set<string>): GameState['renunciaData'] => {
+    const data = asRecord(raw);
+    if (typeof data.candidatePlayerId !== 'string' || !validIds.has(data.candidatePlayerId)) return undefined;
+    return {
+        candidatePlayerId: data.candidatePlayerId,
+        originalImpostorIds: asStringArray(data.originalImpostorIds, 64).filter(id => validIds.has(id)),
+        decision: asEnum(data.decision, ['pending', 'accept', 'reject', 'transfer'] as const, 'pending'),
+        timestamp: asNumber(data.timestamp, Date.now(), 0),
+        witnessPlayerId: typeof data.witnessPlayerId === 'string' && validIds.has(data.witnessPlayerId) ? data.witnessPlayerId : undefined,
+        transferredToId: typeof data.transferredToId === 'string' && validIds.has(data.transferredToId) ? data.transferredToId : undefined,
+        hasSeenInitialRole: asBool(data.hasSeenInitialRole),
+    };
+};
+
+const sanitizeSifonData = (raw: unknown, validIds: Set<string>): GameState['sifonData'] => {
+    const data = asRecord(raw);
+    if (typeof data.activePlayerId !== 'string' || !validIds.has(data.activePlayerId)) return undefined;
+    return {
+        activePlayerId: data.activePlayerId,
+        decision: asEnum(data.decision, ['pending', 'sifon', 'silence', 'integrity'] as const, 'pending'),
+        leakedHints: asStringArray(data.leakedHints, 4),
+        siphonedImpostorsIds: asStringArray(data.siphonedImpostorsIds, 64).filter(id => validIds.has(id)),
+        timestamp: data.timestamp === undefined ? undefined : asNumber(data.timestamp, Date.now(), 0),
+        integrityPlayerIds: asStringArray(data.integrityPlayerIds, 64).filter(id => validIds.has(id)),
+    };
+};
+
+const sanitizePrismaData = (raw: unknown, validIds: Set<string>): GameState['prismaData'] => {
+    const data = asRecord(raw);
+    if (typeof data.activePlayerId !== 'string' || !validIds.has(data.activePlayerId)) return undefined;
+    return {
+        activePlayerId: data.activePlayerId,
+        decision: asEnum(data.decision, ['pending', 'overload', 'eclipse'] as const, 'pending'),
+        leakedHints: asStringArray(data.leakedHints, 4),
+        timestamp: data.timestamp === undefined ? undefined : asNumber(data.timestamp, Date.now(), 0),
+        isLite: asBool(data.isLite),
+        witnessPlayerId: typeof data.witnessPlayerId === 'string' && validIds.has(data.witnessPlayerId) ? data.witnessPlayerId : undefined,
+    };
+};
+
+const sanitizeMagistradoData = (raw: unknown, validIds: Set<string>): GameState['magistradoData'] => {
+    const data = asRecord(raw);
+    if (typeof data.alcaldePlayerId !== 'string' || !validIds.has(data.alcaldePlayerId)) return undefined;
+    return {
+        alcaldePlayerId: data.alcaldePlayerId,
+        alcaldePlayerName: asString(data.alcaldePlayerName),
+        sessionStartTime: asNumber(data.sessionStartTime, Date.now(), 0),
+        telemetry: { wasRevealed: asBool(asRecord(data.telemetry).wasRevealed) },
+    };
+};
+
+const sanitizeArchitectOptions = (raw: unknown): PendingRound['architectOptions'] => {
+    if (!Array.isArray(raw) || raw.length !== 2) return null;
+    const options = raw.map(entry => {
+        const record = asRecord(entry);
+        const categoryName = resolveCategoryId(record.categoryName, CATEGORY_ID_SET);
+        const wordPair = sanitizeWordPair(record.wordPair);
+        return categoryName && wordPair ? { categoryName, wordPair } : null;
+    });
+    return options[0] && options[1]
+        ? [options[0], options[1]] as PendingRound['architectOptions']
+        : null;
+};
+
 export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null => {
     const data = asRecord(raw);
     const pendingRaw = asRecord(data.pendingRound);
@@ -932,10 +1121,55 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
     if (pendingRaw.confirmed === true) return null;
 
     const gameDataRaw = Array.isArray(data.gameData) ? data.gameData : [];
+    const PARTY_ROLES = ['civil', 'bartender', 'vip', 'alguacil', 'bufon', 'cronista', 'anfitrion'];
+    const stringList = (value: unknown, cap: number): string[] | undefined =>
+        Array.isArray(value)
+            ? value.filter((v): v is string => typeof v === 'string').slice(0, cap)
+            : undefined;
     const gameData = sanitizePlayers<GamePlayer>(gameDataRaw).map(p => {
         const record = p as unknown as Record<string, unknown>;
+        // Lista blanca de opcionales: heredar el spread crudo dejaba
+        // pasar partyRole/nexusPartners/leaked* corruptos que
+        // explotaban en la carta restaurada.
+        const {
+            partyRole: _pr, nexusPartners: _np, memoryWords: _mw,
+            leakedSifonHints: _ls, leakedPrismaHints: _lp,
+            isOracle: _io, isVanguardia: _iv, oracleChosen: _oc,
+            oracleTriggered: _ot, oracleHintChosen: _oh, isArchitect: _ia,
+            isAlcalde: _ial, isWitness: _iw, hasRejectedImpRole: _hr,
+            wasTransferred: _wt, isSiphoner: _is, isSiphoned: _isd,
+            isGlitchy: _ig, prismaChoice: _pc, memoryCorrectIndex: _mci,
+            ...base
+        } = record;
+        void _pr; void _np; void _mw; void _ls; void _lp; void _io;
+        void _iv; void _oc; void _ot; void _oh; void _ia; void _ial;
+        void _iw; void _hr; void _wt; void _is; void _isd; void _ig;
+        void _pc; void _mci;
         return {
-            ...p,
+            ...(base as unknown as GamePlayer),
+            partyRole: PARTY_ROLES.includes(record.partyRole as string)
+                ? record.partyRole as GamePlayer['partyRole'] : undefined,
+            nexusPartners: stringList(record.nexusPartners, 20),
+            memoryWords: stringList(record.memoryWords, 12),
+            memoryCorrectIndex: typeof record.memoryCorrectIndex === 'number'
+                ? asInt(record.memoryCorrectIndex, -1, -1, 11) : undefined,
+            leakedSifonHints: stringList(record.leakedSifonHints, 4),
+            leakedPrismaHints: stringList(record.leakedPrismaHints, 4),
+            isOracle: asBool(record.isOracle),
+            isVanguardia: asBool(record.isVanguardia),
+            oracleChosen: asBool(record.oracleChosen),
+            oracleTriggered: asBool(record.oracleTriggered),
+            oracleHintChosen: asBool(record.oracleHintChosen),
+            isArchitect: asBool(record.isArchitect),
+            isAlcalde: asBool(record.isAlcalde),
+            isWitness: asBool(record.isWitness),
+            hasRejectedImpRole: asBool(record.hasRejectedImpRole),
+            wasTransferred: asBool(record.wasTransferred),
+            isSiphoner: asBool(record.isSiphoner),
+            isSiphoned: asBool(record.isSiphoned),
+            isGlitchy: asBool(record.isGlitchy),
+            prismaChoice: ['overload', 'eclipse', 'lite'].includes(record.prismaChoice as string)
+                ? record.prismaChoice as GamePlayer['prismaChoice'] : undefined,
             role: record.role === 'Impostor' ? 'Impostor' as const : 'Civil' as const,
             word: asString(record.word),
             realWord: asString(record.realWord, wordPair.civ),
@@ -943,12 +1177,19 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             category: resolveCategoryId(record.category, CATEGORY_ID_SET) ?? categoryId,
             areScore: asNumber(record.areScore, 0),
             impostorProbability: asNumber(record.impostorProbability, 0, 0, 100),
-            viewTime: asNumber(record.viewTime, 0, 0, 3600),
+            viewTime: asNumber(record.viewTime, 0, 0, 120000),
         };
     });
     if (gameData.length < 3) return null;
+    const validIds = new Set(gameData.map(p => p.id));
     const players = sanitizePlayers<Player>(data.players);
     const currentPlayerIndex = asInt(data.currentPlayerIndex, 0, 0, gameData.length - 1);
+    const pendingNextIndex = typeof data.pendingNextIndex === 'number' &&
+        Number.isInteger(data.pendingNextIndex) &&
+        data.pendingNextIndex > currentPlayerIndex &&
+        data.pendingNextIndex < gameData.length
+        ? data.pendingNextIndex
+        : null;
 
     const pendingRound: PendingRound = {
         id: pendingRaw.id,
@@ -976,17 +1217,24 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         alcaldeId: typeof pendingRaw.alcaldeId === 'string' ? pendingRaw.alcaldeId : undefined,
         bartenderId: typeof pendingRaw.bartenderId === 'string' ? pendingRaw.bartenderId : undefined,
         partyRoleIds: sanitizePartyRoleHistory(pendingRaw.partyRoleIds, []),
-        telemetry: Array.isArray(pendingRaw.telemetry)
-            ? pendingRaw.telemetry as PendingRound['telemetry']
-            : undefined,
-        renunciaTelemetry: pendingRaw.renunciaTelemetry as PendingRound['renunciaTelemetry'],
+        telemetry: undefined,
+        renunciaTelemetry: (() => {
+            const t = asRecord(pendingRaw.renunciaTelemetry);
+            return Object.keys(t).length === 0 ? undefined : {
+                finalProbability: asNumber(t.finalProbability, 0, 0, 1),
+                karmaBonus: asNumber(t.karmaBonus, 0),
+                sessionBonus: asNumber(t.sessionBonus, 0),
+                failureBonus: asNumber(t.failureBonus, 0),
+                candidateStreak: asInt(t.candidateStreak, 0, 0, 10000),
+            };
+        })(),
         categorySelectionTelemetry: trimCategorySelectionTelemetry(
             pendingRaw.categorySelectionTelemetry as PendingRound['categorySelectionTelemetry'],
             categoryId
         ),
         nexusMode: asBool(pendingRaw.nexusMode),
         hintMode: asBool(pendingRaw.hintMode),
-        memoryModeConfig: pendingRaw.memoryModeConfig as PendingRound['memoryModeConfig'],
+        memoryModeConfig: sanitizeMemoryConfig(pendingRaw.memoryModeConfig),
         rotationMode: asBool(pendingRaw.rotationMode),
         explorerMode: asBool(pendingRaw.explorerMode),
         rotationIndexAfter: pendingRaw.rotationIndexAfter === undefined
@@ -1002,10 +1250,7 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             ? undefined
             : asNumber(pendingRaw.setupDurationSeconds, 0, 0, 900),
         roundStartTime: asNumber(pendingRaw.roundStartTime, Date.now(), 0),
-        architectOptions: Array.isArray(pendingRaw.architectOptions) &&
-            pendingRaw.architectOptions.length === 2
-            ? pendingRaw.architectOptions as PendingRound['architectOptions']
-            : null,
+        architectOptions: sanitizeArchitectOptions(pendingRaw.architectOptions),
         architectRegenCount: asInt(pendingRaw.architectRegenCount, 0, 0, 3),
         architectOfferedWords: asStringArray(pendingRaw.architectOfferedWords, 20),
         oracleHint: typeof pendingRaw.oracleHint === 'string' ? pendingRaw.oracleHint : undefined,
@@ -1024,6 +1269,7 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         gameData,
         impostorCount: asInt(data.impostorCount, 1, 1, 5),
         currentPlayerIndex,
+        pendingNextIndex,
         startingPlayer: asString(data.startingPlayer, pendingRound.designatedStarterName),
         isTrollEvent: asBool(data.isTrollEvent),
         trollScenario: typeof data.trollScenario === 'string'
@@ -1031,11 +1277,11 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             : null,
         isArchitectRound: asBool(data.isArchitectRound),
         pendingRound,
-        oracleSetup: data.oracleSetup as GameState['oracleSetup'],
-        renunciaData: data.renunciaData as GameState['renunciaData'],
-        sifonData: data.sifonData as GameState['sifonData'],
-        prismaData: data.prismaData as GameState['prismaData'],
-        magistradoData: data.magistradoData as GameState['magistradoData'],
+        oracleSetup: sanitizeOracleSetup(data.oracleSetup, validIds),
+        renunciaData: sanitizeRenunciaData(data.renunciaData, validIds),
+        sifonData: sanitizeSifonData(data.sifonData, validIds),
+        prismaData: sanitizePrismaData(data.prismaData, validIds),
+        magistradoData: sanitizeMagistradoData(data.magistradoData, validIds),
     };
 };
 
@@ -1127,7 +1373,7 @@ export const sanitizeProgression = (
         (countersRaw as Record<string, unknown>).distinctCategoriesInSession
     );
     // Sets completados: lista blanca de IDs conocidos.
-    const knownSetIds = new Set(SETS.map(set => set.id));
+    const knownSetIds = new Set(SET_IDS);
     counters.completedCollectionIds = [...new Set(
         asStringArray(counters.completedCollectionIds, 100)
             .filter(id => knownSetIds.has(id))
@@ -1139,9 +1385,9 @@ export const sanitizeProgression = (
     // Listas blancas: IDs desconocidos (corrupción o versiones con
     // otros catálogos) fuera; los conocidos ya ganados se conservan
     // siempre, incluidos e13/col_50 con su criterio nuevo.
-    const knownMedalIds = new Set(MEDALS.map(m => m.id));
-    const knownTrophyIds = new Set(TROPHIES.map(t => t.id));
-    const knownCollectibleIds = new Set(COLLECTIBLES.map(c => c.id));
+    const knownMedalIds = new Set(MEDAL_IDS);
+    const knownTrophyIds = new Set(TROPHY_IDS);
+    const knownCollectibleIds = new Set(COLLECTIBLE_IDS);
     const medals: PlayerProgression['medals'] = {};
     for (const [id, tier] of Object.entries(asRecord(prog.medals))) {
         if (knownMedalIds.has(id) &&

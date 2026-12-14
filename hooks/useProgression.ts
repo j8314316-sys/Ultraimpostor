@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { GameState, PlayerProgression, ProgressionUnlockEvent } from '../types';
 import { evaluateProgression, localDayKey } from '../utils/progression/engine';
-import { loadAllProgressions, saveAllProgressions, getProgression } from '../utils/progression/storage';
+import { loadAllProgressions, saveAllProgressions, getProgression, createNewProgression } from '../utils/progression/storage';
+import { mergePendingUnlocks } from '../utils/progression/unlockQueue';
 import { getVault } from '../utils/core/vault';
 import { createPlayerId, statsKeyForName } from '../utils/identity';
 
@@ -47,7 +48,10 @@ export function useProgression(gameState: GameState) {
     useEffect(() => {
         if (gameState.phase !== 'results') return;
         const matchLog = gameState.history.matchLogs[0];
-        if (!matchLog) return;
+        if (!matchLog) {
+            lastEvaluatedLogId.current = '';
+            return;
+        }
         if (matchLog.id === lastEvaluatedLogId.current) return;
         // Solo rondas confirmadas en esta sesión de revelado: el log
         // debe ser el de la pendingRound confirmada o estar registrado.
@@ -94,7 +98,8 @@ export function useProgression(gameState: GameState) {
         saveAllProgressions(updatedProgressions);
 
         if (allUnlocks.length > 0 && !gameState.settings.disableUnlockPopups) {
-            setPendingUnlocks(allUnlocks);
+            // Tope con resumen por jugador: nada se descarta en silencio.
+            setPendingUnlocks(prev => mergePendingUnlocks(prev, allUnlocks));
         }
     }, [gameState.phase, gameState.history.matchLogs, gameState.pendingRound, gameState.settings.disableUnlockPopups]);
 
@@ -104,7 +109,7 @@ export function useProgression(gameState: GameState) {
 
     const getPlayerProgression = useCallback((playerName: string): PlayerProgression => {
         const uid = statsKeyForName(playerName);
-        return progressions[uid] || getProgression(uid);
+        return progressions[uid] || createNewProgression(uid);
     }, [progressions]);
 
     return { pendingUnlocks, progressions, dismissUnlocks, getPlayerProgression };

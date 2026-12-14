@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { GamePlayer, ThemeConfig } from '../../types';
 import { Eye, Check, AlertTriangle, Fingerprint, Smartphone } from 'lucide-react';
 import { vibrate } from '../../utils/haptics';
+import { readableOn } from '../../utils/color';
 
 interface Props {
     oraclePlayerId: string;
@@ -109,9 +110,9 @@ export const OracleSelectionView: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in fade-in duration-500">
+        <div className="flex flex-col h-full items-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in fade-in duration-500">
             {/* Header */}
-            <div className="text-center mb-8">
+            <div className="text-center mb-8 my-auto w-full max-w-sm">
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-violet-500/10 border border-violet-500/30 mb-4 animate-pulse">
                     <Eye size={16} className="text-violet-400" />
                     <span className="text-xs font-black text-violet-400 uppercase tracking-widest">
@@ -119,7 +120,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                     </span>
                 </div>
                 
-                <h1 className="text-3xl font-black mb-2 uppercase leading-tight" style={{ color: theme.text }}>
+                <h1 className="text-3xl font-black mb-2 uppercase leading-tight break-words" style={{ color: theme.text }}>
                     {oraclePlayer.name}
                 </h1>
                 <p className="text-sm font-bold uppercase tracking-widest opacity-60" style={{ color: theme.sub }}>
@@ -128,7 +129,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                 
                 <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md">
                     <p className="text-[10px] uppercase tracking-widest opacity-50 mb-1" style={{ color: theme.sub }}>La palabra civil es</p>
-                    <p className="text-2xl font-black uppercase" style={{ color: theme.text }}>{civilWord}</p>
+                    <p className="text-2xl font-black uppercase break-words" style={{ color: theme.text }}>{civilWord}</p>
                 </div>
             </div>
 
@@ -143,6 +144,11 @@ export const OracleSelectionView: React.FC<Props> = ({
 
             {/* Hint Selection */}
             <div className="w-full max-w-sm space-y-3 mb-8">
+                {availableHints.length === 0 && (
+                    <p className="text-sm text-center leading-relaxed" style={{ color: theme.sub }}>
+                        Esta categoría no tiene pistas: el impostor jugará sin pista.
+                    </p>
+                )}
                 {availableHints.map((hint, idx) => (
                     <button
                         key={idx}
@@ -173,7 +179,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                                 className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${selectedIndex === idx ? 'scale-100 opacity-100' : 'scale-0 opacity-0'}`}
                                 style={{ backgroundColor: theme.accent }}
                             >
-                                <Check size={14} className="text-white" strokeWidth={4} />
+                                <Check size={14} style={{ color: readableOn(theme.accent) }} strokeWidth={4} />
                             </div>
                         </div>
                     </button>
@@ -183,16 +189,16 @@ export const OracleSelectionView: React.FC<Props> = ({
             {/* Confirm Button */}
             <div className="w-full max-w-sm mt-auto pb-8">
                 <button
-                    disabled={!selectedHint}
-                    onClick={() => selectedHint && onHintSelected(selectedHint)}
+                    disabled={availableHints.length > 0 && !selectedHint}
+                    onClick={() => onHintSelected(selectedHint ?? 'Sin pista en esta categoría')}
                     className="w-full py-4 rounded-full font-black uppercase tracking-widest text-xs disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-lg"
                     style={{
                         backgroundColor: theme.accent,
-                        color: '#ffffff',
+                        color: readableOn(theme.accent),
                         boxShadow: selectedHint ? `0 10px 30px -10px ${theme.accent}60` : 'none'
                     }}
                 >
-                    {selectedHint ? 'CONFIRMAR Y PASAR EL MÓVIL' : 'SELECCIONA UNA PISTA'}
+                    {availableHints.length === 0 ? 'CONTINUAR SIN PISTA' : selectedHint ? 'CONFIRMAR Y PASAR EL MÓVIL' : 'SELECCIONA UNA PISTA'}
                 </button>
             </div>
             {abandonButton}

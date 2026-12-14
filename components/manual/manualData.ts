@@ -52,7 +52,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Gestos',
-        content: 'El móvil se pasa siempre en el orden de jugadores del menú principal, en todos los modos: ningún protocolo baraja ese orden (la animación de barajado es solo visual). Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nSi activáis «pasar el teléfono», entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales. Única excepción al orden: si salen Arquitecto u Oráculo, antes del revelado el móvil va a quien debe decidir la palabra o la pista; después, el revelado empieza por el primer jugador de la lista y sigue ese orden.',
+        content: 'El móvil se pasa siempre en el orden de jugadores del menú principal, en todos los modos: ningún protocolo baraja ese orden (la animación de barajado es solo visual). Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nAntes de la primera carta siempre hay una pantalla neutra de entrega; si activáis «pasar el teléfono», también entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales; quien lo recibe confirma tocando «Soy X, ver mi carta» y la puerta no avanza sola. Única excepción al orden: si salen Arquitecto u Oráculo, antes del revelado el móvil va a quien debe decidir la palabra o la pista; después, el revelado empieza por el primer jugador de la lista y sigue ese orden.',
         cards: [
           {
             type: 'warning',
@@ -141,7 +141,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Oráculo',
-        content: 'Un civil que elige en secreto qué pista recibirá el impostor. Al revelar su carta ve la palabra y tres pistas candidatas, y escoge una: una generosa ayuda al impostor a disimular; una críptica lo deja más vendido.\n\nRequiere el modo Pistas y un civil elegible que revele antes que el primer impostor; si no lo hay, esa ronda no hay Oráculo. La mesa verá que esa persona recibe el móvil antes del revelado y puede sospechar que es un civil especial; qué pista eligió no se anuncia.',
+        content: 'Un civil que, antes del revelado, elige en secreto qué pista recibirá el impostor entre tres candidatas: una generosa ayuda al impostor a disimular; una críptica lo deja más vendido. Después revela su carta en su turno, como todos.\n\nRequiere el modo Pistas. Su aparición es probabilística y puede caer en cualquier civil, sin depender del orden de la mesa: que no salga no dice nada de quién es impostor. La mesa verá que esa persona recibe el móvil antes del revelado y puede sospechar que es un civil especial; qué pista eligió no se anuncia.',
       },
       {
         title: 'Magistrado (alcalde)',
@@ -188,11 +188,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Troll (Pandora)',
-        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base ronda el 7,5 % por ronda y puede subir según el historial (muchas rondas normales seguidas, partidas muy rápidas, patrones previsibles) y con el modo Fiesta en rondas avanzadas. Jugad normal: el descubrimiento forma parte de la broma.',
+        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base ronda el 7,5 % por ronda y puede subir según el historial (muchas rondas normales seguidas, partidas muy rápidas, patrones previsibles) y con el modo Fiesta en rondas avanzadas. Jugad normal: el descubrimiento forma parte de la broma.\n\nEn una ronda Troll no salen Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma ni Vanguardia: el evento los sustituye en silencio. Sí pueden convivir Fiesta, Memoria y Pistas; Nexus no, porque listaría a los compañeros y rompería el secreto del evento. Tras un Troll, Pandora descansa al menos dos rondas.',
       },
       {
         title: 'Memoria',
-        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores de la misma categoría. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas.',
+        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores de la misma categoría. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia y las dos pistas ganadas con Sifón o Sobrecarga de Prisma. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.',
       },
       {
         title: 'Arquitecto',
@@ -200,7 +200,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Oráculo',
-        content: 'Un civil elige en secreto, entre tres candidatas, la pista que recibirá el impostor. Requiere Pistas y un civil elegible antes del primer impostor en el orden de revelado.',
+        content: 'Un civil elige en secreto, entre tres candidatas, la pista que recibirá el impostor. Requiere Pistas; su aparición es probabilística y no depende del orden de revelado.',
       },
       {
         title: 'Vanguardia',
@@ -304,7 +304,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Revelado',
-        content: 'Método de revelado (mantener o deslizar), modo discreto, pantalla de «pasar el teléfono» y, si lo activáis, «revisar rol» durante la conversación. Ojo: revisar rol permite abrir la carta de cualquier jugador de la lista, también las ajenas; activadlo solo si la mesa está de acuerdo.',
+        content: 'Método de revelado (mantener o deslizar), modo discreto, pantalla de «pasar el teléfono» y, si lo activáis, «revisar rol» durante la conversación. Ojo: revisar rol permite abrir la carta de cualquier jugador de la lista, también las ajenas; activadlo solo si la mesa está de acuerdo. Mientras el móvil pasa de mano en mano, la app mantiene la pantalla encendida para que no se apague a mitad del revelado; en la pantalla principal y durante la conversación la suelta, para ahorrar batería.',
       },
       {
         title: 'Modo ligero y rendimiento',

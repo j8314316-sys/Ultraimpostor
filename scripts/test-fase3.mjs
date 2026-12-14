@@ -194,6 +194,23 @@ const ctx = (existing = [], editingId) => ({
         mixed.inputs.length === 1 && mixed.inputs[0].name === 'Buena' &&
         mixed.errors.length >= 3, JSON.stringify(mixed.errors));
 
+    const duplicateBad = userCats.parseUserCategoriesImport(JSON.stringify({
+        categories: [
+            { name: 'Duplicada', pairs: [{ civ: 'Casa', imp: 'Piso', hint: 'Techo' }] },
+            { name: 'Duplicada', pairs: [
+                { civ: 'Perro', imp: 'Gato', hint: 'Perro' },
+                { civ: 'Igual', imp: 'igual', hint: 'X' },
+            ] },
+            { name: 'Duplicada', pairs: [{ civ: 'Mesa', imp: 'Silla', hint: 'Madera' }] },
+        ],
+    }), ctx([]));
+    check('segunda entrada duplicada se valida antes de fusionar',
+        duplicateBad.inputs.length === 1 &&
+        duplicateBad.inputs[0].pairs.length === 2 &&
+        duplicateBad.inputs[0].pairs.every(pair => pair.civ !== 'Perro' && pair.civ !== 'Igual') &&
+        duplicateBad.errors.length >= 2,
+        JSON.stringify(duplicateBad.errors));
+
     const mergedNew = userCats.mergeUserCategories(mine, [
         { name: 'Familia', pairs: [{ civ: 'Pueblo', imp: 'Ciudad', hints: ['Verano'] }, { civ: 'Huerto', imp: 'Jardín', hints: ['Tomates'] }] },
         { name: 'El curro', pairs: [{ civ: 'Jefe', imp: 'Compañero', hints: ['Oficina'] }] },
@@ -300,6 +317,12 @@ console.log('\n== RESUMEN DE LA NOCHE ==');
     const excluded = night.summarizeNight(records, { revealSpoilers: true, excludeRoundId: 'r2' });
     check('la ronda en curso sin confirmar se excluye siempre',
         excluded.totalRounds === 1 && excluded.rounds[0].id === 'r1');
+    const excludedWithTotal = night.summarizeNight(records, {
+        revealSpoilers: true, excludeRoundId: 'r2', totalRounds: 2,
+    });
+    check('ronda confirmada sin descifrar fuera del resumen y del total',
+        excludedWithTotal.totalRounds === 1 && excludedWithTotal.shownRounds === 1 &&
+        excludedWithTotal.rounds.every(r => r.id !== 'r2'));
     const revealed = night.summarizeNight(records, { revealSpoilers: true });
     check('con confirmación explícita sí enseña palabra e impostores',
         revealed.rounds[0].word === 'Perro' && revealed.rounds[0].impostors[0] === 'Ana');

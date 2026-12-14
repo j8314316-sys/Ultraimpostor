@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ThemeConfig, SettingsPreset, GameState } from '../../types';
 import { Save, Download, Trash2, Check } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS, normalizeSearchText } from './settingsUtils';
+import { readableOn, withAlpha } from '../../utils/color';
+import { useInlineAlertDialog } from '../../hooks/useDialog';
 
 interface PresetsSectionProps {
     presets: SettingsPreset[];
     /** Configuración actual, para resumen e indicador de perfil activo. */
     currentSettings?: GameState['settings'];
     onSave: (name: string) => boolean | void;
-    onLoad: (id: string) => void;
+    onLoad: (id: string) => { droppedCategories: number; fellBackToAll: boolean } | null | void;
     onDelete: (id: string) => void;
     theme: ThemeConfig;
     searchQuery?: string;
@@ -42,6 +44,7 @@ const profileSummary = (settings: GameState['settings']): string[] => {
         settings.partyMode && 'Fiesta',
         settings.architectMode && 'Arquitecto',
         settings.oracleMode && 'Oráculo',
+        settings.vanguardiaMode && 'Vanguardia',
         settings.nexusMode && 'Nexus',
         settings.renunciaMode && 'Renuncia',
         settings.protocolMagistrado && 'Magistrado',
@@ -72,6 +75,10 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
     const [message, setMessage] = useState<string | null>(null);
     const [confirmLoadId, setConfirmLoadId] = useState<string | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const nameInputId = useId();
+    const loadAlert = useInlineAlertDialog(!!confirmLoadId, () => setConfirmLoadId(null));
+    const loadTitleId = useId();
+    const loadDescId = useId();
 
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.perfiles)) return null;
 
@@ -115,7 +122,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
             <ContentCard theme={theme}>
                 <div className="space-y-3">
                     <label
-                        htmlFor="nuevo-perfil-nombre"
+                        htmlFor={nameInputId}
                         className="text-xs font-bold block"
                         style={{ color: theme.text }}
                     >
@@ -123,7 +130,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                     </label>
                     <div className="flex gap-2">
                         <input
-                            id="nuevo-perfil-nombre"
+                            id={nameInputId}
                             type="text"
                             value={newName}
                             maxLength={MAX_NAME_LENGTH + 10}
@@ -133,8 +140,8 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                             disabled={atCap}
                             className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border text-sm font-medium focus:outline-none focus:ring-2 disabled:opacity-50"
                             style={{
-                                backgroundColor: `${theme.cardBg}80`,
-                                borderColor: `${theme.border}40`,
+                                backgroundColor: withAlpha(theme.cardBg, '80'),
+                                borderColor: withAlpha(theme.border, '40'),
                                 color: theme.text,
                                 '--tw-ring-color': `${theme.accent}50`,
                             } as React.CSSProperties}
@@ -161,12 +168,16 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
 
                     {confirmLoad && (
                         <div
+                            ref={loadAlert.panelRef}
+                            data-inline-alert
+                            onKeyDown={loadAlert.onKeyDown}
                             role="alertdialog"
-                            aria-label={`Confirmar carga del perfil ${confirmLoad.name}`}
+                            aria-labelledby={loadTitleId}
+                            aria-describedby={loadDescId}
                             className="p-4 rounded-2xl border space-y-3"
                             style={{ backgroundColor: `${theme.accent}08`, borderColor: `${theme.accent}35` }}
                         >
-                            <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
+                            <p id={loadTitleId} className="text-sm font-bold break-words" style={{ color: theme.text }}>
                                 ¿Cargar «{confirmLoad.name}»?
                             </p>
                             <ul className="text-xs leading-relaxed space-y-1" style={{ color: theme.sub }}>
@@ -174,27 +185,30 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                     <li key={line}>{line}</li>
                                 ))}
                             </ul>
-                            <p className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
+                            <p id={loadDescId} className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
                                 Sustituye tu configuración actual. Los jugadores y el historial no se tocan.
                             </p>
                             <div className="flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        onLoad(confirmLoad.id);
+                                    onClick={() => loadAlert.close(() => {
+                                        const result = onLoad(confirmLoad.id);
                                         setConfirmLoadId(null);
-                                        setMessage(`Perfil «${confirmLoad.name}» cargado.`);
-                                    }}
+                                        setMessage(result && result.droppedCategories > 0
+                                            ? `Perfil «${confirmLoad.name}» cargado. ${result.droppedCategories} categoría${result.droppedCategories === 1 ? '' : 's'} guardada${result.droppedCategories === 1 ? '' : 's'} ya no existe${result.droppedCategories === 1 ? '' : 'n'}${result.fellBackToAll ? ': al no quedar ninguna marcada, ahora entran todas' : ' y se ha omitido de la selección'}.`
+                                            : `Perfil «${confirmLoad.name}» cargado.`);
+                                    })}
                                     className="flex-1 min-h-[44px] rounded-xl text-xs font-black uppercase transition-all active:scale-95"
-                                    style={{ backgroundColor: theme.accent, color: '#fff' }}
+                                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                                 >
                                     Cargar perfil
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setConfirmLoadId(null)}
+                                    data-alert-cancel
+                                    onClick={() => loadAlert.close(() => setConfirmLoadId(null))}
                                     className="flex-1 min-h-[44px] rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
-                                    style={{ borderColor: `${theme.border}60`, color: theme.sub }}
+                                    style={{ borderColor: withAlpha(theme.border, '60'), color: theme.sub }}
                                 >
                                     Cancelar
                                 </button>
@@ -214,7 +228,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                         className="flex items-center justify-between gap-2 p-3 rounded-xl border"
                                         style={{
                                             backgroundColor: isActive ? `${theme.accent}10` : 'rgba(255,255,255,0.02)',
-                                            borderColor: isActive ? `${theme.accent}50` : `${theme.border}40`,
+                                            borderColor: isActive ? `${theme.accent}50` : withAlpha(theme.border, '40'),
                                         }}
                                     >
                                         <span className="flex-1 min-w-0">

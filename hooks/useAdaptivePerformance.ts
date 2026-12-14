@@ -14,8 +14,10 @@ import {
  *
  * - Solo mide cuando `enabled` (preferencia «auto»): en manual/off
  *   no hay bucle y no se gasta batería.
- * - Ventanas de ~2 s separadas por pausas de ~6 s; con la pestaña
- *   oculta no se mide.
+ * - Ventanas de ~2 s separadas por pausas de ~6 s que se alargan
+ *   (backoff hasta 60 s) tras ventanas estables y sanas: en reposo
+ *   absoluto no se mide un 25 % del tiempo para siempre. Con la
+ *   pestaña oculta no se mide.
  */
 export function useAdaptivePerformance(enabled: boolean): boolean {
     const [low, setLow] = useState(false);
@@ -29,10 +31,14 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
         let raf = 0;
         let timer = 0;
         let state: AdaptiveState = initialAdaptiveState();
+        let stableWindows = 0;
 
         const measureWindow = () => {
             if (cancelled) return;
-            if (document.visibilityState !== 'visible' || !document.hasFocus()) {
+            // En reposo (data-idle) todo está pausado: medir daría
+            // un «sano» falso y despertaría el vsync sin necesidad.
+            if (document.visibilityState !== 'visible' || !document.hasFocus()
+                || document.documentElement.dataset.idle === 'true') {
                 timer = window.setTimeout(measureWindow, 4000);
                 return;
             }
@@ -67,7 +73,12 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
                 const next = adaptiveStep(state, median, now, baseline);
                 if (next.low !== state.low) setLow(next.low);
                 state = next;
-                timer = window.setTimeout(measureWindow, 6000);
+                // Backoff en reposo sano; cualquier ventana lenta o
+                // en ligero vuelve al ritmo corto.
+                stableWindows = !next.low && median <= baseline * 1.5
+                    ? stableWindows + 1 : 0;
+                const pause = Math.min(60000, 6000 * 2 ** Math.min(4, stableWindows));
+                timer = window.setTimeout(measureWindow, pause);
             };
             raf = requestAnimationFrame(tick);
         };

@@ -110,6 +110,13 @@ check('data-perf no impone box-shadow a todo (*)',
     !/\[data-perf="low"\] \*[^}]*box-shadow/.test(perfBlock));
 check('data-perf no pausa animaciones inline en el fotograma 0',
     !/animation-play-state:\s*paused/.test(perfBlock));
+// Reposo: pausa solo bucles decorativos, nunca entradas finitas ni
+// en modo ligero (donde ya están completadas/apagadas).
+const idleBlock = css.slice(css.indexOf('[data-idle="true"]'), css.indexOf('}', css.indexOf('[data-idle="true"]')));
+check('data-idle pausa bucles sin tocar entradas ni ligero',
+    /animation-play-state:\s*paused/.test(idleBlock) &&
+    !idleBlock.includes('.animate-in') &&
+    idleBlock.includes(':not([data-perf="low"])'));
 
 // Canvas de fondo: presupuesto aplicado y sin filter blur.
 const bg = fs.readFileSync(new URL('../components/Background.tsx', import.meta.url), 'utf8');
@@ -121,6 +128,42 @@ check('Background sin filter blur CSS sobre el canvas',
     !/filter:\s*theme\.blur/.test(bg));
 check('activar ligero reinicia el canvas (performanceMode en deps)',
     /\[theme\.particleType, theme\.name, performanceMode\]/.test(bg));
+check('canvas se para en reposo (data-idle) y reanuda al tocar',
+    bg.includes("attributeFilter: ['data-idle']") &&
+    /if \(stopped \|\| idle\) return;/.test(bg) &&
+    bg.includes('idleObserver.disconnect()'));
+const adaptive = fs.readFileSync(new URL('../hooks/useAdaptivePerformance.ts', import.meta.url), 'utf8');
+check('adaptativo no mide en reposo (lectura falsa de sano)',
+    adaptive.includes("document.documentElement.dataset.idle === 'true'"));
+const app = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+check('mover el ratón despierta el reposo sin re-armar en activo',
+    app.includes("window.addEventListener('pointermove', wakeOnMove") &&
+    app.includes("if (root.hasAttribute('data-idle')) wake();"));
+
+// Wake Lock: pantalla encendida solo al pasar el móvil (revelado y
+// decisiones previas), nunca en setup/debate; se suelta al salir y
+// se vuelve a pedir al volver a primer plano.
+const wakeLock = fs.readFileSync(new URL('../hooks/useWakeLock.ts', import.meta.url), 'utf8');
+check('wake lock solo en revelado/arquitecto/oráculo, no en reposo',
+    /useWakeLock\(\s*gameState\.phase === 'revealing' \|\|\s*gameState\.phase === 'architect' \|\|\s*gameState\.phase === 'oracle'\s*\)/.test(app));
+check('wake lock se suelta al limpiar y se re-pide al volver',
+    wakeLock.includes("navigator.wakeLock.request('screen')") &&
+    wakeLock.includes('current.release()') &&
+    wakeLock.includes("document.addEventListener('visibilitychange', onVisibility)") &&
+    wakeLock.includes('if (cancelled)'));
+
+const audio = fs.readFileSync(new URL('../utils/audio.ts', import.meta.url), 'utf8');
+const audioHook = fs.readFileSync(new URL('../hooks/useAudioSystem.ts', import.meta.url), 'utf8');
+check('audio ambiental para en reposo y no arranca en data-idle',
+    audio.includes('handleAudioIdle') &&
+    audio.includes("document.documentElement.dataset.idle === 'true'") &&
+    audioHook.includes("attributeFilter: ['data-idle']") &&
+    audioHook.includes('idleObserver.disconnect()'));
+const dialog = fs.readFileSync(new URL('../hooks/useDialog.ts', import.meta.url), 'utf8');
+check('Escape solo cierra el diálogo superior de la pila',
+    dialog.includes('const dialogStack') &&
+    dialog.includes('if (!isTop()) return;') &&
+    dialog.includes('dialogStack.splice(index, 1)'));
 
 console.log(failures === 0 ? '\nRendimiento OK.' : `\n${failures} comprobación(es) FALLO.`);
 process.exit(failures === 0 ? 0 : 1);

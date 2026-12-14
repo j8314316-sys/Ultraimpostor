@@ -2,11 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { ThemeConfig, GameState } from '../../types';
 import { BarChart3, Trophy, Skull, Medal } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
-import { loadAllProgressions, getProgression } from '../../utils/progression/storage';
+import { loadAllProgressions, createNewProgression } from '../../utils/progression/storage';
 import { normalizePlayerName } from '../../utils/identity';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
+import { withAlpha } from '../../utils/color';
 
 interface StatsSectionProps {
     gameState: GameState;
@@ -35,6 +36,13 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                 .join(' ');
     }, [gameState.players]);
 
+    const visible = matchesSearch(searchQuery, SECTION_KEYWORDS.estadisticas);
+    const progressions = useMemo(
+        // Oculta por el buscador: ni leer disco.
+        () => (visible ? loadAllProgressions() : {}),
+        [gameState.history.playerStats, visible]
+    );
+
     const stats = useMemo(() => {
         const vaults = Object.values(gameState.history.playerStats || {});
         // Rondas jugadas = rondas confirmadas, no la suma de sesiones
@@ -44,27 +52,49 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             vault => (vault.metrics.totalSessions || 0) >= MIN_ROUNDS_FOR_RATIO
         );
 
+        const impostorTimes = (vault: typeof eligible[number]) =>
+            Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions);
+        const civilStreakRecord = (vault: typeof eligible[number]) => Math.max(
+            vault.metrics.civilStreak || 0,
+            progressions[vault.uid]?.counters.civilStreakMax || 0
+        );
         let mostImpostor: typeof eligible[number] | null = null;
         let longestCivilStreak: typeof eligible[number] | null = null;
         for (const vault of eligible) {
-            if (!mostImpostor || vault.metrics.impostorRatio > mostImpostor.metrics.impostorRatio) {
+            // «Más veces» ordena por veces, no por proporción: 40/100
+            // gana a 5/5. La proporción solo desempata.
+            if (!mostImpostor ||
+                impostorTimes(vault) > impostorTimes(mostImpostor) ||
+                (impostorTimes(vault) === impostorTimes(mostImpostor) &&
+                    vault.metrics.impostorRatio > mostImpostor.metrics.impostorRatio)) {
                 mostImpostor = vault;
             }
-            if (!longestCivilStreak || vault.metrics.civilStreak > longestCivilStreak.metrics.civilStreak) {
+            // Récord histórico, no racha actual (que se resetea al
+            // salir impostor).
+            if (!longestCivilStreak ||
+                civilStreakRecord(vault) > civilStreakRecord(longestCivilStreak)) {
                 longestCivilStreak = vault;
             }
         }
 
-        return { totalRounds, mostImpostor, longestCivilStreak };
-    }, [gameState.history.playerStats, gameState.history.roundCounter]);
+        return {
+            totalRounds,
+            mostImpostor,
+            mostImpostorTimes: mostImpostor ? impostorTimes(mostImpostor) : 0,
+            longestCivilStreak,
+            longestCivilStreakRecord: longestCivilStreak
+                ? civilStreakRecord(longestCivilStreak)
+                : 0,
+        };
+    }, [gameState.history.playerStats, gameState.history.roundCounter, progressions]);
 
     // Leaderboard of progressions
-    const leaderboard = useMemo(() => {
-        const data = loadAllProgressions();
-        return Object.values(data).sort((a, b) => b.totalXpAllTime - a.totalXpAllTime);
-    }, [gameState.history.playerStats]); // Refresh when stats update
+    const leaderboard = useMemo(
+        () => Object.values(progressions).sort((a, b) => b.totalXpAllTime - a.totalXpAllTime),
+        [progressions]
+    );
 
-    if (!matchesSearch(searchQuery, SECTION_KEYWORDS.estadisticas)) return null;
+    if (!visible) return null;
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both">
@@ -72,11 +102,11 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
 
             <ContentCard theme={theme}>
                 <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3 rounded-xl border col-span-2 flex justify-between items-center" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: `${theme.border}40` }}>
+                    <div className="p-3 rounded-xl border col-span-2 flex justify-between items-center" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <span className="text-[10px] font-mono uppercase opacity-70" style={{ color: theme.sub }}>Rondas jugadas</span>
                         <span className="text-xl font-black" style={{ color: theme.text }}>{stats.totalRounds}</span>
                     </div>
-                    <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: `${theme.border}40` }}>
+                    <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <div className="flex items-center gap-1 opacity-70">
                             <Skull size={10} style={{ color: theme.accent }} />
                             <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Más veces impostor</span>
@@ -87,7 +117,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     {displayName(stats.mostImpostor.uid)}
                                 </span>
                                 <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    {Math.round(stats.mostImpostor.metrics.impostorRatio * 100)}% de {stats.mostImpostor.metrics.totalSessions} rondas
+                                    {stats.mostImpostorTimes} veces · {Math.round(stats.mostImpostor.metrics.impostorRatio * 100)}% de {stats.mostImpostor.metrics.totalSessions} rondas
                                 </span>
                             </>
                         ) : (
@@ -96,7 +126,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                             </span>
                         )}
                     </div>
-                    <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: `${theme.border}40` }}>
+                    <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <div className="flex items-center gap-1 opacity-70">
                             <Trophy size={10} style={{ color: theme.accent }} />
                             <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Mayor racha sin ser impostor</span>
@@ -107,7 +137,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     {displayName(stats.longestCivilStreak.uid)}
                                 </span>
                                 <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    {stats.longestCivilStreak.metrics.civilStreak} rondas seguidas
+                                    {stats.longestCivilStreakRecord} rondas seguidas (récord)
                                 </span>
                             </>
                         ) : (
@@ -134,7 +164,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     className="w-full min-h-[44px] flex items-center justify-between p-3 rounded-xl border transition-all active:scale-[0.99] text-left hover:bg-white/5"
                                     style={{
                                         backgroundColor: 'rgba(255,255,255,0.01)',
-                                        borderColor: `${theme.border}30`
+                                        borderColor: withAlpha(theme.border, '30')
                                     }}
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
@@ -172,7 +202,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             {profilePlayer && (
                 <PlayerProfileView
                     playerName={displayName(profilePlayer)}
-                    progression={getProgression(profilePlayer)}
+                    progression={progressions[profilePlayer] || createNewProgression(profilePlayer)}
                     theme={theme}
                     onClose={() => setProfilePlayer(null)}
                 />

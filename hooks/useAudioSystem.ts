@@ -3,6 +3,7 @@ import {
     setAudioConfig,
     noteUserGesture,
     handleAudioVisibility,
+    handleAudioIdle,
     stopAmbient,
 } from '../utils/audio';
 
@@ -24,10 +25,19 @@ export const useAudioSystem = (soundEnabled: boolean, volume: number) => {
         window.addEventListener('pointerdown', onGesture);
         window.addEventListener('keydown', onGesture);
         document.addEventListener('visibilitychange', onVisibility);
+        // Reposo (data-idle): el ambiente también para, como el
+        // canvas y las animaciones decorativas.
+        const idleObserver = new MutationObserver(() =>
+            handleAudioIdle(document.documentElement.dataset.idle === 'true'));
+        idleObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-idle'],
+        });
         return () => {
             window.removeEventListener('pointerdown', onGesture);
             window.removeEventListener('keydown', onGesture);
             document.removeEventListener('visibilitychange', onVisibility);
+            idleObserver.disconnect();
             stopAmbient();
         };
     }, []);

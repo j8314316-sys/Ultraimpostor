@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { GameState, ThemeConfig } from '../types';
 import {
     deriveNightRecords,
@@ -6,12 +6,15 @@ import {
     summarizeNight,
 } from '../utils/nightSummary';
 import { Moon, X, Eye, EyeOff, Copy, Check, AlertTriangle } from 'lucide-react';
-import { useDialogA11y } from '../hooks/useDialog';
+import { useDialogA11y, useInlineAlertDialog } from '../hooks/useDialog';
+import { readableOn } from '../utils/color';
 
 interface Props {
     gameState: GameState;
     theme: ThemeConfig;
     onClose: () => void;
+    /** Última ronda confirmada pero no descifrada: fuera del resumen. */
+    excludeRoundId?: string | null;
 }
 
 const formatTime = (timestamp: number): string =>
@@ -23,7 +26,7 @@ const formatTime = (timestamp: number): string =>
  * confirmación explícita anti-spoiler, y nunca de una ronda en curso
  * sin confirmar.
  */
-export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => {
+export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, excludeRoundId }) => {
     const [spoilersConfirmed, setSpoilersConfirmed] = useState(false);
     const [askingSpoilers, setAskingSpoilers] = useState(false);
     // Estado de copia por botón: éxito o error visible, anunciado con aria-live.
@@ -36,10 +39,18 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
         copyTimeoutsRef.current.forEach(timeout => clearTimeout(timeout));
     }, []);
     const dialogRef = useDialogA11y(true, onClose);
+    const spoilerTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const spoilerAlert = useInlineAlertDialog(
+        askingSpoilers && !spoilersConfirmed,
+        () => setAskingSpoilers(false),
+        spoilerTriggerRef
+    );
+    const spoilerTitleId = useId();
+    const spoilerDescId = useId();
 
     const pendingUnconfirmedId = gameState.pendingRound && !gameState.pendingRound.confirmed
         ? gameState.pendingRound.id
-        : null;
+        : excludeRoundId ?? null;
 
     const { summary, legacyRounds } = useMemo(() => {
         const derived = deriveNightRecords(gameState.history);
@@ -126,6 +137,11 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                             </div>
                         </div>
 
+                        {summary.shownRounds < summary.totalRounds && (
+                            <p className="text-[10px] font-mono opacity-60 mb-3" style={{ color: theme.sub }}>
+                                Detalle y conteos de categorías/protocolos de las últimas {summary.shownRounds} rondas; el total es {summary.totalRounds}.
+                            </p>
+                        )}
                         {summary.startedAt && summary.endedAt && (
                             <p className="text-[10px] font-mono opacity-60 mb-3" style={{ color: theme.sub }}>
                                 De {formatTime(summary.startedAt)} a {formatTime(summary.endedAt)}
@@ -142,7 +158,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                                     {summary.categories.map(category => (
                                         <span
                                             key={category.name}
-                                            className="text-[10px] font-bold px-2 py-1 rounded-full border"
+                                            className="text-[10px] font-bold px-2 py-1 rounded-full border break-words max-w-full"
                                             style={{ borderColor: theme.border }}
                                         >
                                             {category.name} ×{category.count}
@@ -179,7 +195,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                                     style={{ borderColor: theme.border }}
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-xs font-black">
+                                        <span className="text-xs font-black min-w-0 break-words">
                                             Ronda {round.round} · {round.categoryName}
                                             {round.isTroll ? ' · Pandora' : ''}
                                         </span>
@@ -188,12 +204,12 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                                         </span>
                                     </div>
                                     {round.protocols.length > 0 && (
-                                        <p className="text-[10px] opacity-70 mt-0.5" style={{ color: theme.sub }}>
+                                        <p className="text-[10px] opacity-70 mt-0.5 break-words" style={{ color: theme.sub }}>
                                             {round.protocols.join(' · ')}
                                         </p>
                                     )}
                                     {spoilersConfirmed && round.word && (
-                                        <p className="text-[11px] mt-1.5">
+                                        <p className="text-[11px] mt-1.5 break-words">
                                             Palabra: <strong>«{round.word}»</strong>
                                             {' · '}Impostor{(round.impostors?.length ?? 0) > 1 ? 'es' : ''}:{' '}
                                             <strong>{(round.impostors || []).join(', ')}</strong>
@@ -207,6 +223,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
 
                 {summary.totalRounds > 0 && !spoilersConfirmed && !askingSpoilers && (
                     <button
+                        ref={spoilerTriggerRef}
                         onClick={() => setAskingSpoilers(true)}
                         className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform mb-2"
                         style={{ borderColor: theme.border, color: theme.text }}
@@ -217,25 +234,30 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
 
                 {askingSpoilers && !spoilersConfirmed && (
                     <div
+                        ref={spoilerAlert.panelRef}
+                        data-inline-alert
+                        onKeyDown={spoilerAlert.onKeyDown}
                         className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4 mb-2 animate-in fade-in duration-300"
                         role="alertdialog"
-                        aria-label="Confirmación anti-spoiler"
+                        aria-labelledby={spoilerTitleId}
+                        aria-describedby={spoilerDescId}
                     >
-                        <p className="text-xs font-black flex items-center gap-2 text-amber-200">
+                        <p id={spoilerTitleId} className="text-xs font-black flex items-center gap-2 text-amber-200">
                             <AlertTriangle size={15} /> Esto enseña palabras e impostores
                         </p>
-                        <p className="text-[11px] text-amber-100/80 mt-1">
+                        <p id={spoilerDescId} className="text-[11px] text-amber-100/80 mt-1">
                             Solo de rondas ya repartidas y confirmadas. Si alguien sigue jugando una ronda en curso, no la enseñes todavía.
                         </p>
                         <div className="flex gap-2 mt-3">
                             <button
-                                onClick={() => { setSpoilersConfirmed(true); setAskingSpoilers(false); }}
+                                onClick={() => spoilerAlert.close(() => { setSpoilersConfirmed(true); setAskingSpoilers(false); })}
                                 className="flex-1 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                             >
                                 Enseñar
                             </button>
                             <button
-                                onClick={() => setAskingSpoilers(false)}
+                                data-alert-cancel
+                                onClick={() => spoilerAlert.close(() => setAskingSpoilers(false))}
                                 className="flex-1 py-2.5 rounded-xl border border-amber-500/50 text-amber-200 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
                             >
                                 Mejor no
@@ -246,6 +268,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
 
                 {spoilersConfirmed && (
                     <button
+                        ref={spoilerTriggerRef}
                         onClick={() => setSpoilersConfirmed(false)}
                         className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform mb-2"
                         style={{ borderColor: theme.border, color: theme.text }}
@@ -260,8 +283,8 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose }) => 
                             type="button"
                             onClick={() => handleCopy(false)}
                             aria-live="polite"
-                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-[11px] font-black uppercase tracking-wider text-white active:scale-95 transition-transform"
-                            style={{ backgroundColor: copyState.plain === 'error' ? '#dc2626' : theme.accent }}
+                            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                            style={{ backgroundColor: copyState.plain === 'error' ? '#dc2626' : theme.accent, color: readableOn(copyState.plain === 'error' ? '#dc2626' : theme.accent) }}
                         >
                             {copyState.plain === 'copied'
                                 ? <Check size={15} strokeWidth={3} aria-hidden="true" />

@@ -15,7 +15,7 @@ La app **solo reparte y revela roles en secreto**. La partida —pistas, debate,
 ## Cómo se juega
 
 1. Añade los jugadores de la mesa y elige un preset o tus protocolos.
-2. Pasad el móvil: cada uno mira su carta en secreto (la palabra si es civil; una pista si es impostor).
+2. Pasad el móvil en el orden de la lista de jugadores (numerado en pantalla): cada uno confirma «Soy X, ver mi carta» y mira su carta en secreto (la palabra si es civil; una pista si es impostor).
 3. Jugad en la mesa: describid la palabra sin decirla, sospechad y votad en persona.
 4. Cuando la mesa lo decida, mantened pulsado para revelar el resultado de la ronda.
 
@@ -23,6 +23,7 @@ La app **solo reparte y revela roles en secreto**. La partida —pistas, debate,
 
 ### Reparto justo y secreto
 - **Modo discreto (activado por defecto)**: al revelar, color, borde, aura, vibración y sonido son idénticos para todos los roles; nadie deduce nada mirando de reojo ni notando la mesa. El contenido secreto no se monta en el DOM hasta completar el gesto de revelado.
+- **Puerta neutra**: antes de la primera carta siempre, y entre cartas si «pasar el teléfono» está activo; espera el toque de quien recibe, no avanza sola, y sobrevive a una recarga nombrando a quien recibe.
 - Dos métodos de revelado: mantener pulsado o deslizar, con alternativa de teclado (mantener Enter/Espacio) y botón explícito «Mostrar carta» en el método swipe.
 - **INFINITUM**: selección de impostor con memoria (paranoia, cuarentena, sinergias) para repartos equilibrados a lo largo de la noche, sin que la app dirija la partida.
 - 52 categorías canónicas con ID estable y 3.045 pares civil/impostor (ninguna baja de 25 pares; el validador lo exige), sin palabras civiles duplicadas dentro de una categoría ni pares exactos repetidos entre categorías (también lo exige el validador), y anti-repetición configurable; favoritos, bloqueos temporales, presets de categorías y colecciones.
@@ -48,16 +49,16 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 - **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol.
 
 ### Accesibilidad
-- Zoom permitido; texto mínimo de 11px en etiquetas; objetivos táctiles principales de al menos 40px; foco visible global.
+- Zoom permitido; texto mínimo de 11px en etiquetas; objetivos táctiles principales de al menos 44px; foco visible global.
 - Revelado por teclado y lector de pantalla sin filtrar el secreto antes de revelar (anuncio `aria-live` solo tras revelar).
 - Diálogos y drawers con `role="dialog"`, trampa de foco, Escape para cerrar, restauración del foco y contenido cerrado fuera de tabulación (`inert`).
-- Switches, tabs, steppers y slider de volumen con roles ARIA; sin botones anidados.
+- Switches, selectores, steppers y slider de volumen con roles ARIA; sin botones anidados.
 - Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. Los 28 temas cumplen AA (texto ≥4,5:1 sobre la tarjeta) y un test lo vigila (`npm run test:contrast`).
 - `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
 ### Rendimiento y sonido
 - Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; categorías en chunk de datos propio.
-- Bundle medido (tercera oleada): arranque ~200 KB gzip de JS (React 45, categorías 77, progresión 33, app 33, iconos 10) y precache de 54 entradas (~1,6 MB con fuentes). Categorías y progresión entran en el arranque a propósito: el saneado de datos guardados y la primera pantalla los necesitan síncronos, y al ser PWA precacheada el coste es solo de primera visita; hacerlos asíncronos complicaría la restauración anti-spoiler sin beneficio en mesa.
+- Bundle medido (tercera oleada): arranque ~200 KB gzip de JS (React 45, categorías 67, progresión 33, app 33, iconos 10) y precache de 54 entradas (~1,6 MB con fuentes). Categorías y progresión entran en el arranque a propósito: el saneado de datos guardados y la primera pantalla los necesitan síncronos, y al ser PWA precacheada el coste es solo de primera visita; hacerlos asíncronos complicaría la restauración anti-spoiler sin beneficio en mesa.
 - Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
 - **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.
 - Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin, pesos usados por los temas) y precacheadas: sin dependencia de Google Fonts en la primera carga ni sin conexión.

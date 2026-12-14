@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { readableOn } from '../utils/color';
 import { GamePlayer, ThemeConfig, SifonDecision } from '../types';
 import { Network, Ghost, ShieldCheck, Check } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
@@ -7,10 +8,11 @@ interface Props {
     player: GamePlayer;
     theme: ThemeConfig;
     impostorCount: number;
+    hintCount?: number;
     onDecision: (decision: SifonDecision) => void;
 }
 
-export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, onDecision }) => {
+export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, hintCount = 2, onDecision }) => {
     const [selected, setSelected] = useState<SifonDecision | null>(null);
 
     const handleConfirm = () => {
@@ -22,8 +24,8 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
     const isOnlyOneOtherImpostor = impostorCount <= 2;
     const sifonTitle = isOnlyOneOtherImpostor ? "Robar pista al otro impostor" : "Robar pista a los otros impostores";
     const sifonDesc = isOnlyOneOtherImpostor
-        ? "Recibes 2 pistas pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y las pistas se filtrarán a los civiles que revelen después de ti."
-        : "Recibes 2 pistas pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y las pistas se filtrarán a los civiles que revelen después de ti.";
+        ? `Recibes ${hintCount >= 2 ? '2 pistas' : 'la única pista de esta categoría'} pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y las pistas se filtrarán a los civiles que revelen después de ti.`
+        : `Recibes ${hintCount >= 2 ? '2 pistas' : 'la única pista de esta categoría'} pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y las pistas se filtrarán a los civiles que revelen después de ti.`;
 
     // Tras confirmar siempre vuelves a tu carta (también con
     // integridad, que pasa el dilema al siguiente impostor elegible).
@@ -78,12 +80,12 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         )}
                     </div>
                     <div className="space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
+                        <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                             {sifonTitle}
-                        </h3>
-                        <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                        </span>
+                        <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
                             {sifonDesc}
-                        </p>
+                        </span>
                     </div>
                 </button>
 
@@ -111,12 +113,12 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         )}
                     </div>
                     <div className="space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
+                        <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                             Silencio
-                        </h3>
-                        <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                        </span>
+                        <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
                             Juegas sin ninguna pista (modo fantasma). Tus aliados impostores conservan sus pistas y no se ven afectados.
-                        </p>
+                        </span>
                     </div>
                 </button>
 
@@ -145,12 +147,12 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                             )}
                         </div>
                         <div className="space-y-1">
-                            <h3 className="text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
+                            <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                                 Integridad
-                            </h3>
-                            <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                            </span>
+                            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
                                 {impostorCount > 2 ? 'Conservas tu pista normal y el dilema se pasa al siguiente impostor elegible.' : 'Conservas tu pista normal, tu compañero la suya y el dilema se cierra.'}
-                            </p>
+                            </span>
                         </div>
                     </button>
                 )}
@@ -167,12 +169,13 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         tabIndex={selected ? 0 : -1}
                         style={{
                             backgroundColor: theme.accent,
+                            color: readableOn(theme.accent),
                             boxShadow: selected ? `0 0 20px ${theme.accent}40` : 'none',
                             opacity: selected ? 1 : 0,
                             transform: selected ? 'scale(1)' : 'scale(0.95)',
                             pointerEvents: selected ? 'auto' : 'none'
                         }}
-                        className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
+                        className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-all duration-300 transform-gpu active:scale-95"
                     >
                         {confirmText}
                     </button>

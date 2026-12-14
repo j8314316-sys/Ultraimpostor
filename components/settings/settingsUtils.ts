@@ -1,4 +1,5 @@
 import { ThemeName } from '../../types';
+import { normalizeSearchText as normalizeBase } from '../../utils/searchText';
 
 export type ThemeCategory = 'exclusivo' | 'sensorial' | 'oscuro' | 'vibrante' | 'retro' | 'estático';
 
@@ -41,12 +42,7 @@ export const getThemeCategory = (name: ThemeName): ThemeCategory => {
 // ---------------------------------------------------------------------------
 
 export const normalizeSearchText = (text: string): string =>
-    text
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+    normalizeBase(text).replace(/\s+/g, ' ').trim();
 
 /** true si cada palabra de la consulta aparece en las palabras clave. */
 export const matchesSearch = (query: string, keywords: string): boolean => {

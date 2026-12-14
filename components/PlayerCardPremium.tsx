@@ -47,53 +47,71 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
         />
 
         <div className="relative z-10 flex items-center gap-2 pl-1">
-          {stats && !isEditing && (
-            <div className="w-1.5 h-1.5 rounded-full bg-white/50 shadow-sm shrink-0" />
-          )}
+          <span
+            aria-label={`Posición ${index + 1} en el orden de paso`}
+            title={`Orden de paso: ${index + 1}`}
+            className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 bg-black/25"
+            style={{ color: avatarColor.text }}
+          >
+            {index + 1}
+          </span>
 
-          <span className="flex-1 min-w-0 truncate font-bold text-xs leading-tight drop-shadow-sm" style={{ color: 'white' }}>
+          <span className="flex-1 min-w-0 truncate font-bold text-xs leading-tight" style={{ color: avatarColor.text }}>
             {player.name}
           </span>
 
           {isEditing ? (
             <div className="flex items-center gap-1.5 shrink-0">
               <button
+                type="button"
+                aria-label={`Cambiar color de ${player.name}`}
                 onClick={(e) => { e.stopPropagation(); onCycleColor(player.id); }}
-                className="w-7 h-7 rounded-lg flex items-center justify-center bg-black/20 hover:bg-black/40 text-white transition-all active:scale-95"
-                title="Cambiar Color"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center bg-black/20 hover:bg-black/40 transition-all active:scale-95"
+                style={{ color: avatarColor.text }}
+                title="Cambiar color"
               >
                 <Palette size={14} strokeWidth={2.5} />
               </button>
               <div className="w-px h-6 bg-white/20" />
               <div className="flex items-center gap-0.5">
                 <button
+                  type="button"
+                  aria-label={`Subir a ${player.name} en el orden de paso`}
                   onClick={(e) => { e.stopPropagation(); onMove(index, -1); }}
                   disabled={index === 0}
-                  className="p-1 rounded hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent text-white transition-colors"
+                  className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                  style={{ color: avatarColor.text }}
                 >
                   <ChevronUp size={16} strokeWidth={3} />
                 </button>
                 <button
+                  type="button"
+                  aria-label={`Bajar a ${player.name} en el orden de paso`}
                   onClick={(e) => { e.stopPropagation(); onMove(index, 1); }}
                   disabled={index === total - 1}
-                  className="p-1 rounded hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent text-white transition-colors"
+                  className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                  style={{ color: avatarColor.text }}
                 >
                   <ChevronDown size={16} strokeWidth={3} />
                 </button>
               </div>
               <button
+                type="button"
+                aria-label={`Quitar a ${player.name}`}
                 onClick={(e) => { e.stopPropagation(); onRemove(player.id); }}
-                className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/10 hover:bg-red-500/80 transition-all duration-200 shrink-0"
-                style={{ color: 'white' }}
+                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center bg-white/10 hover:bg-red-500/80 transition-all duration-200 shrink-0"
+                style={{ color: avatarColor.text }}
               >
                 <X size={16} strokeWidth={3} />
               </button>
             </div>
           ) : (
             <button
+              type="button"
+              aria-label={`Quitar a ${player.name}`}
               onClick={(e) => { e.stopPropagation(); onRemove(player.id); }}
-              className="w-6 h-6 rounded-md flex items-center justify-center opacity-60 hover:opacity-100 transition-all duration-200 hover:bg-white/20 active:scale-90 shrink-0"
-              style={{ color: 'white' }}
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-md flex items-center justify-center opacity-80 hover:opacity-100 transition-all duration-200 hover:bg-white/20 active:scale-90 shrink-0"
+              style={{ color: avatarColor.text }}
             >
               <X size={14} strokeWidth={3} />
             </button>

@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { GamePlayer, ThemeConfig, PartyIntensity } from '../types';
 import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick, RefreshCw } from 'lucide-react';
 import { buildOracleOptions } from '../utils/oracleHints';
+import { readableOn } from '../utils/color';
 import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
@@ -72,6 +73,10 @@ export const IdentityCard: React.FC<Props> = ({
     const [oracleOptions, setOracleOptions] = useState<string[]>([]);
     const [isTransmitting, setIsTransmitting] = useState(false);
 
+    const oracleTimerRef = useRef<number | null>(null);
+    useEffect(() => () => {
+        if (oracleTimerRef.current) window.clearTimeout(oracleTimerRef.current);
+    }, [player.id]);
     const cardRef = useRef<HTMLDivElement>(null);
     const startPos = useRef({ x: 0, y: 0 });
     const isPointerDown = useRef(false);
@@ -175,7 +180,9 @@ export const IdentityCard: React.FC<Props> = ({
         }
     };
     const startReveal = () => {
-        if (oracleSelectionMade && player.isOracle) return;
+        // Si el Oráculo ya eligió en la fase previa, su turno de
+        // revelado es una carta normal de solo lectura: debe poder
+        // abrirla y avanzar como todos.
         if (isHoldingRef.current) return;
         isHoldingRef.current = true;
         viewStartTime.current = Date.now();
@@ -206,7 +213,9 @@ export const IdentityCard: React.FC<Props> = ({
     };
 
     const handlePointerDown = (e: React.PointerEvent) => {
-        if (oracleSelectionMade && player.isOracle) return;
+        // Con la carta del Oráculo bloqueada abierta, los botones de
+        // pista mandan: no capturar ni prevenir su click.
+        if ((e.target as Element).closest('button')) return;
         e.preventDefault();
         try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch (err) { }
         isPointerDown.current = true;
@@ -226,12 +235,14 @@ export const IdentityCard: React.FC<Props> = ({
     // Alternativa de teclado: mantener Enter/Espacio revela igual
     // que mantener pulsado; al soltar, se oculta.
     const handleKeyDown = (e: React.KeyboardEvent) => {
+        if ((e.target as Element).closest('button')) return;
         if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
             e.preventDefault();
             startReveal();
         }
     };
     const handleKeyUp = (e: React.KeyboardEvent) => {
+        if ((e.target as Element).closest('button')) return;
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             endReveal();
@@ -246,7 +257,8 @@ export const IdentityCard: React.FC<Props> = ({
         if (oracleSelectionMade || isTransmitting) return;
         setIsTransmitting(true);
         vibrate([50, 100, 50]);
-        setTimeout(() => {
+        if (oracleTimerRef.current) window.clearTimeout(oracleTimerRef.current);
+        oracleTimerRef.current = window.setTimeout(() => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
             isHoldingRef.current = false;
@@ -379,7 +391,7 @@ export const IdentityCard: React.FC<Props> = ({
                     />
                 </div>
 
-                <div ref={cardRef} role="button" tabIndex={0} aria-pressed={isHolding}
+                <div ref={cardRef} role={isOracleLockedOpen ? undefined : 'button'} tabIndex={isOracleLockedOpen ? -1 : 0} aria-pressed={isOracleLockedOpen ? undefined : isHolding}
                     aria-label={isHolding ? 'Carta revelada. Suelta para ocultarla.' : `Carta de ${player.name} oculta. Mantén pulsado, o mantén Enter o Espacio, para revelar tu rol en secreto.`}
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onBlur={endReveal}
                     onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
@@ -393,8 +405,9 @@ export const IdentityCard: React.FC<Props> = ({
                     {/* RENUNCIA BADGE */}
                     {isHolding && isRenunciaPending && (
                         <div className="absolute top-4 right-4 z-50 animate-in fade-in zoom-in duration-300">
-                            <div className="px-3 py-1.5 rounded-full backdrop-blur-xl border border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20">
-                                <p className="text-[9px] font-black uppercase tracking-widest text-purple-300 animate-pulse">
+                            <div className={`px-3 py-1.5 rounded-full backdrop-blur-xl border ${discreetMode ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
+                            style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
+                                <p className={`text-[9px] font-black uppercase tracking-widest ${discreetMode ? '' : 'text-purple-300 animate-pulse'}`} style={discreetMode ? { color: theme.text } : undefined}>
                                     DECISIÓN PENDIENTE
                                 </p>
                             </div>
@@ -452,9 +465,9 @@ export const IdentityCard: React.FC<Props> = ({
                             />
                         )}
                     </div>
-                    {isHolding && !oracleSelectionMade && !player.isArchitect && !specialHoldType && (
+                    {isHolding && !oracleSelectionMade && !specialHoldType && (
                         <div className="absolute bottom-8 left-0 w-full flex justify-center">
-                            <p style={{ color: isOracleLockedOpen ? '#a78bfa' : theme.sub }} className="text-[9px] uppercase tracking-widest text-center flex flex-col items-center gap-1">
+                            <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.sub }} className="text-[9px] uppercase tracking-widest text-center flex flex-col items-center gap-1">
                                 {isOracleLockedOpen ? <><MousePointerClick size={12} className="animate-bounce" /> Selecciona una opción</> : "Soltar"}
                             </p>
                         </div>
@@ -471,8 +484,8 @@ export const IdentityCard: React.FC<Props> = ({
                     disabled={!isButtonVisible}
                     aria-hidden={!isButtonVisible}
                     tabIndex={isButtonVisible ? 0 : -1}
-                    style={{ backgroundColor: color, opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 20px ${color}` : undefined, animation: isButtonVisible ? (isLastPlayer ? 'none' : 'shadow-pulse 2s infinite ease-in-out') : 'none' }}
-                    className={`relative z-20 w-full max-w-xs py-3 px-6 font-bold text-white transition-all duration-300 flex items-center justify-center gap-2 rounded-full overflow-hidden transform-gpu ${isLastPlayer ? 'active:scale-90' : 'active:scale-95'}`}
+                    style={{ backgroundColor: color, color: readableOn(color), opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 20px ${color}` : undefined, animation: isButtonVisible ? (isLastPlayer ? 'none' : 'shadow-pulse 2s infinite ease-in-out') : 'none' }}
+                    className={`relative z-20 w-full max-w-xs py-3 px-6 font-bold transition-all duration-300 flex items-center justify-center gap-2 rounded-full overflow-hidden transform-gpu ${isLastPlayer ? 'active:scale-90' : 'active:scale-95'}`}
                 >
                     {isLastPlayer && (
                         <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden rounded-full">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense, useMemo, useCallback, startTransition } from 'react';
+import React, { useState, useEffect, lazy, Suspense, useMemo, useCallback, useRef, startTransition } from 'react';
 import { PLAYER_COLORS, THEMES, getTheme } from './constants';
 import { ThemeName } from './types';
 import { useGameState } from './hooks/useGameState';
@@ -8,6 +8,7 @@ import { useProgression } from './hooks/useProgression';
 import { fireConfetti } from './utils/effects';
 import { playSoundEffect } from './utils/audio';
 import { useAdaptivePerformance } from './hooks/useAdaptivePerformance';
+import { useWakeLock } from './hooks/useWakeLock';
 import { useDialogA11y } from './hooks/useDialog';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/persistence';
@@ -15,6 +16,7 @@ import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayers } from './utils/identity';
 import { vibrate, setHapticsEnabled } from './utils/haptics';
+import { readableOn } from './utils/color';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
 const Background = lazy(() => import('./components/Background').then(m => ({ default: m.Background })));
@@ -41,15 +43,27 @@ const KONAMI_CODE = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','Ar
 
 function App() {
     const {
-        gameState, setGameState, savedPlayers, settingsPresets, architectOptions, architectRegenCount,
+        gameState, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
+        architectOptions, architectRegenCount,
         restoredRound, userCategories, onboarding, activeExperiencePreset, actions
     } = useGameState();
+    const gameStateRef = useRef(gameState);
+    gameStateRef.current = gameState;
     const [storageWarning, setStorageWarning] = useState(false);
+    const [konamiToast, setKonamiToast] = useState(false);
+    const timeoutsRef = useRef<number[]>([]);
+    const later = useCallback((fn: () => void, ms: number) => {
+        timeoutsRef.current.push(window.setTimeout(fn, ms));
+    }, []);
+    useEffect(() => () => {
+        timeoutsRef.current.forEach(id => window.clearTimeout(id));
+        timeoutsRef.current = [];
+    }, []);
 
     useEffect(() => {
         const onWarning = () => {
             setStorageWarning(true);
-            setTimeout(() => setStorageWarning(false), 6000);
+            later(() => setStorageWarning(false), 6000);
         };
         window.addEventListener('entrevelo:storage-warning', onWarning);
         return () => window.removeEventListener('entrevelo:storage-warning', onWarning);
@@ -58,7 +72,7 @@ function App() {
     const [themeName, setThemeName] = useState<ThemeName>(() => {
         try {
             const stored = localStorage.getItem('impostor_theme_v1');
-            return stored && stored in THEMES ? stored as ThemeName : 'luminous';
+            return stored && Object.prototype.hasOwnProperty.call(THEMES, stored) ? stored as ThemeName : 'luminous';
         } catch { return 'luminous'; }
     });
 
@@ -97,17 +111,34 @@ function App() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [categoriesOpen, setCategoriesOpen] = useState(false);
     const [howToPlayOpen, setHowToPlayOpen] = useState(false);
-    const openSettings = useCallback(() => setSettingsOpen(true), []);
+    // Lazy de verdad: los chunks de ajustes/categorías/manual no se
+    // descargan ni se montan hasta la primera apertura; después
+    // quedan montados para conservar animación de cierre y estado.
+    const [settingsEverOpen, setSettingsEverOpen] = useState(false);
+    const [categoriesEverOpen, setCategoriesEverOpen] = useState(false);
+    const [manualEverOpen, setManualEverOpen] = useState(false);
+    const openSettings = useCallback(() => { setSettingsEverOpen(true); setSettingsOpen(true); }, []);
     const closeSettings = useCallback(() => setSettingsOpen(false), []);
-    const openCategories = useCallback(() => setCategoriesOpen(true), []);
+    const openCategories = useCallback(() => { setCategoriesEverOpen(true); setCategoriesOpen(true); }, []);
     const closeCategories = useCallback(() => setCategoriesOpen(false), []);
-    const openManual = useCallback(() => setHowToPlayOpen(true), []);
+    const openManual = useCallback(() => { setManualEverOpen(true); setHowToPlayOpen(true); }, []);
     const closeManual = useCallback(() => setHowToPlayOpen(false), []);
     const [isShuffling, setIsShuffling] = useState(false);
 
     const [isExiting, setIsExiting] = useState(false);
     const [isPixelating, setIsPixelating] = useState(false);
-    const [transitionName, setTransitionName] = useState<string | null>(null);
+    // Puerta neutra entre jugadores: espera a que quien recibe el
+    // móvil confirme con un toque. Vive en gameState para persistir
+    // si hay recarga con el móvil ya de mano en mano.
+    const pendingNextIndex = gameState.pendingNextIndex ?? null;
+    const transitionName = pendingNextIndex !== null
+        ? gameState.gameData[pendingNextIndex]?.name ?? null
+        : null;
+    const setPendingNextIndex = useCallback((next: number | null) => {
+        setGameState(prev => prev.pendingNextIndex === next
+            ? prev
+            : { ...prev, pendingNextIndex: next });
+    }, [setGameState]);
 
     const [partyExpanded, setPartyExpanded] = useState(false);
     const [hydrationTimer, setHydrationTimer] = useState(0);
@@ -146,20 +177,35 @@ function App() {
     }, [gameState.phase]);
     const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
     // Desbloqueos diferidos: se generan al confirmar la ronda, pero no
-    // se muestran durante el debate (delatarían roles/logros de la
-    // ronda). Solo tras descifrar resultados o al volver a setup.
+    // se muestran durante el debate ni al salir sin revelar (delatarían
+    // roles/logros de la ronda que la mesa aún debate). Solo tras
+    // descifrar esa ronda; si se sale sin descifrar, quedan en cola
+    // para la siguiente ronda descifrada.
     const [resultsDecrypted, setResultsDecrypted] = useState(false);
+    const [lastDecryptedRoundId, setLastDecryptedRoundId] = useState<string | null>(null);
     useEffect(() => {
         if (gameState.phase !== 'results') setResultsDecrypted(false);
     }, [gameState.phase]);
-    const unlocksVisible = gameState.phase === 'setup' ||
-        (gameState.phase === 'results' && resultsDecrypted);
+    const latestConfirmedRoundId = gameState.history.matchLogs[0]?.id ?? null;
+    const unlocksVisible = (gameState.phase === 'results' && resultsDecrypted) ||
+        (gameState.phase === 'setup' && lastDecryptedRoundId !== null &&
+            lastDecryptedRoundId === latestConfirmedRoundId);
+    const nightSummaryExcludeRoundId = latestConfirmedRoundId &&
+        lastDecryptedRoundId !== latestConfirmedRoundId
+        ? latestConfirmedRoundId
+        : null;
 
-    const [, setKonamiSequence] = useState<string[]>([]);
+    const konamiSequenceRef = useRef<string[]>([]);
     const [konamiActivated, setKonamiActivated] = useState(false);
 
     useEffect(() => {
-        preloadRevealingView();
+        const idle = window.requestIdleCallback
+            ? window.requestIdleCallback(() => preloadRevealingView(), { timeout: 4000 })
+            : window.setTimeout(preloadRevealingView, 1500);
+        return () => {
+            if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+            else window.clearTimeout(idle);
+        };
     }, []);
 
     // Avisar al registro PWA de la fase actual para diferir actualizaciones
@@ -174,53 +220,107 @@ function App() {
         }
     }, [gameState.phase]);
 
+    // Pantalla encendida solo mientras el móvil pasa de mano en mano
+    // (decisiones previas y revelado). En setup y debate/reposo se
+    // suelta: que duerma ahorra batería y calor sobre la mesa.
+    useWakeLock(
+        gameState.phase === 'revealing' ||
+        gameState.phase === 'architect' ||
+        gameState.phase === 'oracle'
+    );
+
     useEffect(() => {
         // Debug solo en setup: el Konami no se escucha en revelado/debate.
         if (konamiActivated || gameState.phase !== 'setup') return;
         const handleKeyDown = (e: KeyboardEvent) => {
-            setKonamiSequence(prev => {
-                const newSeq = [...prev, e.code].slice(-10);
-                if (JSON.stringify(newSeq) === JSON.stringify(KONAMI_CODE)) {
-                    setKonamiActivated(true);
-                    setGameState(prev => ({
-                        ...prev,
-                        debugState: { ...prev.debugState, isEnabled: true, easterEggUnlocked: true }
-                    }));
-                    void fireConfetti({ particleCount: performanceLow ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
-                    vibrate([100,50,100,50,200]);
-                    setTimeout(() => alert('🎮 Código Konami activado.\n\nLa mesa te ha visto. Eso es todo.'), 100);
-                    return [];
-                }
-                return newSeq;
-            });
+            const newSeq = [...konamiSequenceRef.current, e.code].slice(-10);
+            konamiSequenceRef.current = newSeq;
+            if (JSON.stringify(newSeq) !== JSON.stringify(KONAMI_CODE)) return;
+            konamiSequenceRef.current = [];
+            setKonamiActivated(true);
+            setGameState(prev => ({
+                ...prev,
+                debugState: { ...prev.debugState, isEnabled: true, easterEggUnlocked: true }
+            }));
+            void fireConfetti({ particleCount: performanceLow ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
+            vibrate([100,50,100,50,200]);
+            setKonamiToast(true);
+            later(() => setKonamiToast(false), 4000);
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [konamiActivated, performanceLow, gameState.phase]);
+    }, [konamiActivated, performanceLow, gameState.phase, later, setGameState]);
 
     useEffect(() => {
-        try { localStorage.setItem('impostor_theme_v1', themeName); } catch { /* sin almacenamiento */ }
+        try {
+            if (localStorage.getItem('impostor_theme_v1') !== themeName) {
+                localStorage.setItem('impostor_theme_v1', themeName);
+            }
+        } catch { /* sin almacenamiento */ }
     }, [themeName]);
+    // Reposo: tras 30 s sin tocar nada, las animaciones decorativas
+    // en bucle se pausan (CSS [data-idle]) para no calentar el móvil
+    // dejado sobre la mesa en setup/resultados. Cualquier toque o
+    // tecla las reanuda al instante; al ocultar la pestaña también.
+    useEffect(() => {
+        const root = document.documentElement;
+        let timer = 0;
+        const arm = () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => root.setAttribute('data-idle', 'true'), 30000);
+        };
+        const wake = () => { root.removeAttribute('data-idle'); arm(); };
+        const onVisibility = () => {
+            if (document.hidden) root.setAttribute('data-idle', 'true');
+            else wake();
+        };
+        // Mover el ratón también despierta (escritorio), pero solo
+        // si ya hay reposo: sin re-armar el temporizador en cada
+        // movimiento cuando la app está activa.
+        const wakeOnMove = () => { if (root.hasAttribute('data-idle')) wake(); };
+        arm();
+        window.addEventListener('pointerdown', wake, { passive: true });
+        window.addEventListener('pointermove', wakeOnMove, { passive: true });
+        window.addEventListener('keydown', wake);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            window.clearTimeout(timer);
+            root.removeAttribute('data-idle');
+            window.removeEventListener('pointerdown', wake);
+            window.removeEventListener('pointermove', wakeOnMove);
+            window.removeEventListener('keydown', wake);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, []);
     // Interruptor global de vibración sincronizado con el ajuste.
     useEffect(() => {
         setHapticsEnabled(gameState.settings.hapticFeedback);
     }, [gameState.settings.hapticFeedback]);
     useEffect(() => {
-        try { localStorage.setItem('impostor_volume_v1', String(volume)); } catch { /* sin almacenamiento */ }
+        // Arrastrar el deslizador no debe escribir en disco en cada
+        // paso: se guarda al soltar (debounce) y solo si cambió.
+        const timer = setTimeout(() => {
+            try {
+                if (localStorage.getItem('impostor_volume_v1') !== String(volume)) {
+                    localStorage.setItem('impostor_volume_v1', String(volume));
+                }
+            } catch { /* sin almacenamiento */ }
+        }, 400);
+        return () => clearTimeout(timer);
     }, [volume]);
 
-    // Al activarse el bloqueo de hidratación arranca la cuenta atrás.
+    // Hidratación por deadline: con pestaña oculta el intervalo se
+    // estrangula y contar ticks alargaría la pausa.
     useEffect(() => {
-        if (gameState.partyState.isHydrationLocked) setHydrationTimer(15);
+        if (!gameState.partyState.isHydrationLocked) return;
+        const deadline = Date.now() + 15000;
+        setHydrationTimer(15);
+        const tick = () => {
+            setHydrationTimer(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+        };
+        const interval = window.setInterval(tick, 250);
+        return () => window.clearInterval(interval);
     }, [gameState.partyState.isHydrationLocked]);
-
-    useEffect(() => {
-        let interval: number | undefined;
-        if (gameState.partyState.isHydrationLocked && hydrationTimer > 0) {
-            interval = window.setInterval(() => setHydrationTimer(prev => prev - 1), 1000);
-        }
-        return () => { if (interval !== undefined) clearInterval(interval); };
-    }, [gameState.partyState.isHydrationLocked, hydrationTimer]);
 
     const [pendingGameResult, setPendingGameResult] = useState<{ hydrationTimer: number; startsRevealing: boolean } | null>(null);
     // Diálogo anti-spoiler de ronda restaurada: trampa de foco.
@@ -242,8 +342,8 @@ function App() {
             if (result && result.hydrationTimer > 0) setHydrationTimer(result.hydrationTimer);
             setIsExiting(false);
             setIsPixelating(false);
-            setTransitionName(null);
-            if (gameState.settings.partyMode && result.startsRevealing) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
+            setPendingNextIndex(null);
+            if (gameState.settings.partyMode && result.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
         }
     };
 
@@ -255,8 +355,8 @@ function App() {
         setPendingGameResult(null);
         setIsExiting(false);
         setIsPixelating(false);
-        setTransitionName(null);
-        if (gameState.settings.partyMode && pendingGameResult?.startsRevealing) setTimeout(() => triggerPartyMessage('revealing', 0), 300);
+        setPendingNextIndex(null);
+        if (gameState.settings.partyMode && pendingGameResult?.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
     };
 
     const handleNextPlayer = useCallback((viewTime: number) => {
@@ -264,76 +364,77 @@ function App() {
         playSoundEffect('pass');
         setIsExiting(true);
 
-        setTimeout(() => {
-            startTransition(() => {
-                setGameState(prev => {
-                    const newData = [...prev.gameData];
-                    if (newData[prev.currentPlayerIndex]) {
-                        newData[prev.currentPlayerIndex].viewTime = viewTime;
-                    }
+        later(() => {
+            // Calcular desde el estado vigente sin efectos dentro del
+            // updater (StrictMode puede invocarlo dos veces) y sin
+            // mutar el jugador de prev: copia del jugador actual.
+            const prev = gameStateRef.current;
+            const newData = prev.gameData.map((player, index) =>
+                index === prev.currentPlayerIndex ? { ...player, viewTime } : player
+            );
+            const nextIndex = prev.currentPlayerIndex + 1;
+            const isLast = nextIndex >= prev.gameData.length;
 
-                    const nextIndex = prev.currentPlayerIndex + 1;
-                    const isLast = nextIndex >= prev.gameData.length;
-
-                    if (isLast) {
-                        // FIX: No saltar a 'results' si hay una decisión Renuncia pendiente.
-                        // Esto ocurre cuando el candidato es el último jugador y aún no
-                        // ha tomado su decisión (accept / reject / transfer).
-                        if (prev.renunciaData && prev.renunciaData.decision === 'pending') {
-                            setIsExiting(false);
-                            return { ...prev, gameData: newData };
-                        }
-
-                        // Revelado completo: único punto de confirmación
-                        // de la ronda (estadísticas/log/exhaustión).
-                        if (prev.magistradoData) {
-                            setTimeout(() => {
-                                actions.confirmCurrentRound(newData);
-                                setShowMagistradoAnnouncement(true);
-                            }, 0);
-                            setIsExiting(false);
-                            return { ...prev, gameData: newData };
-                        }
-                        if (prev.settings.partyMode) {
-                            setTimeout(() => triggerPartyMessage('results'), 500);
-                        }
-                        setIsExiting(false);
-                        setTimeout(() => actions.confirmCurrentRound(newData), 0);
-                        return { ...prev, gameData: newData };
-                    }
-
-                    if (prev.settings.partyMode) {
-                        // El prompt es para quien recibe el móvil ahora.
-                        setTimeout(() => triggerPartyMessage('revealing', nextIndex), 50);
-                    }
-
-                    if (prev.settings.passPhoneMode) {
-                        setTransitionName(prev.gameData[nextIndex].name);
-                        setTimeout(() => {
-                            setIsExiting(true);
-                            setTimeout(() => {
-                                startTransition(() => {
-                                    setTransitionName(null);
-                                    setGameState(p => ({ ...p, currentPlayerIndex: nextIndex }));
-                                    setIsExiting(false);
-                                });
-                            }, 300);
-                        }, 2000);
-                        return { ...prev, gameData: newData };
-                    }
-
-                    setTransitionName(null);
+            if (isLast) {
+                // No saltar a 'results' si hay una decisión Renuncia
+                // pendiente (candidato último sin decidir).
+                if (prev.renunciaData && prev.renunciaData.decision === 'pending') {
+                    startTransition(() => setGameState({ ...prev, gameData: newData }));
                     setIsExiting(false);
-                    return { ...prev, gameData: newData, currentPlayerIndex: nextIndex };
-                });
-            });
+                    return;
+                }
+                // Revelado completo: único punto de confirmación.
+                startTransition(() => setGameState({ ...prev, gameData: newData }));
+                setIsExiting(false);
+                if (prev.magistradoData) {
+                    later(() => {
+                        actions.confirmCurrentRound(newData);
+                        setShowMagistradoAnnouncement(true);
+                    }, 0);
+                } else {
+                    if (prev.settings.partyMode) {
+                        later(() => triggerPartyMessage('results'), 500);
+                    }
+                    later(() => actions.confirmCurrentRound(newData), 0);
+                }
+                return;
+            }
+
+            if (prev.settings.passPhoneMode) {
+                startTransition(() => setGameState({
+                    ...prev, gameData: newData, pendingNextIndex: nextIndex,
+                }));
+                setIsExiting(false);
+                return;
+            }
+
+            if (prev.settings.partyMode) {
+                later(() => triggerPartyMessage('revealing', nextIndex), 50);
+            }
+            startTransition(() => setGameState({
+                ...prev, gameData: newData,
+                currentPlayerIndex: nextIndex, pendingNextIndex: null,
+            }));
+            setIsExiting(false);
         }, 300);
-    }, [isExiting, triggerPartyMessage, actions]);
+    }, [isExiting, triggerPartyMessage, actions, later]);
+
+    const handleTransitionConfirm = useCallback(() => {
+        if (pendingNextIndex === null) return;
+        const nextIndex = pendingNextIndex;
+        startTransition(() => {
+            setGameState(p => ({ ...p, currentPlayerIndex: nextIndex, pendingNextIndex: null }));
+        });
+        if (gameState.settings.partyMode) {
+            later(() => triggerPartyMessage('revealing', nextIndex), 50);
+        }
+    }, [pendingNextIndex, gameState.settings.partyMode, triggerPartyMessage, later]);
 
     const handleBackToSetup = () => {
+        setPendingNextIndex(null);
         setIsPixelating(true);
         vibrate(10);
-        setTimeout(() => {
+        later(() => {
             startTransition(() => {
                 // Si la ronda no se confirmó, abandonarla no quema la
                 // palabra ni mueve contadores; si se confirmó, solo limpia.
@@ -374,7 +475,7 @@ function App() {
                 <Background
                     theme={theme}
                     phase={gameState.phase}
-                    isTroll={gameState.isTrollEvent}
+                    isTroll={gameState.isTrollEvent && gameState.phase === 'results' && resultsDecrypted}
                     activeColor={currentPlayerColor}
                     isParty={gameState.settings.partyMode}
                     performanceMode={performanceLow}
@@ -424,7 +525,7 @@ function App() {
                         onContinue={() => {
                             setShowMagistradoAnnouncement(false);
                             setGameState(prev => ({ ...prev, phase: 'results' }));
-                            if (gameState.settings.partyMode) setTimeout(() => triggerPartyMessage('results'), 500);
+                            if (gameState.settings.partyMode) later(() => triggerPartyMessage('results'), 500);
                         }}
                     />
                 </Suspense>
@@ -464,25 +565,43 @@ function App() {
                             a.href = url;
                             a.download = `impostor-state-${Date.now()}.json`;
                             a.click();
+                            URL.revokeObjectURL(url);
                         }}
                         onImportState={(stateStr) => {
                             try {
                                 const imported = JSON.parse(stateStr);
                                 if (!imported || typeof imported !== 'object') throw new Error('formato');
+                                const importedPlayers = sanitizePlayers(imported.players);
                                 setGameState(prev => ({
                                     ...prev,
-                                    ...imported,
                                     phase: 'setup',
                                     pendingRound: null,
-                                    players: sanitizePlayers(imported.players).length >= 3
-                                        ? sanitizePlayers(imported.players)
+                                    pendingNextIndex: null,
+                                    currentPlayerIndex: 0,
+                                    players: importedPlayers.length >= 3
+                                        ? importedPlayers
                                         : prev.players,
+                                    impostorCount: typeof imported.impostorCount === 'number' &&
+                                        Number.isFinite(imported.impostorCount)
+                                        ? Math.min(5, Math.max(1, Math.round(imported.impostorCount)))
+                                        : prev.impostorCount,
                                     gameData: [],
+                                    oracleSetup: undefined,
+                                    renunciaData: undefined,
+                                    sifonData: undefined,
+                                    prismaData: undefined,
+                                    magistradoData: undefined,
+                                    isTrollEvent: false,
+                                    trollScenario: null,
+                                    isArchitectRound: false,
+                                    // Nunca importar flags debug forzados.
+                                    debugState: { ...prev.debugState, forceTroll: null, forceArchitect: false, forceRenuncia: false, forceSifon: false, forcePrisma: false, forcePrismaLite: false, forceBreakProtocol: null },
+                                    partyState: { ...prev.partyState, isHydrationLocked: false },
                                     history: sanitizeHistory(imported.history),
                                     settings: sanitizeSettings(imported.settings, prev.settings),
                                 }));
-                                alert('Estado importado y saneado correctamente');
-                            } catch { alert('Error al importar estado'); }
+                                return true;
+                            } catch { return false; }
                         }}
                         onResetStats={() => {
                             setGameState(prev => ({
@@ -543,8 +662,12 @@ function App() {
                         onDeleteUserCategory={actions.deleteUserCategory}
                         onImportUserCategories={actions.importUserCategories}
                         onExportUserCategoriesText={actions.exportUserCategoriesText}
+                        categoryPresets={categoryPresets}
+                        onCategoryPresetsChange={setCategoryPresets}
                         onboarding={onboarding}
                         onProtocolExplained={actions.markProtocolExplained}
+                        nightSummaryExcludeRoundId={nightSummaryExcludeRoundId}
+                        getPlayerProgression={getPlayerProgression}
                     />
                 )}
 
@@ -567,7 +690,7 @@ function App() {
 
                 {(gameState.phase === 'revealing' || gameState.phase === 'architect') && !isShuffling && (
                     <RevealingView
-                        key={gameState.phase === 'architect' ? 'architect-decision' : 'revealing'}
+                        key={`${gameState.phase}-${gameState.pendingRound?.id ?? 'sin-ronda'}`}
                         gameState={gameState}
                         theme={theme}
                         currentPlayerColor={currentPlayerColor}
@@ -584,6 +707,7 @@ function App() {
                         onAbandonRound={actions.abandonRound}
                         isExiting={isExiting}
                         transitionName={transitionName}
+                        onTransitionConfirm={handleTransitionConfirm}
                         onboarding={onboarding}
                         onProtocolExplained={actions.markProtocolExplained}
                         onOpenManual={openManual}
@@ -605,12 +729,22 @@ function App() {
                         transitionName={transitionName}
                         getPlayerProgression={getPlayerProgression}
                         onRoundComplete={actions.recordRoundDuration}
-                        onDecrypted={() => setResultsDecrypted(true)}
+                        onDecrypted={() => {
+                            setResultsDecrypted(true);
+                            setLastDecryptedRoundId(
+                                gameState.pendingRound?.id ?? latestConfirmedRoundId);
+                        }}
                         timerPaused={showMagistradoAnnouncement}
                     />
                 )}
             </Suspense>
 
+            {konamiToast && (
+                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
+                    style={{ backgroundColor: theme.cardBg, color: theme.text, border: `1px solid ${theme.accent}` }}>
+                    🎮 Código Konami activado. La mesa te ha visto. Eso es todo.
+                </div>
+            )}
             {storageWarning && (
                 <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl"
                     style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
@@ -627,7 +761,7 @@ function App() {
                         className="w-full max-w-sm rounded-3xl border p-6 text-center space-y-4"
                         style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}>
                         <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
-                            Ronda en curso recuperada · {resumePromptFor(restoredRound).index + 1}/{resumePromptFor(restoredRound).total}
+                            Ronda en curso recuperada{restoredRound.phase === 'revealing' ? ` · ${resumePromptFor(restoredRound).index + 1}/${resumePromptFor(restoredRound).total}` : ''}
                         </p>
                         <h2 className="text-2xl font-black uppercase leading-tight">
                             Pasa el móvil a {resumePromptFor(restoredRound).nextPlayerName}
@@ -638,7 +772,7 @@ function App() {
                         <button
                             onClick={actions.resumeRestoredRound}
                             className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent, color: '#fff' }}
+                            style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
                             Reanudar revelado
                         </button>
@@ -659,7 +793,7 @@ function App() {
                     theme={theme}
                     hintMode={gameState.settings.hintMode}
                     onDone={actions.dismissIntro}
-                    onOpenManual={() => { actions.dismissIntro(); setHowToPlayOpen(true); }}
+                    onOpenManual={() => { actions.dismissIntro(); openManual(); }}
                 />
             )}
 
@@ -675,6 +809,7 @@ function App() {
             )}
 
             <Suspense fallback={null}>
+                {settingsEverOpen && (
                 <SettingsDrawer
                     isOpen={settingsOpen}
                     onClose={closeSettings}
@@ -691,7 +826,12 @@ function App() {
                     onLoadSettingsPreset={actions.loadSettingsPreset}
                     onDeleteSettingsPreset={actions.deleteSettingsPreset}
                 />
+                )}
 
+                {/* En layout con pestañas el selector vive inline en setup;
+                    montar también el modal duplicaba estado y su foto vieja
+                    de conjuntos podía pisar los guardados en el inline. */}
+                {!gameState.settings.useTabbedLayout && categoriesEverOpen && (
                 <CategorySelector
                     isOpen={categoriesOpen}
                     onClose={closeCategories}
@@ -710,13 +850,18 @@ function App() {
                     onDeleteUserCategory={actions.deleteUserCategory}
                     onImportUserCategories={actions.importUserCategories}
                     onExportUserCategoriesText={actions.exportUserCategoriesText}
+                    categoryPresets={categoryPresets}
+                    onCategoryPresetsChange={setCategoryPresets}
                 />
+                )}
 
+                {manualEverOpen && (
                 <ManualView
                     isOpen={howToPlayOpen}
                     onClose={closeManual}
                     theme={theme}
                 />
+                )}
             </Suspense>
         </div>
     );

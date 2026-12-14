@@ -82,7 +82,10 @@ export const calculateInfinitumWeight = (
         categoryFactor,
         synergyFactor,
         entropyLevel,
-        noise: Math.random() * (averageWeightEstimate * 0.3),
+        // El ruido también se atenúa con la entropía: si no, Leteo
+        // grado 3 (entropía 1) seguía repartiendo con ratios ~4x
+        // por puro ruido post-entropía.
+        noise: Math.random() * (averageWeightEstimate * 0.3) * (1 - entropyLevel),
         quarantineRounds: vault.metrics.quarantineRounds,
     });
 };

@@ -6,6 +6,7 @@ import { ManualSection } from './ManualSection';
 import { manualSections } from './manualData';
 import { matchesSearch } from './manualSearch';
 import { useDialogA11y } from '../../hooks/useDialog';
+import { withAlpha } from '../../utils/color';
 
 interface Props {
   theme: ThemeConfig;
@@ -97,7 +98,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         className="flex items-center justify-between px-4 sm:px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))] relative"
         style={{
           borderBottom: `1px solid ${theme.border}`,
-          backgroundColor: `${theme.cardBg}F5`,
+          backgroundColor: withAlpha(theme.cardBg, 'F5'),
           backdropFilter: 'blur(20px)',
           boxShadow: `0 4px 20px -5px rgba(0,0,0,0.1)`
         }}
@@ -105,7 +106,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         {/* Fix 4: progress bar fuera del header overflow para que no se recorte en iOS */}
         <div
           className="absolute bottom-0 left-0 right-0 h-[2px] pointer-events-none z-20"
-          style={{ backgroundColor: `${theme.border}30` }}
+          style={{ backgroundColor: withAlpha(theme.border, '30') }}
         >
           <div
             className="h-full transition-all duration-100 ease-out"
@@ -124,7 +125,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           aria-expanded={isSidebarOpen}
           aria-controls="manual-sidebar"
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          className="lg:hidden p-2 rounded-lg transition-all active:scale-95 bg-white/5"
+          className="lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all active:scale-95 bg-white/5"
           style={{ color: theme.text }}
         >
           <Menu size={20} />
@@ -161,7 +162,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             placeholder="Buscar..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="bg-transparent border-none outline-none text-sm w-32 sm:w-48 placeholder:opacity-50"
+            className="bg-transparent border-none outline-none text-sm w-32 sm:w-48 min-h-[44px] placeholder:opacity-50"
             style={{ color: theme.text }}
           />
           {searchQuery && (
@@ -169,7 +170,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
               type="button"
               aria-label="Limpiar búsqueda"
               onClick={() => setSearchQuery('')}
-              className="ml-1 opacity-50 hover:opacity-100 transition-opacity"
+              className="ml-1 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity"
             >
               <X size={12} style={{ color: theme.sub }} />
             </button>
@@ -210,11 +211,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             placeholder="Buscar en el manual..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="bg-transparent border-none outline-none text-sm flex-1 placeholder:opacity-50"
+            className="bg-transparent border-none outline-none text-sm flex-1 min-h-[44px] placeholder:opacity-50"
             style={{ color: theme.text }}
           />
           {searchQuery && (
-            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery('')} className="opacity-50 hover:opacity-100 transition-opacity">
+            <button type="button" aria-label="Limpiar búsqueda" onClick={() => setSearchQuery('')} className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity">
               <X size={12} style={{ color: theme.sub }} />
             </button>
           )}
@@ -268,7 +269,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
           {/* Fix 3: version footer sincronizada */}
           <div
-            className="mt-16 pt-8 border-t text-center pb-24"
+            className="mt-16 pt-8 border-t text-center pb-[calc(6rem+env(safe-area-inset-bottom))]"
             style={{ borderColor: theme.border }}
           >
             <p className="text-[10px] font-mono opacity-30 uppercase tracking-widest" style={{ color: theme.text }}>
@@ -279,10 +280,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
         {/* FLOATING NAVIGATION PILL — Fix 2: derivado de manualSections */}
         {!searchQuery && (
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30 animate-in slide-in-from-bottom-4 duration-500">
+          <div className="absolute bottom-[calc(2rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 animate-in slide-in-from-bottom-4 duration-500 max-w-[calc(100vw-1rem)]">
             <div
               className="flex items-center gap-1 p-1.5 rounded-full backdrop-blur-xl border shadow-2xl"
-              style={{ backgroundColor: `${theme.cardBg}E6`, borderColor: theme.border }}
+              style={{ backgroundColor: withAlpha(theme.cardBg, 'E6'), borderColor: theme.border }}
             >
               {quickNavItems.map(id => {
                 const section = manualSections.find(s => s.id === id);
@@ -290,8 +291,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
                 return (
                   <button
                     key={id}
+                    type="button"
+                    aria-pressed={activeSection === id}
                     onClick={() => setActiveSection(id)}
-                    className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all duration-300 ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all duration-300 ${
                       activeSection === id ? 'shadow-sm scale-105' : ''
                     }`}
                     style={{

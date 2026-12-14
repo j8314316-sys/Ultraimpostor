@@ -113,12 +113,11 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                 backdropFilter: `blur(${blurValue})`,
                 WebkitBackdropFilter: `blur(${blurValue})`
             }}
-            onClick={handleNext}
         >
             <button
                 onClick={(e) => { e.stopPropagation(); handleClose(); }}
                 className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 z-10 w-11 h-11 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
-                style={{ color: theme.sub }}
+                style={{ color: '#cbd5e1' }}
                 aria-label="Cerrar"
             >
                 <X size={18} />
@@ -166,7 +165,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
                 {/* Description */}
                 {current.description && (
-                    <p className="text-sm text-center opacity-70 max-w-[250px]" style={{ color: theme.sub }}>
+                    <p className="text-sm text-center opacity-70 max-w-[250px]" style={{ color: '#cbd5e1' }}>
                         {current.description}
                     </p>
                 )}
@@ -193,22 +192,26 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                                     key={i}
                                     className="w-1.5 h-1.5 rounded-full transition-all duration-300"
                                     style={{
-                                        backgroundColor: i === currentIndex ? tierColor || theme.accent : `${theme.sub}40`,
+                                        backgroundColor: i === currentIndex ? tierColor || theme.accent : 'rgba(203,213,225,0.25)',
                                         transform: i === currentIndex ? 'scale(1.3)' : 'scale(1)'
                                     }}
                                 />
                             ))}
                         </div>
-                        <span className="text-[9px] font-mono opacity-40" style={{ color: theme.sub }}>
+                        <span className="text-[9px] font-mono opacity-40" style={{ color: '#cbd5e1' }}>
                             {currentIndex + 1}/{unlocks.length}
                         </span>
                     </div>
                 )}
 
-                {/* Tap hint */}
-                <span className="text-[8px] font-mono uppercase tracking-widest opacity-30 mt-4" style={{ color: theme.sub }}>
-                    Toca para {currentIndex < unlocks.length - 1 ? 'siguiente' : 'cerrar'}
-                </span>
+                <button
+                    type="button"
+                    onClick={handleNext}
+                    className="mt-4 min-h-[44px] px-6 rounded-full border text-xs font-black uppercase tracking-widest transition-all active:scale-95"
+                    style={{ borderColor: `${tierColor}60`, color: tierColor, backgroundColor: `${tierColor}15` }}
+                >
+                    {currentIndex < unlocks.length - 1 ? 'Siguiente' : 'Cerrar'}
+                </button>
             </div>
         </div>
     );

@@ -439,8 +439,10 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
 };
 
 export const getTheme = (name: ThemeName): ThemeConfig => {
-    const theme = THEMES[name];
-    if (!theme) return THEMES['luminous']; // Fallback
+    // hasOwn: un nombre como «toString» heredaría del prototipo una
+    // función truthy sin colores y rompería la interfaz.
+    const theme = Object.prototype.hasOwnProperty.call(THEMES, name) ? THEMES[name] : undefined;
+    if (!theme || typeof theme !== 'object' || !theme.bg) return THEMES['luminous']; // Fallback
     
     // Ensure critical properties exist with fallbacks
     return {

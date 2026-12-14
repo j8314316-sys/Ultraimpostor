@@ -25,6 +25,18 @@ export const normalizePlayerName = (name: string): string =>
 /** Clave de estadísticas históricas para un jugador (ver cabecera). */
 export const statsKeyForName = (name: string): string => normalizePlayerName(name);
 
+/**
+ * Clave estable para historiales de anti-repetición entre rondas
+ * (iniciador, roles Fiesta, compañeros Nexus, paranoia espacial).
+ * El `id` de jugador se regenera al quitar y re-añadir a la misma
+ * persona, así que guardar ids ahí reseteaba la anti-repetición;
+ * la clave de historial es la misma que la de estadísticas.
+ * Los historiales antiguos con ids simplemente no coinciden con
+ * nadie y caducan solos por el tope de la lista.
+ */
+export const stableHistoryKey = (player: { name: string }): string =>
+    statsKeyForName(player.name);
+
 let fallbackCounter = 0;
 
 /** ID único no colisionable en altas rápidas (antes: Date.now()). */
@@ -72,7 +84,19 @@ export const sanitizePlayers = <T extends NamedPlayer>(players: unknown): T[] =>
         let id = typeof entry.id === 'string' && entry.id ? entry.id : createPlayerId();
         if (seenIds.has(id)) id = createPlayerId();
         seenIds.add(id);
-        result.push({ ...entry, id, name: entry.name.trim() });
+        // Campos conocidos saneados: un avatarIdx negativo o un
+        // profileId no-string de datos corruptos/importados no debe
+        // llegar a la UI. El resto de campos los sanea quien conoce
+        // el tipo concreto (p. ej. sanitizeInProgressRound).
+        const clean = { ...entry, id, name: entry.name.trim().slice(0, 40) } as unknown as Record<string, unknown>;
+        if (typeof clean.avatarIdx === 'number' && Number.isFinite(clean.avatarIdx)) {
+            clean.avatarIdx = Math.min(11, Math.max(0, Math.round(clean.avatarIdx)));
+        } else {
+            delete clean.avatarIdx;
+        }
+        if (typeof clean.profileId !== 'string' || !clean.profileId) delete clean.profileId;
+        result.push(clean as T);
+        if (result.length >= 20) break;
     }
     return result;
 };

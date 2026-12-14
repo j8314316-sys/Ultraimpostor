@@ -1,5 +1,6 @@
 import { GamePlayer, CategoryData, SifonData, SifonDecision } from '../../types';
 import { shouldApplyDecision } from './decisionGuard';
+import { realHints } from '../lexicon/wordSelection';
 
 /**
  * PROTOCOLO SIFÓN
@@ -35,7 +36,11 @@ export const getNextSifonCandidate = (
 
     for (let i = currentIndex + 1; i < players.length; i++) {
         if (players[i].isImp && i !== lastImpostorIndex) {
-            return players[i].id;
+            // Sin civil posterior, sifonar sería gratis (la
+            // filtración no llegaría a nadie): vale para el primer
+            // candidato y para cada paso de la cascada.
+            const hasCivilAfter = players.some((p, idx) => idx > i && !p.isImp);
+            if (hasCivilAfter) return players[i].id;
         }
     }
     return null;
@@ -80,17 +85,16 @@ export const applySifonDecision = (
         // --- CONSOLIDACIÓN TOTAL ---
         // El sifonador recibe hasta 2 pistas; sus aliados quedan a ciegas.
         // Los civiles que aún no han revelado reciben la filtración.
-        const hints = wordPair.hints ?? [];
-        const hint1 = hints[0] ?? wordPair.hint ?? 'Pista 1';
-        const hint2 = hints[1] ?? 'Pista Secundaria';
+        const hints = realHints(wordPair).slice(0, 2);
+        const leaked = hints.length > 0 ? hints : ['Sin pista en esta categoría'];
 
-        updatedSifonData.leakedHints = [hint1, hint2];
+        updatedSifonData.leakedHints = leaked;
 
         const siphonerName = gameData.find(p => p.id === sifonData.activePlayerId)?.name || 'Desconocido';
 
         updatedGameData = updatedGameData.map((p, index) => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: `PISTAS: 1) ${hint1} | 2) ${hint2}`, isSiphoner: true, oracleChosen: false, oracleTriggered: false };
+                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : `PISTA: ${leaked[0]}`, isSiphoner: true, oracleChosen: false, oracleTriggered: false };
             }
             if (p.isImp && index > activeImpIndex) {
                 // Aliado impostor que aún no ha revelado: queda sifonado.
@@ -101,7 +105,7 @@ export const applySifonDecision = (
             }
             if (!p.isImp && index > activeImpIndex) {
                 // Civil que aún no ha visto su carta: recibe la filtración
-                return { ...p, leakedSifonHints: [hint1, hint2] };
+                return { ...p, leakedSifonHints: leaked };
             }
             return p;
         });

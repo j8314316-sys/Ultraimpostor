@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ThemeConfig, ProgressionEra } from '../../types';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 interface Props {
     playerName: string;
@@ -34,38 +35,43 @@ const ERA_MESSAGES: Record<ProgressionEra, { title: string; subtitle: string; ic
 export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestigeCount, onComplete }) => {
     const [phase, setPhase] = useState<'flash' | 'reveal' | 'done'>('flash');
     const msg = ERA_MESSAGES[newEra];
+    // Diálogo accesible como el resto: Escape completa la secuencia
+    // sin esperar a la fase final y el foco queda atrapado dentro.
+    const dialogRef = useDialogA11y(true, onComplete);
+    const reducedMotion = typeof window !== 'undefined' && (
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.getAttribute('data-motion') === 'reduced'
+    );
 
     useEffect(() => {
         // Movimiento reducido: sin destello a pantalla completa y
         // se puede continuar enseguida.
-        const reduced = typeof window !== 'undefined' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const t1 = setTimeout(() => setPhase('reveal'), reduced ? 0 : 800);
-        const t2 = setTimeout(() => setPhase('done'), reduced ? 300 : 5000);
+        const t1 = setTimeout(() => setPhase('reveal'), reducedMotion ? 0 : 800);
+        const t2 = setTimeout(() => setPhase('done'), reducedMotion ? 300 : 5000);
         return () => { clearTimeout(t1); clearTimeout(t2); };
-    }, []);
+    }, [reducedMotion]);
 
     return (
         <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={`${msg.title}: ${playerName}`}
-            className="fixed inset-0 z-[350] flex flex-col items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
+            className="fixed inset-0 z-[350] flex flex-col items-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{ backgroundColor: '#000' }}
-            onClick={() => { if (phase === 'done') onComplete(); }}
         >
             {phase === 'flash' && (
                 <div className="absolute inset-0 animate-flash" style={{ backgroundColor: msg.color }} />
             )}
 
-            <div className={`flex flex-col items-center gap-6 max-w-sm mx-4 transition-all duration-1000 ${
+            <div className={`flex flex-col items-center gap-6 max-w-sm mx-4 my-auto transition-all duration-1000 ${
                 phase === 'flash' ? 'opacity-0 scale-75' : 'opacity-100 scale-100'
             }`}>
                 <div
                     className="text-7xl"
                     style={{
                         filter: `drop-shadow(0 0 40px ${msg.color})`,
-                        animation: 'float 3s ease-in-out infinite',
+                        animation: reducedMotion ? 'none' : 'float 3s ease-in-out infinite',
                         willChange: 'transform'
                     }}
                 >
@@ -104,7 +110,7 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
                         type="button"
                         autoFocus
                         onClick={(e) => { e.stopPropagation(); onComplete(); }}
-                        className="mt-8 px-6 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+                        className="mt-8 min-h-[44px] px-6 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
                         style={{ color: '#fff', borderColor: `${msg.color}80` }}
                     >
                         Continuar

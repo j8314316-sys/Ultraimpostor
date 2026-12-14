@@ -122,7 +122,7 @@ export const sanitizeOnboarding = (raw: unknown): OnboardingState => {
     const record = raw as Record<string, unknown>;
     const seen = Array.isArray(record.seenProtocols)
         ? record.seenProtocols.filter(
-            (id): id is string => typeof id === 'string' && id in PROTOCOL_INFO
+            (id): id is string => typeof id === 'string' && Object.prototype.hasOwnProperty.call(PROTOCOL_INFO, id)
         )
         : [];
     return {
@@ -137,7 +137,7 @@ export const shouldShowIntro = (state: OnboardingState, roundCounter: number): b
     !state.introSeen && roundCounter === 0;
 
 export const shouldExplainProtocol = (state: OnboardingState, protocolId: string): boolean =>
-    protocolId in PROTOCOL_INFO && !state.seenProtocols.includes(protocolId);
+    Object.prototype.hasOwnProperty.call(PROTOCOL_INFO, protocolId) && !state.seenProtocols.includes(protocolId);
 
 export const markProtocolSeen = (
     state: OnboardingState,
