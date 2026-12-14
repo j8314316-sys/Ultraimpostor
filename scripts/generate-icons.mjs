@@ -65,7 +65,7 @@ function blend(dst, i, [r, g, b], a) {
   dst[i + 2] = dst[i + 2] * (1 - a) + b * a;
   dst[i + 3] = 255;
 }
-function render(size, contentScale = 1) {
+function renderRgba(size, contentScale = 1) {
   const SS = 3;
   const S = size * SS;
   const px = new Float32Array(S * S * 4);
@@ -125,7 +125,69 @@ function render(size, contentScale = 1) {
       }
     }
   }
-  return encodePng(size, size, out);
+  return out;
+}
+function render(size, contentScale = 1) {
+  return encodePng(size, size, renderRgba(size, contentScale));
+}
+
+// --- Splash de iOS (apple-touch-startup-image) ------------------------------
+// Safari ignora el splash del manifest: sin estas imágenes la PWA
+// instalada en iOS arranca con un fogonazo blanco. iOS solo usa la
+// imagen cuyo tamaño coincide exactamente con el dispositivo (media
+// query en index.html); las demás ni se descargan. No van al
+// precache (globIgnores en vite.config): iOS las cachea al instalar.
+// Composición: icono grande centrado sobre el negro del manifest,
+// con el borde del cuadrado difuminado para que el resplandor del
+// icono no recorte contra el fondo.
+const SPLASH_SIZES = [
+  [1290, 2796], // iPhone 14/15/16 Pro Max (430×932 @3)
+  [1179, 2556], // iPhone 14/15/16 Pro (393×852 @3)
+  [1284, 2778], // iPhone 12/13 Pro Max (428×926 @3)
+  [1170, 2532], // iPhone 12/13/14 (390×844 @3)
+  [1125, 2436], // iPhone X/XS/11 Pro (375×812 @3)
+  [1242, 2688], // iPhone XS Max/11 Pro Max (414×896 @3)
+  [828, 1792],  // iPhone XR/11 (414×896 @2)
+  [1242, 2208], // iPhone 8 Plus (414×736 @3)
+  [750, 1334],  // iPhone SE 2/3, 8 (375×667 @2)
+  [640, 1136],  // iPhone SE 1 (320×568 @2)
+];
+function renderSplash(width, height, icon, iconSize) {
+  const out = Buffer.alloc(width * height * 4);
+  const bg = [4, 4, 8];
+  const draw = Math.round(width * 0.66);
+  const x0 = Math.round((width - draw) / 2);
+  const y0 = Math.round((height - draw) / 2);
+  const feather = Math.max(8, draw * 0.04);
+  const sample = (u, v, c) => {
+    const fx = Math.min(iconSize - 1.001, Math.max(0, u * iconSize - 0.5));
+    const fy = Math.min(iconSize - 1.001, Math.max(0, v * iconSize - 0.5));
+    const ix = Math.floor(fx), iy = Math.floor(fy);
+    const tx = fx - ix, ty = fy - iy;
+    const p = (dx, dy) => icon[((iy + dy) * iconSize + ix + dx) * 4 + c];
+    return p(0, 0) * (1 - tx) * (1 - ty) + p(1, 0) * tx * (1 - ty) +
+      p(0, 1) * (1 - tx) * ty + p(1, 1) * tx * ty;
+  };
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const o = (j * width + i) * 4;
+      const lx = i - x0, ly = j - y0;
+      let r = bg[0], g = bg[1], b = bg[2];
+      if (lx >= 0 && lx < draw && ly >= 0 && ly < draw) {
+        const edge = Math.min(lx, ly, draw - 1 - lx, draw - 1 - ly);
+        const a = Math.min(1, Math.max(0, edge / feather));
+        const u = (lx + 0.5) / draw, v = (ly + 0.5) / draw;
+        r = bg[0] * (1 - a) + sample(u, v, 0) * a;
+        g = bg[1] * (1 - a) + sample(u, v, 1) * a;
+        b = bg[2] * (1 - a) + sample(u, v, 2) * a;
+      }
+      out[o] = Math.round(r);
+      out[o + 1] = Math.round(g);
+      out[o + 2] = Math.round(b);
+      out[o + 3] = 255;
+    }
+  }
+  return encodePng(width, height, out);
 }
 
 const files = [
@@ -147,3 +209,11 @@ ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12);
 ico.writeUInt32LE(favPng.length, 14); ico.writeUInt32LE(22, 18);
 writeFileSync(join(publicDir, 'favicon.ico'), Buffer.concat([ico, favPng]));
 console.log(`public/favicon.ico (${22 + favPng.length} bytes)`);
+
+// Splash iOS: un solo render grande del icono, compuesto por tamaño.
+const splashIcon = renderRgba(1024);
+for (const [w, h] of SPLASH_SIZES) {
+  const data = renderSplash(w, h, splashIcon, 1024);
+  writeFileSync(join(publicDir, `splash-${w}x${h}.png`), data);
+  console.log(`public/splash-${w}x${h}.png (${data.length} bytes)`);
+}

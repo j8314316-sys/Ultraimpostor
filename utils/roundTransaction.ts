@@ -30,7 +30,7 @@ import {
 } from '../types';
 import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { getVault } from './core/vault';
-import { statsKeyForName, stableHistoryKey } from './identity';
+import { setOwnProperty, statsKeyForName, stableHistoryKey } from './identity';
 import { generateMemoryWords } from './memoryWordGenerator';
 import { generateSmartHint, generateVanguardHints, trimCategorySelectionTelemetry, realHints } from './lexicon/wordSelection';
 import { globalWordUsageCount, globalWordUsageKey } from './categoryId';
@@ -263,7 +263,7 @@ const applyFinalPlayerStats = (
                 vault.metrics.prismaEclipseCount = (vault.metrics.prismaEclipseCount || 0) + 1;
             }
         }
-        stats[key] = vault;
+        setOwnProperty(stats, key, vault);
     }
     return stats;
 };
@@ -450,8 +450,15 @@ export const confirmRound = (
             ? pending.rotationIndexAfter
             : history.rotationIndex,
         temporaryBlacklist,
+        // Explorador + Arquitecto: el deck marca la categoría
+        // JUGADA, no la provisional que seleccionó el explorador.
+        // Si la elegida ya estaba en el deck, la provisional sale y
+        // podrá salir más adelante en el ciclo.
         explorerDeck: pending.explorerMode && pending.explorerDeckAfter !== undefined
-            ? pending.explorerDeckAfter
+            ? [...new Set(pending.explorerDeckAfter
+                .filter(cat => cat !== pending.initialCategoryId ||
+                    cat === pending.categoryId)
+                .concat(pending.categoryId))]
             : history.explorerDeck,
         usedTrollHints: (pending.usedTrollHintsAfter ?? history.usedTrollHints ?? [])
             .slice(-HISTORY_CAPS.usedTrollHints),

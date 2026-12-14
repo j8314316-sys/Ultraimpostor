@@ -5,7 +5,7 @@ import {
     SectionContainer, SectionHeader, ContentCard, SegmentedControl
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, readableAccent } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -125,7 +125,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                         className="w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center transition-all duration-500"
                         style={{
                             backgroundColor: isPerfMode ? `${theme.accent}20` : withAlpha(theme.border, '30'),
-                            color: isPerfMode ? theme.accent : theme.sub,
+                            color: isPerfMode ? readableAccent(theme) : theme.sub,
                             boxShadow: isPerfMode ? `0 0 20px ${theme.accent}30` : 'none',
                         }}
                     >
@@ -138,7 +138,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                 <p className="text-sm font-black" style={{ color: theme.text }}>
                                     Modo ligero
                                 </p>
-                                <p className="text-[10px] leading-snug mt-0.5 opacity-70" style={{ color: theme.sub }}>
+                                <p className="text-[10px] leading-snug mt-0.5" style={{ color: theme.sub }}>
                                     Reduce la carga GPU/CPU. En automático se activa solo si el dispositivo va lento de forma sostenida.
                                 </p>
                             </div>
@@ -209,7 +209,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                     <div className="min-w-0">
                                         <div
                                             className="flex items-center gap-1"
-                                            style={{ color: active ? theme.accent : theme.sub }}
+                                            style={{ color: active ? readableAccent(theme) : theme.sub }}
                                         >
                                             <span className="opacity-80">{chip.icon}</span>
                                             <span
@@ -231,7 +231,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                     </div>
                                     <span
                                         className="ml-auto shrink-0 flex items-center gap-1 text-[8px] font-black uppercase"
-                                        style={{ color: active ? theme.accent : theme.sub, opacity: active ? 1 : 0.55 }}
+                                        style={{ color: active ? readableAccent(theme) : theme.sub, opacity: active ? 1 : 0.55 }}
                                     >
                                         {active && <Zap size={10} />}
                                         {active ? 'Ligero' : 'Normal'}
@@ -255,7 +255,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                     Además reduce <span style={{ color: theme.text }}>backdrop-blur</span>,
                     &nbsp;<span style={{ color: theme.text }}>box-shadow</span> y duración de
                     &nbsp;<span style={{ color: theme.text }}>transiciones CSS</span> en toda la app via{' '}
-                    <span style={{ color: theme.accent }}>data-perf="low"</span>.
+                    <span style={{ color: readableAccent(theme) }}>data-perf="low"</span>.
                 </div>
             </ContentCard>
         </SectionContainer>

@@ -6,7 +6,7 @@ import { ManualSection } from './ManualSection';
 import { manualSections } from './manualData';
 import { matchesSearch } from './manualSearch';
 import { useDialogA11y } from '../../hooks/useDialog';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, readableOn } from '../../utils/color';
 
 interface Props {
   theme: ThemeConfig;
@@ -20,7 +20,33 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const wasSidebarOpenRef = useRef(false);
   const dialogRef = useDialogA11y(isOpen, onClose);
+
+  // Índice móvil: al abrir, el foco entra en su botón de cierre;
+  // al cerrar (Escape, X o elegir sección) vuelve al botón Índice.
+  // Escape cierra primero el índice, no todo el manual.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (isSidebarOpen) {
+      wasSidebarOpenRef.current = true;
+      document.querySelector<HTMLElement>('[data-sidebar-close]')?.focus({ preventScroll: true });
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsSidebarOpen(false);
+        }
+      };
+      document.addEventListener('keydown', onKey, true);
+      return () => document.removeEventListener('keydown', onKey, true);
+    }
+    if (wasSidebarOpenRef.current) {
+      wasSidebarOpenRef.current = false;
+      menuButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [isSidebarOpen, isOpen]);
 
   // Scroll to top when section changes
   useEffect(() => {
@@ -120,6 +146,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
         {/* Mobile Menu Toggle */}
         <button
+          ref={menuButtonRef}
           type="button"
           aria-label={isSidebarOpen ? 'Cerrar índice del manual' : 'Abrir índice del manual'}
           aria-expanded={isSidebarOpen}
@@ -137,7 +164,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
             className="w-11 h-11 rounded-lg flex items-center justify-center shadow-lg"
             style={{ backgroundColor: theme.accent }}
           >
-            <span className="text-white font-black text-sm" aria-hidden="true">E</span>
+            <span className="font-black text-sm" aria-hidden="true" style={{ color: readableOn(theme.accent) }}>E</span>
           </div>
           <h1
             className="hidden sm:block text-xl font-black uppercase tracking-wider"
@@ -237,6 +264,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         <div
           ref={contentRef}
           onScroll={handleScroll}
+          tabIndex={0}
+          role="region"
+          aria-label="Contenido del manual"
+          data-scroll-region
+          data-selectable-text
           className="flex-1 overflow-y-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 scroll-smooth relative"
         >
           {filteredSections.map((section, idx) => (
@@ -255,7 +287,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
               <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center">
                 <Search size={32} className="opacity-30" style={{ color: theme.text }} />
               </div>
-              <p className="text-lg opacity-50 font-medium" style={{ color: theme.text }}>
+              <p role="status" className="text-lg opacity-70 font-medium break-words max-w-full" style={{ color: theme.text }}>
                 No se encontraron resultados para &ldquo;{searchQuery}&rdquo;
               </p>
               <button

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { readableOn } from '../utils/color';
+import { readableOn, alertTextColor } from '../utils/color';
+import { useInitialFocus } from '../hooks/useDialog';
 import { GamePlayer, ThemeConfig, RenunciaDecision } from '../types';
 import { Shield, X, Users, AlertTriangle, Eye, Check } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
@@ -19,6 +20,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
   onDecision
 }) => {
   const [selected, setSelected] = useState<RenunciaDecision | null>(null);
+    const headingRef = useInitialFocus<HTMLHeadingElement>();
 
   const handleConfirm = () => {
     if (!selected) return;
@@ -30,16 +32,16 @@ export const RenunciaDecisionView: React.FC<Props> = ({
     <div className="flex flex-col h-full items-center justify-between p-6 pb-[calc(3rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
       {/* Header */}
       <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
-        <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+        <span className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: theme.sub }}>
           Carta de {candidatePlayer.name}
         </span>
-        <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
+        <span className="text-xs font-black uppercase tracking-widest animate-pulse" style={{ color: alertTextColor(theme.text, 'error') }}>
           Eres un Impostor
         </span>
         <span className="text-[10px] font-bold uppercase tracking-wider max-w-[260px] leading-snug" style={{ color: theme.sub }}>
           Te ha tocado el Protocolo Renuncia
         </span>
-        <h3 className="text-2xl font-bold mt-4 mb-2 flex items-center gap-2 justify-center" style={{ color: theme.text }}>
+        <h3 ref={headingRef} tabIndex={-1} className="text-2xl font-bold mt-4 mb-2 flex items-center gap-2 justify-center" style={{ color: theme.text }}>
           <Eye size={22} className="text-amber-500" />
           Protocolo Renuncia
         </h3>
@@ -64,7 +66,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
           }}
         >
           <div className="flex justify-between items-start mb-1">
-            <span style={{ color: selected === 'accept' ? '#10b981' : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
+            <span style={{ color: selected === 'accept' ? theme.text : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
               Aceptar Destino
             </span>
             {selected === 'accept' ? (
@@ -77,7 +79,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             <span className="block text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
               Asumir Rol
             </span>
-            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+            <span className="block text-[10px] leading-relaxed" style={{ color: theme.sub }}>
               Continúa como Impostor y procede normalmente con la misión.
             </span>
           </div>
@@ -97,7 +99,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
           }}
         >
           <div className="flex justify-between items-start mb-1">
-            <span style={{ color: selected === 'reject' ? '#ef4444' : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
+            <span style={{ color: selected === 'reject' ? theme.text : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
               Rechazar Rol
             </span>
             {selected === 'reject' ? (
@@ -110,7 +112,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             <span className="block text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
               Ser Civil
             </span>
-            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+            <span className="block text-[10px] leading-relaxed" style={{ color: theme.sub }}>
               Serás civil, pero tu plaza pasará a un sustituto forzado entre quienes aún no han revelado su carta. No sabrás quién es.
             </span>
           </div>
@@ -131,7 +133,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
           }}
         >
           <div className="flex justify-between items-start mb-1">
-            <span style={{ color: selected === 'transfer' ? '#8b5cf6' : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
+            <span style={{ color: selected === 'transfer' ? theme.text : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
               Transferir Rol
             </span>
             {selected === 'transfer' ? (
@@ -144,11 +146,11 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             <span className="block text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
               Pasar Destino
             </span>
-            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+            <span className="block text-[10px] leading-relaxed" style={{ color: theme.sub }}>
               Pasa tu destino a un civil elegible por sorteo ponderado por su racha civil. No sabrás quién es.
             </span>
             {!canTransfer && (
-              <p className="text-[9px] text-red-500 font-bold leading-none mt-1">
+              <p className="text-[9px] font-bold leading-none mt-1" style={{ color: alertTextColor(theme.text, 'error') }}>
                 No hay jugadores elegibles disponibles para transferir.
               </p>
             )}
@@ -180,7 +182,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
         </div>
 
         <div className="flex items-start justify-center gap-1.5 opacity-60 px-2 text-center">
-          <span className="text-[9px] uppercase tracking-wider w-full animate-pulse flex items-center justify-center gap-1 text-amber-500 font-bold">
+          <span className="text-[9px] uppercase tracking-wider w-full animate-pulse flex items-center justify-center gap-1 font-bold" style={{ color: alertTextColor(theme.text, 'warning') }}>
             <AlertTriangle size={10} /> Decisión Irreversible. Solo tú puedes ver esto.
           </span>
         </div>

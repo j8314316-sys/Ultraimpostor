@@ -27,8 +27,8 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
             <ContentCard theme={theme} variant="solid">
                 <SettingRow
                     icon={<Smartphone size={16} />}
-                    title="Layout por Pestañas (iOS)"
-                    subtitle="Navegación inferior con tabs y pantallas extendidas"
+                    title="Layout por pestañas"
+                    subtitle="Navegación inferior por pestañas y pantallas extendidas"
                     action={
                         <PremiumToggle
                             active={!!gameState.settings.useTabbedLayout}

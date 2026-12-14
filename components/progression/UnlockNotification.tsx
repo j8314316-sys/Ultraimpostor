@@ -3,7 +3,7 @@ import { ThemeConfig, ProgressionUnlockEvent, ProgressionEra } from '../../types
 import { X } from 'lucide-react';
 import { PrestigeSequence } from './PrestigeSequence';
 import { useDialogA11y } from '../../hooks/useDialog';
-import { readableOn } from '../../utils/color';
+import { readableOn, readableOnDark } from '../../utils/color';
 
 interface Props {
     unlocks: ProgressionUnlockEvent[];
@@ -75,6 +75,8 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
     const current = unlocks[currentIndex];
     const tierColor = current.tier ? TIER_COLORS[current.tier] : current.color || theme.accent;
+    // Panel sólido #0f172a: el color como texto se aclara hasta leerse.
+    const tierTextColor = readableOnDark(tierColor);
     const typeLabel = TYPE_LABELS[current.type] || 'DESBLOQUEO';
     const isPrestige = current.type === 'prestige';
 
@@ -121,16 +123,19 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
             </button>
 
             <div
-                className={`flex flex-col items-center gap-6 w-full max-w-xs mx-4 rounded-[2rem] border px-6 py-8 shadow-2xl transition-all duration-300 ${
+                className={`flex flex-col items-center gap-6 w-full max-w-xs mx-4 my-auto rounded-[2rem] border px-6 py-8 shadow-2xl transition-all duration-300 ${
                     isExiting ? 'opacity-0 scale-95 translate-y-4' : 'opacity-100 scale-100 translate-y-0'
                 }`}
                 style={{ animation: !isExiting ? 'fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1)' : 'none', backgroundColor: '#0f172a', borderColor: `${tierColor}66` }}
             >
+                <div className="sr-only" role="status" aria-live="polite">
+                    {`Desbloqueo ${currentIndex + 1} de ${unlocks.length}: ${typeLabel.toLowerCase()} ${current.name}. ${current.description ?? ''}`}
+                </div>
                 {/* Type label */}
                 <span
                     className="text-[10px] font-black uppercase tracking-[0.3em] px-4 py-1.5 rounded-full border"
                     style={{
-                        color: tierColor,
+                        color: tierTextColor,
                         borderColor: `${tierColor}40`,
                         backgroundColor: `${tierColor}10`
                     }}
@@ -140,6 +145,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
                 {/* Icon */}
                 <div
+                    aria-hidden="true"
                     className="text-6xl"
                     style={{
                         filter: `drop-shadow(0 0 30px ${tierColor}80)`,
@@ -151,9 +157,9 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
                 {/* Name */}
                 <h2
-                    className="text-2xl font-black uppercase text-center tracking-wider"
+                    className="text-2xl font-black uppercase text-center tracking-wider break-words max-w-full"
                     style={{
-                        color: tierColor || '#ffffff',
+                        color: tierTextColor,
                         textShadow: `0 0 30px ${tierColor}60`
                     }}
                 >
@@ -173,7 +179,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                         className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black"
                         style={{
                             backgroundColor: `${theme.accent}15`,
-                            color: theme.accent
+                            color: readableOnDark(theme.accent)
                         }}
                     >
                         +{current.xpGained} XP

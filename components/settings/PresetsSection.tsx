@@ -3,7 +3,7 @@ import { ThemeConfig, SettingsPreset, GameState } from '../../types';
 import { Save, Download, Trash2, Check } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS, normalizeSearchText } from './settingsUtils';
-import { readableOn, withAlpha } from '../../utils/color';
+import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
 import { useInlineAlertDialog } from '../../hooks/useDialog';
 
 interface PresetsSectionProps {
@@ -136,7 +136,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                             maxLength={MAX_NAME_LENGTH + 10}
                             onChange={event => { setNewName(event.target.value); setMessage(null); }}
                             onKeyDown={event => { if (event.key === 'Enter') handleSave(); }}
-                            placeholder="Ej.: Noche tranquila"
+                            placeholder="Ej.: Noche tranquila" autoComplete="off" enterKeyHint="done"
                             disabled={atCap}
                             className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border text-sm font-medium focus:outline-none focus:ring-2 disabled:opacity-50"
                             style={{
@@ -151,12 +151,12 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                             onClick={handleSave}
                             disabled={atCap}
                             className="min-h-[44px] px-4 rounded-xl border text-xs font-black uppercase flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
-                            style={{ backgroundColor: `${theme.accent}15`, borderColor: `${theme.accent}40`, color: theme.accent }}
+                            style={{ backgroundColor: `${theme.accent}15`, borderColor: `${theme.accent}40`, color: readableAccent(theme) }}
                         >
                             <Save size={14} /> Guardar
                         </button>
                     </div>
-                    <p className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
+                    <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
                         {presets.length}/{MAX_PROFILES} perfiles.
                         {atCap && ' Has llegado al máximo: borra un perfil para guardar otro.'}
                     </p>
@@ -185,7 +185,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                     <li key={line}>{line}</li>
                                 ))}
                             </ul>
-                            <p id={loadDescId} className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
+                            <p id={loadDescId} className="text-[10px] leading-snug" style={{ color: theme.sub }}>
                                 Sustituye tu configuración actual. Los jugadores y el historial no se tocan.
                             </p>
                             <div className="flex gap-2">
@@ -216,6 +216,12 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                         </div>
                     )}
 
+                    {presets.length === 0 && (
+                        <p className="text-[11px] leading-snug mt-4" style={{ color: theme.sub }}>
+                            Todavía no hay perfiles guardados. Guarda la configuración actual con el formulario de arriba.
+                        </p>
+                    )}
+
                     {presets.length > 0 && (
                         <div className="space-y-2 mt-4">
                             {presets.map(preset => {
@@ -238,7 +244,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                             {isActive && (
                                                 <span
                                                     className="inline-flex items-center gap-1 text-[9px] font-black uppercase mt-0.5"
-                                                    style={{ color: theme.accent }}
+                                                    style={{ color: readableAccent(theme) }}
                                                 >
                                                     <Check size={10} /> Activo ahora
                                                 </span>
@@ -250,7 +256,8 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => { onDelete(preset.id); setConfirmDeleteId(null); }}
-                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-red-400 text-[10px] font-black uppercase"
+                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-[10px] font-black uppercase"
+                                                        style={{ color: alertTextColor(theme.text, 'error') }}
                                                         aria-label={`Confirmar borrado del perfil ${preset.name}`}
                                                     >
                                                         Borrar
@@ -271,7 +278,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                         type="button"
                                                         onClick={() => { setConfirmLoadId(preset.id); setConfirmDeleteId(null); }}
                                                         className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center"
-                                                        style={{ color: theme.accent }}
+                                                        style={{ color: readableAccent(theme) }}
                                                         aria-label={`Cargar perfil ${preset.name}`}
                                                     >
                                                         <Download size={16} />
@@ -279,7 +286,8 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => { setConfirmDeleteId(preset.id); setConfirmLoadId(null); }}
-                                                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors text-red-400 flex items-center justify-center"
+                                                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center"
+                                                        style={{ color: alertTextColor(theme.text, 'error') }}
                                                         aria-label={`Borrar perfil ${preset.name}`}
                                                     >
                                                         <Trash2 size={16} />

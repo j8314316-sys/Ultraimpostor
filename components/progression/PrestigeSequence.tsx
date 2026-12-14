@@ -33,7 +33,6 @@ const ERA_MESSAGES: Record<ProgressionEra, { title: string; subtitle: string; ic
 };
 
 export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestigeCount, onComplete }) => {
-    const [phase, setPhase] = useState<'flash' | 'reveal' | 'done'>('flash');
     const msg = ERA_MESSAGES[newEra];
     // Diálogo accesible como el resto: Escape completa la secuencia
     // sin esperar a la fase final y el foco queda atrapado dentro.
@@ -41,6 +40,11 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
     const reducedMotion = typeof window !== 'undefined' && (
         window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
         document.documentElement.getAttribute('data-motion') === 'reduced'
+    );
+    // Con movimiento reducido ni siquiera el primer fotograma es
+    // destello a pantalla completa.
+    const [phase, setPhase] = useState<'flash' | 'reveal' | 'done'>(
+        reducedMotion ? 'reveal' : 'flash'
     );
 
     useEffect(() => {
@@ -68,6 +72,7 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
                 phase === 'flash' ? 'opacity-0 scale-75' : 'opacity-100 scale-100'
             }`}>
                 <div
+                    aria-hidden="true"
                     className="text-7xl"
                     style={{
                         filter: `drop-shadow(0 0 40px ${msg.color})`,
@@ -98,7 +103,7 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
                 </div>
 
                 {prestigeCount > 0 && (
-                    <div className="flex gap-1">
+                    <div className="flex gap-1" role="img" aria-label={`${prestigeCount} prestigio${prestigeCount === 1 ? '' : 's'}`}>
                         {Array.from({ length: Math.min(prestigeCount, 5) }).map((_, i) => (
                             <span key={i} className="text-lg" style={{ filter: `drop-shadow(0 0 6px ${msg.color})` }}>✦</span>
                         ))}

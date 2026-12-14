@@ -7,7 +7,7 @@ import {
 } from '../utils/nightSummary';
 import { Moon, X, Eye, EyeOff, Copy, Check, AlertTriangle } from 'lucide-react';
 import { useDialogA11y, useInlineAlertDialog } from '../hooks/useDialog';
-import { readableOn } from '../utils/color';
+import { readableOn, alertTextColor, readableAccent } from '../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -95,7 +95,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
             >
                 <div className="flex items-start justify-between gap-3 mb-1">
                     <h2 className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
-                        <Moon size={20} style={{ color: theme.accent }} />
+                        <Moon size={20} style={{ color: readableAccent(theme) }} />
                         Resumen de la noche
                     </h2>
                     <button
@@ -107,14 +107,14 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                         <X size={16} />
                     </button>
                 </div>
-                <p className="text-[11px] opacity-70 mb-4" style={{ color: theme.sub }}>
+                <p className="text-[11px] mb-4" style={{ color: theme.sub }}>
                     Lo que se ha repartido esta noche. Sin ganadores: eso lo sabéis vosotros, en la mesa.
                 </p>
 
                 {summary.totalRounds === 0 ? (
                     <div className="text-center py-8 space-y-2">
                         <p className="text-sm font-black">Aún no hay rondas repartidas esta noche.</p>
-                        <p className="text-[11px] opacity-70" style={{ color: theme.sub }}>
+                        <p className="text-[11px]" style={{ color: theme.sub }}>
                             {legacyRounds > 0
                                 ? `Hay ${legacyRounds} ronda${legacyRounds === 1 ? '' : 's'} de antes de esta noche en el historial, pero no se mezclan aquí.`
                                 : 'Cuando completemos el primer revelado, aparecerá aquí.'}
@@ -125,25 +125,25 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                         <div className="grid grid-cols-3 gap-2 mb-4 text-center">
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
                                 <p className="text-xl font-black">{summary.totalRounds}{' '}</p>
-                                <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Rondas</p>
+                                <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Rondas</p>
                             </div>
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
                                 <p className="text-xl font-black">{summary.categories.length}{' '}</p>
-                                <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Categorías</p>
+                                <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Categorías</p>
                             </div>
                             <div className="rounded-2xl border p-3" style={{ borderColor: theme.border }}>
                                 <p className="text-xl font-black">{summary.protocols.length}{' '}</p>
-                                <p className="text-[8px] font-mono uppercase opacity-60" style={{ color: theme.sub }}>Protocolos</p>
+                                <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Protocolos</p>
                             </div>
                         </div>
 
                         {summary.shownRounds < summary.totalRounds && (
-                            <p className="text-[10px] font-mono opacity-60 mb-3" style={{ color: theme.sub }}>
+                            <p className="text-[10px] font-mono mb-3" style={{ color: theme.sub }}>
                                 Detalle y conteos de categorías/protocolos de las últimas {summary.shownRounds} rondas; el total es {summary.totalRounds}.
                             </p>
                         )}
                         {summary.startedAt && summary.endedAt && (
-                            <p className="text-[10px] font-mono opacity-60 mb-3" style={{ color: theme.sub }}>
+                            <p className="text-[10px] font-mono mb-3" style={{ color: theme.sub }}>
                                 De {formatTime(summary.startedAt)} a {formatTime(summary.endedAt)}
                                 {legacyRounds > 0 ? ` · ${legacyRounds} rondas anteriores no incluidas` : ''}
                             </p>
@@ -178,7 +178,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                         <span
                                             key={protocol.id}
                                             className="text-[10px] font-bold px-2 py-1 rounded-full"
-                                            style={{ backgroundColor: `${theme.accent}18`, color: theme.accent }}
+                                            style={{ backgroundColor: `${theme.accent}18`, color: readableAccent(theme) }}
                                         >
                                             {protocol.label} ×{protocol.count}
                                         </span>
@@ -199,12 +199,12 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                             Ronda {round.round} · {round.categoryName}
                                             {round.isTroll ? ' · Pandora' : ''}
                                         </span>
-                                        <span className="text-[9px] font-mono opacity-60 shrink-0" style={{ color: theme.sub }}>
+                                        <span className="text-[9px] font-mono shrink-0" style={{ color: theme.sub }}>
                                             {formatTime(round.timestamp)}
                                         </span>
                                     </div>
                                     {round.protocols.length > 0 && (
-                                        <p className="text-[10px] opacity-70 mt-0.5 break-words" style={{ color: theme.sub }}>
+                                        <p className="text-[10px] mt-0.5 break-words" style={{ color: theme.sub }}>
                                             {round.protocols.join(' · ')}
                                         </p>
                                     )}
@@ -242,10 +242,10 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                         aria-labelledby={spoilerTitleId}
                         aria-describedby={spoilerDescId}
                     >
-                        <p id={spoilerTitleId} className="text-xs font-black flex items-center gap-2 text-amber-200">
+                        <p id={spoilerTitleId} className="text-xs font-black flex items-center gap-2" style={{ color: alertTextColor(theme.text, 'warning') }}>
                             <AlertTriangle size={15} /> Esto enseña palabras e impostores
                         </p>
-                        <p id={spoilerDescId} className="text-[11px] text-amber-100/80 mt-1">
+                        <p id={spoilerDescId} className="text-[11px] mt-1" style={{ color: theme.text }}>
                             Solo de rondas ya repartidas y confirmadas. Si alguien sigue jugando una ronda en curso, no la enseñes todavía.
                         </p>
                         <div className="flex gap-2 mt-3">
@@ -258,7 +258,8 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                             <button
                                 data-alert-cancel
                                 onClick={() => spoilerAlert.close(() => setAskingSpoilers(false))}
-                                className="flex-1 py-2.5 rounded-xl border border-amber-500/50 text-amber-200 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                className="flex-1 py-2.5 rounded-xl border border-amber-500/50 text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                style={{ color: alertTextColor(theme.text, 'warning') }}
                             >
                                 Mejor no
                             </button>
@@ -304,9 +305,10 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                 aria-live="polite"
                                 className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform ${
                                     copyState.spoilers === 'error'
-                                        ? 'border-red-500/70 text-red-300 bg-red-500/10'
-                                        : 'border-amber-500/60 text-amber-200'
+                                        ? 'border-red-500/70 bg-red-500/10'
+                                        : 'border-amber-500/60'
                                 }`}
+                                style={{ color: alertTextColor(theme.text, copyState.spoilers === 'error' ? 'error' : 'warning') }}
                             >
                                 {copyState.spoilers === 'copied'
                                     ? <Check size={15} strokeWidth={3} aria-hidden="true" />
@@ -323,7 +325,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                     </div>
                 )}
                 {(copyState.plain === 'error' || copyState.spoilers === 'error') && (
-                    <p className="text-[11px] text-red-300 mt-2 flex items-start gap-1.5" role="alert">
+                    <p className="text-[11px] mt-2 flex items-start gap-1.5" role="alert" style={{ color: alertTextColor(theme.text, 'error') }}>
                         <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
                         El navegador no permitió copiar al portapapeles. Prueba de nuevo o haz una captura del resumen.
                     </p>

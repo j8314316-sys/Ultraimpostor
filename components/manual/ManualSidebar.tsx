@@ -8,7 +8,7 @@ import {
 import { ThemeConfig } from '../../types';
 import { manualTheme } from './manualTheme';
 import { manualSections } from './manualData';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, readableAccent } from '../../utils/color';
 
 // Icono y color por sección; la lista sale de manualData para que el
 // índice nunca apunte a secciones que ya no existen.
@@ -118,7 +118,7 @@ export const ManualSidebar: React.FC<Props> = ({
             Índice
           </span>
           <button
-            type="button" aria-label="Cerrar índice"
+            type="button" data-sidebar-close aria-label="Cerrar índice"
             onClick={onClose}
             className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all active:scale-95 bg-white/5"
             style={{ color: theme.text }}
@@ -128,7 +128,7 @@ export const ManualSidebar: React.FC<Props> = ({
         </div>
 
         {/* Navigation */}
-        <nav className="p-4 space-y-1.5 mt-4 lg:mt-6 flex-1">
+        <nav aria-label="Secciones del manual" className="p-4 space-y-1.5 mt-4 lg:mt-6 flex-1">
           {sections.map(section => {
             const isActive = section.id === activeSection;
             const isVisited = visited.has(section.id);
@@ -167,7 +167,7 @@ export const ManualSidebar: React.FC<Props> = ({
 
                 {/* Fix 5: ChevronRight estático (sin animate-pulse) */}
                 {isActive && (
-                  <ChevronRight size={14} className="shrink-0" style={{ color: theme.accent }} />
+                  <ChevronRight size={14} className="shrink-0" style={{ color: readableAccent(theme) }} />
                 )}
 
                 {/* Dot para secciones visitadas no activas */}
@@ -191,11 +191,11 @@ export const ManualSidebar: React.FC<Props> = ({
             <p className="text-[10px] font-black uppercase tracking-wider opacity-40" style={{ color: theme.text }}>
               Progreso
             </p>
-            <span className="text-[10px] font-mono" style={{ color: theme.accent }}>
+            <span className="text-[10px] font-mono" style={{ color: readableAccent(theme) }}>
               {visited.size}/{sections.length}
             </span>
           </div>
-          <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '60') }}>
+          <div role="progressbar" aria-label="Progreso de lectura del manual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct} className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '60') }}>
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
@@ -205,8 +205,8 @@ export const ManualSidebar: React.FC<Props> = ({
               }}
             />
           </div>
-          <p className="text-[9px] font-mono opacity-30 mt-1.5" style={{ color: theme.sub }}>
-            {progressPct === 100 ? '¡Manual completado!' : `${progressPct}% explorado`}
+          <p className="text-[9px] font-mono mt-1.5" style={{ color: theme.sub }}>
+            {progressPct === 100 ? '¡Manual completado!' : `${progressPct} % explorado`}
           </p>
         </div>
       </div>

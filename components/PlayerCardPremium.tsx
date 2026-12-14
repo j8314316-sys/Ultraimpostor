@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
+import { readableAccent } from '../utils/color';
 import { Player, ThemeConfig } from '../types';
 import { X, ChevronUp, ChevronDown, Palette, TrendingUp, Crown, Shield } from 'lucide-react';
 import { getPlayerColor } from '../utils/playerHelpers';
@@ -16,7 +17,10 @@ interface PlayerCardPremiumProps {
   onCycleColor: (id: string) => void;
 }
 
-export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
+// Memo: teclear un nombre re-renderiza SetupView entero; con props
+// estables (callbacks de actions/handleMovePlayer, stats del memo
+// playerVaults, tema memoizado) las tarjetas no se repintan.
+export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
   player, index, total, theme, onRemove, onMove, isEditing, className, stats, onCycleColor
 }) => {
   const [showStats, setShowStats] = useState(false);
@@ -29,6 +33,8 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
       className={`relative group min-w-0 max-w-full animate-in slide-in-from-left fade-in duration-300 ${className || ''}`}
       onMouseEnter={() => setShowStats(true)}
       onMouseLeave={() => setShowStats(false)}
+      onFocus={() => setShowStats(true)}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setShowStats(false); }}
     >
       <div
         className={`relative overflow-hidden rounded-xl p-2.5 transition-all duration-300 ${
@@ -77,6 +83,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
                 <button
                   type="button"
                   aria-label={`Subir a ${player.name} en el orden de paso`}
+                  data-player-action="move-up" data-player-id={player.id}
                   onClick={(e) => { e.stopPropagation(); onMove(index, -1); }}
                   disabled={index === 0}
                   className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
@@ -87,6 +94,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
                 <button
                   type="button"
                   aria-label={`Bajar a ${player.name} en el orden de paso`}
+                  data-player-action="move-down" data-player-id={player.id}
                   onClick={(e) => { e.stopPropagation(); onMove(index, 1); }}
                   disabled={index === total - 1}
                   className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
@@ -97,7 +105,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
               </div>
               <button
                 type="button"
-                aria-label={`Quitar a ${player.name}`}
+                aria-label={`Quitar a ${player.name}`} data-player-action="remove" data-player-id={player.id}
                 onClick={(e) => { e.stopPropagation(); onRemove(player.id); }}
                 className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center bg-white/10 hover:bg-red-500/80 transition-all duration-200 shrink-0"
                 style={{ color: avatarColor.text }}
@@ -108,7 +116,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
           ) : (
             <button
               type="button"
-              aria-label={`Quitar a ${player.name}`}
+              aria-label={`Quitar a ${player.name}`} data-player-action="remove" data-player-id={player.id}
               onClick={(e) => { e.stopPropagation(); onRemove(player.id); }}
               className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-md flex items-center justify-center opacity-80 hover:opacity-100 transition-all duration-200 hover:bg-white/20 active:scale-90 shrink-0"
               style={{ color: avatarColor.text }}
@@ -129,19 +137,19 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
           >
             <div className="grid grid-cols-3 gap-3 text-center">
               <div>
-                <div className="flex items-center justify-center mb-1"><TrendingUp size={12} style={{ color: theme.accent }} /></div>
+                <div className="flex items-center justify-center mb-1"><TrendingUp size={12} style={{ color: readableAccent(theme) }} /></div>
                 <p className="text-lg font-black" style={{ color: theme.text }}>{stats.games}</p>
-                <p className="text-[8px] font-bold uppercase opacity-60" style={{ color: theme.sub }}>Partidas</p>
+                <p className="text-[8px] font-bold uppercase" style={{ color: theme.sub }}>Partidas</p>
               </div>
               <div>
                 <div className="flex items-center justify-center mb-1"><Crown size={12} className="text-yellow-400" /></div>
                 <p className="text-lg font-black" style={{ color: theme.text }}>{stats.impostorTimes}</p>
-                <p className="text-[8px] font-bold uppercase opacity-60" style={{ color: theme.sub }}>Impostor</p>
+                <p className="text-[8px] font-bold uppercase" style={{ color: theme.sub }}>Impostor</p>
               </div>
               <div>
                 <div className="flex items-center justify-center mb-1"><Shield size={12} className="text-green-400" /></div>
                 <p className="text-lg font-black" style={{ color: theme.text }}>{stats.civilStreak}</p>
-                <p className="text-[8px] font-bold uppercase opacity-60" style={{ color: theme.sub }}>Racha</p>
+                <p className="text-[8px] font-bold uppercase" style={{ color: theme.sub }}>Racha</p>
               </div>
             </div>
           </div>
@@ -149,4 +157,4 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = ({
       </div>
     </div>
   );
-};
+});

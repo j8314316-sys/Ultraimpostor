@@ -2,14 +2,14 @@
  * Manifiesto ligero del catálogo canónico (noche 2026-12-13/14).
  *
  * Solo IDs, nombres visibles y conteos: lo que el arranque necesita
- * para sanear referencias guardadas sin parsear los 3.045 pares de
- * categories.ts (~210 KB). Aún NO sustituye a categories.ts en
- * runtime: el saneado de historial valida palabras civiles concretas
- * y el registro de categorías propias muta el catálogo vivo; ese
- * corte es el siguiente bloque. El test de sincronía en
+ * para sanear referencias guardadas sin parsear los 2.991 pares de
+ * categoryCatalog.ts (~207 kB). Desde el bloque extra de la mañana
+ * 2026-12-14 SÍ sustituye al catálogo en el arranque: categories.ts
+ * construye su registro ligero desde aquí y los pares entran con
+ * import dinámico en reposo/revelado. El test de sincronía en
  * scripts/test-pure.mjs obliga a que este manifiesto y el catálogo
- * real coincidan siempre (un ID ausente podaría referencias al
- * arrancar cuando se haga el corte).
+ * real coincidan siempre (un ID ausente podaría referencias
+ * guardadas al arrancar).
  */
 export interface CategoryManifestEntry {
     id: string;
@@ -21,27 +21,27 @@ export interface CategoryManifestEntry {
 }
 
 export const CANONICAL_CATEGORY_MANIFEST: readonly CategoryManifestEntry[] = [
-    { id: "objetos-cotidianos", name: "Objetos Cotidianos", pairs: 97, civs: 97 },
-    { id: "personas-famosas", name: "Personas Famosas", pairs: 34, civs: 34 },
-    { id: "comidas-y-bebidas", name: "Comidas y Bebidas", pairs: 108, civs: 108 },
-    { id: "animales", name: "Animales", pairs: 103, civs: 103 },
-    { id: "marcas-y-logotipos", name: "Marcas y Logotipos", pairs: 92, civs: 92 },
-    { id: "colores-y-formas", name: "Colores y Formas", pairs: 100, civs: 100 },
-    { id: "paises-y-ciudades", name: "Países y Ciudades", pairs: 108, civs: 108 },
-    { id: "emociones-y-sentimientos", name: "Emociones y Sentimientos", pairs: 112, civs: 112 },
-    { id: "aficiones-y-actividades", name: "Aficiones y Actividades", pairs: 103, civs: 103 },
-    { id: "cultura-de-internet", name: "Cultura de Internet", pairs: 106, civs: 106 },
-    { id: "cocina-y-gastronomia", name: "Cocina y Gastronomía", pairs: 112, civs: 112 },
-    { id: "peliculas-y-series", name: "Películas y Series", pairs: 117, civs: 117 },
-    { id: "musica-y-bandas", name: "Música y Bandas", pairs: 100, civs: 100 },
-    { id: "profesiones", name: "Profesiones", pairs: 115, civs: 115 },
-    { id: "escuela-y-educacion", name: "Escuela y Educación", pairs: 115, civs: 115 },
-    { id: "ciencia-y-tecnologia", name: "Ciencia y Tecnología", pairs: 101, civs: 101 },
-    { id: "deportes", name: "Deportes", pairs: 112, civs: 112 },
-    { id: "superheroes", name: "Superhéroes", pairs: 124, civs: 124 },
-    { id: "transporte", name: "Transporte", pairs: 108, civs: 108 },
-    { id: "videojuegos", name: "Videojuegos", pairs: 103, civs: 103 },
-    { id: "clima-y-naturaleza", name: "Clima y Naturaleza", pairs: 106, civs: 106 },
+    { id: "objetos-cotidianos", name: "Objetos Cotidianos", pairs: 92, civs: 92 },
+    { id: "personas-famosas", name: "Personas Famosas", pairs: 33, civs: 33 },
+    { id: "comidas-y-bebidas", name: "Comidas y Bebidas", pairs: 105, civs: 105 },
+    { id: "animales", name: "Animales", pairs: 102, civs: 102 },
+    { id: "marcas-y-logotipos", name: "Marcas y Logotipos", pairs: 88, civs: 88 },
+    { id: "colores-y-formas", name: "Colores y Formas", pairs: 99, civs: 99 },
+    { id: "paises-y-ciudades", name: "Países y Ciudades", pairs: 106, civs: 106 },
+    { id: "emociones-y-sentimientos", name: "Emociones y Sentimientos", pairs: 109, civs: 109 },
+    { id: "aficiones-y-actividades", name: "Aficiones y Actividades", pairs: 99, civs: 99 },
+    { id: "cultura-de-internet", name: "Cultura de Internet", pairs: 102, civs: 102 },
+    { id: "cocina-y-gastronomia", name: "Cocina y Gastronomía", pairs: 111, civs: 111 },
+    { id: "peliculas-y-series", name: "Películas y Series", pairs: 114, civs: 114 },
+    { id: "musica-y-bandas", name: "Música y Bandas", pairs: 99, civs: 99 },
+    { id: "profesiones", name: "Profesiones", pairs: 113, civs: 113 },
+    { id: "escuela-y-educacion", name: "Escuela y Educación", pairs: 114, civs: 114 },
+    { id: "ciencia-y-tecnologia", name: "Ciencia y Tecnología", pairs: 99, civs: 99 },
+    { id: "deportes", name: "Deportes", pairs: 109, civs: 109 },
+    { id: "superheroes", name: "Superhéroes", pairs: 121, civs: 121 },
+    { id: "transporte", name: "Transporte", pairs: 104, civs: 104 },
+    { id: "videojuegos", name: "Videojuegos", pairs: 102, civs: 102 },
+    { id: "clima-y-naturaleza", name: "Clima y Naturaleza", pairs: 105, civs: 105 },
     { id: "series-de-exito", name: "Series de Éxito", pairs: 27, civs: 27 },
     { id: "dibujos-animados-retro", name: "Dibujos Animados Retro", pairs: 27, civs: 27 },
     { id: "iconos-del-pop", name: "Iconos del Pop", pairs: 27, civs: 27 },
@@ -65,14 +65,14 @@ export const CANONICAL_CATEGORY_MANIFEST: readonly CategoryManifestEntry[] = [
     { id: "moda-inditex", name: "Moda (Inditex)", pairs: 27, civs: 27 },
     { id: "zodiaco", name: "Zodiaco", pairs: 25, civs: 25 },
     { id: "mitologia-griega", name: "Mitología Griega", pairs: 27, civs: 27 },
-    { id: "emociones-complejas", name: "Emociones Complejas", pairs: 27, civs: 27 },
+    { id: "emociones-complejas", name: "Emociones Complejas", pairs: 26, civs: 26 },
     { id: "filosofia", name: "Filosofía", pairs: 27, civs: 27 },
     { id: "electrodomesticos-pequenos", name: "Electrodomésticos Pequeños", pairs: 27, civs: 27 },
     { id: "papeleria-y-oficina", name: "Papelería y Oficina", pairs: 27, civs: 27 },
     { id: "transporte-de-lujo", name: "Transporte de Lujo", pairs: 27, civs: 27 },
     { id: "juegos-de-mesa-clasicos", name: "Juegos de Mesa Clásicos", pairs: 27, civs: 27 },
-    { id: "vida-nocturna", name: "Vida Nocturna", pairs: 27, civs: 27 },
-    { id: "personas-famosas-y-marcas", name: "Personas famosas y marcas", pairs: 61, civs: 61 },
+    { id: "vida-nocturna", name: "Vida Nocturna", pairs: 26, civs: 26 },
+    { id: "personas-famosas-y-marcas", name: "Personas famosas y marcas", pairs: 59, civs: 59 },
 ];
 
 export const CANONICAL_CATEGORY_ID_SET: ReadonlySet<string> = new Set(

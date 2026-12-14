@@ -7,7 +7,7 @@ import {
 } from '../utils/experiencePresets';
 import { Sparkles, Undo2, Check, SlidersHorizontal } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
-import { withAlpha } from '../utils/color';
+import { withAlpha, readableAccent } from '../utils/color';
 
 interface Props {
     theme: ThemeConfig;
@@ -55,22 +55,22 @@ export const ExperiencePresets: React.FC<Props> = memo(({
             }}
         >
             <div className="flex items-center justify-between gap-2 mb-1 relative z-10">
-                <div className="flex items-center gap-2">
-                    <Sparkles size={16} style={{ color: theme.accent }} />
+                <div className="flex items-center gap-2 min-w-0">
+                    <Sparkles size={16} style={{ color: readableAccent(theme) }} />
                     <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>
                         ¿Cómo jugamos hoy?
                     </h3>
                 </div>
                 <span
-                    className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1"
-                    style={{ backgroundColor: `${theme.accent}18`, color: theme.accent }}
+                    className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded-full flex items-center gap-1 shrink-0"
+                    style={{ backgroundColor: `${theme.accent}18`, color: readableAccent(theme) }}
                 >
                     {activePreset === 'personalizado' || activePreset === null
                         ? <><SlidersHorizontal size={10} /> Personalizado</>
                         : <><Check size={10} strokeWidth={3} /> {experiencePresetById(activePreset)?.name}</>}
                 </span>
             </div>
-            <p className="text-[10px] opacity-60 mb-4 relative z-10" style={{ color: theme.sub }}>
+            <p className="text-[10px] mb-4 relative z-10" style={{ color: theme.sub }}>
                 {`Un toque y a repartir (${playerCount} jugadores). Si luego tocas protocolos o categorías, pasas a Personalizado sin perder nada.`}
             </p>
 
@@ -92,12 +92,12 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                                 <span className="text-sm font-black" style={{ color: theme.text }}>
                                     {preset.name}
                                 </span>
-                                {isActive && <Check size={14} strokeWidth={3} style={{ color: theme.accent }} />}
+                                {isActive && <Check size={14} strokeWidth={3} style={{ color: readableAccent(theme) }} />}
                             </span>
-                            <span className="block text-[9px] font-black uppercase tracking-wider mt-0.5" style={{ color: theme.accent }}>
+                            <span className="block text-[9px] font-black uppercase tracking-wider mt-0.5" style={{ color: readableAccent(theme) }}>
                                 {preset.tagline}
                             </span>
-                            <span className="block text-[10px] leading-snug mt-1.5 opacity-70" style={{ color: theme.sub }}>
+                            <span className="block text-[10px] leading-snug mt-1.5" style={{ color: theme.sub }}>
                                 {preset.description}
                             </span>
                         </button>
@@ -112,14 +112,14 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                     role="status"
                 >
                     <div className="flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-black uppercase tracking-wider" style={{ color: theme.text }}>
+                        <p className="text-[10px] font-black uppercase tracking-wider break-words min-w-0" style={{ color: theme.text }}>
                             {lastAction}
                         </p>
                         {canUndo && (
                             <button
                                 onClick={handleUndo}
-                                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-full border active:scale-95 transition-transform"
-                                style={{ borderColor: theme.accent, color: theme.accent }}
+                                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-full border active:scale-95 transition-transform shrink-0"
+                                style={{ borderColor: theme.accent, color: readableAccent(theme) }}
                             >
                                 <Undo2 size={11} /> Deshacer
                             </button>

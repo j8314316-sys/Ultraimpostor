@@ -19,6 +19,8 @@ const engine = await importTs('utils/progression/engine.ts');
 const progStorage = await importTs('utils/progression/storage.ts');
 const xpCurves = await importTs('utils/progression/xpCurves.ts');
 const categories = await importTs('categories.ts');
+// Catálogo diferido: estos tests ejercen pares canónicos.
+await categories.loadCategoryCatalog();
 
 let failures = 0;
 const check = (name, cond, detail = '') => {

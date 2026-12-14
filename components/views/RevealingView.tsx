@@ -6,13 +6,15 @@ import { MemoryRevealCard } from '../MemoryRevealCard';
 import { ArchitectCuration } from '../ArchitectCuration';
 import { SifonDecisionView } from '../SifonDecisionView';
 import { realHints } from '../../utils/lexicon/wordSelection';
+import { getNextSifonCandidate } from '../../utils/protocols/sifon';
 import { PrismaDecisionView } from '../PrismaDecisionView';
 
 import { PLAYER_COLORS } from '../../constants';
 import { Smartphone, ArrowRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
 import { ProtocolExplanationCard } from '../Onboarding';
-import { readableOn } from '../../utils/color';
+import { readableOn, alertTextColor, readableAccent } from '../../utils/color';
+import { useInitialFocus } from '../../hooks/useDialog';
 import {
     OnboardingState,
     protocolsForPlayer,
@@ -89,6 +91,11 @@ export const RevealingView: React.FC<Props> = React.memo(({
         () => true
     );
 
+    // Puerta de paso: el botón «Soy X» recibe el foco al aparecer
+    // (nombre público, sin secreto) para teclado y lector.
+    const gateButtonRef = useInitialFocus<HTMLButtonElement>(
+        transitionName ? `gate-${transitionName}` : firstGateOpen ? 'gate-first' : null
+    );
     // Timeouts de transición/abandono: se cancelan al cambiar de
     // jugador o desmontar, sin setState huérfanos.
     const timeoutsRef = useRef<number[]>([]);
@@ -341,6 +348,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             impostorCount={impostorCount}
             hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
+            hasNextCandidate={getNextSifonCandidate(gameState.gameData, gameState.currentPlayerIndex) !== null}
             onDecision={(decision) => onSifonDecision(decision, gameState.sifonData?.activePlayerId)}
         />
     ) : null;
@@ -382,7 +390,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                     <Smartphone
                                         size={100}
                                         strokeWidth={1}
-                                        style={{ color: theme.accent, filter: `drop-shadow(0 0 15px ${theme.accent}40)` }}
+                                        style={{ color: readableAccent(theme), filter: `drop-shadow(0 0 15px ${theme.accent}40)` }}
                                         className="transform -rotate-6 transition-transform duration-700"
                                     />
                                 </div>
@@ -408,6 +416,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                     </h2>
                                 </div>
                                 <button
+                                    ref={gateButtonRef}
                                     type="button"
                                     onClick={() => {
                                         if (transitionName) onTransitionConfirm?.();
@@ -520,19 +529,19 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500"
                                 style={{
-                                    background: 'linear-gradient(135deg, rgba(6,182,212,0.12), rgba(76,29,149,0.18))',
+                                    backgroundColor: theme.cardBg,
                                     border: '1px solid rgba(6,182,212,0.3)',
                                     boxShadow: '0 0 20px rgba(6,182,212,0.15)'
                                 }}
                             >
-                                <AlertTriangle size={16} style={{ color: '#67e8f9', flexShrink: 0, marginTop: 2 }} />
+                                <AlertTriangle size={16} style={{ color: readableAccent(theme), flexShrink: 0, marginTop: 2 }} />
                                 <div>
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: 'rgba(103,232,249,0.7)' }}>
+                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: readableAccent(theme) }}>
                                         🚨 Filtración Interceptada
                                     </p>
-                                    <p className="text-[10px] leading-relaxed" style={{ color: 'rgba(207,250,254,0.8)' }}>
+                                    <p className="text-[10px] leading-relaxed" style={{ color: theme.text }}>
                                         Uno de los impostores tiene estas pistas:{' '}
-                                        <span className="font-bold" style={{ color: '#67e8f9' }}>
+                                        <span className="font-bold" style={{ color: readableAccent(theme) }}>
                                             {currentPlayer.leakedSifonHints!.join(' • ')}
                                         </span>
                                     </p>
@@ -543,26 +552,26 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden relative"
                                 style={{
-                                    background: 'linear-gradient(135deg, rgba(168,85,247,0.12), rgba(6,182,212,0.18))',
+                                    backgroundColor: theme.cardBg,
                                     border: '1px solid rgba(6,182,212,0.3)',
                                     boxShadow: '0 0 25px rgba(6,182,212,0.2)'
                                 }}
                             >
                                 <div 
-                                    className="absolute inset-0 opacity-5 mix-blend-screen pointer-events-none animate-shimmer"
+                                    className="absolute inset-0 opacity-5 pointer-events-none"
                                     style={{
                                         background: 'linear-gradient(90deg, rgba(239,68,68,1) 0%, rgba(245,158,11,1) 17%, rgba(16,185,129,1) 33%, rgba(6,182,212,1) 50%, rgba(59,130,246,1) 67%, rgba(139,92,246,1) 83%, rgba(236,72,153,1) 100%)',
                                         backgroundSize: '200% 100%',
                                     }}
                                 />
-                                <Sparkles size={16} style={{ color: '#22d3ee', flexShrink: 0, marginTop: 2 }} className="relative z-10" />
+                                <Sparkles size={16} style={{ color: readableAccent(theme), flexShrink: 0, marginTop: 2 }} className="relative z-10" />
                                 <div className="relative z-10">
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: 'rgba(34,211,238,0.8)' }}>
+                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: readableAccent(theme) }}>
                                         🌈 Resplandor del Prisma
                                     </p>
-                                    <p className="text-[10px] leading-relaxed" style={{ color: 'rgba(207,250,254,0.9)' }}>
-                                        La luz refractada revela dos palabras clave del Infiltrado:{' '}
-                                        <span className="font-extrabold tracking-wide text-cyan-300">
+                                    <p className="text-[10px] leading-relaxed" style={{ color: theme.text }}>
+                                        La luz refractada revela {currentPlayer.leakedPrismaHints!.length > 1 ? 'dos palabras clave' : 'una palabra clave'} del Infiltrado:{' '}
+                                        <span className="font-extrabold tracking-wide" style={{ color: readableAccent(theme) }}>
                                             {currentPlayer.leakedPrismaHints!.join(' • ')}
                                         </span>
                                     </p>
@@ -573,26 +582,26 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             <div
                                 className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden relative"
                                 style={{
-                                    background: 'linear-gradient(135deg, rgba(168,85,247,0.12), rgba(6,182,212,0.18))',
+                                    backgroundColor: theme.cardBg,
                                     border: '1px solid rgba(6,182,212,0.3)',
                                     boxShadow: '0 0 25px rgba(6,182,212,0.2)'
                                 }}
                             >
                                 <div 
-                                    className="absolute inset-0 opacity-5 mix-blend-screen pointer-events-none animate-shimmer"
+                                    className="absolute inset-0 opacity-5 pointer-events-none"
                                     style={{
                                         background: 'linear-gradient(90deg, rgba(239,68,68,1) 0%, rgba(245,158,11,1) 17%, rgba(16,185,129,1) 33%, rgba(6,182,212,1) 50%, rgba(59,130,246,1) 67%, rgba(139,92,246,1) 83%, rgba(236,72,153,1) 100%)',
                                         backgroundSize: '200% 100%',
                                     }}
                                 />
-                                <Sparkles size={16} style={{ color: '#22d3ee', flexShrink: 0, marginTop: 2 }} className="relative z-10" />
+                                <Sparkles size={16} style={{ color: readableAccent(theme), flexShrink: 0, marginTop: 2 }} className="relative z-10" />
                                 <div className="relative z-10">
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: 'rgba(34,211,238,0.8)' }}>
+                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: readableAccent(theme) }}>
                                         🌈 Resplandor del Prisma
                                     </p>
-                                    <p className="text-[10px] leading-relaxed" style={{ color: 'rgba(207,250,254,0.9)' }}>
+                                    <p className="text-[10px] leading-relaxed" style={{ color: theme.text }}>
                                         El impostor tiene las pistas:{' '}
-                                        <span className="font-extrabold tracking-wide text-cyan-300">
+                                        <span className="font-extrabold tracking-wide" style={{ color: readableAccent(theme) }}>
                                             {currentPlayer.leakedPrismaHints!.join(' y ')}
                                         </span>
                                     </p>
@@ -674,11 +683,11 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         if (confirmAbandon) onAbandonRound();
                         else {
                             setConfirmAbandon(true);
-                            later(() => setConfirmAbandon(false), 3000);
+                            later(() => setConfirmAbandon(false), 10000);
                         }
                     }}
                     className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-3 z-20 min-h-[44px] max-w-[calc(100vw-1.5rem)] px-4 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest text-center break-words transition-transform active:scale-95"
-                    style={{ color: confirmAbandon ? '#f87171' : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? '#f87171' : theme.border }}
+                    style={{ color: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border }}
                 >
                     {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
                 </button>
@@ -705,16 +714,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     50% { transform: translate(10px, -50%); }
                 }
                 .animate-pass-arrow { animation: pass-arrow 1.5s ease-in-out infinite; }
-                @keyframes glitch-skew {
-                    0% { transform: skew(0deg); }
-                    10% { transform: skew(-2deg); }
-                    20% { transform: skew(1deg); }
-                    30% { transform: skew(-1deg); }
-                    40% { transform: skew(0.5deg); }
-                    50% { transform: skew(-0.5deg); }
-                    60% { transform: skew(0deg); }
-                    100% { transform: skew(0deg); }
-                }
                 @keyframes scanline {
                     0% { transform: translateY(-100%); }
                     100% { transform: translateY(100%); }

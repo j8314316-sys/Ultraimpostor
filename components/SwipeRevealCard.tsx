@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { readableOn } from '../utils/color';
+import { readableOn, readableAccent } from '../utils/color';
 import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
@@ -58,6 +58,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     const hintRef = useRef<HTMLParagraphElement>(null);
     const lineRef = useRef<HTMLDivElement>(null);
     const maskRef = useRef<HTMLDivElement>(null);
+    const revealedRef = useRef<HTMLDivElement>(null);
+    const hasRevealedRef = useRef(false);
     const decorative = !settings.performanceMode && !prefersReducedMotion();
     const particles = useMemo(
         () => Array.from({ length: 8 }, (_, i) => ({
@@ -118,6 +120,20 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         };
     }, [player.id]);
 
+    // Foco tras revelar/ocultar: la tapa queda aria-hidden y el
+    // botón «Mostrar carta» se desmonta; sin esto el foco quedaba
+    // en un elemento oculto o en <body> y el lector no llegaba al
+    // contenido. Al revelar se enfoca el grupo de la carta (etiqueta
+    // neutra, sin rol ni palabra); al ocultar, de vuelta a la tapa.
+    useEffect(() => {
+        if (isRevealed) {
+            hasRevealedRef.current = true;
+            revealedRef.current?.focus({ preventScroll: true });
+        } else if (hasRevealedRef.current) {
+            coverRef.current?.focus({ preventScroll: true });
+        }
+    }, [isRevealed]);
+
     useEffect(() => {
         if (isRevealed && player.isImp && settings.impostorEffects && !settings.discreetRevealMode) {
             revealImpostorEffect();
@@ -162,7 +178,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         }
         if (barRef.current) barRef.current.style.width = `${progress}%`;
         if (pctRef.current) {
-            pctRef.current.textContent = `${Math.round(progress)}%`;
+            pctRef.current.textContent = `${Math.round(progress)} %`;
             pctRef.current.style.opacity = progress > 0 ? '1' : '0';
         }
         if (hintRef.current) {
@@ -342,7 +358,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     <h2 className="text-2xl font-black uppercase tracking-wider mb-1" style={{ color: theme.text }}>
                         {player.name}
                     </h2>
-                    <p className="text-xs font-bold uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+                    <p className="text-xs font-bold uppercase tracking-[0.3em]" style={{ color: theme.sub }}>
                         {isRevealed ? 'Identidad Revelada' : 'Tu Turno'}
                     </p>
                 </div>
@@ -379,7 +395,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             willChange: isDragging ? 'transform' : 'auto'
                         }}
                     >
-                        <div className="h-full w-full py-8 px-6">
+                        <div ref={revealedRef} tabIndex={-1} role="group" aria-label="Tu carta" className="h-full w-full py-8 px-6">
                             {isRevealed ? (
                                 <RoleContent
                                     player={player}
@@ -463,7 +479,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                     <button
                                         type="button"
                                         onClick={handleProceed}
-                                        style={{ backgroundColor: color }}
+                                        style={{ backgroundColor: color, color: readableOn(color) }}
                                         className="px-8 py-3 rounded-full font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all"
                                     >
                                         {isRenunciaPending ? 'CONTINUAR' : 'SIGUIENTE'}
@@ -487,6 +503,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                 handleComplete();
                             }
                         }}
+                        onClick={e => { if (e.detail === 0 && !isRevealed) handleComplete(); }}
                         onPointerDown={handlePointerDown}
                         onPointerMove={handlePointerMove}
                         onPointerUp={handlePointerUp}
@@ -584,7 +601,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                             key={i}
                                             size={32}
                                             style={{
-                                                color: theme.accent,
+                                                color: readableAccent(theme),
                                                 filter: `drop-shadow(0 0 4px ${theme.accent})`
                                             }}
                                             className={isDragging ? '' : 'animate-bounce'}

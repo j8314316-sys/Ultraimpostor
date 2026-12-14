@@ -6,6 +6,7 @@ import { Shield, Skull, Eye, Beer, Network, AlertCircle, Check, Crown, Siren, Sm
 import { RenunciaResultBadge } from './RenunciaResultBadge';
 import { categoryDisplayName } from '../categories';
 import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
+import { alertTextColor, readableAccent } from '../utils/color';
 
 interface RoleContentProps {
     player: GamePlayer;
@@ -31,7 +32,6 @@ export const RoleContent: React.FC<RoleContentProps> = ({
     color,
     isParty,
     partyAlcoholFree = false,
-    isHighIntensity,
     isOracleSelectionMade,
     oracleOptions,
     isTransmitting,
@@ -107,7 +107,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 <div className="relative flex items-center justify-center mb-2">
                     <div className={`absolute w-28 h-28 ${bgGlowClass} rounded-full blur-xl animate-pulse`} />
                     <div className={`absolute w-24 h-24 rounded-full border ${borderGlowClass} border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]`} />
-                    <div className={`absolute w-16 h-16 ${auraClass} rounded-full blur-md mix-blend-screen animate-imp-aura-pulse`} />
+                    <div className={`absolute w-16 h-16 ${auraClass} rounded-full blur-md mix-blend-screen`} />
                     <Icon size={48} className={`${colorClass} relative z-10 ${dropShadowStyle} animate-[bounce_2s_infinite]`} />
                 </div>
                 <h3 className={`text-xl font-black ${colorClass} uppercase tracking-widest text-center animate-pulse`}>
@@ -127,8 +127,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-xl border ${discreetMode ? '' : 'border-violet-500/50 shadow-[0_0_15px_rgba(139,92,246,0.4)] animate-pulse'}`}
                         style={{ backgroundColor: discreetMode ? theme.cardBg : 'rgba(139, 92, 246, 0.15)', borderColor: discreetMode ? theme.border : undefined }}
                     >
-                        <Eye size={12} className={discreetMode ? '' : 'text-violet-300'} style={discreetMode ? { color: theme.text } : undefined} />
-                        <span className={`text-[8px] font-black uppercase tracking-wider ${discreetMode ? '' : 'text-violet-300'}`} style={discreetMode ? { color: theme.text } : undefined}>
+                        <Eye size={12} className={discreetMode ? '' : 'text-violet-300'} style={{ color: theme.text }} />
+                        <span className={`text-[8px] font-black uppercase tracking-wider ''`} style={{ color: theme.text }}>
                             FILTRADO
                         </span>
                     </div>
@@ -156,11 +156,11 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 boxShadow: discreetMode ? 'none' : '0 0 20px rgba(255, 215, 0, 0.3)'
                             }}
                         >
-                            <Crown size={16} style={{ color: discreetMode ? theme.text : '#FFD700' }} className={discreetMode ? '' : 'animate-bounce'} />
-                            <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: discreetMode ? theme.text : '#FFD700' }}>
+                            <Crown size={16} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} className={discreetMode ? '' : 'animate-bounce'} />
+                            <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }}>
                                 ALCALDE
                             </span>
-                            <Crown size={16} style={{ color: discreetMode ? theme.text : '#FFD700' }} className={discreetMode ? '' : 'animate-bounce'} />
+                            <Crown size={16} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} className={discreetMode ? '' : 'animate-bounce'} />
                         </div>
                     </div>
                 </div>
@@ -177,8 +177,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 ) : player.isImp ? (
                     <div className="relative flex items-center justify-center mb-1">
                         <div className="absolute w-28 h-28 bg-red-600/30 rounded-full blur-xl animate-pulse" />
-                        <div className="absolute w-24 h-24 rounded-full border border-red-500/30 border-dashed opacity-60 animate-spin-glitch" />
-                        <div className="absolute w-16 h-16 bg-red-500/20 rounded-full blur-md mix-blend-screen animate-imp-aura-pulse" />
+                        <div className="absolute w-24 h-24 rounded-full border border-red-500/30 border-dashed opacity-60" />
+                        <div className="absolute w-16 h-16 bg-red-500/20 rounded-full blur-md mix-blend-screen" />
                         <Skull size={48} className="text-red-500 relative z-10 drop-shadow-[0_0_10px_rgba(220,38,38,0.8)] animate-impostor-shake" />
                     </div>
                 ) : player.isOracle ? (
@@ -196,15 +196,15 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 ) : (
                             <div className="relative flex items-center justify-center mb-1">
                                 <div className={`absolute w-28 h-28 ${player.isGlitchy ? 'bg-red-600/30' : 'bg-green-600/30'} rounded-full blur-xl animate-pulse`} />
-                                <div className={`absolute w-24 h-24 rounded-full border ${player.isGlitchy ? 'border-red-500/30' : 'border-green-500/30'} border-dashed opacity-60 ${player.isGlitchy ? 'animate-spin-glitch' : 'animate-[spin_12s_linear_infinite_reverse]'}`} />
-                                <div className={`absolute w-16 h-16 ${player.isGlitchy ? 'bg-red-500/20' : 'bg-green-500/20'} rounded-full blur-md mix-blend-screen animate-imp-aura-pulse`} />
+                                <div className={`absolute w-24 h-24 rounded-full border ${player.isGlitchy ? 'border-red-500/30' : 'border-green-500/30'} border-dashed opacity-60 ${player.isGlitchy ? '' : 'animate-[spin_12s_linear_infinite_reverse]'}`} />
+                                <div className={`absolute w-16 h-16 ${player.isGlitchy ? 'bg-red-500/20' : 'bg-green-500/20'} rounded-full blur-md mix-blend-screen`} />
                                 <Shield size={48} className={`${player.isGlitchy ? 'text-red-500 animate-impostor-shake' : 'text-green-500'} relative z-10 drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]`} />
                             </div>
                         )}
 
                 {player.isArchitect && (
                     <div className="flex flex-col items-center gap-1 mb-2 mt-1 animate-in fade-in zoom-in duration-300">
-                        <span className="text-xs font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#22c55e' }}>
+                        <span className="text-xs font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'success') }}>
                             Eres un civil
                         </span>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-center max-w-[200px] leading-snug" style={{ color: theme.sub }}>
@@ -214,27 +214,34 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 )}
 
                 <h3 
-                    className={`text-xl font-black uppercase tracking-widest ${discreetMode ? '' : (player.isImp ? 'text-red-500 glitch-text-anim' : (player.isOracle ? 'text-violet-400' : (player.isAlcalde ? 'gold-glow' : (player.isArchitect ? 'text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.4)]' : (player.isGlitchy ? 'text-green-500 glitch-text-anim' : 'text-green-500')))))}`}
+                    className="text-xl font-black uppercase tracking-widest"
                     data-text={player.isOracle ? 'ORÁCULO' : (player.isArchitect ? 'ARQUITECTO' : player.role)}
-                    style={discreetMode ? { color: theme.text } : (player.isAlcalde ? { color: '#FFD700' } : {})}
+                    style={{ color: discreetMode ? theme.text
+                        : player.isImp ? alertTextColor(theme.text, 'error')
+                        : player.isOracle ? alertTextColor(theme.text, 'party')
+                        : player.isAlcalde ? alertTextColor(theme.text, 'warning')
+                        : player.isArchitect ? readableAccent(theme)
+                        : alertTextColor(theme.text, 'success') }}
                 >
                     {player.isOracle ? 'ORÁCULO' : (player.isArchitect ? 'ARQUITECTO' : player.role)}
                 </h3>
 
                 {player.isVanguardia && (
                     <div className="mt-2 flex flex-col items-center animate-in fade-in zoom-in duration-300">
-                        <p className={`text-xs font-black uppercase tracking-wide text-center max-w-[240px] leading-tight p-2 rounded border ${discreetMode ? '' : 'text-white drop-shadow-md bg-red-600/20 border-red-500/50'}`}
-                            style={discreetMode ? { color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
-                            {player.oracleChosen
-                                ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'
-                                : 'Te toca comenzar a hablar, tienes una pista adicional'}
+                        <p className="text-xs font-black uppercase tracking-wide text-center max-w-[240px] leading-tight p-2 rounded border"
+                            style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: discreetMode ? theme.border : 'rgba(239,68,68,0.5)' }}>
+                            {player.word.includes('Sin pista')
+                                ? 'Te toca comenzar a hablar. Esta categoría no tiene pistas'
+                                : player.oracleChosen
+                                    ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'
+                                    : 'Te toca comenzar a hablar, tienes una pista adicional'}
                         </p>
                     </div>
                 )}
 
                 {/* Mensaje especial para el Alcalde */}
                 {player.isAlcalde && (
-                    <p className="text-[10px] font-bold text-center opacity-80 uppercase tracking-wider" style={{ color: discreetMode ? theme.sub : '#FFD700' }}>
+                    <p className="text-[10px] font-bold text-center uppercase tracking-wider" style={{ color: discreetMode ? theme.sub : alertTextColor(theme.text, 'warning') }}>
                         Tu voto cuenta doble en caso de empate
                     </p>
                 )}
@@ -269,12 +276,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         <span 
                             className="text-[10px] font-black uppercase tracking-widest"
                             style={{
-                                color: discreetMode ? theme.text : player.partyRole === 'bartender' ? '#f472b6' :
-                                       player.partyRole === 'vip' ? '#facc15' :
-                                       player.partyRole === 'alguacil' ? '#60a5fa' :
-                                       player.partyRole === 'cronista' ? '#2dd4bf' :
-                                       player.partyRole === 'anfitrion' ? '#4ade80' :
-                                       '#c084fc'
+                                color: theme.text
                             }}
                         >
                             Fiesta: {PARTY_ROLE_INFO[player.partyRole].name}
@@ -301,7 +303,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             <div className="flex-1 flex flex-col items-center justify-center w-full px-4 overflow-visible my-auto mb-8 relative">
                 {player.isOracle && !isOracleSelectionMade && !isTransmitting ? (
                     <div className="w-full flex flex-col gap-2 animate-in fade-in zoom-in duration-300">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-center mb-1" style={{ color: discreetMode ? theme.text : '#c4b5fd' }}>
+                        <p className="text-[9px] font-black uppercase tracking-widest text-center mb-1" style={{ color: theme.text }}>
                             Elige la pista del Impostor
                         </p>
                         <div className="bg-black/20 p-2 rounded mb-2 border border-white/10">
@@ -315,8 +317,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                     type="button"
                                     aria-label={`Elegir pista: ${opt}`}
                                     onClick={(e) => { e.stopPropagation(); onOracleOptionSelect?.(opt); }}
-                                    className={`border py-3 rounded active:scale-95 transition-all text-sm font-bold uppercase tracking-wide cursor-pointer ${discreetMode ? '' : 'bg-violet-500/20 border-violet-500/50 text-violet-100'}`}
-                                    style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text } : undefined}
+                                    className="border py-3 rounded active:scale-95 transition-all text-sm font-bold uppercase tracking-wide cursor-pointer"
+                                    style={{ backgroundColor: theme.cardBg, borderColor: discreetMode ? theme.border : 'rgba(139,92,246,0.5)', color: theme.text }}
                                 >
                                     {opt}
                                 </button>
@@ -326,7 +328,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 ) : isTransmitting ? (
                     <div className="flex flex-col items-center gap-2">
                         <div className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin" style={{ borderColor: discreetMode ? theme.border : '#8b5cf6', borderTopColor: 'transparent' }} />
-                        <p className="text-xs font-black tracking-widest animate-pulse" style={{ color: discreetMode ? theme.text : '#a78bfa' }}>TRANSMITIENDO...</p>
+                        <p className="text-xs font-black tracking-widest animate-pulse" style={{ color: theme.text }}>TRANSMITIENDO...</p>
                     </div>
                 ) : (
                     <>
@@ -357,14 +359,14 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 overflowWrap: 'anywhere',
                                 hyphens: 'auto'
                             }}
-                            className={`font-black leading-tight text-center uppercase ${!discreetMode && (player.isImp || (isParty && isHighIntensity)) ? 'glitch-text-anim' : ''} ${!discreetMode && player.isAlcalde ? 'gold-glow' : ''}`}
+                            className={`font-black leading-tight text-center uppercase ${!discreetMode && player.isAlcalde ? 'gold-glow' : ''}`}
                             data-text={player.word}
                         >
                             {player.word}
                         </p>
 
                         {player.isImp && player.oracleChosen && (
-                             <p className={`mt-2 text-[9px] font-bold uppercase tracking-widest text-center ${discreetMode ? '' : 'text-violet-400 animate-pulse'}`} style={discreetMode ? { color: theme.sub } : undefined}>
+                             <p className={`mt-2 text-[9px] font-bold uppercase tracking-widest text-center ''`} style={{ color: theme.sub }}>
                                  Pista elegida por el Oráculo
                              </p>
                         )}
@@ -398,8 +400,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         {player.isOracle && isOracleSelectionMade && (
                             <div className={`mt-2 flex items-center gap-2 border px-3 py-1 rounded ${discreetMode ? '' : 'bg-violet-500/10 border-violet-500/30'}`}
                                 style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
-                                <Check size={12} style={{ color: discreetMode ? theme.text : '#8b5cf6' }} />
-                                <p className="text-[9px] font-bold uppercase" style={{ color: discreetMode ? theme.text : '#a78bfa' }}>Destino Manipulado</p>
+                                <Check size={12} style={{ color: readableAccent(theme) }} />
+                                <p className="text-[9px] font-bold uppercase" style={{ color: theme.text }}>Destino Manipulado</p>
                             </div>
                         )}
 
@@ -407,14 +409,14 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                           <div className={`mt-6 w-full border rounded-xl p-4 backdrop-blur-md animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : 'bg-purple-900/20 border-purple-500/30'}`}
                             style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                             <div className={`flex items-center gap-2 mb-2 border-b pb-2 ${discreetMode ? '' : 'border-purple-500/20'}`} style={discreetMode ? { borderColor: theme.border } : undefined}>
-                              <Eye size={14} className={discreetMode ? '' : 'text-purple-400 animate-pulse'} style={discreetMode ? { color: theme.text } : undefined} />
-                              <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#c084fc' }}>
+                              <Eye size={14} className={discreetMode ? '' : 'text-purple-400 animate-pulse'} style={{ color: theme.text }} />
+                              <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: theme.text }}>
                                 INFORMACIÓN PRIVILEGIADA
                               </span>
                             </div>
                             
                             <div className="text-center">
-                              <p className="text-[9px] uppercase tracking-wide mb-2" style={{ color: discreetMode ? theme.sub : '#d8b4fe' }}>
+                              <p className="text-[9px] uppercase tracking-wide mb-2" style={{ color: theme.sub }}>
                                 Has transferido tu rol.
                               </p>
                               <span className={`text-base font-black px-4 py-2 rounded-lg shadow-md inline-block uppercase tracking-wider ${discreetMode ? '' : 'text-white bg-purple-600/80'}`}
@@ -423,7 +425,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                               </span>
                             </div>
                             
-                            <p className="text-[8px] text-center mt-3 leading-relaxed" style={{ color: discreetMode ? theme.sub : 'rgba(192,132,252,0.7)' }}>
+                            <p className="text-[8px] text-center mt-3 leading-relaxed" style={{ color: theme.sub }}>
                               Alguien más ha asumido la carga. No sabes quién es.
                             </p>
                           </div>

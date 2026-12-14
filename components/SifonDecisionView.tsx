@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { readableOn } from '../utils/color';
+import { readableOn, alertTextColor, readableAccent } from '../utils/color';
+import { useInitialFocus } from '../hooks/useDialog';
 import { GamePlayer, ThemeConfig, SifonDecision } from '../types';
 import { Network, Ghost, ShieldCheck, Check } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
@@ -9,11 +10,14 @@ interface Props {
     theme: ThemeConfig;
     impostorCount: number;
     hintCount?: number;
+    /** ¿Queda otro impostor elegible tras este para la cascada? */
+    hasNextCandidate?: boolean;
     onDecision: (decision: SifonDecision) => void;
 }
 
-export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, hintCount = 2, onDecision }) => {
+export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, hintCount = 2, hasNextCandidate = false, onDecision }) => {
     const [selected, setSelected] = useState<SifonDecision | null>(null);
+    const headingRef = useInitialFocus<HTMLHeadingElement>();
 
     const handleConfirm = () => {
         if (!selected) return;
@@ -23,9 +27,14 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
 
     const isOnlyOneOtherImpostor = impostorCount <= 2;
     const sifonTitle = isOnlyOneOtherImpostor ? "Robar pista al otro impostor" : "Robar pista a los otros impostores";
+    const hintPhrase = hintCount >= 2
+        ? '2 pistas'
+        : hintCount === 1
+            ? 'la única pista de esta categoría'
+            : 'ninguna pista (esta categoría no tiene)';
     const sifonDesc = isOnlyOneOtherImpostor
-        ? `Recibes ${hintCount >= 2 ? '2 pistas' : 'la única pista de esta categoría'} pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y las pistas se filtrarán a los civiles que revelen después de ti.`
-        : `Recibes ${hintCount >= 2 ? '2 pistas' : 'la única pista de esta categoría'} pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y las pistas se filtrarán a los civiles que revelen después de ti.`;
+        ? `Recibes ${hintPhrase} pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y lo recibido se filtrará a los civiles que revelen después de ti.`
+        : `Recibes ${hintPhrase} pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y lo recibido se filtrará a los civiles que revelen después de ti.`;
 
     // Tras confirmar siempre vuelves a tu carta (también con
     // integridad, que pasa el dilema al siguiente impostor elegible).
@@ -36,16 +45,16 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
         <div className="flex flex-col h-full items-center justify-between p-6 pb-[calc(3rem+env(safe-area-inset-bottom))] overflow-y-auto relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))]">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5 animate-in slide-in-from-top duration-700">
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+                <span className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: theme.sub }}>
                     Carta de {player.name}
                 </span>
-                <span className="text-xs font-black text-red-500 uppercase tracking-widest animate-pulse">
+                <span className="text-xs font-black uppercase tracking-widest animate-pulse" style={{ color: alertTextColor(theme.text, 'error') }}>
                     Eres un Impostor
                 </span>
                 <span className="text-[10px] font-bold uppercase tracking-wider max-w-[260px] leading-snug" style={{ color: theme.sub }}>
                     Te ha tocado el Protocolo Sifón
                 </span>
-                <h3 className="text-2xl font-bold mt-4 mb-2 flex items-center gap-2 justify-center" style={{ color: theme.text }}>
+                <h3 ref={headingRef} tabIndex={-1} className="text-2xl font-bold mt-4 mb-2 flex items-center gap-2 justify-center" style={{ color: theme.text }}>
                     <Network size={22} className="text-cyan-400" />
                     Protocolo Sifón
                 </h3>
@@ -70,7 +79,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                     }}
                 >
                     <div className="flex justify-between items-start mb-1.5">
-                        <span style={{ color: selected === 'sifon' ? '#06b6d4' : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
+                        <span style={{ color: selected === 'sifon' ? theme.text : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
                             Consolidación Total
                         </span>
                         {selected === 'sifon' ? (
@@ -83,7 +92,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                             {sifonTitle}
                         </span>
-                        <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                        <span className="block text-[10px] leading-relaxed" style={{ color: theme.sub }}>
                             {sifonDesc}
                         </span>
                     </div>
@@ -116,7 +125,7 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                             Silencio
                         </span>
-                        <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                        <span className="block text-[10px] leading-relaxed" style={{ color: theme.sub }}>
                             Juegas sin ninguna pista (modo fantasma). Tus aliados impostores conservan sus pistas y no se ven afectados.
                         </span>
                     </div>
@@ -137,21 +146,21 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
                         }}
                     >
                         <div className="flex justify-between items-start mb-1.5">
-                            <span style={{ color: selected === 'integrity' ? theme.accent : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
+                            <span style={{ color: selected === 'integrity' ? readableAccent(theme) : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
                                 Integridad (Estándar)
                             </span>
                             {selected === 'integrity' ? (
-                                <Check size={16} style={{ color: theme.accent }} className="animate-in zoom-in duration-200" />
+                                <Check size={16} style={{ color: readableAccent(theme) }} className="animate-in zoom-in duration-200" />
                             ) : (
-                                <ShieldCheck size={16} style={{ color: theme.accent }} className="opacity-40 group-hover:opacity-100 transition-opacity" />
+                                <ShieldCheck size={16} style={{ color: readableAccent(theme) }} className="opacity-40 group-hover:opacity-100 transition-opacity" />
                             )}
                         </div>
                         <div className="space-y-1">
                             <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                                 Integridad
                             </span>
-                            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
-                                {impostorCount > 2 ? 'Conservas tu pista normal y el dilema se pasa al siguiente impostor elegible.' : 'Conservas tu pista normal, tu compañero la suya y el dilema se cierra.'}
+                            <span className="block text-[10px] leading-relaxed" style={{ color: theme.sub }}>
+                                {hasNextCandidate ? 'Conservas tu pista normal y el dilema se pasa al siguiente impostor elegible.' : 'Conservas tu pista normal, tus compañeros la suya y el dilema se cierra cooperando.'}
                             </span>
                         </div>
                     </button>

@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Beer, Expand, Sparkles, X } from 'lucide-react';
 import { ThemeConfig } from '../types';
 import { useDialogA11y } from '../hooks/useDialog';
+import { readableOn, readableAccent } from '../utils/color';
 
 interface Props {
     prompt: string;
@@ -29,6 +30,26 @@ export const PartyNotification: React.FC<Props> = ({
     prompt, theme, soundEnabled = false, onDismiss, speaker = false, onExpand, alcoholFree = false,
 }) => {
     const dialogRef = useDialogA11y(speaker && !!prompt, () => onDismiss?.());
+    // Aviso no modal: si el foco estaba en sus botones al descartar
+    // o al caducar a los 8 s, vuelve a donde estaba antes del aviso
+    // en vez de perderse a <body>.
+    const containerRef = useRef<HTMLDivElement>(null);
+    const returnFocusRef = useRef<HTMLElement | null>(null);
+    if (returnFocusRef.current === null && typeof document !== 'undefined') {
+        returnFocusRef.current = document.activeElement as HTMLElement | null;
+    }
+    useEffect(() => {
+        const container = containerRef.current;
+        return () => {
+        const active = document.activeElement;
+        if (active && container?.contains(active)) {
+            const target = returnFocusRef.current;
+            if (target && target !== document.body && document.contains(target)) {
+                target.focus({ preventScroll: true });
+            }
+        }
+        };
+    }, []);
 
     // Text-to-Speech: opt-in doble (voz Fiesta + sonido general).
     useEffect(() => {
@@ -63,10 +84,10 @@ export const PartyNotification: React.FC<Props> = ({
             >
                 <div className="w-full max-w-2xl text-center space-y-8">
                     <div className="flex items-center justify-center gap-2">
-                        <Icon size={22} style={{ color: theme.accent }} aria-hidden="true" />
+                        <Icon size={22} style={{ color: readableAccent(theme) }} aria-hidden="true" />
                         <span
                             className="text-xs font-black uppercase tracking-[0.3em]"
-                            style={{ color: theme.accent }}
+                            style={{ color: readableAccent(theme) }}
                         >
                             Fiesta · Altavoz
                         </span>
@@ -84,7 +105,7 @@ export const PartyNotification: React.FC<Props> = ({
                             type="button"
                             onClick={onDismiss}
                             className="min-h-[52px] px-8 rounded-2xl text-sm font-black uppercase tracking-widest active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent, color: theme.text }}
+                            style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >
                             Entendido, a seguir
                         </button>
@@ -96,12 +117,11 @@ export const PartyNotification: React.FC<Props> = ({
 
     return (
         <div
-            role="status"
-            aria-live="polite"
+            ref={containerRef}
             className="w-full max-w-sm relative my-4 z-50 pointer-events-auto animate-in fade-in slide-in-from-top-2 duration-300"
         >
             <div
-                className="p-4 pr-20 border-l-4 relative overflow-hidden rounded-r-2xl shadow-lg"
+                className="p-4 border-l-4 relative overflow-hidden rounded-r-2xl shadow-lg"
                 style={{
                     borderLeftColor: theme.accent,
                     backgroundColor: theme.cardBg,
@@ -111,10 +131,10 @@ export const PartyNotification: React.FC<Props> = ({
                 }}
             >
                 <div className="flex items-center gap-2 mb-1.5 pr-24">
-                    <Icon size={16} style={{ color: theme.accent }} aria-hidden="true" />
+                    <Icon size={16} style={{ color: readableAccent(theme) }} aria-hidden="true" />
                     <span
                         className="text-[10px] font-black uppercase tracking-[0.2em]"
-                        style={{ color: theme.accent }}
+                        style={{ color: readableAccent(theme) }}
                     >
                         Fiesta
                     </span>
@@ -129,7 +149,7 @@ export const PartyNotification: React.FC<Props> = ({
                         />
                     </div>
                 </div>
-                <p className="text-sm font-bold leading-snug pr-24" style={{ color: theme.text }}>
+                <p role="status" aria-live="polite" className="text-sm font-bold leading-snug pr-24" style={{ color: theme.text }}>
                     {prompt}
                 </p>
                 {onExpand && (

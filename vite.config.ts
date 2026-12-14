@@ -22,8 +22,9 @@ export default defineConfig({
         id: './',
         start_url: './',
         scope: './',
-        lang: 'es',
+        lang: 'es-ES',
         dir: 'ltr',
+        prefer_related_applications: false,
         display: 'standalone',
         orientation: 'portrait',
         theme_color: '#000000',
@@ -54,7 +55,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Los iconos del manifest ya los añade el plugin al
         // precache; sin ignorarlos en el glob entraban dos veces.
-        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
+        // Los splash de iOS (apple-touch-startup-image) los cachea
+        // iOS al instalar desde el enlace de index.html: precachearlos
+        // inflaría la descarga de todos por unos PNG que solo usa iOS.
+        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'splash-*.png'],
         // El chunk de categorías supera el límite por defecto de Workbox
         // (2 MB) en cuanto crece el banco de palabras; sin esto quedaría
         // fuera del precache en silencio y la app fallaría sin conexión.
@@ -87,17 +91,20 @@ export default defineConfig({
             }
             return 'vendor';
           }
-          if (
-            id.includes('categories.ts') ||
-            id.includes('customCategories')
-          ) {
-            return 'data-categories';
-          }
-          if (
-            id.includes('utils/progression/')
-          ) {
-            return 'feature-progression';
-          }
+          // Sin manualChunk para el catálogo de categorías a propósito
+          // (misma trampa que progresión en el bloque 3): forzarlo
+          // hacía que Rollup metiera en ese chunk módulos compartidos
+          // con el arranque (utils/categoryId) y el index acababa
+          // importándolo estáticamente, de vuelta al modulepreload
+          // (comprobado: 590 KiB de arranque con manualChunk). El
+          // import dinámico de categoryCatalog.ts crea su chunk
+          // natural diferido, dentro del precache pero fuera del
+          // modulepreload.
+          // Sin manualChunk para progresión a propósito: forzar el
+          // chunk hacía que Rollup metiera en él módulos compartidos
+          // con el arranque (identity, vault…) y el index acababa
+          // importándolo estáticamente, de vuelta al modulepreload.
+          // El import dinámico del motor crea su chunk natural.
         },
       },
     },

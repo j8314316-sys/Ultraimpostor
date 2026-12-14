@@ -53,7 +53,8 @@ export const applyPrismaDecision = (
     );
 
     if (activeImpIndex === -1) {
-        console.error('[PRISMA] activePlayerId no encontrado en gameData:', prismaData.activePlayerId);
+        // Sin IDs ni nombres en consola: el secreto no va a logs.
+        console.error('[PRISMA] activePlayerId no encontrado en gameData');
         return { updatedGameData, updatedPrismaData };
     }
 

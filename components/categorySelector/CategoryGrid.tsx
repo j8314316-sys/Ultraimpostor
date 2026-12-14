@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Eye, Heart, Ban } from 'lucide-react';
 import { ThemeConfig } from '../../types';
-import { CATEGORIES_DATA, categoryDisplayName } from '../../categories';
+import { categoryDisplayName, categoryPairCount } from '../../categories';
 
 interface Props {
     categories: string[];
@@ -17,8 +17,9 @@ interface Props {
     onBlockCategory?: (cat: string) => void;
 }
 
-const getCategoryWordCount = (categoryName: string): number =>
-    CATEGORIES_DATA[categoryName]?.length ?? 0;
+// Conteos del manifiesto/registro: correctos antes de que carguen
+// los pares canónicos (antes saldrían a 0 en el arranque ligero).
+const getCategoryWordCount = categoryPairCount;
 
 export const CategoryGrid: React.FC<Props> = ({
     categories, selectedCategories, favoriteCategories, temporaryBlacklist,
@@ -66,8 +67,9 @@ export const CategoryGrid: React.FC<Props> = ({
                             borderColor: isBlacklisted
                                 ? 'rgba(255,0,0,0.3)'
                                 : isActive ? theme.accent : theme.border,
-                            color: isBlacklisted ? '#666' : isActive ? theme.text : theme.sub,
-                            opacity: isBlacklisted ? 0.6 : 1,
+                            // Tile bloqueada: fondo oscuro fijo, texto claro
+                            // fijo (con #666 en tema claro el ratio era ~1,3:1).
+                            color: isBlacklisted ? '#e5e7eb' : isActive ? theme.text : theme.sub,
                         }}
                         className={`
                             group relative w-full rounded-xl border font-black text-center select-none
@@ -87,7 +89,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                         ? ', marcada; tocar para desmarcar'
                                         : ', sin marcar; tocar para marcar'}`}
                             onClick={() => { if (!isBlacklisted) onToggleCategory(cat); }}
-                            className={`relative w-full flex flex-col items-center justify-center transition-transform ${isBlacklisted ? 'cursor-not-allowed' : 'active:scale-95 cursor-pointer'} ${isCompactMode ? 'flex-1 p-1' : 'min-h-[68px] p-2'}`}
+                            className={`relative w-full flex flex-col items-center justify-center transition-transform ${isBlacklisted ? 'cursor-not-allowed' : 'active:scale-95 cursor-pointer'} ${isCompactMode ? 'flex-1 px-1 pb-1 pt-5' : 'min-h-[68px] px-2 pb-2 pt-6'}`}
                         >
                             {/* Word Count Badge */}
                             <span
@@ -104,9 +106,9 @@ export const CategoryGrid: React.FC<Props> = ({
                                     <Heart size={8} className="text-red-500 fill-red-500 animate-pulse" />
                                 )}
                                 {isBlacklisted && (
-                                    <span className="flex items-center gap-0.5 bg-red-500/20 px-1 rounded">
-                                        <Ban size={8} className="text-red-500" />
-                                        <span className="text-[7px] text-red-500">Bloqueada · {blacklistRounds}</span>
+                                    <span className="flex items-center gap-0.5 bg-red-500/20 px-1 rounded" style={{ color: '#fca5a5' }}>
+                                        <Ban size={8} />
+                                        <span className="text-[7px]">Bloqueada · {blacklistRounds}</span>
                                     </span>
                                 )}
                                 {!isBlacklisted && mostUsed.includes(cat) && (

@@ -211,9 +211,40 @@ console.log('\n== FIESTA: SIN ALCOHOL Y BOLSA (FASE 2) ==');
     const bad = pools.flat().filter(t => alcoholWords.test(t));
     check('pool sin alcohol: ningún mensaje menciona beber alcohol', bad.length === 0, bad.join(' | '));
     check('pool sin alcohol completo por intensidad',
-        Object.values(PARTY_PROMPT_POOLS.alcoholFree).every(pool => pool.length >= 5) &&
-        PARTY_PROMPT_POOLS.revealingAlcoholFree.length >= 5 &&
-        PARTY_PROMPT_POOLS.closingAlcoholFree.length >= 5);
+        Object.values(PARTY_PROMPT_POOLS.alcoholFree).every(pool => pool.length >= 8) &&
+        PARTY_PROMPT_POOLS.revealingAlcoholFree.length >= 8 &&
+        PARTY_PROMPT_POOLS.closingAlcoholFree.length >= 8);
+    // Ampliación bloque extra 2: ningún pool baja de 8 (resaca/cierre
+    // repetían cada 5-6 mensajes) y sin plantillas duplicadas dentro
+    // de cada variante (con/sin alcohol son equivalentes a propósito).
+    const variantPools = [
+        [...Object.values(PARTY_PROMPT_POOLS.alcohol).flat(),
+            ...PARTY_PROMPT_POOLS.revealing, ...PARTY_PROMPT_POOLS.closing],
+        [...Object.values(PARTY_PROMPT_POOLS.alcoholFree).flat(),
+            ...PARTY_PROMPT_POOLS.revealingAlcoholFree, ...PARTY_PROMPT_POOLS.closingAlcoholFree],
+    ];
+    check('pools Fiesta ≥8 por intensidad/fase y sin duplicados internos',
+        Object.values(PARTY_PROMPT_POOLS.alcohol).every(pool => pool.length >= 8) &&
+        PARTY_PROMPT_POOLS.revealing.length >= 8 &&
+        PARTY_PROMPT_POOLS.closing.length >= 8 &&
+        variantPools.every(pool => new Set(pool).size === pool.length),
+        variantPools.map(pool => pool.length).join('+'));
+    check('Cronista, Anfitrión y Alguacil también salen en mensajes',
+        ['Cronista', 'Anfitrión', 'Alguacil'].every(role =>
+            variantPools.every(pool => pool.some(t => t.includes(role)))));
+
+    // Mesa de 3 (solo Camarero): ningún mensaje nombra roles ausentes.
+    const smallState = {
+        players: players(3), gameData: players(3), currentPlayerIndex: 0,
+        partyState: { intensity: 'hora_punta', sessionPartyRounds: 4 },
+        settings: { partyIntensity: 'auto', partyAlcoholFree: false, selectedCategories: [] },
+    };
+    let absentLeaks = 0;
+    for (let seed = 0; seed < 300; seed++) {
+        const msg = getPartyMessage('setup', smallState, 80, undefined, { rng: mulberry32(seed) });
+        if (!msg || /VIP|Bufón|Cronista|Anfitrión|Alguacil/.test(msg)) absentLeaks++;
+    }
+    check('mesa de 3: mensajes sin roles ausentes', absentLeaks === 0, `fugas=${absentLeaks}`);
 
     // Bolsa: cada plantilla sale una vez antes de repetir.
     const bags = new Map();

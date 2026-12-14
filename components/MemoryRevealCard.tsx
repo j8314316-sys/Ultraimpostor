@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { readableAccent } from '../utils/color';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
 import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
 import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
 import { vibrate } from '../utils/haptics';
+import { useInitialFocus } from '../hooks/useDialog';
 
 interface Props {
     player: GamePlayer;
@@ -26,6 +28,9 @@ export const MemoryRevealCard: React.FC<Props> = ({
     const [step, setStep] = useState<'hold' | 'reveal' | 'done'>('hold');
     const [timeLeft, setTimeLeft] = useState(memoryConfig.displayTime);
     const [isHolding, setIsHolding] = useState(false);
+    // Al pasar a 'reveal' el botón de mantener se desmonta: el foco
+    // va al grupo de palabras para que el lector llegue a tiempo.
+    const wordsRef = useInitialFocus<HTMLDivElement>(step === 'reveal' ? 'reveal' : null);
     
     // Words to show: If impostor, use specific distractors; otherwise use player specific set (includes correct word)
     const wordsToShow = player.memoryWords || [];
@@ -64,6 +69,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
         badges.push({ label: 'Sin pistas esta ronda', icon: <Eye size={12} /> });
     }
     if (player.isWitness) badges.push({ label: 'Testigo de Renuncia', icon: <Eye size={12} /> });
+    if (player.wasTransferred) badges.push({ label: 'Rol transferido: recibiste la plaza', icon: <Eye size={12} /> });
 
     // Cuenta atrás por deadline, no por ticks: con la pestaña
     // oculta el intervalo se estrangula y las palabras se verían
@@ -121,29 +127,30 @@ export const MemoryRevealCard: React.FC<Props> = ({
                 <div className="w-full max-w-sm flex flex-col items-center justify-center animate-in fade-in duration-500">
                     <div className="mb-8 relative">
                         <div className="absolute inset-0 bg-pink-500/20 rounded-full blur-2xl animate-pulse" />
-                        <Brain size={80} style={{ color: theme.accent }} className="relative z-10" />
+                        <Brain size={80} style={{ color: readableAccent(theme) }} className="relative z-10" />
                     </div>
                     
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60 mb-2" style={{ color: theme.sub }}>
+                    <p className="text-[10px] font-black uppercase tracking-[0.3em] mb-2" style={{ color: theme.sub }}>
                         Carta de {player.name}
                     </p>
                     <h2 className="text-3xl font-black text-center mb-4 uppercase" style={{ color: theme.text }}>
                         Modo Memoria
                     </h2>
                     
-                    <p className="text-sm text-center mb-10 opacity-70 leading-relaxed max-w-xs" style={{ color: theme.sub }}>
+                    <p className="text-sm text-center mb-10 leading-relaxed max-w-xs" style={{ color: theme.sub }}>
                         Verás {wordsToShow.length} palabras durante {memoryConfig.displayTime} segundos.
                         <br/>Memoriza la correcta.
                     </p>
 
                     <button
                         type="button"
-                        aria-label="Mantén pulsado, o mantén Enter o Espacio, para ver las palabras"
+                        aria-label="Mantén pulsado para ver las palabras, o pulsa Enter para verlas directamente"
                         aria-pressed={isHolding}
+                        onClick={e => { if (e.detail === 0 && step === 'hold') { setStep('reveal'); onRevealStart?.(); } }}
                         onPointerDown={handleHoldStart}
                         onPointerUp={handleHoldEnd}
                         onPointerLeave={handleHoldEnd}
-                        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); handleHoldStart(); } }}
+                        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); setStep('reveal'); onRevealStart?.(); } }}
                         onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleHoldEnd(); } }}
                         className={`w-24 h-24 rounded-full border-4 flex items-center justify-center transition-all duration-300 ${isHolding ? 'scale-90 bg-white/10 border-pink-500' : 'border-white/20'}`}
                         style={{ borderColor: isHolding ? theme.accent : undefined }}
@@ -157,16 +164,19 @@ export const MemoryRevealCard: React.FC<Props> = ({
             )}
 
             {step === 'reveal' && (
-                <div className="w-full max-w-sm flex flex-col h-full justify-between py-8 animate-in zoom-in-95 duration-300">
+                <div ref={wordsRef} tabIndex={-1} role="group" aria-label={`Palabras de ${player.name} durante ${memoryConfig.displayTime} segundos`} className="w-full max-w-sm flex flex-col h-full justify-between py-8 animate-in zoom-in-95 duration-300">
+                    <div className="sr-only" role="status" aria-live="polite">
+                        Palabras visibles durante {memoryConfig.displayTime} segundos.
+                    </div>
                     {/* Header */}
                     <div className="flex flex-col items-center gap-2">
                         <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/10">
                             <Clock size={16} className={timeLeft <= 3 ? 'text-red-500 animate-pulse' : ''} style={timeLeft <= 3 ? undefined : { color: theme.text }} />
-                            <span className={`text-2xl font-black tabular-nums ${timeLeft <= 3 ? 'text-red-500' : ''}`} style={timeLeft <= 3 ? undefined : { color: theme.text }}>
-                                {timeLeft}s
+                            <span role="timer" aria-label={`Quedan ${timeLeft} segundos`} className={`text-2xl font-black tabular-nums ${timeLeft <= 3 ? 'text-red-500' : ''}`} style={timeLeft <= 3 ? undefined : { color: theme.text }}>
+                                <span aria-hidden="true">{timeLeft}s</span>
                             </span>
                         </div>
-                        <p className="text-[10px] font-black uppercase tracking-widest opacity-60 text-center" style={{ color: theme.sub }}>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-center" style={{ color: theme.sub }}>
                             Carta de {player.name} · MEMORIZA LAS PALABRAS
                         </p>
                         {badges.length > 0 && (
@@ -186,7 +196,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     </div>
 
                     {/* Word Grid */}
-                    <div className="flex-1 flex flex-col justify-center gap-3 my-4">
+                    <ul className="flex-1 flex flex-col justify-center gap-3 my-4" aria-label="Palabras a memorizar">
                         {wordsToShow.map((word, index) => {
                             const isCorrect = index === correctIndex;
                             // Intensity determines visibility of highlight
@@ -207,7 +217,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                             }
 
                             return (
-                                <div
+                                <li
                                     key={index}
                                     className="p-4 rounded-xl border-2 transition-all flex items-center justify-between backdrop-blur-md"
                                     style={{
@@ -220,12 +230,15 @@ export const MemoryRevealCard: React.FC<Props> = ({
                                         {word}
                                     </span>
                                     {showHighlight && memoryConfig.highlightIntensity > 0.7 && (
-                                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.accent }} />
+                                        <div aria-hidden="true" className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.accent }} />
                                     )}
-                                </div>
+                                    {showHighlight && memoryConfig.highlightIntensity > 0 && (
+                                        <span className="sr-only">(palabra correcta)</span>
+                                    )}
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
 
                     {/* Pie con la misma altura para todos: en discreto,
                         mismo color; el texto solo se lee de cerca. */}
@@ -238,7 +251,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     </div>
                     
                     {/* Progress Bar */}
-                    <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden mt-4">
+                    <div role="progressbar" aria-label="Tiempo restante para memorizar" aria-valuemin={0} aria-valuemax={memoryConfig.displayTime} aria-valuenow={timeLeft} className="h-1 w-full bg-white/10 rounded-full overflow-hidden mt-4">
                         <div 
                             className="h-full transition-all duration-1000 ease-linear"
                             style={{ 

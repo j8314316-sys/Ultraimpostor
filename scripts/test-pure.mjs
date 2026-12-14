@@ -2,8 +2,10 @@
 /** Lógica pura sin cobertura previa: oráculo, color, buscador, vocalis. */
 import { importTs } from './ts-loader.mjs';
 
+const categoriesMod = await importTs('categories.ts');
+await categoriesMod.loadCategoryCatalog();
 const { buildOracleOptions } = await importTs('utils/oracleHints.ts');
-const { parseColor, withAlpha, readableOn, contrastRatio } = await importTs('utils/color.ts');
+const { parseColor, withAlpha, readableOn, contrastRatio, alertTextColor, readableOnDark, readableAccent } = await importTs('utils/color.ts');
 const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
 const { runVocalisProtocol } = await importTs('utils/protocols/vocalis.ts');
 const { sanitizePlayers } = await importTs('utils/identity.ts');
@@ -39,6 +41,42 @@ check('withAlpha sobre hex y sobre inválido',
 check('readableOn claro/oscuro y contraste máximo',
     readableOn('#ffffff') === '#000000' && readableOn('#000000') === '#ffffff' &&
     contrastRatio('#000000', '#ffffff') > 20);
+// Avisos por tema (bloque 1, 2026-12-14): en los 28 temas, el color
+// de aviso se lee sobre el extremo de su lado (tarjeta clara si el
+// texto del tema es oscuro, oscura si es claro) y readableOnDark
+// deja cualquier acento/rango legible sobre el panel casi negro.
+{
+    let alertOk = true;
+    let darkOk = true;
+    for (const theme of Object.values(THEMES)) {
+        const darkText = contrastRatio(theme.text, '#000000') < contrastRatio(theme.text, '#ffffff');
+        for (const kind of ['error', 'warning', 'success', 'party']) {
+            const ratio = contrastRatio(alertTextColor(theme.text, kind), darkText ? '#ffffff' : '#0a0a0a');
+            if (ratio < 4.5) alertOk = false;
+        }
+        if (contrastRatio(readableOnDark(theme.accent), '#0a0a0a') < 4.5) darkOk = false;
+    }
+    for (const rankColor of ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#4b5563', 'basura']) {
+        if (contrastRatio(readableOnDark(rankColor), '#0a0a0a') < 4.5) darkOk = false;
+    }
+    check('alertTextColor ≥4,5:1 en los 28 temas (4 tipos)', alertOk);
+    // Acento como texto pequeño (bloque 4): readableAccent ≥4,5:1
+    // contra la tarjeta efectiva (cardBg sobre cada parada del fondo).
+    let accentOk = true;
+    for (const theme of Object.values(THEMES)) {
+        const stops = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || []).map(parseColor).filter(Boolean);
+        const card = parseColor(theme.cardBg);
+        const fg = readableAccent(theme);
+        for (const stop of stops) {
+            const eff = card
+                ? `rgb(${Math.round(card.r * card.a + stop.r * (1 - card.a))}, ${Math.round(card.g * card.a + stop.g * (1 - card.a))}, ${Math.round(card.b * card.a + stop.b * (1 - card.a))})`
+                : theme.bg;
+            if (contrastRatio(fg, eff) < 4.5) accentOk = false;
+        }
+    }
+    check('readableAccent ≥4,5:1 en los 28 temas', accentOk);
+    check('readableOnDark ≥4,5:1 para acentos y rangos oscuros', darkOk);
+}
 // Buscador sin acentos.
 check('buscador ignora acentos y mayúsculas',
     normalizeSearchText('Categoría') === 'categoria' &&

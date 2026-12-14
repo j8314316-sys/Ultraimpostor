@@ -1,7 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
+import { readableAccent } from '../utils/color';
 import { Player, ThemeConfig } from '../types';
 import { Shield, Cpu } from 'lucide-react';
+import { prefersReducedMotion } from '../hooks/useDialog';
 
 interface CardShuffleProps {
     players: Player[];
@@ -24,8 +26,11 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
     useEffect(() => {
         // Movimiento reducido: sin vórtice de 3,8 s; pausa breve y a
         // revelar. La animación es solo visual (el orden no cambia).
-        const reducedMotion = typeof window !== 'undefined' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Sistema O ajuste in-app (data-motion), y modo ligero:
+        // antes solo se miraba el sistema y el vórtice duraba 3,8 s
+        // aunque el usuario hubiera pedido menos movimiento aquí.
+        const reducedMotion = prefersReducedMotion() ||
+            document.documentElement.getAttribute('data-perf') === 'low';
         const effectiveDuration = reducedMotion ? 300 : duration;
         const scale = effectiveDuration / 3800;
         const timings = {
@@ -116,7 +121,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
     };
 
     return (
-        <div role="status" aria-label="Barajando cartas" className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden bg-[#020202]/90 backdrop-blur-md" style={{ perspective: '1200px' }}>
+        <div role="status" aria-label="Barajando cartas" aria-busy="true" className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden bg-[#020202]/90 backdrop-blur-md" style={{ perspective: '1200px' }}>
             
             {/* Background Quantum Vortex */}
             <div className="absolute inset-0 flex items-center justify-center">
@@ -134,7 +139,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                 <div className="flex items-center gap-3 bg-white/5 border border-white/10 px-4 py-2 rounded-full backdrop-blur-md animate-pulse">
                     <Cpu size={14} className="text-white/60" />
                     <span className="text-[10px] font-black uppercase tracking-[0.4em] text-white/80">
-                        Protocolo Infinitum: {progress}%
+                        Protocolo Infinitum: {progress} %
                     </span>
                 </div>
                 <div className="h-0.5 w-48 bg-white/10 rounded-full overflow-hidden">
@@ -146,7 +151,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
             </div>
 
             {/* The Cards */}
-            <div className="relative w-full h-full flex items-center justify-center" style={{ transformStyle: 'preserve-3d' }}>
+            <div aria-hidden="true" className="relative w-full h-full flex items-center justify-center" style={{ transformStyle: 'preserve-3d' }}>
                 {players.map((player, idx) => (
                     <div
                         key={player.id}
@@ -182,7 +187,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                                 <div className="flex flex-col items-center gap-6">
                                     <div className="relative">
                                         <div className="absolute inset-0 bg-white/20 blur-2xl rounded-full scale-150 animate-pulse" />
-                                        <Shield size={60} style={{ color: theme.accent }} strokeWidth={1} className="relative z-20" />
+                                        <Shield size={60} style={{ color: readableAccent(theme) }} strokeWidth={1} className="relative z-20" />
                                     </div>
                                     <div className="w-16 h-0.5 rounded-full bg-white/20" />
                                 </div>
@@ -199,7 +204,7 @@ export const CardShuffle: React.FC<CardShuffleProps> = ({
                                         <h3 className="text-2xl font-black uppercase tracking-[0.2em] mb-1" style={{ color: theme.text }}>
                                             {player.name}
                                         </h3>
-                                        <p style={{ color: theme.accent }} className="text-[10px] font-bold uppercase tracking-[0.4em] opacity-60">Sincronizado</p>
+                                        <p style={{ color: readableAccent(theme) }} className="text-[10px] font-bold uppercase tracking-[0.4em] opacity-60">Sincronizado</p>
                                     </div>
                                 </div>
                             )}

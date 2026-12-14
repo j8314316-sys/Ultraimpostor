@@ -93,8 +93,10 @@ const unlockNotification = read('components/progression/UnlockNotification.tsx')
 check('ajustes/manual/desbloqueos accesibles sin IDs duplicados ni anidados',
     presetsSection.includes('useId') && !presetsSection.includes('id="nuevo-perfil-nombre"')
     && systemSection.includes('importTextId') && !systemSection.includes('id="importar-config-texto"')
-    && settingsDrawer.includes('aria-pressed={activeTab === tab.id}')
-    && !settingsDrawer.includes('role="tab"')
+    // Bloque 5: patrón tablist completo (antes se prohibía role=tab
+    // suelto sin paneles ni flechas; ahora va con useTabList).
+    && settingsDrawer.includes('tabs.tabProps(tab.id)')
+    && settingsDrawer.includes('tabs.panelProps(')
     && manualSection.includes('hidden={!isOpen}') && manualSection.includes('aria-controls=')
     && !manualSection.includes('<h3')
     && manualView.includes('bottom-[calc(2rem+env(safe-area-inset-bottom))]')
@@ -192,9 +194,10 @@ check('dependencias sin uso eliminadas (QR/dnd-kit)',
 check('fuentes @fontsource declaradas',
     Boolean(deps['@fontsource/inter'] && deps['@fontsource/playfair-display']
         && deps['@fontsource/jetbrains-mono']));
-check('solo subconjunto latin de fuentes',
-    read('index.tsx').includes("@fontsource/inter/latin-400.css")
-    && !read('index.tsx').includes("@fontsource/inter/400.css"));
+check('solo subconjunto latin de fuentes (fonts.css, woff2)',
+    read('fonts.css').includes('inter-latin-400-normal.woff2')
+    && !read('fonts.css').includes('latin-ext')
+    && read('index.tsx').includes("import './fonts.css'"));
 
 const background = read('components/Background.tsx');
 // Presupuesto 2026-12-13: DPR ≤1 vía constante y reinicio también

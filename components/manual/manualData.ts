@@ -141,11 +141,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Oráculo',
-        content: 'Un civil que, antes del revelado, elige en secreto qué pista recibirá el impostor entre tres candidatas: una generosa ayuda al impostor a disimular; una críptica lo deja más vendido. Después revela su carta en su turno, como todos.\n\nRequiere el modo Pistas. Su aparición es probabilística y puede caer en cualquier civil, sin depender del orden de la mesa: que no salga no dice nada de quién es impostor. La mesa verá que esa persona recibe el móvil antes del revelado y puede sospechar que es un civil especial; qué pista eligió no se anuncia.',
+        content: 'Un civil que, antes del revelado, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia), además de la elegida recibe una extra. Después revela su carta en su turno, como todos.\n\nRequiere el modo Pistas. Su aparición es probabilística y puede caer en cualquier civil, sin depender del orden de la mesa: que no salga no dice nada de quién es impostor. La mesa verá que esa persona recibe el móvil antes del revelado y puede sospechar que es un civil especial; qué pista eligió no se anuncia.',
       },
       {
         title: 'Magistrado (alcalde)',
-        content: 'Un civil confirmado cuyo nombre se anuncia en público al terminar el revelado: es el único rol que la app anuncia. Su papel en la mesa es desempatar: si vuestra votación empata, su voto cuenta doble para romper el empate. No es un voto doble permanente ni un árbitro del debate.\n\nNecesita un mínimo de jugadores (6 por defecto, configurable). Como se anuncia, todo el mundo sabe que es civil: también los impostores.',
+        content: 'Un civil confirmado cuyo nombre se anuncia en público al terminar el revelado: es el único rol que la app anuncia. Su papel en la mesa es desempatar: si vuestra votación empata, su voto cuenta doble para romper el empate. No es un voto doble permanente ni un árbitro del debate.\n\nNecesita un mínimo de jugadores (6 por defecto, configurable) y al menos 3 civiles, y aun así no sale en todas las rondas elegibles: aparece en torno al 85 % de ellas, pero su ausencia es ambigua a propósito, para que no delate una ronda Troll (donde el Magistrado no sale). Como se anuncia, todo el mundo sabe que es civil: también los impostores.',
         cards: [
           {
             type: 'highlight',
@@ -160,7 +160,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Testigo (Renuncia)',
-        content: 'Quien transfiere su rol de impostor pasa a civil y testigo: sabe que hubo un cambio, pero no quién recibió el rol. Rechazar el rol, en cambio, no deja testigo: nadie más lo sabe por la app.',
+        content: 'Quien transfiere su rol de impostor pasa a civil y testigo: sabe que hubo un cambio, pero no quién recibió el rol. Rechazar el rol no deja testigo, aunque el sustituto forzado sí sabe por su carta que recibió la plaza; el resto de la mesa no lo sabe por la app.',
       },
       {
         title: 'Nexus',
@@ -184,15 +184,15 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'Pistas',
-        content: 'El impostor recibe una pista de una palabra en lugar de quedarse a ciegas. Es la base de Oráculo, Vanguardia y Sifón, que necesitan que exista una pista.',
+        content: 'El impostor recibe una pista de una palabra en lugar de quedarse a ciegas. Es la base de Oráculo, Vanguardia, Sifón y Prisma, que necesitan que exista una pista. En categorías propias sin pistas, el impostor juega sin pista aunque el modo esté activo, y esos protocolos se degradan sin inventar pistas.',
       },
       {
         title: 'Troll (Pandora)',
-        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base ronda el 7,5 % por ronda y puede subir según el historial (muchas rondas normales seguidas, partidas muy rápidas, patrones previsibles) y con el modo Fiesta en rondas avanzadas. Jugad normal: el descubrimiento forma parte de la broma.\n\nEn una ronda Troll no salen Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma ni Vanguardia: el evento los sustituye en silencio. Sí pueden convivir Fiesta, Memoria y Pistas; Nexus no, porque listaría a los compañeros y rompería el secreto del evento. Tras un Troll, Pandora descansa al menos dos rondas.',
+        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base es del 7,5 % por ronda y los bonus del historial (muchas rondas normales seguidas, partidas muy rápidas, patrones previsibles) la dejan en la práctica en torno al 10 %; con el modo Fiesta sube más a partir de la sexta ronda Fiesta de la noche. Jugad normal: el descubrimiento forma parte de la broma.\n\nEn una ronda Troll no salen Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma ni Vanguardia: el evento los sustituye en silencio. Sí pueden convivir Fiesta, Memoria y Pistas; Nexus no, porque listaría a los compañeros y rompería el secreto del evento. Tras un Troll, Pandora descansa al menos dos rondas.',
       },
       {
         title: 'Memoria',
-        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores de la misma categoría. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia y las dos pistas ganadas con Sifón o Sobrecarga de Prisma. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.',
+        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores: de otras categorías en fácil (la suya destaca por tema), mitad y mitad en normal, y de la misma categoría en difícil y extremo. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia, las pistas ganadas con Sifón o Sobrecarga de Prisma y el aviso de rol transferido de Renuncia. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.',
       },
       {
         title: 'Arquitecto',
@@ -200,7 +200,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Oráculo',
-        content: 'Un civil elige en secreto, entre tres candidatas, la pista que recibirá el impostor. Requiere Pistas; su aparición es probabilística y no depende del orden de revelado.',
+        content: 'Un civil elige en secreto, entre las candidatas de la palabra, la pista que recibirán los impostores. Requiere Pistas; su aparición es probabilística y no depende del orden de revelado.',
       },
       {
         title: 'Vanguardia',
@@ -212,23 +212,23 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Fiesta',
-        content: 'Roles sociales sorteados sin repetir (escalan con la mesa: Cronista desde 8 jugadores, Anfitrión desde 12 y segundo Bufón desde 16), propuestas de retos entre rondas, brindis de cierre al llegar a resultados y pausa de hidratación cada 5 rondas Fiesta. El preset «Fiesta» no lo activa: la bebida es opt-in y se enciende a mano en Protocolos si la mesa quiere. En Ajustes → Juego → Modo Fiesta podéis elegir intensidad automática o manual (Aperitivo, Hora punta, After hours, Resaca), frecuencia de mensajes, retos sin alcohol, voz de los mensajes y modo altavoz. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
+        content: 'Roles sociales sorteados evitando repetir a quien los tuvo en rondas recientes (escalan con la mesa: Cronista desde 8 jugadores, Anfitrión desde 12 y segundo Bufón desde 16), propuestas de retos entre rondas, brindis de cierre al llegar a resultados y pausa de hidratación cada 5 rondas Fiesta. El preset «Fiesta» no lo activa: la bebida es opt-in y se enciende a mano en Protocolos si la mesa quiere. En Ajustes → Juego → Modo Fiesta podéis elegir intensidad automática o manual (Aperitivo, Hora punta, After hours, Resaca), frecuencia de mensajes, retos sin alcohol, voz de los mensajes y modo altavoz. Todo lo que proponga es opcional para cada persona; la mesa decide qué hace con ello.',
       },
       {
         title: 'Renuncia',
-        content: 'Con 2 o más impostores y al menos 5 jugadores, a un impostor puede ofrecérsele en secreto aceptar su rol, rechazarlo (pasa a civil y un sustituto forzado ocupa su plaza) o transferirlo a un civil que aún no ha revelado (pasa a civil y testigo, sin saber a quién fue el rol).\n\nLa oferta es probabilística y depende, entre otras cosas, de su racha previa de civil. No aparece en todas las rondas ni para cualquier impostor.',
+        content: 'Con 2 o más impostores y al menos 5 jugadores, a un impostor puede ofrecérsele en secreto aceptar su rol, rechazarlo (pasa a civil y un sustituto forzado ocupa su plaza) o transferirlo a un civil que aún no ha revelado (pasa a civil y testigo, sin saber a quién fue el rol).\n\nLa oferta es probabilística y depende, entre otras cosas, de su racha previa de civil. No aparece en todas las rondas ni para cualquier impostor. El receptor o sustituto se elige fuera de la cuarentena de INFINITUM siempre que la mesa lo permite: quien acaba de ser impostor no recibe el rol por esta puerta, así que Renuncia no repite impostor de una ronda a la siguiente.',
       },
       {
         title: 'Sifón',
-        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores que aún no han revelado quedan sin pista y las pistas se filtran a los civiles que revelen después de él.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal; con más de 2 impostores el dilema pasa al siguiente elegible y con 2 se cierra cooperando.',
+        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores que aún no han revelado quedan sin pista y las pistas se filtran a los civiles que revelen después de él.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal; el dilema pasa al siguiente impostor elegible si queda alguno (el último en revelar nunca decide) y si no, se cierra cooperando. Sifonar sustituye la pista que hubiera elegido el Oráculo: las dos pistas ganadas son las que se filtran.',
       },
       {
         title: 'Prisma y Prisma Lite',
-        content: 'Dilema del impostor solitario: requiere Pistas, exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él. En Prisma Lite, la filtración llega a un solo civil de los posteriores.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
+        content: 'Dilema del impostor solitario: requiere Pistas, exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él; sustituyen la pista que hubiera elegido el Oráculo. En Prisma Lite, la filtración llega a un solo civil de los posteriores.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
       },
       {
         title: 'Magistrado',
-        content: 'Alcalde civil anunciado en público al acabar el revelado, con voto de desempate si la votación de la mesa empata. Mínimo de jugadores configurable (6 por defecto).',
+        content: 'Alcalde civil anunciado en público al acabar el revelado, con voto de desempate si la votación de la mesa empata. Mínimo de jugadores configurable (6 por defecto), al menos 3 civiles y aparición probabilística en rondas elegibles, para que su ausencia no delate un Troll.',
       }
     ]
   },
@@ -260,7 +260,7 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'De dónde sale la XP',
-        content: 'Participar en una ronda repartida, ser impostor o alcalde, estrenar una categoría, jugar con protocolos activos, mantener rachas de civil o de impostor, vivir una Renuncia o un evento Troll… Todo se calcula con lo que la app sí conoce: el reparto.',
+        content: 'Participar en una ronda repartida, ser impostor o alcalde, estrenar una categoría, jugar con protocolos activos, mantener rachas de civil o de impostor, vivir una Renuncia o un evento Troll… Todo se calcula con lo que la app sí conoce: el reparto. Para la XP cuentan hasta 4 protocolos por ronda: activar más añade juego, no más XP, así que nadie tiene que cargar la mesa de protocolos para progresar.',
       },
       {
         title: 'Medallas, trofeos y prestigio',
@@ -280,11 +280,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Cómo se elige la categoría',
-        content: 'La app evita repetir categorías y palabras recientes y favorece las menos jugadas. Hay ajustes para la intensidad de esa anti-repetición, para dar más peso a favoritas o a categorías raras, y dos modos de orden: Explorador (baraja: cada categoría sale una vez antes de repetir) y Rotación (orden secuencial de tu selección).',
+        content: 'La app evita repetir categorías y palabras recientes y favorece las menos jugadas. Hay ajustes para la intensidad de esa anti-repetición, para dar más peso a favoritas o a categorías raras, y dos modos de orden: Explorador (baraja: cada categoría sale una vez antes de repetir; si el Arquitecto elige la palabra, no se le ofrecen categorías ya jugadas en el ciclo y el deck marca la categoría jugada) y Rotación (orden secuencial de tu selección; si Rotación y Explorador están a la vez, manda Rotación).',
       },
       {
         title: 'Favoritas y bloqueo temporal',
-        content: 'Marcar una categoría como favorita aumenta su peso en el sorteo. Bloquearla la aparta temporalmente del reparto durante unas rondas. Si el bloqueo dejara el conjunto vacío, la app lo ignora para poder repartir.',
+        content: 'Marcar una categoría como favorita aumenta su peso en el sorteo, y con «Solo favoritas» en Categorías la mesa juega solo con ellas en un toque (con deshacer). Bloquearla la aparta temporalmente del reparto durante unas rondas. Si el bloqueo dejara el conjunto vacío, la app lo ignora para poder repartir.',
       },
       {
         title: 'Categorías propias y conjuntos',
@@ -311,8 +311,16 @@ export const manualSections: ManualSection[] = [
         content: 'El modo ligero reduce la carga gráfica (sin desenfoques ni animaciones continuas) para que el móvil no se caliente. En Automático se activa solo si el dispositivo va lento de forma sostenida; en Siempre queda fijo hasta que lo cambies, y al salir se restauran los sub-ajustes (partículas, barajado, vibración y reveal) a como los tenías. Está en Ajustes → Sistema → Rendimiento, y se encuentra buscando «ligero».',
       },
       {
+        title: 'Accesibilidad y lector de pantalla',
+        content: 'Texto grande y contraste reforzado están en Ajustes → Visual → Diseño e Interfaz (buscables por «texto grande» o «contraste»); el movimiento reducido, en Ajustes → Sistema. El texto grande también agranda las etiquetas pequeñas, y el contraste reforzado aclara los textos secundarios sin tocar los temas.\n\nCon lector de pantalla (TalkBack) o teclado, la carta de mantener pulsado se alterna: un doble toque (o Enter/Espacio) la muestra y otro la oculta, para poder recorrerla con el lector sin mantener el dedo. Los anuncios son neutros («Carta revelada») y nunca dicen el rol ni la palabra: el secreto se mantiene también por los auriculares. Descifrar el resultado en la pantalla de cierre también funciona con doble toque, sin mantener pulsado. Las decisiones de protocolo (Renuncia, Sifón, Prisma), la puerta de paso y las pestañas se recorren con el foco en orden.',
+      },
+      {
         title: 'Ajustes de Fiesta: intensidad, sin alcohol y altavoz',
         content: 'En Ajustes → Juego → Modo Fiesta (buscable por «fiesta», «alcohol», «intensidad», «retos», «voz» o «altavoz»):\n\n• Intensidad automática o manual: Aperitivo, Hora punta, After hours o Resaca. En automática sube con las rondas Fiesta de la sesión y solo sugiere Resaca de madrugada si la sesión ya va larga; en manual manda vuestra elección sea la hora que sea. La intensidad actual se ve en la pantalla principal.\n• Frecuencia de mensajes periódicos en la pantalla principal: sin, poca, normal o mucha. «Sin» no apaga el brindis de cierre.\n• Sin alcohol: los retos pasan a ser sociales (mímica, confesiones ligeras, duelos y brindis con agua) y los poderes de rol se adaptan.\n• Voz de los mensajes: la app los lee en voz alta solo si además el sonido general está activado.\n• Modo altavoz: mensajes a pantalla grande para leerlos entre todos, solo en la pantalla principal y en resultados, nunca tapando una carta secreta. También podéis ampliar un mensaje concreto con el botón de ampliar.',
+      },
+      {
+        title: 'Instalar y jugar sin conexión',
+        content: 'Entrevelo se puede instalar como una app: en Android, desde Ajustes → Sistema → «Instalar Entrevelo» (o el menú del navegador, «Instalar aplicación»); en iPhone/iPad, «Compartir» en Safari y luego «Añadir a pantalla de inicio». Instalada se abre a pantalla completa y, tras la primera carga, funciona sin conexión: categorías, protocolos y progresión van en el dispositivo. Si hay una versión nueva, se aplica sola al volver a la pantalla principal, nunca a mitad de una ronda. Todo se guarda solo en este dispositivo: jugadores, ajustes, categorías propias e historial no salen de aquí salvo que tú exportes o copies algo (una copia de ajustes, tus categorías propias o el resumen de la noche); la app no envía nada a ningún servidor.',
       },
       {
         title: 'Reloj ambiental',
@@ -352,11 +360,11 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'No es un fallo',
-        content: '• «Siempre me toca a mí»: INFINITUM corrige desequilibrios; no es azar puro, pero tampoco hay garantía.\n• «Activé un protocolo y no apareció»: varios son probabilísticos o necesitan condiciones del reparto (número de impostores, orden de revelado, Pistas activas).\n• «No hay ninguna categoría marcada»: eso significa «Todas (sin filtro)».\n• «El reloj sigue contando»: es ambiental; pausadlo o ignoradlo.\n• «No salió ganador»: la app no lo sabe ni lo registra; lo decide la mesa.\n• Consejo de mesa: como el móvil se pasa en el orden de la lista, algunos protocolos dependen del asiento (por ejemplo, el último nunca tiene Prisma). Rotad el orden de jugadores entre sesiones para repartir también eso.',
+        content: '• «Siempre me toca a mí»: INFINITUM corrige desequilibrios; no es azar puro, pero tampoco hay garantía.\n• «Activé un protocolo y no apareció»: varios son probabilísticos o necesitan condiciones del reparto (número de impostores, orden de revelado, Pistas activas).\n• «No hay ninguna categoría marcada»: eso significa «Todas (sin filtro)».\n• «El reloj sigue contando»: es ambiental; pausadlo o ignoradlo.\n• «No salió ganador»: la app no lo sabe ni lo registra; lo decide la mesa.\n• Consejo de mesa: como el móvil se pasa en el orden de la lista, algunos protocolos dependen del asiento (el último nunca tiene Prisma, los dos primeros nunca reciben la oferta de Renuncia y el receptor de una transferencia siempre revela después que quien transfiere). Rotad el orden de jugadores entre sesiones para repartir también eso.',
       },
       {
         title: 'Si algo no carga o no guarda',
-        content: 'Entrevelo guarda jugadores, ajustes e historial en el almacenamiento local del navegador. Si el progreso no se guarda, revisa que el navegador no esté en modo privado ni bloqueando el almacenamiento del sitio. Tras una actualización, recargar la página suele bastar para ver la versión nueva.',
+        content: 'Entrevelo guarda jugadores, ajustes e historial en el almacenamiento local del navegador. Si el progreso no se guarda, revisa que el navegador no esté en modo privado ni bloqueando el almacenamiento del sitio. Tras una actualización, recargar la página suele bastar para ver la versión nueva. Si un aviso dice que no se pudieron cargar tus categorías propias, esa sesión no guardará ajustes ni historial: es a propósito, para no perder las referencias a esas categorías mientras no se pueden leer.',
       }
     ]
   },

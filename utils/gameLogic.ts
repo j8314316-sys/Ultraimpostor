@@ -1,4 +1,4 @@
-import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { CATEGORIES_DATA, CATEGORY_IDS, categoryDisplayName } from '../categories';
 import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound } from '../types';
 import { assignPartyRoles, partyRoleIdsFrom, type PartyRoleHistory } from './partyLogic';
 import { generateMemoryWords } from './memoryWordGenerator';
@@ -14,10 +14,10 @@ import { getNextSifonCandidate } from './protocols/sifon';
 import { runVocalisProtocol } from './protocols/vocalis';
 import { calculateArchitectTrigger } from './protocols/architect';
 import { isEligibleForPrisma } from './protocols/prisma';
-import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints } from './lexicon/wordSelection';
+import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints, architectAvailableWordCount } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
 import { clampImpostorCount, createPlayerId, normalizePlayerName, stableHistoryKey, statsKeyForName } from './identity';
-import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT } from './core/balance';
+import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT, MAGISTRADO_TRIGGER_PROBABILITY } from './core/balance';
 
 interface GameConfig {
     players: Player[];
@@ -46,6 +46,16 @@ interface GameConfig {
         forceBreakProtocol?: 'pandora' | 'mirror' | 'blind' | 'leteo' | null;
     }
     isPartyMode?: boolean;
+    /**
+     * Ronda Fiesta de la SESIÓN actual (1 = primera de la noche),
+     * para el bonus de Pandora de fiesta tardía. Sin este dato se
+     * usa el contador histórico, que era el comportamiento anterior:
+     * en un dispositivo veterano el bonus (+20) estaba activo desde
+     * la primera ronda Fiesta de cada noche (medido 2026-12-14:
+     * Troll en el 16-17 % de rondas Fiesta frente al ~10 % del
+     * preset sin modo Fiesta). El hook pasa sessionPartyRounds + 1.
+     */
+    partySessionRound?: number;
     memoryModeConfig?: GameState['settings']['memoryModeConfig'];
     categorySettings?: {
         repetitionAvoidance: 'none' | 'soft' | 'medium' | 'hard';
@@ -66,7 +76,7 @@ const getCivilStreakStdDev = (players: Player[], stats: Record<string, InfinityV
 const calculatePandoraProbability = (
     useTrollMode: boolean,
     isPartyMode: boolean,
-    roundCounter: number,
+    partySessionRound: number,
     players: Player[],
     history: GameState['history'],
     paranoiaLevel: number
@@ -112,7 +122,8 @@ const calculatePandoraProbability = (
         prob *= 1.5;
     }
     
-    if (isPartyMode && roundCounter >= 6) {
+    // Fiesta tardía = ronda Fiesta de la sesión, no histórica.
+    if (isPartyMode && partySessionRound >= 6) {
         prob += 20.0;
     }
 
@@ -184,7 +195,8 @@ export const generateGameData = (config: GameConfig): {
     let leteoGrade: 0 | 1 | 2 | 3 = 0;
     let entropyLevel = 0;
     
-    const pandoraProb = calculatePandoraProbability(useTrollMode, !!isPartyMode, currentRound, players, history, paranoiaLevel);
+    const partySessionRound = config.partySessionRound ?? currentRound;
+    const pandoraProb = calculatePandoraProbability(useTrollMode, !!isPartyMode, partySessionRound, players, history, paranoiaLevel);
     const pandoraTriggered = Math.random() * 100 < pandoraProb;
     
     if (!isTrollEvent && (debugOverrides?.forceBreakProtocol || (paranoiaLevel > PARANOIA_BREAK_THRESHOLD && coolingRounds === 0) || (pandoraTriggered && coolingRounds === 0))) {
@@ -238,7 +250,7 @@ export const generateGameData = (config: GameConfig): {
     // --- STEP 3: HANDLE TROLL SCENARIO ---
     if (isTrollEvent) {
         if (!trollScenario) { 
-            if (isPartyMode && currentRound >= 6) {
+            if (isPartyMode && partySessionRound >= 6) {
                 const roll = Math.random() * 100;
                 if (roll < 35) trollScenario = 'falsa_alarma';
                 else if (roll < 70) trollScenario = 'espejo_total';
@@ -259,7 +271,7 @@ export const generateGameData = (config: GameConfig): {
         const generateBabylonHint = (playerIndex: number, specificPair?: CategoryData): string => {
             if (!useHintMode) return "ERES EL IMPOSTOR";
             if (playerIndex === noiseIndex) {
-                const otherCats = Object.keys(CATEGORIES_DATA).filter(c => c !== catName);
+                const otherCats = CATEGORY_IDS.filter(c => c !== catName && (CATEGORIES_DATA[c]?.length ?? 0) > 0);
                 const noiseCat = otherCats[Math.floor(Math.random() * otherCats.length)];
                 const noisePair = CATEGORIES_DATA[noiseCat][0];
                 const noiseHint = noisePair.hints ? noisePair.hints[0] : (noisePair.hint || "RUIDO");
@@ -274,12 +286,18 @@ export const generateGameData = (config: GameConfig): {
         const getTrollHint = (fallback: string) => {
             if (!useHintMode) return "ERES EL IMPOSTOR";
             if (TROLL_HINTS && TROLL_HINTS.length > 0) {
-                const availableHints = TROLL_HINTS.filter(h => !localUsedTrollHints.includes(h));
+                // La pista troll nunca es la palabra real (hay pistas
+                // troll que son civ de alguna categoría, y en una
+                // categoría propia la civ puede coincidir tal cual).
+                const realKey = normalizePlayerName(trollBasePair.civ);
+                const usableHints = TROLL_HINTS.filter(
+                    h => normalizePlayerName(h) !== realKey);
+                const availableHints = usableHints.filter(h => !localUsedTrollHints.includes(h));
                 let pool = availableHints;
-                
+
                 if (pool.length === 0) {
                     localUsedTrollHints = [];
-                    pool = TROLL_HINTS;
+                    pool = usableHints;
                 }
                 
                 const selectedHint = pool[Math.floor(Math.random() * pool.length)];
@@ -616,8 +634,11 @@ export const generateGameData = (config: GameConfig): {
 
     // Con 1-2 civiles el anuncio confirmaría públicamente a casi
     // todo el bando civil: el Magistrado exige al menos 3 civiles.
+    // Y no anuncia siempre (85 %): si fuera seguro, su ausencia
+    // delataría una ronda Troll antes de descifrar.
     if (useMagistradoMode && players.length >= magistradoMinPlayers &&
-        players.length - impostorCount >= 3) {
+        players.length - impostorCount >= 3 &&
+        Math.random() < MAGISTRADO_TRIGGER_PROBABILITY) {
         alcaldePlayer = selectAlcalde(players, selectedImpostors.map(i => i.id), priorStats);
         
         if (alcaldePlayer) {
@@ -641,11 +662,15 @@ export const generateGameData = (config: GameConfig): {
     let isArchitectTriggered = false;
     let architectId: string | undefined;
 
-    const architectPoolWords = new Set(
-        (selectedCats && selectedCats.length > 0 ? selectedCats : Object.keys(CATEGORIES_DATA))
-            .flatMap(cat => (CATEGORIES_DATA[cat] || []).map(w => w.civ))
-    );
-    if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0 && architectPoolWords.size >= 2) {
+    // La puerta cuenta palabras que las opciones pueden ofrecer de
+    // verdad (sin blacklist, sin categorías recientes, sin quemadas
+    // y sin la provisional): con menos de 2, las dos opciones serían
+    // duplicadas o ya quemadas (categoría propia de 1 par, pool
+    // agotado…) y el Arquitecto no debe salir.
+    const architectAvailable = architectAvailableWordCount(
+        selectedCats, history, wordPair.civ,
+        categorySettings?.explorerMode ? (history.explorerDeck || []) : []);
+    if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0 && architectAvailable >= 2) {
         let eligible = players.filter(p =>
             !selectedIds.includes(p.id) && p.id !== alcaldePlayer?.id
         );
@@ -726,7 +751,14 @@ export const generateGameData = (config: GameConfig): {
 
                     const hints = shuffleArray(realHints(wordPair)).slice(0, 3);
 
-                    if (hints.length > 0) oracleSetup = {
+                    // Setup siempre que hay Oráculo, también con 0
+                    // pistas (categoría propia sin pistas): la fase
+                    // previa se cierra con «continuar sin pista» y la
+                    // elección llega a todos los impostores antes del
+                    // revelado. Sin setup, el Oráculo elegía en su
+                    // carta entre opciones inventadas y los impostores
+                    // anteriores ya habían revelado otra cosa.
+                    oracleSetup = {
                         oraclePlayerId: oracleId,
                         availableHints: hints,
                         civilWord: wordPair.civ
@@ -839,10 +871,13 @@ export const generateGameData = (config: GameConfig): {
             const revealIndex = gamePlayers.findIndex(p => p.id === impostor.id);
             // Receptor válido obligatorio (transferencia y sustituto
             // forzado del rechazo): civil sin revelar que no sea
-            // Arquitecto, Oráculo ni alcalde. Sin receptor, no se
-            // ofrece Renuncia a este candidato.
+            // Arquitecto, Oráculo ni alcalde, y fuera de cuarentena
+            // (si no, la plaza recaería en quien fue impostor en la
+            // ronda anterior). Sin receptor así, no se ofrece
+            // Renuncia a este candidato.
             const hasTransferTarget = gamePlayers.some((p, idx) =>
-                idx > revealIndex && !p.isImp && !p.isAlcalde && p.id !== architectId && p.id !== oracleId
+                idx > revealIndex && !p.isImp && !p.isAlcalde && p.id !== architectId && p.id !== oracleId &&
+                getVault(statsKeyForName(p.name), history.playerStats).metrics.quarantineRounds === 0
             );
             if (!hasTransferTarget) return false;
             if (debugOverrides?.forceRenuncia) return true;

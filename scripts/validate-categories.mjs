@@ -18,6 +18,17 @@
  * Objetos y en Deportes) y solo avisa; los hogares forzados se
  * recortaron a mano en la cuarta oleada.
  *
+ * Auditoría editorial (mañana 2026-12-14, bloque extra 2): el par
+ * INVERTIDO (Escoba/Fregona tras Fregona/Escoba) es la misma ronda
+ * por otra puerta y la clave ordenada no lo veía: había 51. Ahora
+ * el par sin orden es único en todo el catálogo. Y la pista de una
+ * palabra que promete el manual se disfrazaba de dos: con barra
+ * («Arroz/Fideo», 132: cada lado distinguía civ de imp y regalaba
+ * la palabra al impostor) o pegada en camelCase («NoEstá», ~20).
+ * Ambas formas rompen el build, igual que una pista que repite un
+ * trozo de civ/imp («Bici» para Carril Bici). Marcas con camelCase
+ * propio (TikTok, PlayStation) están en la lista de excepciones.
+ *
  * Pistas multipalabra permitidas: nombres propios o términos
  * compuestos cuyo significado se pierde al recortar (p. ej.
  * «Sistema Solar», «Semana Santa»). El resto se corrigió a una
@@ -28,6 +39,8 @@
 import { importTs } from './ts-loader.mjs';
 
 const categories = await importTs('categories.ts');
+// Catálogo diferido: estos tests ejercen pares canónicos.
+await categories.loadCategoryCatalog();
 const constants = await importTs('constants.ts');
 const categoryId = await importTs('utils/categoryId.ts');
 
@@ -82,11 +95,20 @@ const sameWord = [];
 const multiHints = [];
 const missingHints = [];
 const hintEqualsWord = [];
+const slashHints = [];
+const gluedHints = [];
+const hintTokenOfWord = [];
+// Marcas cuyo nombre propio lleva camelCase: no son dos palabras pegadas.
+const ALLOWED_CAMEL_HINTS = new Set(['TikTok', 'PlayStation', 'YouTube']);
+const HINT_TOKEN_STOPWORDS = new Set(['los', 'las', 'una', 'uno', 'del', 'con', 'por', 'para']);
+const wordTokens = (s) => categoryId.normalizeCategoryKey(s).split(' ')
+    .filter(t => t.length >= 3 && !HINT_TOKEN_STOPWORDS.has(t));
 const dupHintsInPair = [];
 const stubCategories = [];
 const dupCivInCategory = [];
 const civCategories = new Map(); // civ normalizada -> Set de categorías
 const pairCategories = new Map(); // par normalizado -> Set de categorías
+const unorderedPairs = new Map(); // par sin orden -> lista de hogares
 for (const id of CATEGORY_IDS) {
     if (CATEGORIES_DATA[id].length < 25) {
         stubCategories.push(`${id} (${CATEGORIES_DATA[id].length})`);
@@ -105,6 +127,9 @@ for (const id of CATEGORY_IDS) {
         civCategories.get(civKey).add(id);
         if (!pairCategories.has(key)) pairCategories.set(key, new Set());
         pairCategories.get(key).add(id);
+        const unorderedKey = [civKey, categoryId.normalizeCategoryKey(pair.imp)].sort().join('|');
+        if (!unorderedPairs.has(unorderedKey)) unorderedPairs.set(unorderedKey, []);
+        unorderedPairs.get(unorderedKey).push(`${id}: ${pair.civ}/${pair.imp}`);
         if (civKey === categoryId.normalizeCategoryKey(pair.imp)) {
             sameWord.push(`${id}: ${pair.civ}`);
         }
@@ -123,6 +148,16 @@ for (const id of CATEGORY_IDS) {
                 hintKey === categoryId.normalizeCategoryKey(pair.imp)) {
                 hintEqualsWord.push(`${id}: ${pair.civ}/${pair.imp} pista «${hint}»`);
             }
+            if (hint.includes('/')) {
+                slashHints.push(`${id}: ${pair.civ}/${pair.imp} pista «${hint}»`);
+            }
+            if (/[a-záéíóúñ][A-ZÁÉÍÓÚÑ]/.test(hint) && !ALLOWED_CAMEL_HINTS.has(hint)) {
+                gluedHints.push(`${id}: ${pair.civ}/${pair.imp} pista «${hint}»`);
+            }
+            const pairTokens = [...wordTokens(pair.civ), ...wordTokens(pair.imp)];
+            if (wordTokens(hint).some(t => pairTokens.includes(t))) {
+                hintTokenOfWord.push(`${id}: ${pair.civ}/${pair.imp} pista «${hint}»`);
+            }
         }
     }
 }
@@ -140,6 +175,16 @@ check('ninguna pista repite civ/imp (delataría la ronda)',
     hintEqualsWord.length === 0, hintEqualsWord.slice(0, 10).join('; '));
 check('ninguna pista duplicada dentro de un par',
     dupHintsInPair.length === 0, dupHintsInPair.slice(0, 10).join('; '));
+check('ninguna pista con barra (dos palabras que distinguen civ de imp)',
+    slashHints.length === 0, slashHints.slice(0, 10).join('; '));
+check('ninguna pista con dos palabras pegadas en camelCase',
+    gluedHints.length === 0, gluedHints.slice(0, 10).join('; '));
+check('ninguna pista repite un trozo de civ/imp',
+    hintTokenOfWord.length === 0, hintTokenOfWord.slice(0, 10).join('; '));
+const unorderedDup = [...unorderedPairs.values()].filter(homes => homes.length > 1);
+check('ningún par repetido sin orden (invertido = misma ronda)',
+    unorderedDup.length === 0,
+    unorderedDup.slice(0, 10).map(homes => homes.join(' ; ')).join(' | '));
 // Desde la ampliación editorial (2026-12-13) ninguna categoría
 // integrada baja de 25 pares: si una vuelve a ser stub, es fallo.
 check('ninguna categoría integrada es stub (≥25 pares)',

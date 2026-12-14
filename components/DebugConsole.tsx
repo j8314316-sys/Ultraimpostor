@@ -10,12 +10,21 @@ import {
 import { GameState, TrollScenario, ThemeConfig, InfinityVault } from '../types';
  // Assuming we can use this for simulation
 
-import { statsKeyForName } from '../utils/identity';
-import { readableOn, withAlpha } from '../utils/color';
+import { ownValue, statsKeyForName } from '../utils/identity';
+import { buildHistoryCsv } from '../utils/historyExport';
+import { readableOn, withAlpha, readableAccent } from '../utils/color';
+import { useDialogA11y } from '../hooks/useDialog';
 
 interface Props {
     gameState: GameState;
     theme: ThemeConfig;
+    /**
+     * Última ronda confirmada pero no descifrada: fuera de telemetría
+     * y exportaciones, igual que en el resumen de la noche. Sin esto,
+     * abrir el debug en setup tras salir sin descifrar enseñaba la
+     * palabra y los impostores de la ronda que la mesa aún debate.
+     */
+    excludeRoundId?: string | null;
     onClose: () => void;
     onForceTroll: (scenario: TrollScenario | null) => void;
     onForceArchitect: (force: boolean) => void;
@@ -35,6 +44,7 @@ type TabType = 'override' | 'infinitum' | 'telemetry' | 'state' | 'tools' | 'god
 export const DebugConsole: React.FC<Props> = ({
     gameState,
     theme,
+    excludeRoundId,
     onClose,
     onForceTroll,
     onForceArchitect,
@@ -54,6 +64,7 @@ export const DebugConsole: React.FC<Props> = ({
     const [, setRefreshTick] = useState(0);
     const [overlayMode, setOverlayMode] = useState(false);
     const [showShortcuts, setShowShortcuts] = useState(false);
+    const shortcutsDialogRef = useDialogA11y(showShortcuts, () => setShowShortcuts(false));
 
     // Keyboard shortcuts
     useEffect(() => {
@@ -142,7 +153,7 @@ export const DebugConsole: React.FC<Props> = ({
             >
                 
                 <div className="flex items-center gap-2">
-                    <Bug size={16} style={{ color: theme.accent }} className="animate-pulse" />
+                    <Bug size={16} style={{ color: readableAccent(theme) }} className="animate-pulse" />
                     <span className="text-xs font-black uppercase tracking-wider"
                         style={{ color: theme.text }}>
                         🛡️ Modo Centinela
@@ -150,7 +161,7 @@ export const DebugConsole: React.FC<Props> = ({
                     <span className="text-[10px] px-1.5 py-0.5 rounded-full"
                         style={{ 
                             backgroundColor: `${theme.accent}20`,
-                            color: theme.accent 
+                            color: readableAccent(theme) 
                         }}>
                         v9.5
                     </span>
@@ -226,7 +237,7 @@ export const DebugConsole: React.FC<Props> = ({
                                 className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap min-w-fit"
                                 style={{
                                     backgroundColor: activeTab === tab.id ? `${theme.accent}20` : 'transparent',
-                                    color: activeTab === tab.id ? theme.accent : theme.sub,
+                                    color: activeTab === tab.id ? readableAccent(theme) : theme.sub,
                                     borderBottom: activeTab === tab.id ? `2px solid ${theme.accent}` : 'none'
                                 }}>
                                 {tab.icon}
@@ -269,6 +280,7 @@ export const DebugConsole: React.FC<Props> = ({
                             <TelemetryTab
                                 gameState={gameState}
                                 theme={theme}
+                                excludeRoundId={excludeRoundId}
                             />
                         )}
 
@@ -283,6 +295,7 @@ export const DebugConsole: React.FC<Props> = ({
                             <ToolsTab
                                 gameState={gameState}
                                 theme={theme}
+                                excludeRoundId={excludeRoundId}
                                 onExportState={onExportState}
                                 onImportState={onImportState}
                                 onResetStats={onResetStats}
@@ -305,7 +318,7 @@ export const DebugConsole: React.FC<Props> = ({
                         </div>
                         <button 
                             onClick={() => setShowShortcuts(true)}
-                            className="text-[9px] underline hover:text-white"
+                            className="text-[9px] underline" style={{ color: theme.text }}
                         >
                             Ver Atajos (⌘⇧H)
                         </button>
@@ -316,6 +329,7 @@ export const DebugConsole: React.FC<Props> = ({
             {/* Shortcuts Modal */}
             {showShortcuts && (
                 <div
+                    ref={shortcutsDialogRef}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Atajos de teclado"
@@ -425,12 +439,12 @@ const OverrideTab: React.FC<{
                                     <div className="text-xs font-bold" style={{ color: theme.text }}>
                                         {scenario.label}
                                     </div>
-                                    <div className="text-[10px] opacity-70" style={{ color: theme.sub }}>
+                                    <div className="text-[10px]" style={{ color: theme.sub }}>
                                         {scenario.desc}
                                     </div>
                                 </div>
                                 {gameState.debugState.forceTroll === scenario.value && (
-                                    <Zap size={14} style={{ color: theme.accent }} className="animate-pulse" />
+                                    <Zap size={14} style={{ color: readableAccent(theme) }} className="animate-pulse" />
                                 )}
                             </div>
                         </button>
@@ -546,7 +560,7 @@ const InfinitumTab: React.FC<{
     const calculateCurrentProbabilities = () => {
         const stats = gameState.history.playerStats;
         return gameState.players.map(player => {
-            const vault = stats[statsKeyForName(player.name)];
+            const vault = ownValue(stats, statsKeyForName(player.name));
             if (!vault) return { name: player.name, probability: 0, factors: [] };
             
             // Simplified factors for visualization
@@ -593,13 +607,13 @@ const InfinitumTab: React.FC<{
                 <div className="text-[10px] font-mono px-2 py-1 rounded-full"
                     style={{ 
                         backgroundColor: `${theme.accent}20`,
-                        color: theme.accent 
+                        color: readableAccent(theme) 
                     }}>
                     Paranoia: {gameState.history.paranoiaLevel}%
                 </div>
             </div>
             
-            <p className="text-[10px] opacity-70" style={{ color: theme.sub }}>
+            <p className="text-[10px]" style={{ color: theme.sub }}>
                 Estimación burda para depurar, no la probabilidad real del motor:
                 mezcla racha, ratio y cuarentena con pesos aproximados.
             </p>
@@ -633,7 +647,7 @@ const InfinitumTab: React.FC<{
                                     </div>
                                     
                                 </div>
-                                <span className="text-xs font-mono w-12 text-right" style={{ color: theme.accent }}>
+                                <span className="text-xs font-mono w-12 text-right" style={{ color: readableAccent(theme) }}>
                                     {p.probability.toFixed(0)}%
                                 </span>
                             </div>
@@ -737,7 +751,7 @@ const GodModeTab: React.FC<{
                 </span>
             </div>
             
-            <p className="text-[10px] opacity-70" style={{ color: theme.sub }}>
+            <p className="text-[10px]" style={{ color: theme.sub }}>
                 Prototipo sin efecto: estos selectores no cambian el reparto.
                 Para forzar protocolos usa la pestaña Overrides.
             </p>
@@ -839,9 +853,12 @@ const GodModeTab: React.FC<{
 const TelemetryTab: React.FC<{
     gameState: GameState;
     theme: ThemeConfig;
-}> = ({ gameState, theme }) => {
-    
-    const lastLog = gameState.history.matchLogs[0];
+    excludeRoundId?: string | null;
+}> = ({ gameState, theme, excludeRoundId }) => {
+
+    const visibleLogs = gameState.history.matchLogs
+        .filter(log => log.id !== excludeRoundId);
+    const lastLog = visibleLogs[0];
     const [showTimeline, setShowTimeline] = useState(false);
     
     return (
@@ -856,13 +873,13 @@ const TelemetryTab: React.FC<{
                     <div className="p-3 rounded-lg" style={{ backgroundColor: `${theme.accent}10` }}>
                         <div className="grid grid-cols-2 gap-2 text-xs">
                             <div>
-                                <span className="opacity-70" style={{ color: theme.sub }}>Categoría:</span>
+                                <span className="" style={{ color: theme.sub }}>Categoría:</span>
                                 <span className="font-bold ml-2" style={{ color: theme.text }}>
                                     {lastLog.category}
                                 </span>
                             </div>
                             <div>
-                                <span className="opacity-70" style={{ color: theme.sub }}>Palabra:</span>
+                                <span className="" style={{ color: theme.sub }}>Palabra:</span>
                                 <span className="font-bold ml-2" style={{ color: theme.text }}>
                                     {lastLog.word}
                                 </span>
@@ -894,9 +911,9 @@ const TelemetryTab: React.FC<{
                             
                             {/* Mini gráfico de quién ha sido impostor */}
                             <div className="space-y-1">
-                                {gameState.history.matchLogs.slice(0, 20).reverse().map((log, i) => (
+                                {visibleLogs.slice(0, 20).reverse().map((log, i) => (
                                     <div key={i} className="flex items-center gap-2">
-                                        <span className="text-[9px] w-8 font-mono opacity-50" style={{ color: theme.sub }}>
+                                        <span className="text-[9px] w-8 font-mono" style={{ color: theme.sub }}>
                                             #{log.round || i + 1}
                                         </span>
                                         <div className="flex-1 flex gap-0.5">
@@ -956,7 +973,7 @@ const TelemetryTab: React.FC<{
                                                     backgroundColor: theme.accent
                                                 }} />
                                         </div>
-                                        <span className="w-10 text-right font-mono" style={{ color: theme.accent }}>
+                                        <span className="w-10 text-right font-mono" style={{ color: readableAccent(theme) }}>
                                             {t.probabilityPercent.toFixed(1)}%
                                         </span>
                                     </div>
@@ -966,7 +983,7 @@ const TelemetryTab: React.FC<{
                     )}
                 </div>
             ) : (
-                <div className="text-center py-8 opacity-50" style={{ color: theme.sub }}>
+                <div className="text-center py-8" style={{ color: theme.sub }}>
                     <Terminal size={32} className="mx-auto mb-2 opacity-30" />
                     <p className="text-xs">No hay datos de telemetría aún</p>
                 </div>
@@ -1014,7 +1031,7 @@ const StateTab: React.FC<{
                                         <span className="text-[10px] px-1.5 py-0.5 rounded-full"
                                             style={{ 
                                                 backgroundColor: `${theme.accent}20`,
-                                                color: theme.accent 
+                                                color: readableAccent(theme) 
                                             }}>
                                             Streak: {v.metrics.civilStreak}
                                         </span>
@@ -1053,20 +1070,29 @@ const StateTab: React.FC<{
 const ToolsTab: React.FC<{
     gameState: GameState;
     theme: ThemeConfig;
+    excludeRoundId?: string | null;
     onExportState: () => void;
     onImportState: (state: string) => boolean;
     onResetStats: () => void;
     onSimulateRound: () => void;
-}> = ({ gameState, theme, onImportState, onResetStats }) => {
+}> = ({ gameState, theme, excludeRoundId, onImportState, onResetStats }) => {
     
     const [exportFormat, setExportFormat] = useState<'json' | 'csv' | 'txt'>('json');
     const [showSimulator, setShowSimulator] = useState(false);
+    const simulatorDialogRef = useDialogA11y(showSimulator, () => setShowSimulator(false));
     const [simulationResults, setSimulationResults] = useState<Array<{ round: number; impostors: string[]; word: string; category: string }>>([]);
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [confirmReset, setConfirmReset] = useState(false);
 
     const exportData = () => {
-        const data = gameState.history;
+        // La ronda confirmada sin descifrar no sale ni en la exportación.
+        const data = {
+            ...gameState.history,
+            matchLogs: gameState.history.matchLogs
+                .filter(log => log.id !== excludeRoundId),
+            nightRounds: (gameState.history.nightRounds || [])
+                .filter(record => record.id !== excludeRoundId),
+        };
         
         if (exportFormat === 'json') {
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1077,10 +1103,7 @@ const ToolsTab: React.FC<{
             a.click();
             URL.revokeObjectURL(url);
         } else if (exportFormat === 'csv') {
-            let csv = 'Ronda,Palabra,Categoría,Impostores,Fecha\n';
-            data.matchLogs.forEach(log => {
-                csv += `${log.round || '?'},${log.word},${log.category},"${log.impostors.join(', ')}",${new Date().toISOString()}\n`;
-            });
+            const csv = buildHistoryCsv(data.matchLogs);
             const blob = new Blob([csv], { type: 'text/csv' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1139,12 +1162,12 @@ const ToolsTab: React.FC<{
                     borderColor: theme.border
                 }}>
                 <div className="flex items-center gap-3">
-                    <SkipForward size={14} style={{ color: theme.accent }} />
+                    <SkipForward size={14} style={{ color: readableAccent(theme) }} />
                     <div className="text-left">
                         <div className="text-xs font-bold" style={{ color: theme.text }}>
                             Simulador de Rondas
                         </div>
-                        <div className="text-[10px] opacity-70" style={{ color: theme.sub }}>
+                        <div className="text-[10px]" style={{ color: theme.sub }}>
                             Ver probabilidades futuras
                         </div>
                     </div>
@@ -1165,7 +1188,7 @@ const ToolsTab: React.FC<{
                             style={{
                                 backgroundColor: exportFormat === format ? `${theme.accent}20` : theme.cardBg,
                                 borderColor: exportFormat === format ? theme.accent : theme.border,
-                                color: exportFormat === format ? theme.accent : theme.text
+                                color: exportFormat === format ? readableAccent(theme) : theme.text
                             }}>
                             {format}
                         </button>
@@ -1195,6 +1218,10 @@ const ToolsTab: React.FC<{
                     input.onchange = () => {
                         const file = input.files?.[0];
                         if (!file) return;
+                        if (file.size > 5_000_000) {
+                            setImportStatus('Archivo demasiado grande (máx. 5 MB).');
+                            return;
+                        }
                         const reader = new FileReader();
                         reader.onload = (event) => {
                             const ok = onImportState(event.target?.result as string);
@@ -1218,7 +1245,7 @@ const ToolsTab: React.FC<{
                 onClick={() => {
                     if (!confirmReset) {
                         setConfirmReset(true);
-                        setTimeout(() => setConfirmReset(false), 4000);
+                        setTimeout(() => setConfirmReset(false), 10000);
                         return;
                     }
                     setConfirmReset(false);
@@ -1238,6 +1265,7 @@ const ToolsTab: React.FC<{
             {/* Simulator Modal */}
             {showSimulator && (
                 <div
+                    ref={simulatorDialogRef}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Simulador de rondas"
@@ -1314,7 +1342,7 @@ const ToolsTab: React.FC<{
                                                             }}
                                                         />
                                                     </div>
-                                                    <span className="font-mono" style={{ color: theme.accent }}>
+                                                    <span className="font-mono" style={{ color: readableAccent(theme) }}>
                                                         {((count / simulationResults.length) * 100).toFixed(0)}%
                                                     </span>
                                                 </div>
@@ -1368,10 +1396,10 @@ const StatCard: React.FC<{
 }> = ({ label, value, theme }) => (
     <div className="p-2 rounded-lg text-center"
         style={{ backgroundColor: `${theme.accent}10` }}>
-        <div className="text-[10px] opacity-70 uppercase" style={{ color: theme.sub }}>
+        <div className="text-[10px] uppercase" style={{ color: theme.sub }}>
             {label}
         </div>
-        <div className="text-lg font-black" style={{ color: theme.accent }}>
+        <div className="text-lg font-black" style={{ color: readableAccent(theme) }}>
             {value}
         </div>
     </div>
@@ -1394,7 +1422,7 @@ const ActionButton: React.FC<{
         }}>
         <div className="shrink-0 p-1.5 rounded-lg"
             style={{ backgroundColor: danger ? 'rgba(239, 68, 68, 0.2)' : `${theme.accent}20` }}>
-            <div style={{ color: danger ? '#ef4444' : theme.accent }}>
+            <div style={{ color: danger ? '#ef4444' : readableAccent(theme) }}>
                 {icon}
             </div>
         </div>
@@ -1402,7 +1430,7 @@ const ActionButton: React.FC<{
             <div className="text-xs font-bold" style={{ color: theme.text }}>
                 {label}
             </div>
-            <div className="text-[10px] opacity-70" style={{ color: theme.sub }}>
+            <div className="text-[10px]" style={{ color: theme.sub }}>
                 {desc}
             </div>
         </div>

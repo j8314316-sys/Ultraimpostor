@@ -58,7 +58,7 @@ export const matchesSearch = (query: string, keywords: string): boolean => {
 
 export const SECTION_KEYWORDS = {
     categorias:
-        'categorias logica repeticion anti-repeticion modo rotacion modo explorador mazo rareza boost seleccion manual',
+        'categorias logica repeticion anti-repeticion modo rotacion modo explorador mazo rareza boost seleccion manual favoritas favorita solo favoritas',
     fiesta:
         'fiesta party alcohol sin alcohol intensidad retos voz altavoz mensajes frecuencia aperitivo hora punta after hours resaca camarero vip alguacil bufon cronista anfitrion roles sociales brindis',
     magistrado:
@@ -70,7 +70,7 @@ export const SECTION_KEYWORDS = {
     visual:
         'visual tema temas motor grafico colores estetica apariencia fondo brillo exclusivo sensorial oscuro vibrante retro estatico premium',
     interfaz:
-        'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste letra fuente tamano zoom',
+        'interfaz diseno pestanas tabs navegacion layout progresion nivel popups accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla',
     sensorial:
         'sensorial audio volumen sonido efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores orden jugadores rotar',
     rendimiento:
@@ -78,7 +78,7 @@ export const SECTION_KEYWORDS = {
     perfiles:
         'perfiles presets configuracion guardar cargar perfil',
     sistema:
-        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos',
+        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion',
     estadisticas:
         'estadisticas stats infinitum progreso clasificacion ranking xp historial rondas',
 } as const;

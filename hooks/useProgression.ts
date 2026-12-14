@@ -1,10 +1,22 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { GameState, PlayerProgression, ProgressionUnlockEvent } from '../types';
-import { evaluateProgression, localDayKey } from '../utils/progression/engine';
+import { localDayKey } from '../utils/dayKey';
 import { loadAllProgressions, saveAllProgressions, getProgression, createNewProgression } from '../utils/progression/storage';
 import { mergePendingUnlocks } from '../utils/progression/unlockQueue';
 import { getVault } from '../utils/core/vault';
-import { createPlayerId, statsKeyForName } from '../utils/identity';
+import { createPlayerId, ownValue, setOwnProperty, statsKeyForName } from '../utils/identity';
+
+/**
+ * Precarga el motor de progresión (motor + definiciones de
+ * medallas/trofeos/coleccionables, ~40 KB en chunks diferidos) fuera del
+ * arranque. App la llama al entrar en revelado, junto a la precarga
+ * de resultados, para que evaluar al confirmar no espere al chunk.
+ * Sin esto el motor era import estático del hook y viajaba en el
+ * modulepreload inicial aunque solo se usa en resultados.
+ */
+export const preloadProgressionEngine = (): void => {
+    void import('../utils/progression/engine').catch(() => { /* silencioso: se reintenta al evaluar */ });
+};
 
 const SESSION_ID_KEY = 'impostor_session_id_v1';
 
@@ -60,56 +72,106 @@ export function useProgression(gameState: GameState) {
         if (!gameState.pendingRound && !confirmedIds.includes(matchLog.id)) return;
         lastEvaluatedLogId.current = matchLog.id;
 
-        // La memoria manda sobre disco: incluye XP aún no persistida.
-        const currentProgressions = { ...loadAllProgressions(), ...progressionsRef.current };
-        const allUnlocks: ProgressionUnlockEvent[] = [];
-        const updatedProgressions = { ...currentProgressions };
-        const context = {
-            sessionId: getSessionId(),
-            dayKey: localDayKey(),
-            now: Date.now(),
-            theme: getAppliedTheme(gameState.theme),
+        // Foto de la ronda confirmada: la evaluación es asíncrona
+        // (import dinámico del motor) y debe usar estos datos aunque
+        // la mesa salga de resultados antes de que llegue el chunk.
+        // La idempotencia real sigue en appliedRoundIds por perfil.
+        const snapshot = {
+            gameData: gameState.gameData,
+            history: gameState.history,
+            settings: gameState.settings,
+            theme: gameState.theme,
+            state: gameState,
         };
+        void (async () => {
+            let evaluateProgression: typeof import('../utils/progression/engine').evaluateProgression;
+            // Si el chunk del motor no carga al llegar a resultados
+            // (sin precache y sin conexión, p. ej.), reintento con
+            // espera creciente (máx. 3) con la foto de la ronda en
+            // memoria, aunque la mesa salga de resultados. Si aun
+            // así no carga y la app se cierra, la XP de esa ronda se
+            // pierde: no hay evaluación de recuperación al reabrir
+            // porque el matchLog no guarda viewTime ni los
+            // protocolos por jugador para reconstruirla fiel, y
+            // persistir la foto guardaría los roles tras confirmar
+            // (decisión pendiente de Jose, ver MANANA extra 8).
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    ({ evaluateProgression } = await import('../utils/progression/engine'));
+                    break;
+                } catch {
+                    if (attempt >= 3) {
+                        if (lastEvaluatedLogId.current === matchLog.id) {
+                            lastEvaluatedLogId.current = '';
+                        }
+                        return;
+                    }
+                    await new Promise(resolve =>
+                        window.setTimeout(resolve, 4000 * (attempt + 1)));
+                }
+            }
+            // La memoria manda sobre disco: incluye XP aún no persistida.
+            const currentProgressions = { ...loadAllProgressions(), ...progressionsRef.current };
+            const allUnlocks: ProgressionUnlockEvent[] = [];
+            const updatedProgressions = { ...currentProgressions };
+            const context = {
+                sessionId: getSessionId(),
+                dayKey: localDayKey(),
+                now: Date.now(),
+                theme: getAppliedTheme(snapshot.theme),
+            };
 
-        for (const player of gameState.gameData) {
-            const uid = statsKeyForName(player.name);
-            const prog = getProgression(uid, currentProgressions);
-            const vault = getVault(uid, gameState.history.playerStats);
+            for (const player of snapshot.gameData) {
+                const uid = statsKeyForName(player.name);
+                const prog = getProgression(uid, currentProgressions);
+                const vault = getVault(uid, snapshot.history.playerStats);
 
-            const { updatedProgression, unlocks } = evaluateProgression(
-                player.name,
-                prog,
-                vault,
-                matchLog,
-                player,
-                gameState,
-                gameState.gameData,
-                context
-            );
+                const { updatedProgression, unlocks } = evaluateProgression(
+                    player.name,
+                    prog,
+                    vault,
+                    matchLog,
+                    player,
+                    snapshot.state,
+                    snapshot.gameData,
+                    context
+                );
 
-            updatedProgressions[uid] = updatedProgression;
-            allUnlocks.push(...unlocks.map(u => ({ ...u, description: `${player.name}: ${u.description || u.name}` })));
-        }
+                setOwnProperty(updatedProgressions, uid, updatedProgression);
+                allUnlocks.push(...unlocks.map(u => ({ ...u, description: `${player.name}: ${u.description || u.name}` })));
+            }
 
-        progressionsRef.current = updatedProgressions;
-        setProgressions(updatedProgressions);
-        // Si el guardado falla, updatedProgressions queda en memoria
-        // (progressionsRef) y la próxima ronda parte de ahí.
-        saveAllProgressions(updatedProgressions);
+            progressionsRef.current = updatedProgressions;
+            setProgressions(updatedProgressions);
+            // Si el guardado falla, updatedProgressions queda en memoria
+            // (progressionsRef) y la próxima ronda parte de ahí.
+            saveAllProgressions(updatedProgressions);
 
-        if (allUnlocks.length > 0 && !gameState.settings.disableUnlockPopups) {
-            // Tope con resumen por jugador: nada se descarta en silencio.
-            setPendingUnlocks(prev => mergePendingUnlocks(prev, allUnlocks));
-        }
+            if (allUnlocks.length > 0 && !snapshot.settings.disableUnlockPopups) {
+                // Tope con resumen por jugador: nada se descarta en silencio.
+                setPendingUnlocks(prev => mergePendingUnlocks(prev, allUnlocks));
+            }
+        })();
     }, [gameState.phase, gameState.history.matchLogs, gameState.pendingRound, gameState.settings.disableUnlockPopups]);
 
     const dismissUnlocks = useCallback(() => {
         setPendingUnlocks([]);
     }, []);
 
+    // Progresión por defecto estable por jugador: crearla en cada
+    // llamada rompía el memo de las tarjetas/insignias de setup
+    // (objeto nuevo en cada render para quien aún no tiene perfil).
+    const defaultProgressionsRef = useRef<Map<string, PlayerProgression>>(new Map());
     const getPlayerProgression = useCallback((playerName: string): PlayerProgression => {
         const uid = statsKeyForName(playerName);
-        return progressions[uid] || createNewProgression(uid);
+        const existing = ownValue(progressions, uid);
+        if (existing) return existing;
+        let fallback = defaultProgressionsRef.current.get(uid);
+        if (!fallback) {
+            fallback = createNewProgression(uid);
+            defaultProgressionsRef.current.set(uid, fallback);
+        }
+        return fallback;
     }, [progressions]);
 
     return { pendingUnlocks, progressions, dismissUnlocks, getPlayerProgression };

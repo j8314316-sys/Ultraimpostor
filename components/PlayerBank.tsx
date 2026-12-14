@@ -4,9 +4,9 @@ import { ThemeConfig, Player } from '../types';
 import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
 import { getPlayerColor, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
-import { useDialogA11y } from '../hooks/useDialog';
+import { useDialogA11y, useInitialFocus } from '../hooks/useDialog';
 import { matchesSearchText } from '../utils/searchText';
-import { withAlpha } from '../utils/color';
+import { withAlpha, alertTextColor, readableAccent } from '../utils/color';
 
 interface Props {
     isOpen: boolean;
@@ -35,6 +35,10 @@ export const PlayerBank: React.FC<Props> = ({
         onClose();
     };
     const dialogRef = useDialogA11y(isOpen, handleClose);
+    // Al pedir borrado, los botones se sustituyen: el foco va a
+    // Cancelar (opción segura) en vez de perderse a <body>.
+    const cancelDeleteRef = useInitialFocus<HTMLButtonElement>(confirmDelete);
+    const searchRef = useInitialFocus<HTMLInputElement>(null);
 
     if (!isOpen) return null;
 
@@ -68,13 +72,13 @@ export const PlayerBank: React.FC<Props> = ({
                     style={{ borderColor: theme.border, backgroundColor: withAlpha(theme.cardBg, 'F0') }}>
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-                            <Database size={20} style={{ color: theme.accent }} />
+                            <Database size={20} style={{ color: readableAccent(theme) }} />
                         </div>
                         <div>
                             <h2 className="text-lg font-black uppercase tracking-wide" style={{ color: theme.text }}>
                                 Banco de Agentes
                             </h2>
-                            <p className="text-[10px] font-bold opacity-60" style={{ color: theme.sub }}>
+                            <p className="text-[10px] font-bold" style={{ color: theme.sub }}>
                                 {savedPlayers.length} perfiles guardados
                             </p>
                         </div>
@@ -99,6 +103,7 @@ export const PlayerBank: React.FC<Props> = ({
                         />
                         <label htmlFor="player-bank-search" className="sr-only">Buscar jugador guardado</label>
                         <input
+                            ref={searchRef}
                             id="player-bank-search"
                             type="search"
                             enterKeyHint="search"
@@ -127,15 +132,17 @@ export const PlayerBank: React.FC<Props> = ({
                 </div>
 
                 {/* List */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar">
+                <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar" role="list" aria-label="Jugadores guardados">
                     {filteredPlayers.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-center opacity-50 py-10">
                             <Database size={48} strokeWidth={1} className="mb-4 opacity-30" style={{ color: theme.text }} />
                             <p className="text-sm font-bold" style={{ color: theme.text }}>
                                 {searchQuery ? 'Sin resultados' : 'El banco está vacío'}
                             </p>
-                            <p className="text-[10px] mt-2 max-w-[200px]" style={{ color: theme.sub }}>
-                                Guarda jugadores desde la pantalla principal para verlos aquí.
+                            <p className="text-[10px] mt-2 max-w-[200px] break-words" style={{ color: theme.sub }}>
+                                {searchQuery
+                                    ? `Ningún perfil guardado coincide con «${searchQuery}».`
+                                    : 'Guarda jugadores desde la pantalla principal para verlos aquí.'}
                             </p>
                         </div>
                     ) : (
@@ -171,15 +178,17 @@ export const PlayerBank: React.FC<Props> = ({
                                     <div className="flex items-center gap-2 shrink-0">
                                         {isDeleting ? (
                                             <div className="flex items-center gap-2 animate-in slide-in-from-right duration-200">
-                                                <span className="text-[10px] font-bold text-red-400 uppercase mr-1">¿Borrar?</span>
+                                                <span className="text-[10px] font-bold uppercase mr-1" style={{ color: alertTextColor(theme.text, 'error') }}>¿Borrar?</span>
                                                 <button
+                                                    ref={cancelDeleteRef}
                                                     type="button"
                                                     aria-label={`Cancelar borrado de ${name}`}
                                                     onClick={() => setConfirmDelete(null)}
-                                                    className="w-11 h-11 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg border transition-colors"
+                                                    style={{ borderColor: theme.border, color: theme.text }}
                                                     title="Cancelar"
                                                 >
-                                                    <X size={14} className="text-white" />
+                                                    <X size={14} />
                                                 </button>
                                                 <button
                                                     type="button"
@@ -187,6 +196,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                     onClick={() => {
                                                         onRemoveFromBank(name);
                                                         setConfirmDelete(null);
+                                                        requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
                                                     }}
                                                     className="w-11 h-11 flex items-center justify-center rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg"
                                                     title="Confirmar"
@@ -200,7 +210,8 @@ export const PlayerBank: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Eliminar a ${name} del banco`}
                                                     onClick={() => setConfirmDelete(name)}
-                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-0 group-hover:opacity-60 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 hover:!opacity-100 hover:bg-red-500/20 hover:text-red-400 transition-all text-white/30"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-0 group-hover: focus-visible:opacity-100 [@media(hover:none)]: hover:!opacity-100 hover:bg-red-500/20 transition-all"
+                                                    style={{ color: theme.sub }}
                                                     title="Eliminar del banco"
                                                 >
                                                     <Trash2 size={16} />
@@ -209,15 +220,18 @@ export const PlayerBank: React.FC<Props> = ({
                                                 <button
                                                     type="button"
                                                     aria-label={inGame ? `${name} ya está en juego` : `Añadir a ${name} a la mesa`}
-                                                    onClick={() => !inGame && onAddPlayer(name)}
+                                                    onClick={() => { if (!inGame) { onAddPlayer(name); requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true })); } }}
                                                     disabled={inGame}
                                                     className={`
                                                         px-4 py-2.5 min-h-[44px] rounded-lg font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all
-                                                        ${inGame 
-                                                            ? 'bg-green-500/10 text-green-500 border border-green-500/20 cursor-default' 
-                                                            : 'bg-white/10 hover:bg-white/20 border border-white/10 active:scale-95 shadow-sm'
+                                                        ${inGame
+                                                            ? 'bg-green-500/10 border border-green-500/20 cursor-default'
+                                                            : 'border active:scale-95 shadow-sm'
                                                         }
                                                     `}
+                                                    style={inGame
+                                                        ? { color: alertTextColor(theme.text, 'success') }
+                                                        : { color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBg }}
                                                 >
                                                     {inGame ? (
                                                         <>
@@ -242,7 +256,7 @@ export const PlayerBank: React.FC<Props> = ({
                 
                 {/* Footer Info */}
                 <div className="p-3 bg-black/20 border-t flex justify-center" style={{ borderColor: theme.border }}>
-                    <p className="text-[10px] opacity-40 text-center" style={{ color: theme.sub }}>
+                    <p className="text-[10px] text-center" style={{ color: theme.sub }}>
                         Los jugadores guardados se mantienen entre sesiones
                     </p>
                 </div>

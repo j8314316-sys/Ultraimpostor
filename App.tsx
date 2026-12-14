@@ -4,7 +4,7 @@ import { ThemeName } from './types';
 import { useGameState } from './hooks/useGameState';
 import { useAudioSystem } from './hooks/useAudioSystem';
 import { usePartyPrompts } from './hooks/usePartyPrompts';
-import { useProgression } from './hooks/useProgression';
+import { useProgression, preloadProgressionEngine } from './hooks/useProgression';
 import { fireConfetti } from './utils/effects';
 import { playSoundEffect } from './utils/audio';
 import { useAdaptivePerformance } from './hooks/useAdaptivePerformance';
@@ -14,9 +14,11 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/persistence';
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
-import { sanitizePlayers } from './utils/identity';
+import { sanitizePlayerList } from './utils/identity';
 import { vibrate, setHapticsEnabled } from './utils/haptics';
 import { readableOn } from './utils/color';
+import { preloadCategoryCatalog } from './categories';
+import { isSharedStorageKey, themeColorFromBg } from './utils/pwaSupport';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
 const Background = lazy(() => import('./components/Background').then(m => ({ default: m.Background })));
@@ -45,11 +47,20 @@ function App() {
     const {
         gameState, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
         architectOptions, architectRegenCount,
-        restoredRound, userCategories, onboarding, activeExperiencePreset, actions
+        restoredRound, userCategories, userCategoriesUnreliable, onboarding, activeExperiencePreset, actions
     } = useGameState();
     const gameStateRef = useRef(gameState);
     gameStateRef.current = gameState;
     const [storageWarning, setStorageWarning] = useState(false);
+    // Propias corruptas o de una versión futura: ajustes, presets,
+    // conjuntos e historial no se guardan en esta sesión para no
+    // podar en disco las referencias a esas categorías. Hay que
+    // decirlo: si no, la mesa cree que todo se está guardando.
+    const [userCategoriesWarning, setUserCategoriesWarning] =
+        useState(userCategoriesUnreliable);
+    const [catalogWarning, setCatalogWarning] = useState(false);
+    const [multiTabWarning, setMultiTabWarning] = useState(false);
+    const startingRef = useRef(false);
     const [konamiToast, setKonamiToast] = useState(false);
     const timeoutsRef = useRef<number[]>([]);
     const later = useCallback((fn: () => void, ms: number) => {
@@ -61,12 +72,41 @@ function App() {
     }, []);
 
     useEffect(() => {
+        if (!userCategoriesWarning) return;
+        const timer = window.setTimeout(() => setUserCategoriesWarning(false), 12000);
+        return () => window.clearTimeout(timer);
+    }, [userCategoriesWarning]);
+
+    useEffect(() => {
         const onWarning = () => {
             setStorageWarning(true);
             later(() => setStorageWarning(false), 6000);
         };
         window.addEventListener('entrevelo:storage-warning', onWarning);
         return () => window.removeEventListener('entrevelo:storage-warning', onWarning);
+    }, []);
+
+    // Multi-pestaña, política segura: si otra pestaña de Entrevelo
+    // guarda datos de juego, se avisa y NO se toca nada (ni recargar
+    // ni pisar el estado en memoria, haya ronda en curso o no). La
+    // sincronización automática entre pestañas sería decisión de
+    // Jose; el aviso evita que dos pestañas se pisen en silencio.
+    // El evento `storage` no salta en la pestaña que escribe, y los
+    // guardados idénticos no escriben (saveVersioned), así que una
+    // pestaña en reposo no genera avisos.
+    useEffect(() => {
+        let hideTimer: number | null = null;
+        const onStorage = (event: StorageEvent) => {
+            if (!isSharedStorageKey(event.key)) return;
+            setMultiTabWarning(true);
+            if (hideTimer !== null) window.clearTimeout(hideTimer);
+            hideTimer = window.setTimeout(() => setMultiTabWarning(false), 8000);
+        };
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('storage', onStorage);
+            if (hideTimer !== null) window.clearTimeout(hideTimer);
+        };
     }, []);
 
     const [themeName, setThemeName] = useState<ThemeName>(() => {
@@ -84,6 +124,15 @@ function App() {
     });
 
     const theme = useMemo(() => getTheme(themeName), [themeName]);
+
+    // Barra de estado del navegador/PWA a juego con el tema visible:
+    // la meta estática es negra (splash) y con temas claros quedaba
+    // una franja negra sobre la app. El manifest conserva su
+    // theme_color para el splash de instalación.
+    useEffect(() => {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', themeColorFromBg(theme.bg));
+    }, [theme.bg]);
 
     // Volumen siempre finito y entre 0 y 1, venga de donde venga
     // (waveform, importación de configuración, restablecimiento).
@@ -160,6 +209,9 @@ function App() {
         if (gameState.settings.highContrast) root.setAttribute('data-contrast', 'high');
         else root.removeAttribute('data-contrast');
         root.style.fontSize = gameState.settings.largeText ? '112.5%' : '';
+        // Para que el CSS también escale los textos en px arbitrarios.
+        if (gameState.settings.largeText) root.setAttribute('data-text', 'large');
+        else root.removeAttribute('data-text');
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
     const { partyPrompt, triggerPartyMessage, dismissPartyMessage } = usePartyPrompts(gameState);
     // Altavoz expandido no sobrevive al mensaje ni al cambio de fase:
@@ -199,9 +251,16 @@ function App() {
     const [konamiActivated, setKonamiActivated] = useState(false);
 
     useEffect(() => {
+        // En reposo: vista de revelado y catálogo de categorías
+        // diferido (fuera del modulepreload de arranque). Cuando la
+        // mesa toque EMPEZAR, los pares ya estarán parseados.
+        const preloadIdle = () => {
+            preloadRevealingView();
+            preloadCategoryCatalog();
+        };
         const idle = window.requestIdleCallback
-            ? window.requestIdleCallback(() => preloadRevealingView(), { timeout: 4000 })
-            : window.setTimeout(preloadRevealingView, 1500);
+            ? window.requestIdleCallback(preloadIdle, { timeout: 4000 })
+            : window.setTimeout(preloadIdle, 1500);
         return () => {
             if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
             else window.clearTimeout(idle);
@@ -215,8 +274,19 @@ function App() {
     }, [gameState.phase]);
 
     useEffect(() => {
-        if (gameState.phase === 'revealing') {
+        if (gameState.phase === 'revealing' ||
+            gameState.phase === 'architect' ||
+            gameState.phase === 'oracle') {
             preloadResultsView();
+            // El motor de progresión también, desde las fases previas
+            // si las hay: se evalúa al confirmar la ronda y no debe
+            // esperar al chunk en resultados (cerrar la app con la
+            // evaluación aún esperando el chunk perdería la XP de
+            // esa ronda; cuanto antes precargue, menor la ventana).
+            preloadProgressionEngine();
+            // Y el catálogo: confirmar/repetir lo necesitan; si el
+            // reposo no llegó a precargarlo, aquí aún hay margen.
+            preloadCategoryCatalog();
         }
     }, [gameState.phase]);
 
@@ -253,7 +323,14 @@ function App() {
 
     useEffect(() => {
         try {
-            if (localStorage.getItem('impostor_theme_v1') !== themeName) {
+            const stored = localStorage.getItem('impostor_theme_v1');
+            // Tema guardado que esta versión no conoce (p. ej. de
+            // una versión futura): se juega con el de fábrica en
+            // memoria, pero no se pisa el valor guardado al montar;
+            // solo lo sustituye una elección explícita de otro tema.
+            if (stored && !Object.prototype.hasOwnProperty.call(THEMES, stored) &&
+                themeName === 'luminous') return;
+            if (stored !== themeName) {
                 localStorage.setItem('impostor_theme_v1', themeName);
             }
         } catch { /* sin almacenamiento */ }
@@ -296,12 +373,24 @@ function App() {
     useEffect(() => {
         setHapticsEnabled(gameState.settings.hapticFeedback);
     }, [gameState.settings.hapticFeedback]);
+    const volumeMountSaveRef = useRef(true);
     useEffect(() => {
         // Arrastrar el deslizador no debe escribir en disco en cada
         // paso: se guarda al soltar (debounce) y solo si cambió.
+        const isMountSave = volumeMountSaveRef.current;
+        volumeMountSaveRef.current = false;
         const timer = setTimeout(() => {
             try {
-                if (localStorage.getItem('impostor_volume_v1') !== String(volume)) {
+                const stored = localStorage.getItem('impostor_volume_v1');
+                // Valor guardado fuera de rango o no numérico (otra
+                // versión podría guardar otra escala): el guardado
+                // de montaje no lo pisa con el valor recortado; solo
+                // lo sustituye mover el deslizador de verdad.
+                if (isMountSave && stored) {
+                    const parsed = parseFloat(stored);
+                    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) return;
+                }
+                if (stored !== String(volume)) {
                     localStorage.setItem('impostor_volume_v1', String(volume));
                 }
             } catch { /* sin almacenamiento */ }
@@ -330,20 +419,36 @@ function App() {
         () => { /* elegir explícitamente reanudar o abandonar */ }
     );
 
-    const handleStartGame = () => {
-        if (gameState.players.length < 3) return;
+    const handleStartGame = async () => {
+        if (gameState.players.length < 3 || startingRef.current) return;
+        startingRef.current = true;
         playSoundEffect('confirm');
-        if (gameState.settings.shuffleEnabled) {
-            setIsShuffling(true);
-            const result = actions.runGameGeneration();
-            setPendingGameResult(result);
-        } else {
-            const result = actions.runGameGeneration();
-            if (result && result.hydrationTimer > 0) setHydrationTimer(result.hydrationTimer);
-            setIsExiting(false);
-            setIsPixelating(false);
-            setPendingNextIndex(null);
-            if (gameState.settings.partyMode && result.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
+        try {
+            if (gameState.settings.shuffleEnabled) {
+                setIsShuffling(true);
+                const result = await actions.runGameGeneration();
+                if (result.catalogError) {
+                    setIsShuffling(false);
+                    setCatalogWarning(true);
+                    later(() => setCatalogWarning(false), 6000);
+                    return;
+                }
+                setPendingGameResult(result);
+            } else {
+                const result = await actions.runGameGeneration();
+                if (result.catalogError) {
+                    setCatalogWarning(true);
+                    later(() => setCatalogWarning(false), 6000);
+                    return;
+                }
+                if (result.hydrationTimer > 0) setHydrationTimer(result.hydrationTimer);
+                setIsExiting(false);
+                setIsPixelating(false);
+                setPendingNextIndex(null);
+                if (gameState.settings.partyMode && result.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
+            }
+        } finally {
+            startingRef.current = false;
         }
     };
 
@@ -537,6 +642,7 @@ function App() {
                     <DebugConsole
                         gameState={gameState}
                         theme={theme}
+                        excludeRoundId={nightSummaryExcludeRoundId}
                         onClose={() => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, isEnabled: false } }))}
                         onForceTroll={(scenario) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forceTroll: scenario } }))}
                         onForceArchitect={(force) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forceArchitect: force } }))}
@@ -558,6 +664,15 @@ function App() {
                                 magistradoData: _magistradoData,
                                 ...exportableState
                             } = gameState;
+                            // Y tampoco la ronda confirmada sin descifrar:
+                            // su palabra/impostores no salen por el debug.
+                            exportableState.history = {
+                                ...exportableState.history,
+                                matchLogs: exportableState.history.matchLogs
+                                    .filter(log => log.id !== nightSummaryExcludeRoundId),
+                                nightRounds: (exportableState.history.nightRounds || [])
+                                    .filter(record => record.id !== nightSummaryExcludeRoundId),
+                            };
                             const state = JSON.stringify(exportableState, null, 2);
                             const blob = new Blob([state], { type: 'application/json' });
                             const url = URL.createObjectURL(blob);
@@ -569,9 +684,10 @@ function App() {
                         }}
                         onImportState={(stateStr) => {
                             try {
+                                if (stateStr.length > 5_000_000) return false;
                                 const imported = JSON.parse(stateStr);
                                 if (!imported || typeof imported !== 'object') throw new Error('formato');
-                                const importedPlayers = sanitizePlayers(imported.players);
+                                const importedPlayers = sanitizePlayerList(imported.players);
                                 setGameState(prev => ({
                                     ...prev,
                                     phase: 'setup',
@@ -619,6 +735,7 @@ function App() {
                 </Suspense>
             )}
 
+            <main className="h-full">
             <Suspense fallback={<LoadingSpinner theme={theme} />}>
                 {gameState.phase === 'setup' && (
                     <SetupView
@@ -738,6 +855,7 @@ function App() {
                     />
                 )}
             </Suspense>
+            </main>
 
             {konamiToast && (
                 <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
@@ -746,31 +864,54 @@ function App() {
                 </div>
             )}
             {storageWarning && (
-                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl"
+                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
                     style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
                     Almacenamiento casi lleno: se ha podado el historial para seguir guardando.
+                </div>
+            )}
+            {userCategoriesWarning && (
+                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
+                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
+                    No se pudieron cargar tus categorías propias. Para no perderlas, ajustes e historial no se guardarán en esta sesión.
+                </div>
+            )}
+            {catalogWarning && (
+                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
+                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
+                    No se pudieron cargar las categorías. Revisa la conexión y vuelve a intentarlo.
+                </div>
+            )}
+            {multiTabWarning && (
+                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
+                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
+                    Otra pestaña de Entrevelo está guardando datos. Para no pisaros, jugad en una sola pestaña.
                 </div>
             )}
 
             {/* Ronda restaurada tras recarga: pantalla neutra anti-spoiler */}
             {restoredRound && gameState.phase === 'setup' && (
-                <div className="absolute inset-0 z-[250] flex items-center justify-center p-6"
+                <div className="absolute inset-0 z-[250] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
                     style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}>
                     <div ref={restoredDialogRef} role="dialog" aria-modal="true"
                         aria-label={`Ronda en curso recuperada. Pasa el móvil a ${resumePromptFor(restoredRound).nextPlayerName}`}
-                        className="w-full max-w-sm rounded-3xl border p-6 text-center space-y-4"
+                        className="w-full max-w-sm m-auto rounded-3xl border p-6 text-center space-y-4"
                         style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}>
                         <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
                             Ronda en curso recuperada{restoredRound.phase === 'revealing' ? ` · ${resumePromptFor(restoredRound).index + 1}/${resumePromptFor(restoredRound).total}` : ''}
                         </p>
-                        <h2 className="text-2xl font-black uppercase leading-tight">
+                        <h2 className="text-2xl font-black uppercase leading-tight break-words">
                             Pasa el móvil a {resumePromptFor(restoredRound).nextPlayerName}
                         </h2>
                         <p className="text-xs opacity-70">
                             Nadie ha visto ningún rol en esta pantalla. Reanuda donde iba el revelado o abandona la ronda sin confirmar estadísticas.
                         </p>
                         <button
-                            onClick={actions.resumeRestoredRound}
+                            onClick={async () => {
+                                if (!await actions.resumeRestoredRound()) {
+                                    setCatalogWarning(true);
+                                    later(() => setCatalogWarning(false), 6000);
+                                }
+                            }}
                             className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs active:scale-95 transition-transform"
                             style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                         >

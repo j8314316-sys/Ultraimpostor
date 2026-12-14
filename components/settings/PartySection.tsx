@@ -1,4 +1,5 @@
 import React from 'react';
+import { readableAccent } from '../../utils/color';
 import { Beer, Gauge, Megaphone, MessageSquare, Sparkles, Volume2 } from 'lucide-react';
 import { GameState, PartyIntensitySetting, PartyMessageFrequency, ThemeConfig } from '../../types';
 import { PARTY_INTENSITY_LABELS, partyRolesForTable, PARTY_ROLE_INFO } from '../../utils/partyLogic';
@@ -45,7 +46,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                 <div className="space-y-5">
                     <div>
                         <span className="text-xs font-bold flex items-center gap-2 mb-1" style={{ color: theme.text }}>
-                            <Gauge size={14} style={{ color: theme.accent }} aria-hidden="true" />
+                            <Gauge size={14} style={{ color: readableAccent(theme) }} aria-hidden="true" />
                             Intensidad de la noche
                         </span>
                         <p className="text-[10px] leading-relaxed mb-3" style={{ color: theme.sub }}>
@@ -65,7 +66,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                     </div>
                     <div>
                         <span className="text-xs font-bold flex items-center gap-2 mb-1" style={{ color: theme.text }}>
-                            <MessageSquare size={14} style={{ color: theme.accent }} aria-hidden="true" />
+                            <MessageSquare size={14} style={{ color: readableAccent(theme) }} aria-hidden="true" />
                             Frecuencia de mensajes
                         </span>
                         <p className="text-[10px] leading-relaxed mb-3" style={{ color: theme.sub }}>

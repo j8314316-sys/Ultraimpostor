@@ -14,8 +14,49 @@
  * colisionan al normalizar, se conserva la entrada con más historial.
  */
 
+/**
+ * Retira caracteres de control y de dirección de texto (bidi) de un
+ * texto visible: un nombre con U+202E se lee al revés en la puerta de
+ * paso y puede suplantar a otro jugador; los controles C0/C1 no pintan
+ * nada y solo ensucian claves y exportaciones. No se toca U+200C/U+200D
+ * (ZWNJ/ZWJ): hacen falta en emoji compuestos y en algunos alfabetos.
+ */
+export const stripTextControls = (text: string): string =>
+    text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
+
+/**
+ * Escribe una clave propia en un registro aunque la clave sea
+ * «__proto__»: la asignación normal cambiaría el prototipo del objeto
+ * y la entrada se perdería (un jugador llamado así perdía sus
+ * estadísticas y su progresión). Las claves vienen de nombres de
+ * jugador y palabras propias, así que todo registro claveado por
+ * texto del usuario debe escribir con esto y leer con `ownValue`.
+ */
+export const setOwnProperty = <T>(
+    record: Record<string, T>,
+    key: string,
+    value: T
+): void => {
+    Object.defineProperty(record, key, {
+        value, enumerable: true, writable: true, configurable: true,
+    });
+};
+
+/**
+ * Lee una clave propia sin heredar del prototipo: sin esto, un
+ * jugador llamado «constructor» o «__proto__» sin historial heredaba
+ * una función/objeto truthy donde se esperaba su vault/progresión.
+ */
+export const ownValue = <T>(
+    record: Record<string, T> | undefined | null,
+    key: string
+): T | undefined =>
+    record && Object.prototype.hasOwnProperty.call(record, key)
+        ? record[key]
+        : undefined;
+
 export const normalizePlayerName = (name: string): string =>
-    name
+    stripTextControls(name)
         .trim()
         .replace(/\s+/g, ' ')
         .toLowerCase()
@@ -88,7 +129,7 @@ export const sanitizePlayers = <T extends NamedPlayer>(players: unknown): T[] =>
         // profileId no-string de datos corruptos/importados no debe
         // llegar a la UI. El resto de campos los sanea quien conoce
         // el tipo concreto (p. ej. sanitizeInProgressRound).
-        const clean = { ...entry, id, name: entry.name.trim().slice(0, 40) } as unknown as Record<string, unknown>;
+        const clean = { ...entry, id, name: stripTextControls(entry.name).trim().slice(0, 40) } as unknown as Record<string, unknown>;
         if (typeof clean.avatarIdx === 'number' && Number.isFinite(clean.avatarIdx)) {
             clean.avatarIdx = Math.min(11, Math.max(0, Math.round(clean.avatarIdx)));
         } else {
@@ -117,9 +158,9 @@ export const rekeyByNormalizedName = <T>(
     for (const [key, value] of Object.entries(record)) {
         const normalized = normalizePlayerName(key);
         if (!normalized) continue;
-        const existing = result[normalized];
+        const existing = ownValue(result, normalized);
         if (!existing || score(value) > score(existing)) {
-            result[normalized] = value;
+            setOwnProperty(result, normalized, value);
         }
     }
     return result;
@@ -148,3 +189,20 @@ export const sanitizeCategoryList = (
     }
     return result;
 };
+
+/**
+ * Lista de jugadores de mesa con lista blanca de campos: lo que entra
+ * de persistencia o de una importación debug no arrastra campos
+ * ajenos (un `word`/`role` plantado en el JSON viajaba en el estado,
+ * se persistía en la sesión y salía en la siguiente exportación).
+ */
+export const sanitizePlayerList = (
+    players: unknown
+): Array<{ id: string; name: string; avatarIdx?: number; profileId?: string }> =>
+    sanitizePlayers<NamedPlayer & { avatarIdx?: number; profileId?: string }>(players)
+        .map(p => ({
+            id: p.id,
+            name: p.name,
+            ...(p.avatarIdx !== undefined ? { avatarIdx: p.avatarIdx } : {}),
+            ...(p.profileId ? { profileId: p.profileId } : {}),
+        }));

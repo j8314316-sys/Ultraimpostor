@@ -6,7 +6,7 @@ import {
     SettingRow, PremiumToggle, AudioWaveform
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, readableAccent } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -45,15 +45,15 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                                     backgroundColor: gameState.settings.soundEnabled
                                         ? `${theme.accent}20`
                                         : withAlpha(theme.border, '50'),
-                                    color: gameState.settings.soundEnabled ? theme.accent : theme.sub
+                                    color: gameState.settings.soundEnabled ? readableAccent(theme) : theme.sub
                                 }}
                             >
                                 {gameState.settings.soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
                             </div>
                             <div>
                                 <span className="text-sm font-bold block" style={{ color: theme.text }}>Sonido y ambiente</span>
-                                <span className="text-[10px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    Ambiente generado y efectos neutros · {Math.round(volume * 100)}%
+                                <span className="text-[10px] font-mono" style={{ color: theme.sub }}>
+                                    Ambiente generado y efectos neutros · {Math.round(volume * 100)} %
                                 </span>
                             </div>
                         </div>

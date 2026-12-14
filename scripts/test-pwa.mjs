@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * PWA y resiliencia (bloque extra 3, mañana 2026-12-14):
+ * - Helpers puros de instalación/multi-pestaña/theme-color.
+ * - Guardas estáticas: actualización diferida a setup (nunca recargar
+ *   en mitad de ronda), descubrimiento periódico de versiones,
+ *   precache sin splash iOS, splash enlazados = generados, aviso
+ *   multi-pestaña sin pisar estado y red de seguridad de arranque.
+ * Lo que solo puede verse en dispositivo (prompt real, splash iOS,
+ * offline tras primera carga) queda para el ojo de Jose.
+ */
+import fs from 'node:fs';
+import { importTs } from './ts-loader.mjs';
+
+const pwa = await importTs('utils/pwaSupport.ts');
+
+let failures = 0;
+const check = (name, cond, detail = '') => {
+    console.log(`  ${cond ? 'OK  ' : 'FALLO'} ${name}${detail ? ` — ${detail}` : ''}`);
+    if (!cond) failures++;
+};
+const read = rel => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+
+console.log('== PWA Y RESILIENCIA ==');
+
+// --- Detección de entorno ---
+const mm = matches => query => ({ matches: matches.includes(query) });
+check('standalone por display-mode',
+    pwa.isStandaloneDisplay(mm(['(display-mode: standalone)']), undefined) === true);
+check('standalone iOS por navigator.standalone',
+    pwa.isStandaloneDisplay(mm([]), true) === true);
+check('en pestaña del navegador no es standalone',
+    pwa.isStandaloneDisplay(mm([]), false) === false &&
+    pwa.isStandaloneDisplay(null, undefined) === false);
+check('iOS por userAgent y iPadOS como Mac táctil',
+    pwa.isIosDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)', 'iPhone', 5) &&
+    pwa.isIosDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X)', 'MacIntel', 5) &&
+    !pwa.isIosDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X)', 'MacIntel', 0) &&
+    !pwa.isIosDevice('Mozilla/5.0 (Linux; Android 14)', 'Linux armv8l', 5));
+
+// --- Consejo de instalación: matriz completa ---
+const advice = (standalone, hasPrompt, installed, isIos) =>
+    pwa.installAdvice({ standalone, hasPrompt, installed, isIos });
+check('consejo: instalada manda sobre todo',
+    advice(true, true, false, true) === 'installed' &&
+    advice(false, false, true, false) === 'installed');
+check('consejo: prompt nativo si lo hay',
+    advice(false, true, false, false) === 'prompt');
+check('consejo: iOS sin prompt = manual',
+    advice(false, false, false, true) === 'ios-manual');
+check('consejo: resto = menú del navegador',
+    advice(false, false, false, false) === 'browser-menu');
+check('sin prompt capturado, promptInstall no promete nada',
+    (await pwa.promptInstall()) === 'unavailable' &&
+    pwa.getInstallState().hasPrompt === false);
+
+// --- Multi-pestaña: qué claves avisan ---
+check('multi-pestaña: datos de juego avisan',
+    ['impostor_session_state_v1', 'impostor_game_history_v2',
+     'impostor_in_progress_round_v1', 'impostor_settings_persist_v1',
+     'impostor_progression_v1', 'impostor_user_categories_v1',
+     'impostor_saved_players'].every(k => pwa.isSharedStorageKey(k)));
+check('multi-pestaña: triviales y ajenas no avisan',
+    ['impostor_theme_v1', 'impostor_volume_v1', 'impostor_active_mode_tab',
+     'impostor_reduced_motion_v1', 'impostor_perf_snapshot_v1',
+     'impostor_session_id_v1', 'otra_app_clave'].every(k => !pwa.isSharedStorageKey(k)));
+check('multi-pestaña: respaldos corruptos no avisan, clear() sí',
+    !pwa.isSharedStorageKey('impostor_game_history_v2.corrupt-123') &&
+    pwa.isSharedStorageKey(null) === true);
+
+// --- theme-color desde el fondo del tema ---
+check('theme-color: sólido, degradado y fallback',
+    pwa.themeColorFromBg('#F8FAFC') === '#F8FAFC' &&
+    pwa.themeColorFromBg('linear-gradient(135deg, #FAFAFA 0%, #FFFFFF 100%)') === '#FAFAFA' &&
+    pwa.themeColorFromBg('radial-gradient(circle, red, blue)') === '#000000' &&
+    pwa.themeColorFromBg(undefined) === '#000000');
+
+// --- Guardas estáticas: SW y actualización diferida ---
+const pwaTs = read('pwa.ts');
+const viteConfig = read('vite.config.ts');
+check('SW en modo prompt (sin recarga automática)',
+    viteConfig.includes("registerType: 'prompt'"));
+check('actualización solo en setup y con espera (también al descubrirla)',
+    pwaTs.includes("currentPhase !== 'setup'") &&
+    pwaTs.includes('scheduleApplyPendingUpdate') &&
+    !/onNeedRefresh\(\) \{\s*pendingUpdate = \(\) => updateSW\(true\);\s*applyPendingUpdate/.test(pwaTs));
+check('descubrimiento de versiones: periódico + al volver a primer plano',
+    pwaTs.includes('registration.update()') &&
+    pwaTs.includes('visibilitychange') &&
+    pwaTs.includes('UPDATE_CHECK_INTERVAL_MS'));
+check('almacenamiento persistente solicitado (anti-desalojo)',
+    pwaTs.includes('storage.persist()'));
+check('prompt de instalación capturado antes que el guard del SW',
+    pwaTs.indexOf('captureInstallPrompt()') < pwaTs.indexOf("'serviceWorker' in navigator"));
+check('precache: limpieza de cachés viejas y fallback de navegación',
+    viteConfig.includes('cleanupOutdatedCaches: true') &&
+    viteConfig.includes("navigateFallback: 'index.html'"));
+check('precache sin splash iOS (los cachea iOS al instalar)',
+    viteConfig.includes("'splash-*.png'"));
+check('manifest: lang es-ES e iconos any+maskable',
+    viteConfig.includes("lang: 'es-ES'") &&
+    viteConfig.includes("purpose: 'maskable'") &&
+    viteConfig.includes("purpose: 'any'"));
+
+// --- Splash: generados = enlazados, con media query por tamaño ---
+const indexHtml = read('index.html');
+const generator = read('scripts/generate-icons.mjs');
+const splashLinks = [...indexHtml.matchAll(/apple-touch-startup-image[^>]*href="splash-(\d+)x(\d+)\.png"/g)]
+    .map(m => `${m[1]}x${m[2]}`);
+const splashGenerated = [...generator.matchAll(/\[(\d+), (\d+)\],\s*\/\/ iPhone/g)]
+    .map(m => `${m[1]}x${m[2]}`);
+check('splash iOS: enlaces = tamaños generados (10)',
+    splashLinks.length === 10 &&
+    splashGenerated.length === 10 &&
+    splashLinks.every(size => splashGenerated.includes(size)),
+    splashLinks.join(' '));
+check('apple-touch-icon y metas iOS presentes',
+    indexHtml.includes('rel="apple-touch-icon"') &&
+    indexHtml.includes('apple-mobile-web-app-capable'));
+
+// --- App: aviso multi-pestaña sin pisar, theme-color dinámico ---
+const appTsx = read('App.tsx');
+const storageHandler = appTsx.slice(
+    appTsx.indexOf("window.addEventListener('storage'") - 600,
+    appTsx.indexOf("window.addEventListener('storage'") + 200
+);
+check('multi-pestaña: avisa sin recargar ni pisar estado',
+    appTsx.includes('isSharedStorageKey(event.key)') &&
+    appTsx.includes('Otra pestaña de Entrevelo') &&
+    !storageHandler.includes('location.reload') &&
+    !storageHandler.includes('setGameState'));
+check('theme-color sigue al tema visible',
+    appTsx.includes('themeColorFromBg(theme.bg)'));
+
+// --- Red de seguridad y UI de instalación ---
+const indexTsx = read('index.tsx');
+const boundary = read('components/ErrorBoundary.tsx');
+check('ErrorBoundary envuelve la app, recarga solo a mano',
+    indexTsx.includes('<ErrorBoundary>') &&
+    boundary.includes('getDerivedStateFromError') &&
+    boundary.includes('onClick={() => window.location.reload()}'));
+const systemSection = read('components/settings/SystemSection.tsx');
+check('Ajustes → Sistema: los 4 estados de instalación',
+    ['installed', 'prompt', 'ios-manual', 'browser-menu']
+        .every(state => systemSection.includes(`installAdvice === '${state}'`)) &&
+    systemSection.includes('promptInstall()') &&
+    systemSection.includes('Añadir a'));
+const keywords = read('components/settings/settingsUtils.ts');
+check('buscador de ajustes encuentra «instalar»/«offline»',
+    keywords.includes('instalar instalacion offline'));
+const manual = read('components/manual/manualData.ts');
+check('manual documenta instalar y jugar sin conexión',
+    manual.includes('Instalar y jugar sin conexión') &&
+    manual.includes('nunca a mitad de una ronda'));
+
+if (failures > 0) {
+    console.error(`\n${failures} guarda(s) PWA en rojo.`);
+    process.exit(1);
+}
+console.log('PWA y resiliencia en verde.');

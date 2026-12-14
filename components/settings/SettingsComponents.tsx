@@ -5,7 +5,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
 import { vibrate } from '../../utils/haptics';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, readableAccent, alertTextColor } from '../../utils/color';
 
 // ---------------------------------------------------------------------------
 // SectionContainer
@@ -24,11 +24,11 @@ export const SectionHeader: React.FC<{
     badge?: string;
     theme: ThemeConfig;
 }> = ({ icon, title, subtitle, badge, theme }) => (
-    <div className="flex items-center justify-between px-2 py-2 mb-2">
-        <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between gap-2 px-2 py-2 mb-2">
+        <div className="flex items-center gap-3 min-w-0">
             <div
                 className="p-2 rounded-xl"
-                style={{ backgroundColor: `${theme.accent}15`, color: theme.accent }}
+                style={{ backgroundColor: `${theme.accent}15`, color: readableAccent(theme) }}
             >
                 {icon}
             </div>
@@ -37,7 +37,7 @@ export const SectionHeader: React.FC<{
                     {title}
                 </h3>
                 {subtitle && (
-                    <span className="text-[9px] font-mono opacity-60 leading-snug break-words" style={{ color: theme.sub }}>
+                    <span className="text-[9px] font-mono leading-snug break-words" style={{ color: theme.sub }}>
                         {subtitle}
                     </span>
                 )}
@@ -45,8 +45,8 @@ export const SectionHeader: React.FC<{
         </div>
         {badge && (
             <div
-                className="px-2 py-1 rounded-lg text-[8px] font-black uppercase"
-                style={{ backgroundColor: `${theme.accent}20`, color: theme.accent }}
+                className="px-2 py-1 rounded-lg text-[8px] font-black uppercase shrink-0"
+                style={{ backgroundColor: `${theme.accent}20`, color: readableAccent(theme) }}
             >
                 {badge}
             </div>
@@ -99,7 +99,7 @@ export const SettingRow: React.FC<{
             {icon && (
                 <div
                     className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${iconColor || theme.accent}15`, color: iconColor || theme.accent }}
+                    style={{ backgroundColor: `${iconColor || theme.accent}15`, color: iconColor || readableAccent(theme) }}
                 >
                     {icon}
                 </div>
@@ -110,7 +110,7 @@ export const SettingRow: React.FC<{
                     {badge}
                 </div>
                 {subtitle && (
-                    <span className="text-[10px] font-medium opacity-60 leading-snug break-words" style={{ color: theme.sub }}>
+                    <span className="text-[10px] font-medium leading-snug break-words" style={{ color: theme.sub }}>
                         {subtitle}
                     </span>
                 )}
@@ -149,7 +149,7 @@ export const PremiumToggle: React.FC<{
     useEffect(() => {
         let t: number;
         if (confirming) {
-            t = window.setTimeout(() => setConfirming(false), 3000);
+            t = window.setTimeout(() => setConfirming(false), 10000);
         }
         return () => clearTimeout(t);
     }, [confirming]);
@@ -173,7 +173,7 @@ export const PremiumToggle: React.FC<{
     return (
         <div className="flex items-center gap-2">
             {confirming && (
-                <span className="text-[9px] font-black uppercase animate-pulse" style={{ color: '#ef4444' }}>
+                <span role="status" aria-live="polite" className="text-[9px] font-black uppercase animate-pulse" style={{ color: alertTextColor(theme.text, 'error') }}>
                     ¿Confirmar?
                 </span>
             )}
@@ -184,7 +184,7 @@ export const PremiumToggle: React.FC<{
                 aria-label={label ? `${label}${confirming ? ' (pulsa otra vez para confirmar)' : ''}` : undefined}
                 disabled={disabled}
                 onClick={handleClick}
-                className={`relative w-12 h-10 min-h-[40px] rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+                className={`relative w-12 h-10 min-h-[40px] rounded-full transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? ' cursor-not-allowed' : ''}`}
                 style={{
                     // QA: apagado era blanco sobre blanco en temas claros.
                     // Pista teñida con el color secundario y borde visible
@@ -203,7 +203,7 @@ export const PremiumToggle: React.FC<{
                     style={{ backgroundColor: confirming ? '#ef4444' : 'white', border: `1px solid ${withAlpha(theme.sub, '80')}` }}
                 >
                     {active && !confirming && (
-                        <div className="w-1.5 h-1.5 rounded-full bg-current opacity-20" style={{ color: theme.accent }} />
+                        <div className="w-1.5 h-1.5 rounded-full bg-current opacity-20" style={{ color: readableAccent(theme) }} />
                     )}
                 </div>
             </button>
@@ -345,7 +345,7 @@ export const SegmentedControl = <T extends string>({
                 className="flex-1 min-w-0 min-h-[44px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
-                    color: value === opt ? theme.accent : theme.sub,
+                    color: value === opt ? readableAccent(theme) : theme.sub,
                     boxShadow: value === opt ? `0 4px 12px -4px ${theme.accent}40` : 'none'
                 }}
             >
@@ -392,7 +392,7 @@ export const IconSegmentedControl = <T extends string>({
                 className="flex-1 min-h-[44px] py-2 px-1 flex flex-col items-center justify-center gap-1 rounded-lg transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
-                    color: value === opt ? theme.accent : theme.sub,
+                    color: value === opt ? readableAccent(theme) : theme.sub,
                     boxShadow: value === opt ? `0 4px 12px -4px ${theme.accent}40` : 'none'
                 }}
                 aria-label={labels?.[opt] ?? opt}

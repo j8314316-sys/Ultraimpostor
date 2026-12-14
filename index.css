@@ -45,7 +45,8 @@
 [data-perf="low"] .animate-ping,
 [data-perf="low"] .animate-pulse,
 [data-perf="low"] .animate-spin,
-[data-perf="low"] .animate-bounce {
+[data-perf="low"] .animate-bounce,
+[data-perf="low"] .animate-impostor-shake {
   animation: none !important;
 }
 
@@ -165,6 +166,33 @@
 .animate-flash {
   animation: animate-flash 800ms ease-out forwards;
 }
+
+/* Volteo de dígito del reloj ambiental (ResultsView DigitFlip):
+   las clases se usaban sin estar definidas en ningún CSS. */
+@keyframes entrevelo-flip-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-35%); opacity: 0; }
+}
+@keyframes entrevelo-flip-in {
+  from { transform: translateY(35%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+/* Sacudida del impostor al revelar: FINITA (una pasada, 350 ms).
+   Era una de las clases animate-* usadas sin definir; las demás
+   muertas (aura-pulse, spin-glitch, static-noise, sync,
+   glitch-text) eran bucles continuos por diseño y se retiraron en
+   vez de activarse: calentarían el OnePlus 9 sin aportar lectura.
+   En modo ligero se apaga (arriba) y movimiento reducido la anula. */
+@keyframes entrevelo-impostor-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px) rotate(-1deg); }
+  40% { transform: translateX(4px) rotate(1deg); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.animate-impostor-shake { animation: entrevelo-impostor-shake 350ms ease-in-out 1; }
+.animate-flip-out { animation: entrevelo-flip-out 300ms ease-in both; }
+.animate-flip-in { animation: entrevelo-flip-in 300ms ease-out both; }
 /* ============================================================
    Utilidades de entrada (animate-in / fade-in / zoom-in / slide-in-*)
    Antes estas clases se usaban en los componentes pero no las generaba
@@ -208,6 +236,9 @@
    .touch-compact y quedan exentos. */
 button:not(.touch-compact) {
   min-height: 2.75rem;
+  /* También de ancho: un botón solo-icono estrecho es tan difícil
+     de acertar como uno bajo (objetivo ≥44×44). */
+  min-width: 2.75rem;
 }
 
 /* Texto mínimo razonable: las etiquetas de 7-10px suben a 11px.
@@ -228,11 +259,78 @@ button:not(.touch-compact) {
 
 /* Contraste reforzado (ajuste): los textos atenuados por opacidad
    se acercan a opacidad plena. */
-[data-contrast="high"] .opacity-40,
-[data-contrast="high"] .opacity-50,
-[data-contrast="high"] .opacity-60,
-[data-contrast="high"] .opacity-70 {
+[data-contrast="high"] .opacity-40:not([disabled]),
+[data-contrast="high"] .opacity-50:not([disabled]),
+[data-contrast="high"] .opacity-55:not([disabled]),
+[data-contrast="high"] .opacity-60:not([disabled]),
+[data-contrast="high"] .opacity-70:not([disabled]),
+[data-contrast="high"] .opacity-75:not([disabled]),
+[data-contrast="high"] .opacity-80:not([disabled]) {
   opacity: 0.92 !important;
+}
+/* Opacidades bajas solo en texto: subirlas en decoración (puntos,
+   halos) ensuciaría la pantalla sin ganar lectura. Los controles
+   deshabilitados quedan atenuados también en contraste reforzado:
+   si no, parecen activos. */
+[data-contrast="high"] :where(p, span, h1, h2, h3, h4, label, li, button:not([disabled])).opacity-20,
+[data-contrast="high"] :where(p, span, h1, h2, h3, h4, label, li, button:not([disabled])).opacity-30,
+[data-contrast="high"] :where(p, span, h1, h2, h3, h4, label, li, button:not([disabled])).opacity-35 {
+  opacity: 0.92 !important;
+}
+[data-contrast="high"] ::placeholder {
+  opacity: 0.92 !important;
+}
+/* El sistema también puede pedir más contraste: mismo trato que el
+   ajuste in-app, sin obligar a encontrarlo en Ajustes. */
+@media (prefers-contrast: more) {
+  .opacity-40:not([disabled]), .opacity-50:not([disabled]),
+  .opacity-55:not([disabled]), .opacity-60:not([disabled]),
+  .opacity-70:not([disabled]), .opacity-75:not([disabled]),
+  .opacity-80:not([disabled]) {
+    opacity: 0.92 !important;
+  }
+  :where(p, span, h1, h2, h3, h4, label, li, button:not([disabled])).opacity-20,
+  :where(p, span, h1, h2, h3, h4, label, li, button:not([disabled])).opacity-30,
+  :where(p, span, h1, h2, h3, h4, label, li, button:not([disabled])).opacity-35 {
+    opacity: 0.92 !important;
+  }
+  ::placeholder { opacity: 0.92 !important; }
+  :focus-visible { outline-width: 3px; }
+}
+/* Colores forzados (Windows High Contrast): el sistema sustituye
+   la paleta; hay que darle bordes y foco con colores del sistema
+   para que botones y tarjetas no se fundan con el fondo. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+  button, input, textarea, select, [role="button"], [role="switch"],
+  [role="radio"], [role="slider"] {
+    border: 1px solid ButtonText;
+  }
+  [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
+
+/* Texto grande (ajuste, data-text="large" en <html>): la raíz sube
+   al 112,5% y con ella lo que va en rem, pero las etiquetas en px
+   arbitrarios (forzadas a 11px arriba) se quedaban igual. Suben en
+   la misma proporción: 11px → 12,5px. */
+html[data-text="large"] .text-\[6px\],
+html[data-text="large"] .text-\[7px\],
+html[data-text="large"] .text-\[8px\],
+html[data-text="large"] .text-\[9px\],
+html[data-text="large"] .text-\[10px\],
+html[data-text="large"] .text-\[11px\] {
+  font-size: 12.5px !important;
+  line-height: 1.25;
 }
 [data-contrast="high"] :focus-visible {
   outline-width: 3px;
@@ -271,4 +369,17 @@ button:not(.touch-compact) {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+/* Texto seleccionable donde leer/copiar es el objetivo (manual):
+   el user-select:none global de index.html es para el reparto. */
+[data-selectable-text], [data-selectable-text] * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+/* Regiones con scroll enfocables por teclado: contorno interior
+   para que no se recorte con el borde de la pantalla. */
+[data-scroll-region]:focus-visible {
+  outline-offset: -2px;
 }
