@@ -15,6 +15,8 @@ const transaction = await importTs('utils/roundTransaction.ts');
 const persistence = await importTs('utils/persistence.ts');
 const presets = await importTs('utils/experiencePresets.ts');
 const categories = await importTs('categories.ts');
+// Catálogo diferido: estos tests ejercen pares canónicos.
+await categories.loadCategoryCatalog();
 
 let failures = 0;
 const check = (name, cond, detail = '') => {

@@ -1,6 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
-    Gavel, Minus, Plus, Wind, Download, Upload, Copy, RotateCcw, Settings2,
+    Gavel, Minus, Plus, Wind, Download, Upload, Copy, RotateCcw, Settings2, Smartphone,
 } from 'lucide-react';
 import { ThemeConfig, ThemeName, GameState } from '../../types';
 import { THEMES } from '../../constants';
@@ -9,8 +9,11 @@ import {
     SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle,
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { readableOn, withAlpha } from '../../utils/color';
+import { readableOn, withAlpha, readableAccent, alertTextColor } from '../../utils/color';
 import { useInlineAlertDialog } from '../../hooks/useDialog';
+import {
+    subscribeInstallState, getInstallState, promptInstall, currentInstallAdvice,
+} from '../../utils/pwaSupport';
 import { CATEGORY_ID_SET } from '../../categories';
 import { resolveCategoryIdsWithReport } from '../../utils/categoryId';
 
@@ -58,7 +61,7 @@ export const MagistradoSection: React.FC<{
                         <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
                             Jugadores mínimos
                         </p>
-                        <p className="text-[10px] leading-snug opacity-70 break-words" style={{ color: theme.sub }}>
+                        <p className="text-[10px] leading-snug break-words" style={{ color: theme.sub }}>
                             {`El Magistrado se puede activar con ${min} o más jugadores (ahora hay ${players} en la mesa${players >= min ? ': ya se puede activar' : `: faltan ${min - players}`}).`}
                             El protocolo se enciende en Protocolos; el desempate se
                             resuelve en la mesa, la app solo reparte el rol.
@@ -70,7 +73,7 @@ export const MagistradoSection: React.FC<{
                             aria-live="polite"
                             aria-label={`Mínimo actual: ${min} jugadores`}
                             className="w-10 text-center text-xl font-black"
-                            style={{ color: theme.accent }}
+                            style={{ color: readableAccent(theme) }}
                         >
                             {min}
                         </span>
@@ -204,12 +207,21 @@ const parseConfig = (text: string): ParsedConfig => {
         const m = memory as Record<string, unknown>;
         if (typeof m.enabled !== 'boolean' ||
             !['easy', 'normal', 'hard', 'extreme'].includes(m.difficulty as string) ||
-            typeof m.displayTime !== 'number' ||
-            typeof m.wordCount !== 'number' ||
-            typeof m.highlightIntensity !== 'number') {
+            typeof m.displayTime !== 'number' || !Number.isFinite(m.displayTime) ||
+            typeof m.wordCount !== 'number' || !Number.isFinite(m.wordCount) ||
+            typeof m.highlightIntensity !== 'number' || !Number.isFinite(m.highlightIntensity)) {
             throw new Error('«memoryModeConfig» tiene valores no válidos.');
         }
-        settings.memoryModeConfig = memory;
+        // Lista blanca con los mismos rangos que el saneado de
+        // persistencia: el objeto crudo arrastraba claves ajenas al
+        // estado (y a la siguiente exportación) y valores absurdos.
+        settings.memoryModeConfig = {
+            enabled: m.enabled,
+            difficulty: m.difficulty as GameState['settings']['memoryModeConfig']['difficulty'],
+            displayTime: Math.min(120, Math.max(1, m.displayTime)),
+            wordCount: Math.min(15, Math.max(2, Math.round(m.wordCount))),
+            highlightIntensity: Math.min(1, Math.max(0, m.highlightIntensity)),
+        };
     }
     const known = new Set<string>([
         ...BOOL_KEYS, ...Object.keys(ENUM_KEYS),
@@ -289,6 +301,10 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
     const resetTitleId = useId();
     const resetDescId = useId();
     const fileInputRef = useRef<HTMLInputElement>(null);
+    // Instalación PWA: el prompt capturado al arrancar (pwaSupport)
+    // y el entorno (instalada / iOS manual / menú del navegador).
+    const installState = useSyncExternalStore(subscribeInstallState, getInstallState);
+    const installAdvice = currentInstallAdvice(installState);
 
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.sistema)) return null;
 
@@ -305,16 +321,30 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
         } catch { /* sin almacenamiento: vale para esta sesión */ }
     };
 
-    const buildExportText = (): string => JSON.stringify({
-        app: 'entrevelo',
-        kind: 'settings',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        settings: gameState.settings,
-        themeName,
-        volume: volume ?? 0.15,
-        reducedMotion,
-    }, null, 2);
+    const buildExportText = (): string => {
+        // Lista blanca: solo lo que la importación acepta. Antes salía
+        // `settings` entero, con la copia de seguridad del preset y
+        // cualquier clave futura/ajena que hubiera en el estado.
+        const source = gameState.settings as unknown as Record<string, unknown>;
+        const settings: Record<string, unknown> = {};
+        for (const key of [
+            ...BOOL_KEYS, ...Object.keys(ENUM_KEYS),
+            'magistradoMinPlayers', 'selectedCategories',
+            'favoriteCategories', 'memoryModeConfig',
+        ]) {
+            if (key in source) settings[key] = source[key];
+        }
+        return JSON.stringify({
+            app: 'entrevelo',
+            kind: 'settings',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            settings,
+            themeName,
+            volume: volume ?? 0.15,
+            reducedMotion,
+        }, null, 2);
+    };
 
     const handleExportFile = () => {
         try {
@@ -343,6 +373,11 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
     };
 
     const stageImport = (text: string) => {
+        if (text.length > 512_000) {
+            setConfirmingImport(null);
+            setMessage('Texto demasiado grande (máx. 512 KB).');
+            return;
+        }
         try {
             const parsed = parseConfig(text);
             setConfirmingImport(parsed);
@@ -413,8 +448,8 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
             onClick={onClick}
             className="flex-1 min-h-[44px] px-3 rounded-xl border text-xs font-black uppercase flex items-center justify-center gap-2 transition-all active:scale-95"
             style={danger
-                ? { borderColor: 'rgba(239,68,68,0.45)', color: '#f87171', backgroundColor: 'rgba(239,68,68,0.08)' }
-                : { borderColor: `${theme.accent}40`, color: theme.accent, backgroundColor: `${theme.accent}12` }}
+                ? { borderColor: 'rgba(239,68,68,0.45)', color: alertTextColor(theme.text, 'error'), backgroundColor: 'rgba(239,68,68,0.08)' }
+                : { borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
         >
             {icon} {label}
         </button>
@@ -447,11 +482,62 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
 
                 <div className="pt-4 space-y-3">
                     <p className="text-sm font-bold" style={{ color: theme.text }}>
+                        Instalar Entrevelo
+                    </p>
+                    {installAdvice === 'installed' && (
+                        <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                            Entrevelo está instalada en este dispositivo: se abre a
+                            pantalla completa y funciona sin conexión tras la primera
+                            carga. Las actualizaciones se aplican solas al volver a la
+                            pantalla principal, nunca a mitad de una ronda.
+                        </p>
+                    )}
+                    {installAdvice === 'prompt' && (
+                        <>
+                            <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                                Instálala para abrirla a pantalla completa desde el
+                                icono, sin barras del navegador, y jugar sin conexión
+                                tras la primera carga.
+                            </p>
+                            <div className="flex gap-2 flex-wrap">
+                                {actionButton('Instalar Entrevelo', <Smartphone size={14} />, () => {
+                                    void promptInstall().then(outcome => {
+                                        if (outcome === 'accepted') {
+                                            setMessage('Instalando Entrevelo en este dispositivo.');
+                                        } else if (outcome === 'dismissed') {
+                                            setMessage('Instalación pospuesta: puedes instalarla cuando quieras desde el menú del navegador.');
+                                        }
+                                    });
+                                })}
+                            </div>
+                        </>
+                    )}
+                    {installAdvice === 'ios-manual' && (
+                        <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                            En iPhone/iPad: toca «Compartir» en Safari y luego «Añadir a
+                            pantalla de inicio». Quedará instalada a pantalla completa
+                            y funcionará sin conexión tras la primera carga.
+                        </p>
+                    )}
+                    {installAdvice === 'browser-menu' && (
+                        <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                            Desde el menú del navegador, elige «Instalar aplicación» o
+                            «Añadir a pantalla de inicio» para abrirla a pantalla
+                            completa y jugar sin conexión tras la primera carga.
+                        </p>
+                    )}
+                </div>
+
+                <div className="pt-4 space-y-3">
+                    <p className="text-sm font-bold" style={{ color: theme.text }}>
                         Copia de configuración
                     </p>
-                    <p className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
+                    <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
                         Exporta ajustes, tema y volumen a un JSON para guardarlos o
-                        pasarlos a otro dispositivo. Al importar se valida el
+                        pasarlos a otro dispositivo. No incluye jugadores,
+                        historial ni palabras; sí los identificadores de las
+                        categorías seleccionadas y favoritas (en las propias, el
+                        identificador lleva su nombre). Al importar se valida el
                         contenido antes de aplicar nada.
                     </p>
                     <div className="flex gap-2 flex-wrap">
@@ -491,7 +577,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         id={importTextId}
                         value={pasteText}
                         onChange={event => setPasteText(event.target.value)}
-                        rows={4}
+                        rows={4} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                         placeholder='{"app":"entrevelo","kind":"settings",…}'
                         className="w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2"
                         style={{
@@ -558,7 +644,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     <p className="text-sm font-bold" style={{ color: theme.text }}>
                         Restablecer ajustes
                     </p>
-                    <p id={resetDescId} className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
+                    <p id={resetDescId} className="text-[10px] leading-snug" style={{ color: theme.sub }}>
                         Vuelve a los valores de fábrica (tema y volumen incluidos).
                         No borra jugadores, perfiles guardados ni historial.
                     </p>

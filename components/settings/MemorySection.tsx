@@ -4,7 +4,7 @@ import { ThemeConfig, GameState, MemoryDifficulty } from '../../types';
 import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { DIFFICULTY_LABELS, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, alertTextColor, readableAccent } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -85,7 +85,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                                 ? isExtreme ? '#dc262660' : `${theme.accent}25`
                                                 : 'transparent',
                                             color: isActive
-                                                ? isExtreme ? '#fca5a5' : theme.accent
+                                                ? isExtreme ? alertTextColor(theme.text, 'error') : readableAccent(theme)
                                                 : theme.sub
                                         }}
                                     >
@@ -101,7 +101,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                         {[
                             { icon: '⏱️', val: `${memoryModeConfig.displayTime}s`, lbl: 'Tiempo' },
                             { icon: '📝', val: memoryModeConfig.wordCount, lbl: 'Palabras' },
-                            { icon: '💡', val: `${Math.round(memoryModeConfig.highlightIntensity * 100)}%`, lbl: 'Pista Visual' }
+                            { icon: '💡', val: `${Math.round(memoryModeConfig.highlightIntensity * 100)} %`, lbl: 'Pista Visual' }
                         ].map((stat, i) => (
                             <div
                                 key={i}
@@ -109,8 +109,8 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                 style={{ backgroundColor: `${theme.accent}08`, borderColor: withAlpha(theme.border, '40') }}
                             >
                                 <div className="text-lg mb-1">{stat.icon}</div>
-                                <p className="text-xl font-black mb-1" style={{ color: theme.accent }}>{stat.val}</p>
-                                <p className="text-[9px] uppercase opacity-60 font-bold" style={{ color: theme.sub }}>{stat.lbl}</p>
+                                <p className="text-xl font-black mb-1" style={{ color: readableAccent(theme) }}>{stat.val}</p>
+                                <p className="text-[9px] uppercase font-bold" style={{ color: theme.sub }}>{stat.lbl}</p>
                             </div>
                         ))}
                     </div>
@@ -120,8 +120,8 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                             className="flex items-start gap-3 p-4 rounded-2xl border animate-in fade-in zoom-in duration-300"
                             style={{ backgroundColor: 'rgba(220,38,38,0.1)', borderColor: 'rgba(220,38,38,0.3)' }}
                         >
-                            <Zap size={16} className="text-red-400 shrink-0 mt-0.5" />
-                            <p className="text-[10px] text-red-200 font-bold leading-relaxed">
+                            <Zap size={16} className="shrink-0 mt-0.5" style={{ color: alertTextColor(theme.text, 'error') }} />
+                            <p className="text-[10px] font-bold leading-relaxed" style={{ color: alertTextColor(theme.text, 'error') }}>
                                 Modo extremo sin ayuda visual. Deberás confiar en tu memoria y contexto para identificar la palabra correcta.
                             </p>
                         </div>

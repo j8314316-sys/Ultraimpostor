@@ -1,4 +1,5 @@
 import React from 'react';
+import { readableAccent } from '../../utils/color';
 import { MousePointer2, ChevronUp, Hand, Smartphone, Eye, EyeOff, Turtle, PersonStanding, Zap } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
@@ -78,7 +79,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             {method.badge && !isActive && (
                                 <div
                                     className="absolute top-3 right-3 px-2 py-0.5 rounded-lg text-[8px] font-black"
-                                    style={{ backgroundColor: `${theme.accent}30`, color: theme.accent }}
+                                    style={{ backgroundColor: `${theme.accent}30`, color: readableAccent(theme) }}
                                 >
                                     {method.badge}
                                 </div>
@@ -87,7 +88,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             <div className="mb-4 opacity-80" style={{ color: theme.text }}>{method.icon}</div>
                             <div className="text-left">
                                 <p className="text-base font-bold mb-1" style={{ color: theme.text }}>{method.title}</p>
-                                <p className="text-[10px] font-medium opacity-60 uppercase" style={{ color: theme.sub }}>
+                                <p className="text-[10px] font-medium uppercase" style={{ color: theme.sub }}>
                                     {method.subtitle}
                                 </p>
                             </div>

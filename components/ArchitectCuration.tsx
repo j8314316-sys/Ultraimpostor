@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { readableOn } from '../utils/color';
+import { readableOn, alertTextColor, readableAccent } from '../utils/color';
+import { useInitialFocus } from '../hooks/useDialog';
 import { CategoryData, GamePlayer, ThemeConfig } from '../types';
 import { RefreshCw, EyeOff, MousePointerClick, Check } from 'lucide-react';
 import { categoryDisplayName } from '../categories';
@@ -17,6 +18,7 @@ interface Props {
 // acts as the privacy barrier. This component shows only the selection screen.
 export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, onRegenerate, onConfirm, regenCount, theme }) => {
     const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+    const headingRef = useInitialFocus<HTMLHeadingElement>();
     const selectedOption = selectedIndex === null ? null : currentOptions[selectedIndex];
 
     const handleRegenerate = () => {
@@ -28,16 +30,16 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
         <div className="flex flex-col h-full items-center justify-between p-6 pb-[calc(3rem+env(safe-area-inset-bottom))] relative z-10 animate-in slide-in-from-bottom-4 duration-500 pt-[calc(2rem+env(safe-area-inset-top))] overflow-y-auto">
             {/* Header */}
             <div className="text-center w-full mt-4 flex flex-col items-center gap-1.5">
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60" style={{ color: theme.sub }}>
+                <span className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: theme.sub }}>
                     Carta de {architect.name}
                 </span>
-                <span className="text-xs font-black text-green-500 uppercase tracking-widest animate-pulse">
+                <span className="text-xs font-black uppercase tracking-widest animate-pulse" style={{ color: alertTextColor(theme.text, 'success') }}>
                     Eres un civil
                 </span>
                 <span className="text-[10px] font-bold uppercase tracking-wider max-w-[260px] leading-snug" style={{ color: theme.sub }}>
                     Te ha tocado elegir la palabra de la ronda
                 </span>
-                <h3 className="text-2xl font-bold mt-4 mb-2" style={{ color: theme.text }}>Selección de Palabra</h3>
+                <h3 ref={headingRef} tabIndex={-1} className="text-2xl font-bold mt-4 mb-2" style={{ color: theme.text }}>Selección de Palabra</h3>
                 <p style={{ color: theme.sub }} className="text-sm font-medium max-w-xs mx-auto leading-relaxed">
                     Elige una opción y pasa el teléfono al siguiente jugador.
                 </p>
@@ -66,17 +68,17 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
                                 style={{ background: `linear-gradient(90deg, transparent, ${theme.text}10, transparent)` }}
                             />
                             <div className="flex justify-between items-start mb-2">
-                                <span style={{ color: isSelected ? theme.accent : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
+                                <span style={{ color: isSelected ? readableAccent(theme) : theme.sub }} className="text-[10px] font-black uppercase tracking-[0.2em]">
                                     OPCIÓN 0{idx + 1}
                                 </span>
                                 {isSelected ? (
-                                    <Check size={16} style={{ color: theme.accent }} className="animate-in zoom-in duration-200" />
+                                    <Check size={16} style={{ color: readableAccent(theme) }} className="animate-in zoom-in duration-200" />
                                 ) : (
-                                    <MousePointerClick size={16} style={{ color: theme.sub }} className="transition-colors group-hover:opacity-100 opacity-50" />
+                                    <MousePointerClick size={16} style={{ color: theme.sub }} className="transition-colors group-hover:opacity-100" />
                                 )}
                             </div>
                             <div className="space-y-1">
-                                <span style={{ color: isSelected ? theme.accent : theme.sub }} className="block text-xs font-bold uppercase tracking-wide opacity-90 break-words">
+                                <span style={{ color: isSelected ? readableAccent(theme) : theme.sub }} className="block text-xs font-bold uppercase tracking-wide opacity-90 break-words">
                                     {categoryDisplayName(option.categoryName)}
                                 </span>
                                 <span

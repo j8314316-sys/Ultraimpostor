@@ -46,6 +46,15 @@ export const SIFON_TRIGGER_PROBABILITY = 0.6;
 export const PRISMA_TRIGGER_PROBABILITY = 0.6;
 
 /**
+ * Probabilidad de que el Magistrado anuncie alcalde cuando es
+ * elegible (mesa suficiente y ≥3 civiles). No es 100 % a propósito:
+ * si el anuncio fuera seguro, su ausencia delataría una ronda Troll
+ * antes de descifrar (en Troll el Magistrado no sale). Con un 85 %
+ * la ausencia es ambigua, igual que la del Oráculo o el Arquitecto.
+ */
+export const MAGISTRADO_TRIGGER_PROBABILITY = 0.85;
+
+/**
  * Tope de la probabilidad de Pandora/Troll, en porcentaje, fiesta
  * tardía incluida. Sin tope, los bonus acumulados (rondas normales
  * seguidas + fiesta desde la ronda 6) podían acercarla al 50 %.
@@ -70,22 +79,47 @@ export const calculateParanoiaScoreFromIndices = (
     let score = 0;
 
     // Patrón secuencial: impostores en posiciones vecinas de la mesa.
-    let sequentialHits = 0;
-    for (let i = 0; i < last.length - 1; i++) {
-        const diff = Math.abs(last[i] - last[i + 1]);
-        if (diff === 1 || diff === groupSize - 1) sequentialHits++;
+    // Con 3 jugadores todo el mundo es vecino de todo el mundo: la
+    // adyacencia era vacua y la puntuación quedaba clavada en 70
+    // (50 de secuencia + 20 de longevidad) desde la ronda 18, con
+    // ruptura cada vez que acababa el enfriamiento hubiera patrón o
+    // no (medido 2026-12-14). En mesa de 3 el patrón real es la
+    // rotación consistente: saltos iguales en el ciclo de 3.
+    if (groupSize === 3) {
+        const jumps: number[] = [];
+        for (let i = 0; i < last.length - 1; i++) {
+            jumps.push(((last[i] - last[i + 1]) % 3 + 3) % 3);
+        }
+        let equalJumpPairs = 0;
+        for (let i = 0; i < jumps.length - 1; i++) {
+            if (jumps[i] === jumps[i + 1]) equalJumpPairs++;
+        }
+        if (jumps.length >= 3 && equalJumpPairs === jumps.length - 1) score += 50;
+        else if (equalJumpPairs >= 2) score += 25;
+    } else {
+        let sequentialHits = 0;
+        for (let i = 0; i < last.length - 1; i++) {
+            const diff = Math.abs(last[i] - last[i + 1]);
+            if (diff === 1 || diff === groupSize - 1) sequentialHits++;
+        }
+        const sequenceThreshold = groupSize <= 4 ? 3 : 2;
+        if (sequentialHits >= sequenceThreshold) score += 25;
+        if (sequentialHits > sequenceThreshold) score += 25;
     }
-    const sequenceThreshold = groupSize <= 4 ? 3 : 2;
-    if (sequentialHits >= sequenceThreshold) score += 25;
-    if (sequentialHits > sequenceThreshold) score += 25;
 
     // Concentración: el mismo jugador repite más de lo esperado.
+    // Sin repetición en la ventana (maxFreq = 1) no hay concentración:
+    // antes, en mesas de 14+ el bonus de +20 era automático aunque
+    // nadie hubiera repetido (1 / (5/n) ≥ 2,5), y en mesas de 9-13
+    // caían +8 igual de gratis (medido 2026-12-14).
     const frequency = new Map<number, number>();
     for (const idx of last) frequency.set(idx, (frequency.get(idx) || 0) + 1);
     const maxFreq = Math.max(...frequency.values());
-    const normalizedFreq = maxFreq / (5 / groupSize);
-    if (normalizedFreq >= 2.5) score += 20;
-    else if (normalizedFreq >= 1.8) score += 8;
+    if (maxFreq >= 2) {
+        const normalizedFreq = maxFreq / (5 / groupSize);
+        if (normalizedFreq >= 2.5) score += 20;
+        else if (normalizedFreq >= 1.8) score += 8;
+    }
 
     // Longevidad de la sesión: crece y se estabiliza (antes oscilaba).
     if (currentRound > 8) score += Math.min(20, (currentRound - 8) * 2);

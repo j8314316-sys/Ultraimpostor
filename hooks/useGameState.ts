@@ -21,6 +21,8 @@ import {
     CANONICAL_CATEGORIES_DATA,
     CANONICAL_CATEGORY_NAMES,
     CATEGORY_ID_SET,
+    isCategoryCatalogLoaded,
+    loadCategoryCatalog,
     registerUserCategories,
 } from '../categories';
 import { normalizeCategoryKey, wordPairKey } from '../utils/categoryId';
@@ -58,7 +60,8 @@ import {
     createPlayerId,
     findDuplicatePlayer,
     normalizePlayerName,
-    sanitizePlayers,
+    sanitizePlayerList,
+    stripTextControls,
 } from '../utils/identity';
 import { shouldApplyDecision } from '../utils/protocols/decisionGuard';
 import {
@@ -83,6 +86,7 @@ import {
     sanitizeCategoryPresets,
     sanitizeSettingsPresets,
     saveVersioned,
+    userCategoriesLoadIsUnreliable,
 } from '../utils/persistence';
 
 /**
@@ -192,18 +196,48 @@ const savePerfSnapshot = (snapshot: PerfSnapshot | null): void => {
 };
 
 const CANONICAL_NAMES = Object.values(CANONICAL_CATEGORY_NAMES);
-const CANONICAL_PAIR_KEYS: ReadonlySet<string> = new Set(
-    Object.values(CANONICAL_CATEGORIES_DATA).flatMap(pairs =>
-        pairs.map(pair => wordPairKey(pair.civ, pair.imp))
-    )
-);
-
-const loadInitialUserCategories = (): UserCategory[] => {
-    const { data } = loadVersioned<unknown>(USER_CATEGORIES_STORAGE_KEY);
-    return sanitizeUserCategories(data, CANONICAL_NAMES);
+// Perezoso: normalizar los 2.991 pares al cargar el módulo costaba
+// en cada arranque y solo hace falta al validar/importar categorías
+// propias. Se construye una vez, la primera vez que se pide CON el
+// catálogo cargado (crear/importar esperan a loadCategoryCatalog);
+// sin cargar devuelve vacío sin cachear, para no perder el aviso de
+// par duplicado el resto de la sesión.
+let canonicalPairKeysCache: ReadonlySet<string> | null = null;
+const getCanonicalPairKeys = (): ReadonlySet<string> => {
+    if (!canonicalPairKeysCache) {
+        if (!isCategoryCatalogLoaded()) return new Set();
+        canonicalPairKeysCache = new Set(
+            Object.values(CANONICAL_CATEGORIES_DATA).flatMap(pairs =>
+                pairs.map(pair => wordPairKey(pair.civ, pair.imp))
+            )
+        );
+    }
+    return canonicalPairKeysCache;
 };
 
-const initialUserCategories = loadInitialUserCategories();
+const loadInitialUserCategories = (): {
+    categories: UserCategory[];
+    unreliable: boolean;
+} => {
+    const result = loadVersioned<unknown>(USER_CATEGORIES_STORAGE_KEY);
+    return {
+        categories: sanitizeUserCategories(result.data, CANONICAL_NAMES),
+        // Corrupto/futuro/forma inesperada: las propias no se
+        // registran y el saneado de los demás almacenes podaría sus
+        // referencias custom: en memoria. La bandera bloquea los
+        // guardados que harían esa poda permanente en disco.
+        unreliable: userCategoriesLoadIsUnreliable(result),
+    };
+};
+
+const initialUserCategoriesLoad = loadInitialUserCategories();
+const initialUserCategories = initialUserCategoriesLoad.categories;
+const userCategoriesUnreliable = initialUserCategoriesLoad.unreliable;
+// Registro custom: ANTES de sanear historial/ajustes/presets/conjuntos
+// y la ronda restaurada (abajo y en los useState iniciales). El
+// registro ligero ya trae los IDs canónicos del manifiesto; sin este
+// orden, las referencias a categorías propias se podarían como
+// desconocidas al arrancar.
 registerUserCategories(initialUserCategories);
 
 const loadInitialHistory = (): GameState['history'] => {
@@ -216,12 +250,17 @@ const loadInitialSettings = (): GameState['settings'] => {
     return data === null ? DEFAULT_SETTINGS : sanitizeSettings(data, DEFAULT_SETTINGS);
 };
 
+// Una sola lectura/saneado de ajustes en el arranque: antes se
+// cargaban dos veces (preferencias de boot + estado inicial), con
+// su parseo y saneado completos por duplicado.
+const initialSettings = loadInitialSettings();
+
 // Modo rendimiento y movimiento reducido antes del primer render.
 // En «auto» el espejo performanceMode NO activa el ligero: lo decide
 // la medición adaptativa de fps en App.
 (function applyBootPreferences() {
     try {
-        const boot = loadInitialSettings();
+        const boot = initialSettings;
         if (boot.performancePreference === 'on') {
             document.documentElement.setAttribute('data-perf', 'low');
         }
@@ -237,7 +276,7 @@ const loadInitialSession = (): { players: Player[]; impostorCount: number } => {
     const { data } = loadVersioned<unknown>(STORAGE_KEY_SESSION);
     if (data && typeof data === 'object') {
         const record = data as Record<string, unknown>;
-        const players = sanitizePlayers<Player>(record.players);
+        const players = sanitizePlayerList(record.players);
         if (players.length > 0) {
             return {
                 players,
@@ -328,7 +367,7 @@ const INITIAL_STATE: GameState = {
         ...initialHistory,
         setupStartTime: Date.now(),
     },
-    settings: loadInitialSettings(),
+    settings: initialSettings,
     debugState: {
         isEnabled: false,
         forceTroll: null,
@@ -391,6 +430,9 @@ export const useGameState = () => {
         return true;
     }, []);
     const recordedDurationForRef = useRef<string>('');
+    // Generación en curso mientras el catálogo diferido carga: un
+    // doble toque en EMPEZAR no debe generar dos rondas.
+    const generationInFlightRef = useRef(false);
 
     const savedPlayers = playerProfiles.filter(p => p.saved).map(p => p.name);
     // Derivados de la pendingRound: sin fuente paralela que diverja.
@@ -401,6 +443,12 @@ export const useGameState = () => {
     // --- Persistencia versionada ---
     useEffect(() => {
         registerUserCategories(userCategories);
+        // Con la carga no fiable, el guardado de montaje escribiría
+        // la lista vacía sobre el almacén corrupto (si el respaldo
+        // falló, lo perdería) o intentaría pisar el futuro. Solo se
+        // guarda cuando la mesa crea/edita/importa de verdad: el
+        // estado inicial es la misma referencia hasta entonces.
+        if (userCategoriesUnreliable && userCategories === initialUserCategories) return;
         saveVersioned(USER_CATEGORIES_STORAGE_KEY, userCategories);
     }, [userCategories]);
 
@@ -416,22 +464,34 @@ export const useGameState = () => {
         );
     }, [playerProfiles]);
 
+    // Ajustes, presets, conjuntos e historial guardan referencias
+    // custom: si las propias no cargaron, su versión en memoria ya
+    // viene podada y guardarlas perdería las referencias en disco.
+    // Se bloquean toda la sesión (App avisa); sesión, perfiles,
+    // onboarding y progresión no podan referencias y sí guardan.
     useEffect(() => {
-        saveVersioned(STORAGE_KEY_PRESETS, settingsPresets);
+        saveVersioned(STORAGE_KEY_PRESETS, settingsPresets, {
+            protectCustomReferences: userCategoriesUnreliable,
+        });
     }, [settingsPresets]);
 
     useEffect(() => {
-        saveVersioned(STORAGE_KEY_CATEGORY_PRESETS, categoryPresets);
+        saveVersioned(STORAGE_KEY_CATEGORY_PRESETS, categoryPresets, {
+            protectCustomReferences: userCategoriesUnreliable,
+        });
     }, [categoryPresets]);
 
     useEffect(() => {
         saveVersioned(STORAGE_KEY_HISTORY, gameState.history, {
             prune: pruneHistoryForQuota,
+            protectCustomReferences: userCategoriesUnreliable,
         });
     }, [gameState.history]);
 
     useEffect(() => {
-        saveVersioned(STORAGE_KEY_SETTINGS, gameState.settings);
+        saveVersioned(STORAGE_KEY_SETTINGS, gameState.settings, {
+            protectCustomReferences: userCategoriesUnreliable,
+        });
     }, [gameState.settings]);
 
     useEffect(() => {
@@ -449,8 +509,15 @@ export const useGameState = () => {
             (gameState.phase === 'revealing' || gameState.phase === 'oracle' ||
                 gameState.phase === 'architect');
         if (!inProgress) {
+            // Sin propias cargadas, una ronda restaurada de una
+            // categoría propia no se pudo ni sanear: no retirar su
+            // snapshot al montar en setup. Si la ronda es de esta
+            // sesión y ya se confirmó, retirarla sí es seguro (y
+            // necesario: el historial no se está guardando y al
+            // reabrir resucitaría como no confirmada).
             if ((gameState.phase === 'setup' || gameState.phase === 'results') &&
-                !inProgressFutureVersion) {
+                !inProgressFutureVersion &&
+                !(userCategoriesUnreliable && !gameState.pendingRound?.confirmed)) {
                 try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
             }
             return;
@@ -542,7 +609,7 @@ export const useGameState = () => {
 
     /** Devuelve false si el nombre ya está en la partida o se alcanzó el máximo. */
     const addPlayer = useCallback((name: string): boolean => {
-        const trimmed = name.trim();
+        const trimmed = stripTextControls(name).trim();
         if (!trimmed) return false;
         const prev = stateRef.current;
         if (prev.players.length >= GAME_LIMITS.MAX_PLAYERS) return false;
@@ -788,115 +855,141 @@ export const useGameState = () => {
     /**
      * Genera la ronda FUERA de cualquier updater (Fase 2) y sin tocar
      * el historial: queda una PendingRound hasta completar el revelado.
+     * Espera al catálogo diferido (precargado en reposo: en la práctica
+     * ya está) y si el chunk no carga NO genera con el catálogo vacío:
+     * devuelve catalogError para que la UI avise y se pueda reintentar.
      */
-    const runGameGeneration = useCallback(() => {
-        const prev = stateRef.current;
-        if (prev.players.length < 3) return { hydrationTimer: 0, startsRevealing: false };
-        // Doble toque / doble invocación: si ya hay ronda en curso, no regenerar.
-        if (prev.pendingRound && !prev.pendingRound.confirmed &&
-            (prev.phase === 'revealing' || prev.phase === 'oracle' || prev.phase === 'architect')) {
+    const runGameGeneration = useCallback(async (): Promise<{
+        hydrationTimer: number;
+        startsRevealing: boolean;
+        catalogError?: boolean;
+    }> => {
+        if (generationInFlightRef.current) {
             return { hydrationTimer: 0, startsRevealing: false };
         }
+        generationInFlightRef.current = true;
+        try {
+            if (!await loadCategoryCatalog()) {
+                return { hydrationTimer: 0, startsRevealing: false, catalogError: true };
+            }
+            // Estado fresco tras la espera: la mesa pudo tocar algo
+            // mientras el chunk cargaba.
+            const prev = stateRef.current;
+            if (prev.players.length < 3) return { hydrationTimer: 0, startsRevealing: false };
+            // Doble toque / doble invocación: si ya hay ronda en curso, no regenerar.
+            if (prev.pendingRound && !prev.pendingRound.confirmed &&
+                (prev.phase === 'revealing' || prev.phase === 'oracle' || prev.phase === 'architect')) {
+                return { hydrationTimer: 0, startsRevealing: false };
+            }
 
-        const result = generateGameData({
-            players: prev.players,
-            impostorCount: prev.impostorCount,
-            useHintMode: prev.settings.hintMode,
-            useTrollMode: prev.settings.trollMode,
-            useArchitectMode: prev.settings.architectMode,
-            useOracleMode: prev.settings.oracleMode,
-            useVanguardiaMode: prev.settings.vanguardiaMode,
-            useNexusMode: prev.settings.nexusMode,
-            useRenunciaMode: prev.settings.renunciaMode,
-            useMagistradoMode: prev.settings.protocolMagistrado,
-            magistradoMinPlayers: prev.settings.magistradoMinPlayers,
-            useSifonMode: prev.settings.useSifonMode,
-            usePrismaMode: prev.settings.usePrismaMode,
-            usePrismaLiteMode: prev.settings.usePrismaLiteMode,
-            selectedCats: prev.settings.selectedCategories,
-            history: prev.history,
-            debugOverrides: {
-                forceTroll: prev.debugState.forceTroll,
-                forceArchitect: prev.debugState.forceArchitect,
-                forceRenuncia: prev.debugState.forceRenuncia,
-                forceSifon: prev.debugState.forceSifon,
-                forcePrisma: prev.debugState.forcePrisma,
-                forcePrismaLite: prev.debugState.forcePrismaLite,
-                forceBreakProtocol: prev.debugState.forceBreakProtocol,
-            },
-            isPartyMode: prev.settings.partyMode,
-            memoryModeConfig: prev.settings.memoryModeConfig,
-            categorySettings: {
-                repetitionAvoidance: prev.settings.categoryRepetitionAvoidance,
-                rareBoost: prev.settings.rareCategoryBoost,
-                rotationMode: prev.settings.rotationMode,
-                favorites: prev.settings.favoriteCategories || [],
-                explorerMode: prev.settings.explorerMode || false,
-            },
-        });
+            const result = generateGameData({
+                players: prev.players,
+                impostorCount: prev.impostorCount,
+                useHintMode: prev.settings.hintMode,
+                useTrollMode: prev.settings.trollMode,
+                useArchitectMode: prev.settings.architectMode,
+                useOracleMode: prev.settings.oracleMode,
+                useVanguardiaMode: prev.settings.vanguardiaMode,
+                useNexusMode: prev.settings.nexusMode,
+                useRenunciaMode: prev.settings.renunciaMode,
+                useMagistradoMode: prev.settings.protocolMagistrado,
+                magistradoMinPlayers: prev.settings.magistradoMinPlayers,
+                useSifonMode: prev.settings.useSifonMode,
+                usePrismaMode: prev.settings.usePrismaMode,
+                usePrismaLiteMode: prev.settings.usePrismaLiteMode,
+                selectedCats: prev.settings.selectedCategories,
+                history: prev.history,
+                debugOverrides: {
+                    forceTroll: prev.debugState.forceTroll,
+                    forceArchitect: prev.debugState.forceArchitect,
+                    forceRenuncia: prev.debugState.forceRenuncia,
+                    forceSifon: prev.debugState.forceSifon,
+                    forcePrisma: prev.debugState.forcePrisma,
+                    forcePrismaLite: prev.debugState.forcePrismaLite,
+                    forceBreakProtocol: prev.debugState.forceBreakProtocol,
+                },
+                isPartyMode: prev.settings.partyMode,
+                // Ronda Fiesta de la sesión (la que se está generando),
+                // no el contador histórico: el bonus de Pandora de
+                // fiesta tardía no debe estar activo al abrir la noche.
+                partySessionRound: (prev.partyState.sessionPartyRounds ?? 0) + 1,
+                memoryModeConfig: prev.settings.memoryModeConfig,
+                categorySettings: {
+                    repetitionAvoidance: prev.settings.categoryRepetitionAvoidance,
+                    rareBoost: prev.settings.rareCategoryBoost,
+                    rotationMode: prev.settings.rotationMode,
+                    favorites: prev.settings.favoriteCategories || [],
+                    explorerMode: prev.settings.explorerMode || false,
+                },
+            });
 
-        const setupStart = prev.history.setupStartTime || Date.now();
-        const setupDurationSeconds = Math.min((Date.now() - setupStart) / 1000, 900);
+            const setupStart = prev.history.setupStartTime || Date.now();
+            const setupDurationSeconds = Math.min((Date.now() - setupStart) / 1000, 900);
 
-        let pendingRound: PendingRound = {
-            ...result.pendingRound,
-            setupDurationSeconds,
-            roundStartTime: Date.now(),
-        };
-        if (result.isArchitectTriggered) {
-            const options = generateArchitectOptions(
-                prev.settings.selectedCategories,
-                prev.history,
-                [result.wordPair.civ]
-            );
-            pendingRound = {
-                ...pendingRound,
-                architectOptions: options,
-                architectRegenCount: 0,
-                architectOfferedWords: options.map(o => o.wordPair.civ),
+            let pendingRound: PendingRound = {
+                ...result.pendingRound,
+                setupDurationSeconds,
+                roundStartTime: Date.now(),
             };
+            if (result.isArchitectTriggered) {
+                const options = generateArchitectOptions(
+                    prev.settings.selectedCategories,
+                    prev.history,
+                    [result.wordPair.civ],
+                    // Explorador: no ofrecer categorías ya jugadas en el ciclo.
+                    prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []
+                );
+                pendingRound = {
+                    ...pendingRound,
+                    architectOptions: options,
+                    architectRegenCount: 0,
+                    architectOfferedWords: options.map(o => o.wordPair.civ),
+                };
+            }
+
+            setGameState({
+                ...prev,
+                // Arquitecto y Oráculo deciden en fases previas (el móvil
+                // va a quien decide, con puerta que lo nombra, igual que
+                // siempre hizo el Oráculo); el revelado de cartas empieza
+                // después por el primer jugador de setup y sigue ese orden
+                // sin excepciones.
+                phase: result.isArchitectTriggered
+                    ? 'architect'
+                    : result.oracleSetup ? 'oracle' : 'revealing',
+                gameData: result.players,
+                isTrollEvent: result.isTrollEvent,
+                trollScenario: result.trollScenario,
+                isArchitectRound: result.isArchitectTriggered,
+                startingPlayer: result.designatedStarter,
+                currentPlayerIndex: result.isArchitectTriggered
+                    ? Math.max(0, result.players.findIndex(p => p.isArchitect))
+                    : 0,
+                pendingNextIndex: null,
+                // El historial NO cambia al generar.
+                partyState: {
+                    ...prev.partyState,
+                    intensity: calculatePartyIntensity(
+                        (prev.partyState.sessionPartyRounds ?? 0) + 1,
+                        new Date(),
+                        prev.settings.partyIntensity ?? 'auto'
+                    ),
+                },
+                oracleSetup: result.oracleSetup,
+                renunciaData: result.renunciaData,
+                magistradoData: result.magistradoData,
+                sifonData: result.sifonData,
+                prismaData: result.prismaData,
+                pendingRound,
+            });
+
+            return {
+                hydrationTimer: 0,
+                startsRevealing: !result.isArchitectTriggered && !result.oracleSetup,
+            };
+        } finally {
+            generationInFlightRef.current = false;
         }
-
-        setGameState({
-            ...prev,
-            // Arquitecto y Oráculo deciden en fases previas (el móvil
-            // va a quien decide, con puerta que lo nombra, igual que
-            // siempre hizo el Oráculo); el revelado de cartas empieza
-            // después por el primer jugador de setup y sigue ese orden
-            // sin excepciones.
-            phase: result.isArchitectTriggered
-                ? 'architect'
-                : result.oracleSetup ? 'oracle' : 'revealing',
-            gameData: result.players,
-            isTrollEvent: result.isTrollEvent,
-            trollScenario: result.trollScenario,
-            isArchitectRound: result.isArchitectTriggered,
-            startingPlayer: result.designatedStarter,
-            currentPlayerIndex: result.isArchitectTriggered
-                ? Math.max(0, result.players.findIndex(p => p.isArchitect))
-                : 0,
-            pendingNextIndex: null,
-            // El historial NO cambia al generar.
-            partyState: {
-                ...prev.partyState,
-                intensity: calculatePartyIntensity(
-                    (prev.partyState.sessionPartyRounds ?? 0) + 1,
-                    new Date(),
-                    prev.settings.partyIntensity ?? 'auto'
-                ),
-            },
-            oracleSetup: result.oracleSetup,
-            renunciaData: result.renunciaData,
-            magistradoData: result.magistradoData,
-            sifonData: result.sifonData,
-            prismaData: result.prismaData,
-            pendingRound,
-        });
-
-        return {
-            hydrationTimer: 0,
-            startsRevealing: !result.isArchitectTriggered && !result.oracleSetup,
-        };
     }, [setGameState]);
 
     const handleArchitectRegenerate = useCallback(() => {
@@ -906,7 +999,8 @@ export const useGameState = () => {
         const options = generateArchitectOptions(
             prev.settings.selectedCategories,
             prev.history,
-            [...pending.architectOfferedWords, pending.initialWordPair.civ]
+            [...pending.architectOfferedWords, pending.initialWordPair.civ],
+            prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []
         );
         setGameState({
             ...prev,
@@ -941,10 +1035,11 @@ export const useGameState = () => {
 
         let oracleSetup = prev.oracleSetup;
         if (oracleSetup) {
+            // También con 0 pistas en la palabra elegida: la fase
+            // previa se cierra sin pista y nadie elige en su carta
+            // opciones inventadas a mitad de revelado.
             const hints = shuffleArray(realHints(selection.wordPair)).slice(0, 3);
-            oracleSetup = hints.length > 0
-                ? { ...oracleSetup, availableHints: hints, civilWord: selection.wordPair.civ }
-                : undefined;
+            oracleSetup = { ...oracleSetup, availableHints: hints, civilWord: selection.wordPair.civ };
         }
 
         setGameState({
@@ -972,12 +1067,20 @@ export const useGameState = () => {
         if (!pending || pending.oracleHint) return null;
         if (!claimDecision(`oraculo:${pending.id}`)) return null;
         const extraHint = realHints(pending.wordPair).find(h => h !== selectedHint);
+        // Categoría sin pistas: el Oráculo solo continuó, no eligió
+        // nada; marcar oracleChosen diría al impostor que su pista
+        // fue elegida a mano cuando no había ninguna que elegir.
+        const noRealHint = realHints(pending.wordPair).length === 0;
         const gameData = prev.gameData.map(p => {
             if (p.isImp) {
                 const word = p.isVanguardia && extraHint
                     ? `PISTAS: ${selectedHint} | ${extraHint}`
                     : `PISTA: ${selectedHint}`;
-                return { ...p, word, oracleChosen: true, oracleTriggered: true };
+                return {
+                    ...p, word,
+                    oracleChosen: !noRealHint,
+                    oracleTriggered: !noRealHint,
+                };
             }
             if (p.isOracle) return { ...p, oracleHintChosen: true };
             return p;
@@ -1165,10 +1268,19 @@ export const useGameState = () => {
         });
     }, [setGameState]);
 
-    /** Reanuda la ronda restaurada (tras la pantalla neutra anti-spoiler). */
-    const resumeRestoredRound = useCallback(() => {
+    /**
+     * Reanuda la ronda restaurada (tras la pantalla neutra anti-spoiler).
+     * Espera al catálogo diferido: dentro de la ronda hay caminos que
+     * leen pares (regenerar opciones del Arquitecto, memoria tras
+     * Renuncia, opciones del Oráculo en su carta, exhaustión al
+     * confirmar) y con el catálogo vacío degradarían o quemarían la
+     * exhaustión de la categoría. Si el chunk no carga, no reanuda y
+     * devuelve false: la pantalla neutra sigue y se puede reintentar.
+     */
+    const resumeRestoredRound = useCallback(async (): Promise<boolean> => {
         const round = restoredRound;
-        if (!round) return;
+        if (!round) return false;
+        if (!await loadCategoryCatalog()) return false;
         const prev = stateRef.current;
         setRestoredRound(null);
         setGameState({
@@ -1190,6 +1302,7 @@ export const useGameState = () => {
             prismaData: round.prismaData,
             magistradoData: round.magistradoData,
         });
+        return true;
     }, [restoredRound, setGameState]);
 
     const discardRestoredRound = useCallback(() => {
@@ -1260,16 +1373,23 @@ export const useGameState = () => {
     // --- Categorías propias (Fase 3) ---
     const userCategoryContext = useCallback((editingId?: string) => ({
         canonicalNames: CANONICAL_NAMES,
-        canonicalPairKeys: CANONICAL_PAIR_KEYS,
+        canonicalPairKeys: getCanonicalPairKeys(),
         existing: userCategories,
         editingId,
     }), [userCategories]);
 
-    /** Crea o edita una categoría propia. Devuelve errores/avisos. */
-    const upsertUserCategory = useCallback((
+    /**
+     * Crea o edita una categoría propia. Devuelve errores/avisos.
+     * Espera al catálogo diferido para el aviso de par ya existente;
+     * si el chunk no carga se sigue sin ese aviso (la unicidad de
+     * nombre ya la garantiza el manifiesto): crear propias no debe
+     * depender de descargar el catálogo canónico.
+     */
+    const upsertUserCategory = useCallback(async (
         input: UserCategoryInput,
         editingId?: string
-    ): { ok: boolean; errors: string[]; warnings: string[]; id?: string } => {
+    ): Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string }> => {
+        await loadCategoryCatalog();
         const validation = validateUserCategory(input, userCategoryContext(editingId));
         if (!validation.value) {
             return { ok: false, errors: validation.errors, warnings: validation.warnings };
@@ -1341,7 +1461,10 @@ export const useGameState = () => {
         });
     }, [setGameState]);
 
-    const importUserCategories = useCallback((text: string) => {
+    const importUserCategories = useCallback(async (text: string) => {
+        // Como al crear: aviso de pares duplicados con catálogo
+        // cargado; sin chunk, la importación sigue igual.
+        await loadCategoryCatalog();
         const parsed = parseUserCategoriesImport(text, userCategoryContext());
         const { categories, report } = mergeUserCategories(userCategories, parsed.inputs);
         if (parsed.inputs.length > 0) {
@@ -1457,6 +1580,7 @@ export const useGameState = () => {
         architectRegenCount,
         currentWordPair,
         restoredRound,
+        userCategoriesUnreliable,
         actions,
     };
 };

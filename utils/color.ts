@@ -87,3 +87,102 @@ export const readableOn = (background: string): '#000000' | '#ffffff' =>
     contrastRatio('#000000', background) >= contrastRatio('#ffffff', background)
         ? '#000000'
         : '#ffffff';
+
+/**
+ * Texto de aviso (error/ámbar/éxito/Fiesta) legible en cualquier
+ * tema. Los colores pastel fijos (red-300, amber-200…) solo se leen
+ * sobre fondo oscuro; en los temas claros caían a ~2:1. Se elige el
+ * tono según la luminancia del texto del tema: texto oscuro ⇒ fondo
+ * claro ⇒ tono oscuro, y viceversa. Como theme.text cumple AA sobre
+ * la tarjeta, el tono de su mismo lado también queda legible.
+ */
+export type AlertKind = 'error' | 'warning' | 'success' | 'party';
+
+const ALERT_COLORS: Record<AlertKind, { onLight: string; onDark: string }> = {
+    error: { onLight: '#b91c1c', onDark: '#fca5a5' },
+    warning: { onLight: '#92400e', onDark: '#fcd34d' },
+    success: { onLight: '#047857', onDark: '#6ee7b7' },
+    party: { onLight: '#be185d', onDark: '#f9a8d4' },
+};
+
+export const alertTextColor = (themeText: string, kind: AlertKind): string => {
+    const parsed = parseColor(themeText);
+    const isDarkText = parsed
+        ? luminance(parsed.r, parsed.g, parsed.b) < 0.18
+        : false;
+    return isDarkText ? ALERT_COLORS[kind].onLight : ALERT_COLORS[kind].onDark;
+};
+
+/**
+ * Aclara un color hasta que se lee (≥4,5:1) sobre fondo casi negro.
+ * Para superficies fijas oscuras (perfil de agente, desbloqueo)
+ * donde el acento de un tema claro o un color de rango oscuro se
+ * usaría como texto y caería a ~3:1. Mezcla hacia blanco en pasos;
+ * si el color no parsea, devuelve blanco.
+ */
+/**
+ * Acento como TEXTO pequeño legible (≥4,5:1) sobre la tarjeta del
+ * tema. El acento a secas solo garantiza ≥3:1 (gráficos/etiquetas
+ * grandes) y en 9 de los 28 temas cae a 3,2–4,3:1: como texto de
+ * 9–11px no llega a AA. Si ya pasa, se devuelve tal cual (identidad
+ * intacta); si no, se mezcla hacia el color de texto del tema
+ * hasta pasar contra la peor parada efectiva de la tarjeta
+ * (cardBg translúcida sobre cada parada del fondo), igual que
+ * calcula test-contrast. Para fondos/bordes/iconos grandes sigue
+ * valiendo theme.accent sin tocar.
+ */
+export const readableAccent = (theme: {
+    accent: string;
+    text: string;
+    cardBg: string;
+    bg: string;
+}): string => {
+    const accent = parseColor(theme.accent);
+    const text = parseColor(theme.text);
+    if (!accent || !text) return theme.accent;
+    const stops = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || [])
+        .map(hex => parseColor(hex))
+        .filter((c): c is NonNullable<typeof c> => c !== null);
+    const card = parseColor(theme.cardBg);
+    const effective = (stops.length > 0 ? stops : [{ r: 0, g: 0, b: 0, a: 1 }]).map(stop =>
+        card
+            ? {
+                  r: card.r * card.a + stop.r * (1 - card.a),
+                  g: card.g * card.a + stop.g * (1 - card.a),
+                  b: card.b * card.a + stop.b * (1 - card.a),
+              }
+            : stop
+    );
+    const worstRatio = (c: { r: number; g: number; b: number }) =>
+        Math.min(
+            ...effective.map(bg => {
+                const [hi, lo] = [luminance(c.r, c.g, c.b), luminance(bg.r, bg.g, bg.b)]
+                    .sort((x, y) => y - x);
+                return (hi + 0.05) / (lo + 0.05);
+            })
+        );
+    let { r, g, b } = accent;
+    for (let i = 0; i < 24; i++) {
+        if (worstRatio({ r, g, b }) >= 4.65) { // margen: a veces va sobre tinte del acento
+            return `#${[r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+        }
+        r += (text.r - r) * 0.12;
+        g += (text.g - g) * 0.12;
+        b += (text.b - b) * 0.12;
+    }
+    return theme.text;
+};
+
+export const readableOnDark = (color: string): string => {
+    const parsed = parseColor(color);
+    if (!parsed) return '#ffffff';
+    let { r, g, b } = parsed;
+    for (let i = 0; i < 20; i++) {
+        const hex = `#${[r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+        if (contrastRatio(hex, '#0a0a0a') >= 4.5) return hex;
+        r += (255 - r) * 0.18;
+        g += (255 - g) * 0.18;
+        b += (255 - b) * 0.18;
+    }
+    return '#ffffff';
+};

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { ThemeConfig, CategoryPreset, UserCategory } from '../types';
-import { CATEGORIES_DATA, CATEGORY_ID_SET, categoryDisplayName, isCustomCategoryId } from '../categories';
+import { CATEGORY_IDS, CATEGORY_ID_SET, categoryDisplayName, isCustomCategoryId, preloadCategoryCatalog } from '../categories';
 import { normalizeSearchText } from '../utils/searchText';
 import {
     X, CheckCheck, Library, List, Shuffle, Save,
@@ -14,8 +14,10 @@ import { UserCategoriesPanel } from './UserCategoriesPanel';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
 import { useDialogA11y } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
-import { readableOn, withAlpha } from '../utils/color';
+import { readableOn, withAlpha, readableAccent } from '../utils/color';
 import { MAX_PRESETS } from '../utils/persistence';
+import { Heart } from 'lucide-react';
+import { useTabList } from '../hooks/useTabList';
 
 interface Props {
     isOpen: boolean;
@@ -38,13 +40,13 @@ interface Props {
     onUpsertUserCategory?: (
         input: UserCategoryInput,
         editingId?: string
-    ) => { ok: boolean; errors: string[]; warnings: string[]; id?: string };
+    ) => Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string }>;
     onDeleteUserCategory?: (id: string) => void;
-    onImportUserCategories?: (text: string) => {
+    onImportUserCategories?: (text: string) => Promise<{
         report: MergeReport;
         errors: ImportEntryError[];
         warnings: string[];
-    };
+    }>;
     onExportUserCategoriesText?: () => string;
     categoryPresets?: CategoryPreset[];
     onCategoryPresetsChange?: React.Dispatch<React.SetStateAction<CategoryPreset[]>>;
@@ -96,6 +98,7 @@ export const CategorySelector: React.FC<Props> = ({
         }
     }, []);
     const [presetNotice, setPresetNotice] = useState<string | null>(null);
+    const viewTabs = useTabList(['list', 'collections'] as const, viewMode, setViewMode);
 
     const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     // Como en ajustes: cerrado, fuera el contenido tras la animación;
@@ -108,10 +111,17 @@ export const CategorySelector: React.FC<Props> = ({
     // Rejilla general: sin las categorías propias, que ya tienen su panel
     // (no duplicarlas). Al buscar sí entran en los resultados, porque el
     // panel se oculta durante la búsqueda.
+    // IDs del registro ligero (manifiesto + propias): la lista sale
+    // completa aunque los pares canónicos aún no hayan cargado.
     const allCats = useMemo(
-        () => Object.keys(CATEGORIES_DATA).filter(cat => !isCustomCategoryId(cat)),
+        () => CATEGORY_IDS.filter(cat => !isCustomCategoryId(cat)),
         [userCategories]
     );
+    // Abrir categorías es señal de uso: precargar los pares para la
+    // vista previa y para EMPEZAR sin esperar.
+    useEffect(() => {
+        if (isOpen || isInline) preloadCategoryCatalog();
+    }, [isOpen, isInline]);
     const totalCats = allCats.length + userCategories.length;
     const noFilter = selectedCategories.length === 0;
     const allMarked = totalCats > 0 && selectedCategories.length >= totalCats;
@@ -146,7 +156,7 @@ export const CategorySelector: React.FC<Props> = ({
 
     const filteredCategories = useMemo(
         () => searchQuery.trim()
-            ? Object.keys(CATEGORIES_DATA).filter(cat => fuzzyMatch(categoryDisplayName(cat), searchQuery))
+            ? CATEGORY_IDS.filter(cat => fuzzyMatch(categoryDisplayName(cat), searchQuery))
             : allCats,
         [allCats, searchQuery, userCategories]
     );
@@ -154,7 +164,7 @@ export const CategorySelector: React.FC<Props> = ({
     // Fix: use onSetCategories if available, otherwise fall back to toggling
     const handleRandomSelection = useCallback((count = 15) => {
         // Aleatorio sobre todo el catálogo, incluidas las propias.
-        const shuffled = Object.keys(CATEGORIES_DATA).sort(() => Math.random() - 0.5);
+        const shuffled = [...CATEGORY_IDS].sort(() => Math.random() - 0.5);
         const randomCats = shuffled.slice(0, count);
         if (onSetCategories) {
             onSetCategories(randomCats);
@@ -189,6 +199,38 @@ export const CategorySelector: React.FC<Props> = ({
         }
     }, [selectedCategories, onSetCategories, onToggleCategory]);
 
+    // Acceso rápido de mesa: jugar solo con las favoritas en un
+    // toque (antes la favorita solo pesaba más en el sorteo y había
+    // que marcarlas a mano una a una). Reversible: se guarda la
+    // selección anterior y se ofrece deshacer; si la mesa toca la
+    // selección a mano después, el deshacer caduca solo.
+    const aliveFavorites = useMemo(
+        () => favoriteCategories.filter(id => CATEGORY_ID_SET.has(id)),
+        [favoriteCategories, userCategories]
+    );
+    const onlyFavorites = aliveFavorites.length > 0 &&
+        selectedCategories.length === aliveFavorites.length &&
+        aliveFavorites.every(id => selectedCategories.includes(id));
+    const [favoritesUndo, setFavoritesUndo] = useState<string[] | null>(null);
+    useEffect(() => {
+        if (favoritesUndo !== null && !onlyFavorites) setFavoritesUndo(null);
+    }, [favoritesUndo, onlyFavorites]);
+
+    const applySelection = useCallback((cats: string[]) => {
+        if (onSetCategories) {
+            onSetCategories(cats);
+        } else {
+            selectedCategories.filter(c => !cats.includes(c)).forEach(c => onToggleCategory(c));
+            cats.filter(c => !selectedCategories.includes(c)).forEach(c => onToggleCategory(c));
+        }
+    }, [onSetCategories, onToggleCategory, selectedCategories]);
+
+    const handleOnlyFavorites = useCallback(() => {
+        if (aliveFavorites.length === 0 || onlyFavorites) return;
+        setFavoritesUndo(selectedCategories);
+        applySelection(aliveFavorites);
+    }, [aliveFavorites, onlyFavorites, selectedCategories, applySelection]);
+
     const handleDeletePreset = useCallback((id: string) => {
         setPresets(prev => prev.filter(p => p.id !== id));
         setDeleteConfirmId(null);
@@ -221,6 +263,10 @@ export const CategorySelector: React.FC<Props> = ({
             <div
                 ref={scrollContainerRef}
                 onScroll={handleScroll}
+                tabIndex={isInline ? undefined : 0}
+                role={isInline ? undefined : 'region'}
+                aria-label={isInline ? undefined : 'Categorías'}
+                data-scroll-region={isInline ? undefined : true}
                 className={isInline 
                     ? "w-full overflow-y-visible" 
                     : "flex-1 overflow-y-auto overflow-x-hidden no-scrollbar pb-36"
@@ -235,11 +281,11 @@ export const CategorySelector: React.FC<Props> = ({
                             <div className="flex items-center gap-3 mt-2">
                                 <div
                                     className="px-3 py-1.5 rounded-full font-black text-xs transition-colors"
-                                    style={{ backgroundColor: `${theme.accent}20`, color: theme.accent }}
+                                    style={{ backgroundColor: `${theme.accent}20`, color: readableAccent(theme) }}
                                 >
                                     {noFilter ? 'Todas' : `${totalSelectedCount} / ${totalCats}`}
                                 </div>
-                                <p style={{ color: theme.sub }} className="text-[10px] font-bold uppercase tracking-widest opacity-60">
+                                <p style={{ color: theme.sub }} className="text-[10px] font-bold uppercase tracking-widest">
                                     {noFilter
                                         ? 'Todas (sin filtro)'
                                         : allMarked
@@ -298,7 +344,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                 <span aria-hidden="true" className="text-lg">{preset.emoji}</span>
                                                 <span className="flex flex-col items-start">
                                                     <span className="text-xs font-bold" style={{ color: theme.text }}>{preset.name}</span>
-                                                    <span className="text-[8px] opacity-60" style={{ color: theme.sub }}>{preset.categories.length === 0 ? 'sin temas' : `${preset.categories.length} temas`}</span>
+                                                    <span className="text-[8px]" style={{ color: theme.sub }}>{preset.categories.length === 0 ? 'sin temas' : `${preset.categories.length} temas`}</span>
                                                 </span>
                                             </button>
                                             {deleteConfirmId === preset.id ? (
@@ -320,7 +366,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                             window.clearTimeout(deleteConfirmTimeoutRef.current);
                                                         }
                                                         deleteConfirmTimeoutRef.current = window.setTimeout(
-                                                            () => setDeleteConfirmId(null), 2500);
+                                                            () => setDeleteConfirmId(null), 10000);
                                                     }}
                                                     className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center opacity-70 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
                                                 >
@@ -335,9 +381,9 @@ export const CategorySelector: React.FC<Props> = ({
 
                         {/* View mode tabs + action buttons */}
                         <div className="flex items-center gap-2 mb-6">
-                            <div role="group" aria-label="Vista de categorías" className="flex-1 flex p-1 rounded-2xl border gap-1" style={{ backgroundColor: theme.border, borderColor: theme.border }}>
+                            <div {...viewTabs.tabListProps} aria-label="Vista de categorías" className="flex-1 flex p-1 rounded-2xl border gap-1" style={{ backgroundColor: theme.border, borderColor: theme.border }}>
                                 <button
-                                    type="button" aria-pressed={viewMode === 'list'}
+                                    type="button" {...viewTabs.tabProps('list')}
                                     onClick={() => setViewMode('list')}
                                     className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
                                     style={{ color: viewMode === 'list' ? theme.text : theme.sub, backgroundColor: viewMode === 'list' ? theme.cardBg : 'transparent' }}
@@ -345,7 +391,7 @@ export const CategorySelector: React.FC<Props> = ({
                                     <List size={14} /> Lista
                                 </button>
                                 <button
-                                    type="button" aria-pressed={viewMode === 'collections'}
+                                    type="button" {...viewTabs.tabProps('collections')}
                                     onClick={() => setViewMode('collections')}
                                     className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
                                     style={{ color: viewMode === 'collections' ? theme.text : theme.sub, backgroundColor: viewMode === 'collections' ? theme.cardBg : 'transparent' }}
@@ -423,7 +469,7 @@ export const CategorySelector: React.FC<Props> = ({
                             <div className="flex gap-2 mb-2">
                                 <button
                                     onClick={onToggleAll}
-                                    style={{ borderColor: theme.accent, color: theme.accent, backgroundColor: theme.cardBg }}
+                                    style={{ borderColor: theme.accent, color: readableAccent(theme), backgroundColor: theme.cardBg }}
                                     className="flex-1 py-4 border rounded-2xl font-bold uppercase tracking-widest text-[10px] flex items-center justify-center gap-2 backdrop-blur-md transition-all active:scale-95 shadow-sm hover:brightness-110"
                                 >
                                     <CheckCheck size={16} />
@@ -441,6 +487,38 @@ export const CategorySelector: React.FC<Props> = ({
                             </div>
                         )}
 
+                        {viewMode === 'list' && aliveFavorites.length > 0 && (
+                            onlyFavorites ? (
+                                <div role="status" className="flex items-center gap-2 mt-2 px-1">
+                                    <Heart size={13} className="shrink-0" style={{ color: readableAccent(theme) }} />
+                                    <p className="text-[11px] font-bold flex-1 min-w-0" style={{ color: theme.text }}>
+                                        Solo entran tus {aliveFavorites.length} favorita{aliveFavorites.length === 1 ? '' : 's'}.
+                                    </p>
+                                    {favoritesUndo !== null && (
+                                        <button
+                                            type="button"
+                                            onClick={() => { applySelection(favoritesUndo); setFavoritesUndo(null); }}
+                                            className="min-h-[44px] px-3 rounded-xl border text-[10px] font-black uppercase tracking-wider shrink-0 active:scale-95 transition-transform"
+                                            style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
+                                        >
+                                            Deshacer
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={handleOnlyFavorites}
+                                    aria-label={`Jugar solo con tus ${aliveFavorites.length} categorías favoritas`}
+                                    style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
+                                    className="w-full mt-2 min-h-[44px] py-3 border rounded-2xl font-bold uppercase tracking-widest text-[10px] flex items-center justify-center gap-2 transition-all active:scale-95"
+                                >
+                                    <Heart size={15} />
+                                    Solo favoritas ({aliveFavorites.length})
+                                </button>
+                            )
+                        )}
+
                         {searchQuery && (
                             <p className="text-[10px] font-bold px-1 mt-2" style={{ color: theme.sub }}>
                                 {filteredCategories.length} RESULTADO{filteredCategories.length !== 1 ? 'S' : ''}
@@ -449,7 +527,7 @@ export const CategorySelector: React.FC<Props> = ({
                     </div>
 
                     {/* Main content */}
-                    <div className="px-6 pb-[calc(13rem+env(safe-area-inset-bottom))]">
+                    <div {...viewTabs.panelProps(viewMode)} className="px-6 pb-[calc(13rem+env(safe-area-inset-bottom))]">
                         {viewMode === 'list' && !searchQuery && onUpsertUserCategory && onDeleteUserCategory &&
                             onImportUserCategories && onExportUserCategoriesText && (
                             <UserCategoriesPanel
@@ -491,8 +569,9 @@ export const CategorySelector: React.FC<Props> = ({
                         )}
 
                         {searchQuery && filteredCategories.length === 0 && (
-                            <div className="text-center py-12 opacity-50">
-                                <p className="text-xs font-bold" style={{ color: theme.text }}>Sin resultados para «{searchQuery}»</p>
+                            <div className="text-center py-12 px-4">
+                                <p className="text-xs font-bold break-words" style={{ color: theme.text }}>Sin resultados para «{searchQuery}»</p>
+                                <p className="text-[11px] mt-1" style={{ color: theme.sub }}>Prueba con otra palabra o limpia la búsqueda para ver todos los temas.</p>
                             </div>
                         )}
                     </div>
@@ -539,8 +618,8 @@ export const CategorySelector: React.FC<Props> = ({
                             <button
                                 tabIndex={isScrolled ? 0 : -1}
                                 onClick={onToggleAll}
-                                className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md border border-white/10 active:scale-90 transition-transform"
-                                style={{ color: theme.text }}
+                                className="w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border active:scale-90 transition-transform"
+                                style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
                                 title={allMarked ? 'Quitar filtro: entran todas' : 'Marcar todas las categorías'} aria-label={allMarked ? 'Quitar filtro: entran todas las categorías' : 'Marcar todas las categorías'}
                             >
                                 <CheckCheck size={18} />
@@ -548,8 +627,8 @@ export const CategorySelector: React.FC<Props> = ({
                             <button
                                 tabIndex={isScrolled ? 0 : -1}
                                 onClick={scrollToTopAndSearch}
-                                className="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-md border border-white/10 active:scale-90 transition-transform"
-                                style={{ color: theme.text }}
+                                className="w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-md border active:scale-90 transition-transform"
+                                style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
                                 title="Buscar" aria-label="Buscar categorías"
                             >
                                 <Search size={18} />

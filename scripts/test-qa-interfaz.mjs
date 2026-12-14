@@ -97,5 +97,62 @@ ok(drawer.includes('activeTab.toUpperCase()'), 'encabezado de ajustes según pes
 ok(read('components/settings/SensorialSection.tsx').includes('La primera carta siempre pide confirmar'),
     'descripción de la puerta aclara la primera carta');
 
+// 11. Bloque 1 mañana 2026-12-14: pantallas y extremos.
+// Avisos pastel fijos fuera de las pantallas auditadas (en temas
+// claros caían a ~2:1); se usa alertTextColor según el tema.
+for (const file of [
+    'components/UserCategoriesPanel.tsx', 'components/NightSummary.tsx',
+    'components/categorySelector/SavePresetModal.tsx', 'components/PlayerBank.tsx',
+    'components/settings/PresetsSection.tsx', 'components/settings/MemorySection.tsx',
+    'components/views/SetupView.tsx', 'components/views/ResultsView.tsx',
+    'components/views/OracleSelectionView.tsx',
+]) {
+    const src = read(file);
+    ok(!/text-(red|amber|green|pink|emerald)-(200|300|400)\b/.test(src),
+        `${file.split('/').pop()} sin texto pastel fijo de aviso`);
+    ok(src.includes('alertTextColor'), `${file.split('/').pop()} usa alertTextColor`);
+}
+// Blanco sobre casi nada / acento sin readableOn.
+const preview = read('components/categorySelector/PreviewModal.tsx');
+ok(preview.includes('readableOn(theme.accent)') && preview.includes('color: isAlreadySelected ? theme.text'),
+    'vista previa: botón marcada legible en temas claros');
+ok(read('components/PartyNotification.tsx').includes('color: readableOn(theme.accent)'),
+    'altavoz Fiesta: botón con readableOn');
+ok(!read('components/PartyNotification.tsx').includes('p-4 pr-20'),
+    'aviso Fiesta sin doble padding derecho');
+const profile = read('components/progression/PlayerProfileView.tsx');
+ok(profile.includes('${MEDALS.length}') && profile.includes('${TROPHIES.length}') &&
+   profile.includes('${COLLECTIBLES.length}') && !profile.includes('/75'),
+    'perfil: contadores desde el catálogo, no /75 a mano');
+ok(profile.includes('readableOnDark(theme.accent)') && profile.includes('readableOnDark(progression.rank.color)'),
+    'perfil: acento y rango legibles sobre fondo casi negro');
+ok(!profile.includes('opacity-30') && !profile.includes('opacity-20'),
+    'perfil: bloqueados dentro del rango del contraste reforzado');
+// Diálogos centrados con scroll seguro (m-auto/my-auto, no items-center).
+for (const [file, label] of [
+    ['components/categorySelector/PreviewModal.tsx', 'vista previa'],
+    ['components/categorySelector/SavePresetModal.tsx', 'guardar conjunto'],
+    ['components/progression/UnlockNotification.tsx', 'desbloqueo'],
+    ['components/MagistradoAnnouncement.tsx', 'magistrado'],
+]) {
+    ok(/(m-auto|my-auto)/.test(read(file)), `${label}: centrado con margen auto (scroll seguro)`);
+}
+// Texto grande escala también los px; contraste reforzado cubre 75/80.
+ok(css.includes('html[data-text="large"]') && read('App.tsx').includes("setAttribute('data-text', 'large')"),
+    'texto grande escala etiquetas en px (data-text)');
+ok(css.includes('[data-contrast="high"] .opacity-80') && css.includes('[data-contrast="high"] ::placeholder'),
+    'contraste reforzado cubre opacidad 80 y placeholder');
+ok(css.includes('.animate-flip-in') && css.includes('.animate-flip-out'),
+    'volteo del temporizador definido en CSS');
+// Estados vacíos y textos.
+ok(read('components/settings/StatsSection.tsx').includes('Todavía no hay agentes con progresión'),
+    'clasificación vacía explicada');
+ok(read('components/UserCategoriesPanel.tsx').includes('Todavía no tienes categorías propias'),
+    'categorías propias: estado vacío');
+ok(read('components/PlayerBank.tsx').includes('Ningún perfil guardado coincide'),
+    'banco: vacío por búsqueda con texto propio');
+ok(read('components/Onboarding.tsx').includes("'Atrás'"), 'onboarding con botón Atrás');
+ok(!setup.includes('Espere {hydrationTimer}'), 'hidratación en tú («Espera»)');
+
 console.log(`\nQA interfaz: ${checked - failures}/${checked} OK`);
 if (failures > 0) process.exit(1);

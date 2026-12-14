@@ -9,6 +9,8 @@
 import { importTs } from './ts-loader.mjs';
 
 const categories = await importTs('categories.ts');
+// Catálogo diferido: estos tests ejercen pares canónicos.
+await categories.loadCategoryCatalog();
 const memory = await importTs('utils/memoryWordGenerator.ts');
 const wordSelection = await importTs('utils/lexicon/wordSelection.ts');
 const persistence = await importTs('utils/persistence.ts');

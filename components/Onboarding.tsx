@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { useInitialFocus } from '../hooks/useDialog';
 import { ThemeConfig } from '../types';
 import { PROTOCOL_INFO } from '../utils/onboarding';
 import { useDialogA11y } from '../hooks/useDialog';
 import { Users, Smartphone, MessagesSquare, BookOpen, Check, ChevronRight } from 'lucide-react';
-import { readableOn } from '../utils/color';
+import { readableOn, readableAccent } from '../utils/color';
 
 /**
  * Onboarding inicial corto (Fase 3): tres pasos, saltable y no
@@ -17,22 +18,23 @@ export const IntroOverlay: React.FC<{
     hintMode?: boolean;
 }> = ({ theme, onDone, onOpenManual, hintMode = false }) => {
     const [step, setStep] = useState(0);
+    const titleRef = useInitialFocus<HTMLHeadingElement>(step);
     const dialogRef = useDialogA11y(true, onDone);
     const steps = [
         {
-            icon: <Users size={36} style={{ color: theme.accent }} />,
+            icon: <Users size={36} style={{ color: readableAccent(theme) }} />,
             title: 'Añade jugadores',
-            text: 'Escribe los nombres de la mesa y elige un preset o tus protocolos. En segundos estáis repartiendo.',
+            text: 'Escribe los nombres de la mesa y elige un modo rápido o tus protocolos. En segundos estáis repartiendo.',
         },
         {
-            icon: <Smartphone size={36} style={{ color: theme.accent }} />,
+            icon: <Smartphone size={36} style={{ color: readableAccent(theme) }} />,
             title: 'Pasad el móvil',
             text: hintMode
                 ? 'Cada uno mira su carta en secreto: la palabra si es civil, una pista si es el impostor. Nadie más debe verla.'
                 : 'Cada uno mira su carta en secreto: la palabra si es civil; el impostor solo sabrá que lo es, sin pista. Nadie más debe verla.',
         },
         {
-            icon: <MessagesSquare size={36} style={{ color: theme.accent }} />,
+            icon: <MessagesSquare size={36} style={{ color: readableAccent(theme) }} />,
             title: 'Jugad en la mesa',
             text: 'Describid la palabra sin decirla y sospechad en persona, con vuestras reglas. La app no dirige la partida ni sabe quién gana.',
         },
@@ -57,7 +59,7 @@ export const IntroOverlay: React.FC<{
                     Entrevelo · {step + 1}/{steps.length}
                 </p>
                 <div className="flex justify-center">{current.icon}</div>
-                <h2 className="text-2xl font-black uppercase leading-tight">{current.title}</h2>
+                <h2 ref={titleRef} tabIndex={-1} data-dialog-initial className="text-2xl font-black uppercase leading-tight">{current.title}</h2>
                 <p className="text-sm opacity-80 leading-relaxed">{current.text}</p>
                 <div className="flex justify-center gap-1.5" aria-hidden="true">
                     {steps.map((_, i) => (
@@ -81,11 +83,11 @@ export const IntroOverlay: React.FC<{
                 </button>
                 <div className="flex gap-2">
                     <button
-                        onClick={onDone}
+                        onClick={() => (step === 0 ? onDone() : setStep(step - 1))}
                         className="flex-1 py-2.5 rounded-2xl border font-black uppercase tracking-wider text-[10px] active:scale-95 transition-transform"
                         style={{ borderColor: theme.border, color: theme.sub }}
                     >
-                        Saltar
+                        {step === 0 ? 'Saltar' : 'Atrás'}
                     </button>
                     <button
                         onClick={onOpenManual}
@@ -125,11 +127,11 @@ export const ProtocolExplanationCard: React.FC<{
             role="note"
             aria-label={`Qué es ${info.name}`}
         >
-            <p className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: theme.accent }}>
+            <p className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: readableAccent(theme) }}>
                 Primera vez · {info.name}
             </p>
             <p className="text-xs font-bold mt-1 leading-snug">{info.short}</p>
-            <p className="text-[11px] opacity-75 mt-1 leading-relaxed" style={{ color: theme.sub }}>
+            <p className="text-[11px] mt-1 leading-relaxed" style={{ color: theme.sub }}>
                 {info.detail}
             </p>
             <div className="flex gap-2 mt-3">

@@ -10,6 +10,7 @@
  */
 import { CategoryData, UserCategory } from '../types';
 import { normalizeCategoryKey, slugifyCategory, wordPairKey } from './categoryId';
+import { stripTextControls } from './identity';
 
 export const USER_CATEGORIES_STORAGE_KEY = 'impostor_user_categories_v1';
 export const MAX_USER_CATEGORIES = 30;
@@ -46,7 +47,11 @@ export interface ValidationResult {
 }
 
 const clean = (value: unknown, max: number): string =>
-    typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+    // Sin controles/bidi: una categoría importada no debe leerse al
+    // revés ni suplantar visualmente a otra en el selector.
+    typeof value === 'string'
+        ? stripTextControls(value).trim().replace(/\s+/g, ' ').slice(0, max)
+        : '';
 
 /** Pistas de un par: acepta hints[] o hint suelto, recorta y deduplica. */
 export const pairHints = (pair: CategoryData): string[] => {
@@ -139,6 +144,11 @@ export const validateUserCategory = (
                 normalizeCategoryKey(hint) === normalizeCategoryKey(pair.imp)) {
                 errors.push(`${label}: la pista «${hint}» repite una de las palabras y delataría la ronda.`);
             }
+            // «Arroz/Fideo» son dos pistas disfrazadas de una: cada
+            // lado distingue civil de impostor y regala la palabra.
+            if (hint.includes('/')) {
+                warnings.push(`${label}: la pista «${hint}» lleva barra; una sola palabra que no distinga civil de impostor funciona mejor.`);
+            }
         }
         const key = wordPairKey(pair.civ, pair.imp);
         if (seenPairKeys.has(key)) {
@@ -156,6 +166,15 @@ export const validateUserCategory = (
         }
         if (otherOwnPairKeys.has(key)) {
             warnings.push(`${label}: «${pair.civ} / ${pair.imp}» ya está en otra de tus categorías.`);
+        }
+        // El par invertido es la misma ronda por otra puerta.
+        const invertedKey = wordPairKey(pair.imp, pair.civ);
+        if (invertedKey !== key && seenPairKeys.has(invertedKey)) {
+            warnings.push(`${label}: «${pair.civ} / ${pair.imp}» es el par anterior invertido; la ronda se repetiría.`);
+        } else if (context.canonicalPairKeys?.has(invertedKey)) {
+            warnings.push(`${label}: «${pair.imp} / ${pair.civ}» ya existe invertido en el catálogo de Entrevelo.`);
+        } else if (otherOwnPairKeys.has(invertedKey)) {
+            warnings.push(`${label}: «${pair.imp} / ${pair.civ}» ya está invertido en otra de tus categorías.`);
         }
     });
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { ThemeConfig, PlayerProgression } from '../../types';
 import { xpToNextLevel } from '../../utils/progression/xpCurves';
 
@@ -8,7 +8,7 @@ interface Props {
     compact?: boolean;
 }
 
-export const ProgressionBadge: React.FC<Props> = ({ progression, theme, compact = false }) => {
+export const ProgressionBadge: React.FC<Props> = memo(({ progression, theme, compact = false }) => {
     const { progress } = xpToNextLevel(progression.xp, progression.era);
     const rank = progression.rank;
     const isSupremo = progression.era === 'supremo';
@@ -19,7 +19,7 @@ export const ProgressionBadge: React.FC<Props> = ({ progression, theme, compact 
                 <span className="text-[9px] font-black" style={{ color: rank.color }}>
                     {rank.icon}
                 </span>
-                <span className="text-[9px] font-mono tabular-nums opacity-60" style={{ color: theme.sub }}>
+                <span className="text-[9px] font-mono tabular-nums" style={{ color: theme.sub }}>
                     {isSupremo ? '∞' : `Nv.${progression.level}`}
                 </span>
             </div>
@@ -56,4 +56,4 @@ export const ProgressionBadge: React.FC<Props> = ({ progression, theme, compact 
             </div>
         </div>
     );
-};
+});

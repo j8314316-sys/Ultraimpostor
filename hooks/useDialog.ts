@@ -52,13 +52,29 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
             container
                 ? Array.from(
                       container.querySelectorAll<HTMLElement>(
-                          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
                       )
-                  ).filter(el => el.offsetParent !== null || el === document.activeElement)
+                  ).filter(el => {
+                      // offsetParent es null en elementos fixed y en
+                      // algunos navegadores con transform: se usa la
+                      // caja real + visibilidad calculada. Fuera los
+                      // ocultos (display:none, visibility:hidden) y
+                      // los que viven bajo aria-hidden/inert.
+                      if (el.closest('[aria-hidden="true"], [inert]')) return false;
+                      if (el.getClientRects().length === 0) return false;
+                      const style = window.getComputedStyle(el);
+                      return style.visibility !== 'hidden' && style.display !== 'none';
+                  })
                 : [];
 
-        // Foco inicial: primer control, o el propio contenedor.
-        const initial = focusables()[0];
+        // Foco inicial: el elemento marcado [data-dialog-initial]
+        // (p. ej. el título del onboarding, para que el lector de
+        // pantalla lea el paso y no solo el botón), si no el primer
+        // control, o el propio contenedor.
+        const preferred = container?.querySelector<HTMLElement>('[data-dialog-initial]');
+        const initial = preferred && preferred.getClientRects().length > 0
+            ? preferred
+            : focusables()[0];
         if (initial) initial.focus();
         else if (container) {
             container.setAttribute('tabindex', '-1');
@@ -99,8 +115,14 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
             const index = dialogStack.indexOf(token);
             if (index !== -1) dialogStack.splice(index, 1);
             document.removeEventListener('keydown', onKeyDown, true);
-            if (previouslyFocused && document.contains(previouslyFocused)) {
-                previouslyFocused.focus();
+            if (
+                previouslyFocused &&
+                previouslyFocused !== document.body &&
+                document.contains(previouslyFocused) &&
+                !(previouslyFocused as HTMLButtonElement).disabled &&
+                previouslyFocused.getClientRects().length > 0
+            ) {
+                previouslyFocused.focus({ preventScroll: true });
             }
         };
     }, [open]);
@@ -162,4 +184,27 @@ export function useInlineAlertDialog(
     };
 
     return { panelRef, onKeyDown, close };
+}
+
+/**
+ * Foco inicial para vistas que sustituyen a la anterior sin ser
+ * diálogos (puerta de paso, decisión de protocolo, resultados tras
+ * descifrar): sin esto el foco del botón que avanzó se pierde a
+ * <body> y el teclado/lector empieza de cero en cada pantalla.
+ * Enfoca el elemento referenciado (título con tabIndex={-1} o el
+ * botón principal) al montar o cuando cambia `key`. No anuncia
+ * nada por sí solo: el lector lee el elemento enfocado, que en el
+ * reparto es siempre texto público (nombre de quien recibe el
+ * móvil) o ya revelado a su dueño, nunca el secreto antes de tiempo.
+ */
+export function useInitialFocus<T extends HTMLElement = HTMLElement>(
+    key: unknown = true
+) {
+    const ref = useRef<T | null>(null);
+    useEffect(() => {
+        if (key === false || key === null || key === undefined) return;
+        ref.current?.focus({ preventScroll: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key]);
+    return ref;
 }

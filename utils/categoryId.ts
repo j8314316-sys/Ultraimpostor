@@ -103,6 +103,33 @@ export const resolveCategoryIdsWithReport = (
     return { ids, unknown };
 };
 
+/**
+ * Civ renombradas por ortografía en la auditoría del catálogo
+ * 3.045 → 2.991 (extra 2, mañana 2026-12-14): el par es el mismo
+ * (mismo imp y pistas), solo cambia la grafía de la civil. Sin este
+ * alias, una instalación vieja con «Pc»/«Spiderman» en usedWords
+ * perdía esa quema al sanear tras cargar el catálogo y la palabra
+ * renombrada podía repetirse antes de cerrar el ciclo de exhaustión.
+ * Solo se aplica a referencias funcionales (exhaustión, últimas
+ * palabras, uso global); los registros históricos (matchLogs,
+ * resumen de noche) conservan la grafía con la que se jugó.
+ */
+export const LEGACY_CIV_ALIASES: Record<string, string> = {
+    'Pc': 'PC',
+    'Ibaye': 'Ibai',
+    'Desepción': 'Desengaño',
+    'Spiderman': 'Spider-Man',
+    'Ironman': 'Iron Man',
+    'Batmovil': 'Batmóvil',
+    'Gafas Sol': 'Gafas de sol',
+};
+
+/** Grafía actual de una civ guardada por una versión anterior. */
+export const migrateLegacyCiv = (word: string): string =>
+    Object.prototype.hasOwnProperty.call(LEGACY_CIV_ALIASES, word)
+        ? LEGACY_CIV_ALIASES[word]
+        : word;
+
 /** Clave normalizada de un par civ/imp para deduplicar (acentos/mayúsculas). */
 export const wordPairKey = (civ: string, imp: string): string =>
     `${normalizeCategoryKey(civ)}|${normalizeCategoryKey(imp)}`;

@@ -1,4 +1,4 @@
-import { CATEGORIES_DATA } from '../categories';
+import { CATEGORIES_DATA, CATEGORY_IDS } from '../categories';
 import { MemoryDifficulty } from '../types';
 import { shuffleArray } from './utils/helpers';
 
@@ -48,7 +48,7 @@ export const generateMemoryWords = (
     const sameSet = new Set(sameCategory);
     const otherCategories: string[] = [];
     const seenOther = new Set<string>();
-    for (const other of Object.keys(CATEGORIES_DATA)) {
+    for (const other of CATEGORY_IDS) {
         if (other === category) continue;
         for (const word of uniqueCivs(other, realWord)) {
             if (sameSet.has(word) || seenOther.has(word)) continue;

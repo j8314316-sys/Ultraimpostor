@@ -9,10 +9,10 @@ import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
 import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
-import { useDialogA11y } from '../../hooks/useDialog';
+import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 import { categoryDisplayName } from '../../categories';
 import { vibrate } from '../../utils/haptics';
-import { readableOn, withAlpha } from '../../utils/color';
+import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -133,7 +133,7 @@ const AmbientClock: React.FC<{
             <div
                 className="relative flex items-center justify-center gap-1 sm:gap-2 scale-90 sm:scale-100 transition-transform"
                 role="timer"
-                aria-label={`Reloj ambiental: ${hh > 0 ? `${hh} horas, ` : ''}${mm} minutos y ${ss} segundos`}
+                aria-label={`Reloj ambiental: ${hh > 0 ? `${hh} hora${hh === 1 ? '' : 's'}, ` : ''}${mm} minuto${mm === 1 ? '' : 's'} y ${ss} segundo${ss === 1 ? '' : 's'}`}
             >
                 {hh > 0 && (
                     <>
@@ -183,6 +183,9 @@ const ReRevealModal: React.FC<{
         ? PLAYER_COLORS[gameState.gameData.findIndex(p => p.id === selectedPlayerId) % PLAYER_COLORS.length]
         : '#ffffff';
     const dialogRef = useDialogA11y(true, onClose);
+    const gateButtonRef = useInitialFocus<HTMLButtonElement>(
+        selectedPlayer && gateConfirmedFor !== selectedPlayer.id ? `gate-${selectedPlayer.id}` : null
+    );
 
     return (
         <div
@@ -215,7 +218,7 @@ const ReRevealModal: React.FC<{
                         </button>
                     ) : (
                         <div className="flex items-center gap-2">
-                            <Eye size={16} style={{ color: theme.accent }} />
+                            <Eye size={16} style={{ color: readableAccent(theme) }} />
                             <span className="text-sm font-black uppercase tracking-wider" style={{ color: theme.text }}>
                                 Consulta de Rol
                             </span>
@@ -244,6 +247,7 @@ const ReRevealModal: React.FC<{
                                     {selectedPlayer.name}
                                 </p>
                                 <button
+                                    ref={gateButtonRef}
                                     type="button"
                                     onClick={() => setGateConfirmedFor(selectedPlayer.id)}
                                     className="min-h-[44px] px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
@@ -275,7 +279,7 @@ const ReRevealModal: React.FC<{
                             />
                         </div>
                         <p
-                            className="text-[10px] font-mono uppercase tracking-widest opacity-50 text-center"
+                            className="text-[10px] font-mono uppercase tracking-widest text-center"
                             style={{ color: theme.sub }}
                         >
                             Solo lectura · No avanza turno
@@ -298,14 +302,14 @@ const ReRevealModal: React.FC<{
                 ) : (
                     <div className="p-4 space-y-2 max-h-[60dvh] overflow-y-auto">
                         <p
-                            className="text-[10px] font-mono uppercase tracking-widest opacity-50 mb-2 px-1"
+                            className="text-[10px] font-mono uppercase tracking-widest mb-2 px-1"
                             style={{ color: theme.sub }}
                         >
                             Elige un nombre para ver su carta
                         </p>
                         <p
                             className="text-[11px] leading-snug mb-3 px-1 flex items-start gap-1.5"
-                            style={{ color: '#fbbf24' }}
+                            style={{ color: alertTextColor(theme.text, 'warning') }}
                             role="note"
                         >
                             <AlertTriangle size={13} className="shrink-0 mt-0.5" aria-hidden="true" />
@@ -330,7 +334,7 @@ const ReRevealModal: React.FC<{
                                     <span className="text-sm font-bold text-left flex-1" style={{ color: theme.text }}>
                                         {player.name}
                                     </span>
-                                    <Eye size={14} style={{ color: theme.sub }} className="opacity-40" />
+                                    <Eye size={14} style={{ color: theme.sub }} className="" />
                                 </button>
                             );
                         })}
@@ -406,8 +410,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         if (gameState.settings.memoryModeConfig?.enabled) {
             return { label: "Memoria", color: theme.sub, dotColor: 'bg-gray-500' };
         }
-        if (time > avgViewTime * 1.5) return { label: "Lento", color: '#fbbf24', dotColor: 'bg-amber-400' };
-        if (time < avgViewTime * 0.5) return { label: "Rápido", color: '#f87171', dotColor: 'bg-red-400' };
+        if (time > avgViewTime * 1.5) return { label: "Lento", color: alertTextColor(theme.text, 'warning'), dotColor: 'bg-amber-400' };
+        if (time < avgViewTime * 0.5) return { label: "Rápido", color: alertTextColor(theme.text, 'error'), dotColor: 'bg-red-400' };
         return { label: "Normal", color: theme.sub, dotColor: 'bg-emerald-400' };
     };
     
@@ -422,6 +426,15 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const [showNightSummary, setShowNightSummary] = useState(false);
 
     const holdTimeoutRef = useRef<number | null>(null);
+    const wordHeadingRef = useInitialFocus<HTMLHeadingElement>(isDecrypted ? 'decrypted' : null);
+
+    const decryptNow = () => {
+        if (isDecrypted) return;
+        setIsDecrypted(true);
+        if (onDecrypted) onDecrypted();
+        if (onRoundComplete) onRoundComplete(frozenTimerRef.current);
+        vibrate([50, 50, 200]);
+    };
 
     const handlePointerDown = (e: React.PointerEvent) => {
         e.preventDefault();
@@ -430,12 +443,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         vibrate(15);
 
         if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
-        holdTimeoutRef.current = window.setTimeout(() => {
-            setIsDecrypted(true);
-            if (onDecrypted) onDecrypted();
-            if (onRoundComplete) onRoundComplete(frozenTimerRef.current);
-            vibrate([50, 50, 200]);
-        }, 1000);
+        holdTimeoutRef.current = window.setTimeout(decryptNow, 1000);
     };
 
     const handlePointerUpOrLeave = (e: React.PointerEvent) => {
@@ -461,7 +469,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current);
             confirmTimeoutRef.current = window.setTimeout(() => {
                 setShowMenuConfirm(false);
-            }, 3000);
+            }, 10000);
         }
     };
 
@@ -499,7 +507,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         }}
                         aria-label="Revisar una carta (permite ver cartas ajenas)"
                     >
-                        <Eye size={16} style={{ color: theme.accent }} />
+                        <Eye size={16} style={{ color: readableAccent(theme) }} />
                         <span className="text-xs font-black uppercase tracking-wider" style={{ color: theme.text }}>
                             Revisar Rol
                         </span>
@@ -516,7 +524,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     >
                         <div className="flex items-center gap-3">
                             <div className="flex flex-col">
-                                <span className="text-[9px] font-black uppercase tracking-[0.2em] opacity-60" style={{ color: theme.sub }}>
+                                <span className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: theme.sub }}>
                                     Ronda #{Math.max(1, (lastLog.round as number) || gameState.history.roundCounter)}
                                 </span>
                                 <span className="text-xs sm:text-sm font-bold" style={{ color: theme.text }}>
@@ -529,7 +537,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
                                 <div className="absolute inset-0 w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
                             </div>
-                            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-red-400">EN LA MESA</span>
+                            <span className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider" style={{ color: alertTextColor(theme.text, 'error') }}>EN LA MESA</span>
                         </div>
                     </div>
                 </header>
@@ -543,7 +551,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
                     <div className="relative w-full max-w-sm sm:max-w-md flex flex-col items-center justify-center animate-in zoom-in-95 fade-in duration-500 my-8 sm:my-12">
-                        <p className="text-sm font-black uppercase tracking-[0.2em] mb-3" style={{ color: theme.accent }}>
+                        <p className="text-sm font-black uppercase tracking-[0.2em] mb-3" style={{ color: readableAccent(theme) }}>
                             Si queréis, puede empezar
                         </p>
                         <h2 
@@ -556,13 +564,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         >
                             {gameState.startingPlayer || "Nadie"}
                         </h2>
-                        <p className="text-[10px] sm:text-xs opacity-60 uppercase tracking-widest mt-5 text-center" style={{ color: theme.sub }}>
+                        <p className="text-[10px] sm:text-xs uppercase tracking-widest mt-5 text-center" style={{ color: theme.sub }}>
                             Sugerencia opcional · la conversación es vuestra
                         </p>
                         {isParty && (
-                            <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300">
-                                <Beer size={14} className="text-pink-400" />
-                                <span className="text-xs font-black text-pink-400 uppercase tracking-wider">Modo Fiesta</span>
+                            <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300" style={{ color: alertTextColor(theme.text, 'party') }}>
+                                <Beer size={14} />
+                                <span className="text-xs font-black uppercase tracking-wider">Modo Fiesta</span>
                             </div>
                         )}
                     </div>
@@ -570,19 +578,17 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     <div className="w-full max-w-xs sm:max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
                         <button
                             type="button"
-                            aria-label="Mantén pulsado para revelar la palabra y los impostores"
+                            aria-label="Mantén pulsado para revelar la palabra y los impostores, o pulsa Enter para revelarlos directamente"
+                            aria-pressed={isHoldingDecrypt}
+                            onClick={e => { if (e.detail === 0) decryptNow(); }}
                             className="group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
                             onPointerDown={handlePointerDown}
                             onPointerUp={handlePointerUpOrLeave}
                             onPointerLeave={handlePointerUpOrLeave}
                             onKeyDown={e => {
                                 if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
-                                    handlePointerDown(e as unknown as React.PointerEvent);
-                                }
-                            }}
-                            onKeyUp={e => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    handlePointerUpOrLeave(e as unknown as React.PointerEvent);
+                                    e.preventDefault();
+                                    decryptNow();
                                 }
                             }}
                             onContextMenu={(e) => e.preventDefault()}
@@ -625,11 +631,12 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     <div 
                                         className="relative z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300"
                                         style={{
-                                            backgroundColor: isHoldingDecrypt ? 'white' : 'rgba(255,255,255,0.15)',
-                                            color: isHoldingDecrypt ? 'black' : 'white'
+                                            backgroundColor: isHoldingDecrypt ? theme.accent : theme.cardBg,
+                                            color: isHoldingDecrypt ? readableOn(theme.accent) : theme.text,
+                                            border: `1px solid ${theme.border}`
                                         }}
                                     >
-                                        <Sparkles size={18} className={isHoldingDecrypt ? 'text-black animate-pulse' : 'text-white'} />
+                                        <Sparkles size={18} className={isHoldingDecrypt ? 'animate-pulse' : ''} />
                                     </div>
                                 </div>
 
@@ -644,7 +651,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {isHoldingDecrypt ? "Revelando..." : "Mantener pulsado"}
                                     </span>
                                     <span 
-                                        className="block text-[9px] uppercase tracking-wider mt-0.5 opacity-80 font-semibold"
+                                        className="block text-[9px] uppercase tracking-wider mt-0.5 font-semibold"
                                         style={{ color: theme.sub }}
                                     >
                                         {isHoldingDecrypt ? "Revelando el reparto..." : "Para ver la palabra y los impostores"}
@@ -655,13 +662,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     <ArrowRight 
                                         size={18} 
                                         style={{ color: theme.sub }} 
-                                        className={`transition-all duration-500 ${isHoldingDecrypt ? 'translate-x-1 opacity-100 text-white' : 'translate-x-0 opacity-70'}`} 
+                                        className={`transition-all duration-500 ${isHoldingDecrypt ? 'translate-x-1 opacity-100 text-white' : 'translate-x-0'}`} 
                                     />
                                 </div>
                             </div>
                         </button>
                         <div className="mt-3 text-center transition-opacity duration-300" style={{ opacity: isHoldingDecrypt ? 0 : 1 }}>
-                            <span className="block text-[8px] font-mono uppercase tracking-widest opacity-50" style={{ color: theme.sub }}>
+                            <span className="block text-[8px] font-mono uppercase tracking-widest" style={{ color: theme.sub }}>
                                 Reveladlo solo cuando la mesa lo decida
                             </span>
                             <button
@@ -673,7 +680,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 className="mt-4 px-5 py-2.5 rounded-full border text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
                                 style={{
                                     borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : theme.border,
-                                    color: showMenuConfirm ? '#f87171' : theme.sub,
+                                    color: showMenuConfirm ? alertTextColor(theme.text, 'error') : theme.sub,
                                     backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.12)' : 'transparent',
                                 }}
                             >
@@ -689,7 +696,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     // --- RENDER: RESULTS ---
     return (
         <div className="h-full flex flex-col">
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Resultados de la ronda" data-scroll-region>
         <div className="flex flex-col min-h-full w-full items-center p-6 pb-6 animate-in slide-in-from-bottom duration-700 relative z-10 pt-[calc(1.5rem+env(safe-area-inset-top))]">
 
             {/* 1. HERO SECTION: THE WORD */}
@@ -698,10 +705,12 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full blur-[80px] rounded-full pointer-events-none opacity-20 transition-opacity duration-1000 group-hover:opacity-40"
                     style={{ backgroundColor: theme.accent }}
                 />
-                <p style={{ color: theme.sub }} className="text-[10px] font-black uppercase tracking-[0.3em] mb-4 opacity-70">
+                <p style={{ color: theme.sub }} className="text-[10px] font-black uppercase tracking-[0.3em] mb-4">
                     {isTroll ? "RONDA TROLL (PANDORA)" : "LA PALABRA SECRETA ERA"}
                 </p>
-                <h1 
+                <h1
+                    ref={wordHeadingRef}
+                    tabIndex={-1}
                     className="text-5xl md:text-6xl font-black uppercase break-words leading-[0.9] tracking-tight relative z-10 drop-shadow-2xl"
                     style={{ 
                         color: isTroll ? '#ef4444' : theme.text,
@@ -711,7 +720,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     }}
                 >
                     {isTroll ? (
-                        <span className="glitch-text-anim" data-text="PANDORA">PANDORA</span>
+                        <span>PANDORA</span>
                     ) : (
                         civilWord
                     )}
@@ -731,26 +740,26 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 }}
             >
                 <div className="flex items-center gap-2 mb-4">
-                    <Compass size={16} style={{ color: theme.accent }} />
+                    <Compass size={16} style={{ color: readableAccent(theme) }} />
                     <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Resumen del reparto</h3>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
                     <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: withAlpha(theme.border, '40') }}>
-                        <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Categoría</span>
-                        <span className="text-xs font-black truncate block" style={{ color: theme.text }}>
+                        <span className="text-[8px] font-mono uppercase block mb-1 tracking-wider" style={{ color: theme.sub }}>Categoría</span>
+                        <span className="text-xs font-black break-words block" style={{ color: theme.text }}>
                             {lastLog.category ? categoryDisplayName(lastLog.category) : 'Aleatoria'}
                         </span>
                     </div>
                     <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: withAlpha(theme.border, '40') }}>
-                        <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Reloj ambiental</span>
+                        <span className="text-[8px] font-mono uppercase block mb-1 tracking-wider" style={{ color: theme.sub }}>Reloj ambiental</span>
                         <span className="text-xs font-black block" style={{ color: theme.text }}>
                             {formatTime(frozenTimerRef.current)}
                         </span>
                     </div>
                     <div className="rounded-xl p-3 border col-span-2 flex items-center justify-between" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: withAlpha(theme.border, '40') }}>
                         <div>
-                            <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Iniciador sugerido (opcional)</span>
+                            <span className="text-[8px] font-mono uppercase block mb-1 tracking-wider" style={{ color: theme.sub }}>Iniciador sugerido (opcional)</span>
                             <span className="text-xs font-black block" style={{ color: theme.text }}>
                                 {gameState.startingPlayer ? gameState.startingPlayer : 'Nadie'}
                             </span>
@@ -761,7 +770,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
                 {activeProtocols.length > 0 && (
                     <div className="border-t border-white/5 pt-3">
-                        <span className="text-[8px] font-mono uppercase opacity-55 block mb-2" style={{ color: theme.sub }}>Protocolos activos</span>
+                        <span className="text-[8px] font-mono uppercase block mb-2" style={{ color: theme.sub }}>Protocolos activos</span>
                         <div className="flex flex-wrap gap-1.5">
                             {activeProtocols.map((p, pIdx) => (
                                 <div 
@@ -770,7 +779,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     style={{ 
                                         backgroundColor: `${theme.accent}10`, 
                                         borderColor: `${theme.accent}30`, 
-                                        color: theme.accent 
+                                        color: readableAccent(theme) 
                                     }}
                                 >
                                     {p.icon}
@@ -787,13 +796,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 <div className={`w-full max-w-sm mb-6 p-3 rounded-xl border flex items-center gap-3 backdrop-blur-md animate-in slide-in-from-top duration-500 ${
                     lastLog.exhaustionWarning === 'critical' ? 'bg-red-500/10 border-red-500/30' : 'bg-amber-500/10 border-amber-500/30'
                 }`}>
-                    <BatteryWarning size={18} className={lastLog.exhaustionWarning === 'critical' ? 'text-red-400 animate-pulse' : 'text-amber-400'} />
-                    <div className="flex-1">
-                        <p className={`text-[10px] font-black uppercase tracking-wide ${lastLog.exhaustionWarning === 'critical' ? 'text-red-300' : 'text-amber-300'}`}>
+                    <BatteryWarning size={18} className={lastLog.exhaustionWarning === 'critical' ? 'animate-pulse shrink-0' : 'shrink-0'} style={{ color: alertTextColor(theme.text, lastLog.exhaustionWarning === 'critical' ? 'error' : 'warning') }} />
+                    <div className="flex-1 min-w-0">
+                        <p className="text-[10px] font-black uppercase tracking-wide" style={{ color: alertTextColor(theme.text, lastLog.exhaustionWarning === 'critical' ? 'error' : 'warning') }}>
                             {lastLog.exhaustionWarning === 'critical' ? 'CATEGORÍA AGOTADA' : 'RESERVAS BAJAS'}
                         </p>
-                        <p className={`text-[9px] leading-tight opacity-80 ${lastLog.exhaustionWarning === 'critical' ? 'text-red-200' : 'text-amber-200'}`}>
-                            Has usado el {Math.round((lastLog.categoryExhaustionRate || 0) * 100)}% de palabras en «{lastLog.category ? categoryDisplayName(lastLog.category) : '—'}». Añade más categorías para mantener la variedad.
+                        <p className="text-[9px] leading-tight break-words" style={{ color: theme.text }}>
+                            Has usado el {Math.round((lastLog.categoryExhaustionRate || 0) * 100)} % de palabras en «{lastLog.category ? categoryDisplayName(lastLog.category) : '—'}». Añade más categorías para mantener la variedad.
                         </p>
                     </div>
                 </div>
@@ -819,10 +828,10 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         <div className="flex items-center gap-3 mb-3">
                             <div className="text-3xl animate-pulse" style={{ filter: `drop-shadow(0 0 10px ${theme.accent})` }}>🎭</div>
                             <div>
-                                <h3 className="text-lg font-black uppercase tracking-wider" style={{ color: theme.accent, textShadow: `0 0 20px ${theme.accent}40` }}>
+                                <h3 className="text-lg font-black uppercase tracking-wider" style={{ color: readableAccent(theme), textShadow: `0 0 20px ${theme.accent}40` }}>
                                     Protocolo PANDORA
                                 </h3>
-                                <p className="text-[10px] font-mono opacity-60 uppercase tracking-widest" style={{ color: theme.sub }}>Evento especial activado</p>
+                                <p className="text-[10px] font-mono uppercase tracking-widest" style={{ color: theme.sub }}>Evento especial activado</p>
                             </div>
                         </div>
                         {trollScenario && (
@@ -841,8 +850,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             {/* 2. IMPOSTORS REVEAL */}
             <div className="w-full max-w-sm mb-8">
                 <div className="flex items-center gap-3 mb-4">
-                    <Ghost size={16} style={{ color: theme.accent }} className="opacity-70" />
-                    <span className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60" style={{ color: theme.sub }}>
+                    <Ghost size={16} style={{ color: readableAccent(theme) }} className="opacity-70" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>
                         {impostors.length === 1 ? 'El Impostor era' : 'Los Impostores eran'}
                     </span>
                     <div className="h-px flex-1 opacity-20" style={{ backgroundColor: theme.border }} />
@@ -865,7 +874,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 </div>
                                 <div className="flex-1">
                                     <p className="text-base font-black" style={{ color: theme.text }}>{imp.name}</p>
-                                    <p className="text-[10px] font-mono opacity-60 uppercase" style={{ color: theme.sub }}>
+                                    <p className="text-[10px] font-mono uppercase" style={{ color: theme.sub }}>
                                         {imp.word && !imp.word.startsWith('ERES')
                                             ? `Pista: ${imp.word.replace(/^PISTAS?:\s*/i, '')}`
                                             : 'Impostor sin pista'}
@@ -884,8 +893,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             {/* 3. PLAYER STATS TABLE */}
             <div className="w-full max-w-sm mb-8">
                 <div className="flex items-center gap-3 mb-4">
-                    <Clock size={16} style={{ color: theme.accent }} className="opacity-70" />
-                    <span className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60" style={{ color: theme.sub }}>Análisis de tiempos</span>
+                    <Clock size={16} style={{ color: readableAccent(theme) }} className="opacity-70" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Análisis de tiempos</span>
                     <div className="h-px flex-1 opacity-20" style={{ backgroundColor: theme.border }} />
                 </div>
                 <div
@@ -924,6 +933,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         return (
                             <div key={player.id}>
                                 <button
+                                    aria-expanded={isExpanded}
+                                    aria-controls={`results-player-${player.id}`}
                                     onClick={() => setExpandedPlayerId(isExpanded ? null : player.id)}
                                     className={`w-full flex items-center gap-3 px-4 py-3.5 transition-colors ${
                                         idx < gameState.gameData.length - 1 ? 'border-b' : ''
@@ -932,7 +943,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 >
                                     <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
                                     <div className="flex-1 text-left min-w-0">
-                                        <span className="text-sm font-bold" style={{ color: isImp ? theme.accent : theme.text }}>
+                                        <span className="text-sm font-bold break-words" style={{ color: isImp ? readableAccent(theme) : theme.text }}>
                                             {player.name}
                                             {isImp && <span className="ml-2 text-[9px] font-black opacity-70">(IMP)</span>}
                                         </span>
@@ -946,15 +957,16 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                             </div>
                                         )}
                                     </div>
-                                    <span className="text-[10px] font-mono tabular-nums" style={{ color: suspicion.color }}>
+                                    <span className="text-[10px] font-mono tabular-nums shrink-0" style={{ color: suspicion.color }}>
                                         {player.viewTime ? `${viewTimeSeconds(player.viewTime).toFixed(1)}s` : '-'}
                                     </span>
-                                    <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${suspicion.dotColor} bg-opacity-20`} style={{ color: suspicion.color }}>
+                                    <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ${suspicion.dotColor} bg-opacity-20`} style={{ color: suspicion.color }}>
                                         {suspicion.label}
                                     </span>
                                 </button>
                                 {isExpanded && (
-                                    <div 
+                                    <div
+                                        id={`results-player-${player.id}`}
                                         className="px-5 pb-5 pt-3 border-b animate-in slide-in-from-top-2 duration-300 space-y-4"
                                         style={{ 
                                             borderColor: withAlpha(theme.border, '50'),
@@ -964,14 +976,14 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Round Info */}
                                         <div className="grid grid-cols-2 gap-2">
                                             <div className="bg-black/10 rounded-xl p-2.5 border border-white/5">
-                                                <span className="text-[8px] font-mono uppercase opacity-55 block mb-0.5" style={{ color: theme.sub }}>Rol esta ronda</span>
-                                                <span className="text-xs font-bold block" style={{ color: isImp ? theme.accent : theme.text }}>
+                                                <span className="text-[8px] font-mono uppercase block mb-0.5" style={{ color: theme.sub }}>Rol esta ronda</span>
+                                                <span className="text-xs font-bold block" style={{ color: isImp ? readableAccent(theme) : theme.text }}>
                                                     {isImp ? '🕵️ Impostor' : '🛡️ Civil'}
                                                 </span>
                                             </div>
                                             <div className="bg-black/10 rounded-xl p-2.5 border border-white/5">
-                                                <span className="text-[8px] font-mono uppercase opacity-55 block mb-0.5" style={{ color: theme.sub }}>Palabra asignada</span>
-                                                <span className="text-xs font-bold block truncate" style={{ color: theme.text }}>
+                                                <span className="text-[8px] font-mono uppercase block mb-0.5" style={{ color: theme.sub }}>Palabra asignada</span>
+                                                <span className="text-xs font-bold block break-words" style={{ color: theme.text }}>
                                                     {player.word ? player.word.replace(/^PISTAS?:\s*/i, 'Pista: ') : '—'}
                                                 </span>
                                             </div>
@@ -980,7 +992,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Modifiers */}
                                         {modifiers.length > 0 && (
                                             <div className="space-y-1">
-                                                <span className="text-[8px] font-mono uppercase opacity-55 block" style={{ color: theme.sub }}>Roles Especiales</span>
+                                                <span className="text-[8px] font-mono uppercase block" style={{ color: theme.sub }}>Roles Especiales</span>
                                                 <div className="flex flex-wrap gap-1">
                                                     {modifiers.map((mod, mIdx) => (
                                                         <div 
@@ -999,9 +1011,9 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Historical Stats */}
                                         <div className="space-y-2 border-t border-white/5 pt-3">
                                             <div className="flex items-center justify-between">
-                                                <span className="text-[8px] font-mono uppercase opacity-55" style={{ color: theme.sub }}>Historial de repartos</span>
+                                                <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Historial de repartos</span>
                                                 {civilStreak > 0 && (
-                                                    <span className="text-[8px] font-mono uppercase tracking-wider bg-green-500/10 text-green-400 border border-green-500/20 px-1.5 py-0.5 rounded">
+                                                    <span className="text-[8px] font-mono uppercase tracking-wider bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded shrink-0" style={{ color: alertTextColor(theme.text, 'success') }}>
                                                         Racha Civil: {civilStreak}
                                                     </span>
                                                 )}
@@ -1009,15 +1021,15 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                             <div className="grid grid-cols-3 gap-2 text-center">
                                                 <div className="bg-black/20 rounded-xl py-2">
                                                     <span className="text-xs font-black block" style={{ color: theme.text }}>{totalSessions}{' '}</span>
-                                                    <span className="text-[7px] font-mono uppercase opacity-50 block" style={{ color: theme.sub }}>Rondas</span>
+                                                    <span className="text-[7px] font-mono uppercase block" style={{ color: theme.sub }}>Rondas</span>
                                                 </div>
                                                 <div className="bg-black/20 rounded-xl py-2">
                                                     <span className="text-xs font-black block" style={{ color: theme.text }}>{civilSessions}{' '}</span>
-                                                    <span className="text-[7px] font-mono uppercase opacity-50 block" style={{ color: theme.sub }}>Civil</span>
+                                                    <span className="text-[7px] font-mono uppercase block" style={{ color: theme.sub }}>Civil</span>
                                                 </div>
                                                 <div className="bg-black/20 rounded-xl py-2">
                                                     <span className="text-xs font-black block" style={{ color: theme.text }}>{impostorSessions}{' '}</span>
-                                                    <span className="text-[7px] font-mono uppercase opacity-50 block" style={{ color: theme.sub }}>Impostor</span>
+                                                    <span className="text-[7px] font-mono uppercase block" style={{ color: theme.sub }}>Impostor</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1025,7 +1037,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Sequence History */}
                                         {vault.sequenceAnalytics.roleSequence.length > 0 && (
                                             <div className="space-y-1.5">
-                                                <span className="text-[8px] font-mono uppercase opacity-55 block" style={{ color: theme.sub }}>Roles Recientes (Últimos 8)</span>
+                                                <span className="text-[8px] font-mono uppercase block" style={{ color: theme.sub }}>Roles Recientes (Últimos 8)</span>
                                                 <div className="flex gap-1.5">
                                                     {vault.sequenceAnalytics.roleSequence.slice(0, 8).map((wasImp, sIdx) => (
                                                         <div 
@@ -1034,11 +1046,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                                             style={{
                                                                 backgroundColor: wasImp ? `${theme.accent}15` : 'rgba(16,185,129,0.1)',
                                                                 borderColor: wasImp ? `${theme.accent}45` : 'rgba(16,185,129,0.3)',
-                                                                color: wasImp ? theme.accent : '#10b981'
+                                                                color: wasImp ? readableAccent(theme) : alertTextColor(theme.text, 'success')
                                                             }}
                                                             title={wasImp ? 'Impostor' : 'Civil'}
+                                                            role="img"
+                                                            aria-label={wasImp ? 'Impostor' : 'Civil'}
                                                         >
-                                                            {wasImp ? 'I' : 'C'}
+                                                            <span aria-hidden="true">{wasImp ? 'I' : 'C'}</span>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -1053,7 +1067,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                                 style={{
                                                     backgroundColor: `${theme.accent}10`,
                                                     borderColor: `${theme.accent}30`,
-                                                    color: theme.accent
+                                                    color: readableAccent(theme)
                                                 }}
                                             >
                                                 Ver Perfil & Progresión
@@ -1104,7 +1118,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 style={{
                     backgroundColor: `${theme.accent}18`,
                     borderColor: `${theme.accent}40`,
-                    color: theme.accent
+                    color: readableAccent(theme)
                 }}
             >
                 <RotateCcw size={15} />
@@ -1131,7 +1145,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 style={{
                     backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
                     borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : withAlpha(theme.border, '80'),
-                    color: showMenuConfirm ? '#f87171' : theme.sub
+                    color: showMenuConfirm ? alertTextColor(theme.text, 'error') : theme.sub
                 }}
             >
                 <Menu size={15} />

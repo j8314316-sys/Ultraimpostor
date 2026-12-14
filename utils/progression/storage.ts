@@ -6,6 +6,7 @@ import {
     MAX_XP_LOG,
     MAX_PROGRESSION_PROFILES,
 } from '../persistence';
+import { ownValue, setOwnProperty } from '../identity';
 
 const STORAGE_KEY = 'impostor_progression_v1';
 
@@ -75,23 +76,23 @@ export function saveAllProgressions(data: Record<string, PlayerProgression>): bo
         .sort((a, b) => (b[1].lastSeenAt || 0) - (a[1].lastSeenAt || 0))
         .slice(0, MAX_PROGRESSION_PROFILES);
     for (const [uid, prog] of entries) {
-        trimmed[uid] = {
+        setOwnProperty(trimmed, uid, {
             ...prog,
             xpLog: (prog.xpLog || []).slice(0, MAX_XP_LOG),
             appliedRoundIds: (prog.appliedRoundIds || []).slice(-200),
-        };
+        });
     }
     const result = saveVersioned(STORAGE_KEY, trimmed, {
         prune: (value, level) => {
             const pruned: Record<string, PlayerProgression> = {};
             for (const [uid, prog] of Object.entries(value)) {
-                pruned[uid] = {
+                setOwnProperty(pruned, uid, {
                     ...prog,
                     xpLog: prog.xpLog.slice(0, level === 1 ? 10 : 0),
                     counters: level >= 3
                         ? { ...prog.counters, viewTimesLast10: [], soloImpostorWithNPlayers: [] }
                         : prog.counters,
-                };
+                });
             }
             return pruned;
         },
@@ -101,5 +102,5 @@ export function saveAllProgressions(data: Record<string, PlayerProgression>): bo
 
 export function getProgression(uid: string, all?: Record<string, PlayerProgression>): PlayerProgression {
     const data = all || loadAllProgressions();
-    return data[uid] || createNewProgression(uid);
+    return ownValue(data, uid) || createNewProgression(uid);
 }

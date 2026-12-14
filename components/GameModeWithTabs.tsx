@@ -1,7 +1,8 @@
 
 import React, { useState, useEffect, memo } from 'react';
 import { ThemeConfig } from '../types';
-import { readableOn } from '../utils/color';
+import { readableOn, readableAccent, alertTextColor } from '../utils/color';
+import { useTabList } from '../hooks/useTabList';
 
 export interface GameModeItem {
     id: string;
@@ -54,6 +55,13 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
 
     useEffect(() => {
         try {
+            const stored = localStorage.getItem('impostor_active_mode_tab');
+            // Pestaña guardada que esta versión no conoce (p. ej. de
+            // una versión futura): se muestra la primera en memoria,
+            // pero no se pisa el valor guardado al montar; solo lo
+            // sustituye elegir otra pestaña de verdad.
+            if (stored && !Object.keys(TABS).includes(stored) &&
+                activeTab === 'basic') return;
             localStorage.setItem('impostor_active_mode_tab', activeTab);
         } catch { /* sin almacenamiento: la pestaña vale para esta sesión */ }
     }, [activeTab]);
@@ -61,11 +69,12 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
     const currentModes = modes.filter(mode =>
         TABS[activeTab].modeIds.includes(mode.id)
     );
+    const tabs = useTabList(Object.keys(TABS) as TabId[], activeTab, setActiveTab);
 
     return (
         <div className="space-y-4 animate-in fade-in duration-300">
             {/* Tab Navigation */}
-            <div role="group" aria-label="Grupos de modos" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
+            <div {...tabs.tabListProps} aria-label="Grupos de modos" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
                 {(Object.keys(TABS) as TabId[]).map(tabId => {
                     const tab = TABS[tabId];
                     const isActive = activeTab === tabId;
@@ -77,7 +86,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                         <button
                             key={tabId}
                             type="button"
-                                                        aria-pressed={isActive}
+                            {...tabs.tabProps(tabId)}
                             aria-label={`${tab.label}${activeCount > 0 ? `, ${activeCount} activos` : ''}`}
                             onClick={() => setActiveTab(tabId)}
                             className={`
@@ -110,8 +119,8 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                                         animate-in zoom-in duration-300
                                     `}
                                     style={{
-                                        backgroundColor: 'rgba(255,255,255,0.25)',
-                                        color: 'white'
+                                        backgroundColor: readableOn(theme.accent),
+                                        color: readableAccent(theme)
                                     }}>
                                         {activeCount}
                                     </div>
@@ -129,7 +138,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
 
             {/* Mode Grid */}
             <div
-                aria-label={TABS[activeTab].label}
+                {...tabs.panelProps(activeTab)}
                 className="grid grid-cols-3 max-[370px]:grid-cols-2 gap-2.5 min-h-[90px]"
                 style={{
                     animationDelay: '100ms'
@@ -187,7 +196,7 @@ const ModeCard: React.FC<{
             <div className="flex justify-between items-start w-full mb-2">
                 <div
                     className="text-xl transition-transform duration-300 group-hover:scale-110"
-                    style={{ color: mode.isActive ? theme.accent : theme.text }}
+                    style={{ color: mode.isActive ? readableAccent(theme) : theme.text }}
                 >
                     {mode.icon}
                 </div>
@@ -195,7 +204,7 @@ const ModeCard: React.FC<{
                 {mode.isActive && (
                     <div
                         className="w-1.5 h-1.5 rounded-full shadow-[0_0_6px_currentColor] animate-pulse"
-                        style={{ backgroundColor: theme.accent, color: theme.accent }}
+                        style={{ backgroundColor: theme.accent, color: readableAccent(theme) }}
                     />
                 )}
             </div>
@@ -215,8 +224,8 @@ const ModeCard: React.FC<{
                     )}
                 </div>
                 <p
-                    className="text-[10px] leading-snug opacity-80 font-medium"
-                    style={{ color: mode.disabledReason ? '#fbbf24' : theme.sub }}
+                    className="text-[10px] leading-snug font-medium"
+                    style={{ color: mode.disabledReason ? alertTextColor(theme.text, 'warning') : theme.sub }}
                 >
                     {mode.disabledReason ?? mode.description}
                 </p>

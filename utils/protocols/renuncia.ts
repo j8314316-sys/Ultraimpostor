@@ -59,6 +59,13 @@ export const calculateRenunciaProbability = (
  * revelado (índice posterior al candidato) y que no es Arquitecto,
  * Oráculo ni alcalde. El alcalde nunca recibe la plaza: su rol es
  * público al anunciarse y lo delataría como impostor forzado.
+ * Tampoco quien está en cuarentena (fue impostor en la ronda
+ * anterior): la Renuncia era la única puerta trasera que repetía
+ * impostor de una ronda a la siguiente pese a la cuarentena
+ * (medido 2026-12-14: ~2,5 % de las plazas de impostor en mesas
+ * con Renuncia eran repetición inmediata). Solo si no queda ningún
+ * receptor fuera de cuarentena se recurre a uno en cuarentena
+ * (mesa imposible o estado restaurado), antes que romper la ronda.
  */
 const isValidReceiver = (
     p: GamePlayer,
@@ -66,7 +73,9 @@ const isValidReceiver = (
     candidateRevealIndex: number,
     candidateId: string,
     architectId?: string,
-    oracleId?: string
+    oracleId?: string,
+    stats?: Record<string, InfinityVault>,
+    allowQuarantine = false
 ): boolean =>
     index > candidateRevealIndex &&
     p.id !== candidateId &&
@@ -75,7 +84,24 @@ const isValidReceiver = (
     !p.isArchitect &&
     !p.isOracle &&
     p.id !== architectId &&
-    p.id !== oracleId;
+    p.id !== oracleId &&
+    (allowQuarantine || !stats ||
+        getVault(statsKeyForName(p.name), stats).metrics.quarantineRounds === 0);
+
+const validReceivers = (
+    gameData: GamePlayer[],
+    candidateRevealIndex: number,
+    candidateId: string,
+    architectId: string | undefined,
+    oracleId: string | undefined,
+    stats: Record<string, InfinityVault>
+): GamePlayer[] => {
+    const fresh = gameData.filter((p, idx) =>
+        isValidReceiver(p, idx, candidateRevealIndex, candidateId, architectId, oracleId, stats));
+    if (fresh.length > 0) return fresh;
+    return gameData.filter((p, idx) =>
+        isValidReceiver(p, idx, candidateRevealIndex, candidateId, architectId, oracleId, stats, true));
+};
 
 /** El candidato deja de ser impostor: se limpian los flags de impostor. */
 const asCivilAfterRenuncia = (p: GamePlayer, extra: Partial<GamePlayer>): GamePlayer => ({
@@ -94,7 +120,10 @@ const asCivilAfterRenuncia = (p: GamePlayer, extra: Partial<GamePlayer>): GamePl
  * El receptor hereda la plaza: si la pista del candidato la había
  * elegido el Oráculo, hereda esa misma pista y sus marcas; si no,
  * recibe una pista estándar nueva. Nunca hereda Vanguardia (no es
- * quien empieza a hablar por ese protocolo).
+ * quien empieza a hablar por ese protocolo): si el candidato era
+ * Vanguardia con pista del Oráculo, su carta llevaba dos pistas
+ * («PISTAS: oráculo | extra») y el receptor se queda solo con la
+ * del Oráculo, que es la primera.
  */
 const asImpostorAfterRenuncia = (
     p: GamePlayer,
@@ -107,7 +136,9 @@ const asImpostorAfterRenuncia = (
     isImp: true,
     role: 'Impostor' as const,
     word: candidate.oracleChosen
-        ? candidate.word
+        ? (candidate.isVanguardia && candidate.word.startsWith('PISTAS:')
+            ? `PISTA: ${candidate.word.replace(/^PISTAS:\s*/, '').split(' | ')[0]}`
+            : candidate.word)
         : useHintMode ? `PISTA: ${generateSmartHint(wordPair)}` : 'ERES EL IMPOSTOR',
     oracleChosen: !!candidate.oracleChosen,
     oracleTriggered: !!candidate.oracleTriggered,
@@ -172,8 +203,8 @@ export const applyRenunciaDecision = (
             // si por un estado restaurado no lo hubiera, solo se recurre
             // a un civil ya revelado cuando la ronda quedaría sin
             // impostor.
-            const eligible = gameData.filter((p, idx) =>
-                isValidReceiver(p, idx, candidateRevealIndex, candidateId, architectId, oracleId)
+            const eligible = validReceivers(
+                gameData, candidateRevealIndex, candidateId, architectId, oracleId, stats
             );
             let substitute = eligible.length > 0
                 ? eligible[Math.floor(Math.random() * eligible.length)]
@@ -220,8 +251,8 @@ export const applyRenunciaDecision = (
             
             // Receptor válido: civil posterior sin revelar, nunca
             // Arquitecto, Oráculo ni alcalde.
-            const eligiblePlayers = gameData.filter((p, index) =>
-                isValidReceiver(p, index, candidateIndex, candidateId, architectId, oracleId)
+            const eligiblePlayers = validReceivers(
+                gameData, candidateIndex, candidateId, architectId, oracleId, stats
             );
             
             if (eligiblePlayers.length === 0) {

@@ -24,12 +24,12 @@ La app **solo reparte y revela roles en secreto**. La partida —pistas, debate,
 ### Reparto justo y secreto
 - **Modo discreto (activado por defecto)**: al revelar, color, borde, aura, vibración y sonido son idénticos para todos los roles; nadie deduce nada mirando de reojo ni notando la mesa. El contenido secreto no se monta en el DOM hasta completar el gesto de revelado.
 - **Puerta neutra**: antes de la primera carta siempre, y entre cartas si «pasar el teléfono» está activo; espera el toque de quien recibe, no avanza sola, y sobrevive a una recarga nombrando a quien recibe.
-- Dos métodos de revelado: mantener pulsado o deslizar, con alternativa de teclado (mantener Enter/Espacio) y botón explícito «Mostrar carta» en el método swipe.
+- Dos métodos de revelado: mantener pulsado o deslizar, con alternativa de teclado/lector de pantalla que alterna mostrar/ocultar (Enter/Espacio o doble toque, sin mantener) y botón explícito «Mostrar carta» en el método swipe.
 - **INFINITUM**: selección de impostor con memoria (paranoia, cuarentena, sinergias) para repartos equilibrados a lo largo de la noche, sin que la app dirija la partida.
-- 52 categorías canónicas con ID estable y 3.045 pares civil/impostor (ninguna baja de 25 pares; el validador lo exige), sin palabras civiles duplicadas dentro de una categoría ni pares exactos repetidos entre categorías (también lo exige el validador), y anti-repetición configurable; favoritos, bloqueos temporales, presets de categorías y colecciones.
+- 52 categorías canónicas con ID estable y 2.991 pares civil/impostor (ninguna baja de 25 pares; el validador lo exige), sin palabras civiles duplicadas dentro de una categoría ni pares repetidos entre categorías (tampoco invertidos) (también lo exige el validador), y anti-repetición configurable; favoritos (con «Solo favoritas» de un toque y deshacer), bloqueos temporales, presets de categorías y colecciones.
 
 ### Protocolos (opcionales, combinables)
-Renuncia, Nexus, Magistrado, Arquitecto, Oráculo, Sifón, Prisma (y Prisma Lite), Vanguardia, modo Memoria, eventos troll y modo fiesta. Cada protocolo se explica la primera vez que le toca a alguien, en su carta o en la configuración, con acceso al manual integrado.
+Renuncia, Nexus, Magistrado, Arquitecto, Oráculo, Sifón, Prisma (y Prisma Lite), Vanguardia, modo Memoria, eventos troll y modo fiesta (120 mensajes, bebida siempre opt-in). Varios son probabilísticos a propósito: el Magistrado se anuncia en torno al 85 % de las rondas elegibles (su ausencia no delata un Troll) y el receptor de una Renuncia se elige fuera de la cuarentena de INFINITUM, para no repetir impostor de una ronda a la siguiente. Cada protocolo se explica la primera vez que le toca a alguien, en su carta o en la configuración, con acceso al manual integrado.
 
 ### Presets de experiencia
 Primera vez, Clásico, Fiesta y Paranoia configuran protocolos, categorías e impostores de un toque, respetando elegibilidades y con modo discreto siempre. Tocar algo después pasa a «Personalizado» y siempre se puede deshacer. Fiesta no activa bebida ni castigos por defecto.
@@ -41,7 +41,7 @@ Crea temas de tu mesa con pares civil/impostor/pista, con validación. Se pueden
 Rondas repartidas, categorías y protocolos vividos, sin ganadores. Las palabras e impostores solo se muestran tras confirmación anti-spoiler explícita, y nunca de una ronda en curso sin confirmar. Compartir sin spoilers por defecto.
 
 ### Progresión sin victorias
-XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, variedad y protocolos vividos. Ningún logro depende de ganar —la app no sabe quién ganó— y lo ya ganado nunca se quita al migrar datos.
+XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, variedad y protocolos vividos (para la XP cuentan hasta 4 protocolos por ronda: cargar la mesa de protocolos no acelera la progresión). Ningún logro depende de ganar —la app no sabe quién ganó— y lo ya ganado nunca se quita al migrar datos.
 
 ### Integridad de datos
 - **Ronda transaccional**: generar una ronda no confirma nada; estadísticas, historial y exhaustión de palabra se aplican una sola vez al completar el revelado, con el estado final de los protocolos. Abandonar antes no quema la palabra.
@@ -50,15 +50,15 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 
 ### Accesibilidad
 - Zoom permitido; texto mínimo de 11px en etiquetas; objetivos táctiles principales de al menos 44px; foco visible global.
-- Revelado por teclado y lector de pantalla sin filtrar el secreto antes de revelar (anuncio `aria-live` solo tras revelar).
+- Revelado por teclado y lector de pantalla (TalkBack) sin filtrar el secreto: la carta se alterna con doble toque o Enter/Espacio para poder recorrerla, los anuncios `aria-live` son neutros («Carta revelada», nunca rol ni palabra) y descifrar el resultado también funciona con doble toque. Pestañas con patrón tablist completo (flechas, Inicio/Fin).
 - Diálogos y drawers con `role="dialog"`, trampa de foco, Escape para cerrar, restauración del foco y contenido cerrado fuera de tabulación (`inert`).
 - Switches, selectores, steppers y slider de volumen con roles ARIA; sin botones anidados.
 - Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. Los 28 temas cumplen AA (texto ≥4,5:1 sobre la tarjeta) y un test lo vigila (`npm run test:contrast`).
 - `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
 ### Rendimiento y sonido
-- Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; categorías en chunk de datos propio.
-- Bundle medido (tercera oleada): arranque ~200 KB gzip de JS (React 45, categorías 67, progresión 33, app 33, iconos 10) y precache de 54 entradas (~1,6 MB con fuentes). Categorías y progresión entran en el arranque a propósito: el saneado de datos guardados y la primera pantalla los necesitan síncronos, y al ser PWA precacheada el coste es solo de primera visita; hacerlos asíncronos complicaría la restauración anti-spoiler sin beneficio en mesa.
+- Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; el catálogo de categorías (2.991 pares) y el motor de progresión también van diferidos y se precargan en reposo/revelado, fuera del arranque.
+- Bundle medido (2026-12-14): JS de arranque 398,6 KiB / 122,1 KiB gzip (entry + React + iconos en `modulepreload`); el catálogo diferido pesa 202,07 kB / 65,12 kB gzip y el precache completo son 53 entradas (1.549,93 KiB, fuentes woff2 incluidas). El saneado de datos guardados no espera al catálogo: un manifiesto ligero (IDs, nombres y conteos) valida selección, favoritas, presets e historial al arrancar, y generar/reanudar una ronda espera a la carga con aviso si el chunk falla.
 - Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
 - **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.
 - Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin, pesos usados por los temas) y precacheadas: sin dependencia de Google Fonts en la primera carga ni sin conexión.
@@ -66,7 +66,7 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 
 ## PWA y uso sin conexión
 
-Entrevelo es instalable como PWA. El service worker precachea la app (JS, CSS, iconos y fuentes woff2) para funcionar sin conexión tras la primera visita. Las actualizaciones se difieren: nunca recargan a mitad de partida; se aplican al volver a la pantalla de configuración.
+Entrevelo es instalable como PWA desde Ajustes → Sistema → «Instalar Entrevelo» (diálogo nativo en Android; instrucciones Compartir → Añadir a pantalla de inicio en iOS/iPadOS, con splash propio). El service worker precachea la app (JS, CSS, iconos y fuentes woff2) para funcionar sin conexión tras la primera visita, comprueba versiones nuevas cada hora y al volver a primer plano, y las actualizaciones se difieren: nunca recargan a mitad de partida; se aplican al volver a la pantalla de configuración. Si otra pestaña guarda datos, esta avisa sin pisar nada; un error de render muestra una pantalla neutra con recarga manual, sin spoilers.
 
 ## Datos
 
@@ -80,13 +80,13 @@ Requisitos: Node.js 18+ y npm.
 npm install
 npm run dev        # servidor de desarrollo (genera iconos PWA antes)
 npm run typecheck  # tsc --noEmit
-npm test           # balance + categorías + integridad + fases 3/4 + revisión + flujos + contraste
+npm test           # cadena completa: 19 scripts (ver abajo)
 npm run build      # typecheck + build de producción con PWA
 npm run preview    # sirve el build de producción
 npm run simulate   # solo la simulación de balance
 ```
 
-Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`.
+Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`, `npm run test:performance`, `npm run test:fiesta`, `npm run test:pure`, `npm run test:combinaciones`, `npm run test:qa-interfaz`, `npm run test:accesibilidad`, `npm run test:catalogo`, `npm run test:pwa`, `npm run test:balance`, `npm run test:seguridad`, `npm run test:migracion`. La cadena `npm test` los ejecuta todos más `simulate`.
 
 Stack: React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + vite-plugin-pwa. Iconos Lucide. Los iconos PWA se generan en build (`scripts/generate-icons.mjs`), no se versionan binarios.
 

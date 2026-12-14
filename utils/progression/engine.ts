@@ -15,12 +15,10 @@ import { statsKeyForName } from '../identity';
 // COUNTER UPDATER — Maps game data → progression counters
 // ============================================================
 
-/** Día natural local del dispositivo (YYYY-MM-DD). */
-export function localDayKey(now = Date.now()): string {
-    const d = new Date(now);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+// localDayKey vive en utils/dayKey (fuera del motor) para no
+// arrastrar este chunk al arranque; se re-exporta por compatibilidad.
+import { localDayKey } from '../dayKey';
+export { localDayKey };
 
 export interface ProgressionContext {
     /** ID del arranque/sesión actual (sessionStorage en el hook). */

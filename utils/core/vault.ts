@@ -1,5 +1,6 @@
 
 import { InfinityVault } from '../../types';
+import { ownValue } from '../identity';
 
 export const createNewVault = (uid: string): InfinityVault => ({
     uid,
@@ -20,5 +21,6 @@ export const createNewVault = (uid: string): InfinityVault => ({
 });
 
 export const getVault = (uid: string, stats: Record<string, InfinityVault>): InfinityVault => {
-    return stats[uid] || createNewVault(uid);
+    // ownValue: «constructor»/«__proto__» sin historial no heredan del prototipo.
+    return ownValue(stats, uid) || createNewVault(uid);
 };

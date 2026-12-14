@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Crown, Gavel, Sparkles } from 'lucide-react';
 import { ThemeConfig } from '../types';
-import { useDialogA11y } from '../hooks/useDialog';
+import { useDialogA11y, useInitialFocus, prefersReducedMotion } from '../hooks/useDialog';
 import { withAlpha } from '../utils/color';
 
 interface Props {
@@ -15,14 +15,19 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
     theme,
     onContinue
 }) => {
-    const [phase, setPhase] = useState<'fanfare' | 'main'>('fanfare');
+    // Movimiento reducido o modo ligero: sin fanfarria de 2 s,
+    // directo al anuncio con su botón enfocado.
+    const skipFanfare = prefersReducedMotion() ||
+        document.documentElement.getAttribute('data-perf') === 'low';
+    const [phase, setPhase] = useState<'fanfare' | 'main'>(skipFanfare ? 'main' : 'fanfare');
     const dialogRef = useDialogA11y(true, onContinue);
-    
+    const continueRef = useInitialFocus<HTMLButtonElement>(phase === 'main' ? 'main' : null);
+
     useEffect(() => {
-        // Transición automática después de 2s
+        if (skipFanfare) return;
         const timer = setTimeout(() => setPhase('main'), 2000);
         return () => clearTimeout(timer);
-    }, []);
+    }, [skipFanfare]);
     
     return (
         <div
@@ -38,7 +43,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
             
             {phase === 'fanfare' ? (
                 // Fase 1: Fanfare dramática
-                <div className="text-center animate-in zoom-in duration-500">
+                <div className="text-center animate-in zoom-in duration-500 my-auto">
                     <Crown 
                         size={100} 
                         className="mx-auto mb-4 animate-bounce"
@@ -58,14 +63,17 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                 </div>
             ) : (
                 // Fase 2: Revelación y explicación
-                <div className="max-w-lg w-full text-center space-y-6 animate-in slide-in-from-bottom duration-500">
+                <div className="max-w-lg w-full text-center space-y-6 animate-in slide-in-from-bottom duration-500 my-auto">
                     {/* Título */}
                     <div>
-                        <div 
-                            className="text-4xl sm:text-6xl font-black uppercase tracking-widest mb-3"
-                            style={{ 
+                        <div
+                            className="font-black uppercase tracking-widest mb-3 break-words"
+                            style={{
                                 color: '#FFD700',
-                                textShadow: '0 0 30px rgba(255, 215, 0, 0.7)'
+                                textShadow: '0 0 30px rgba(255, 215, 0, 0.7)',
+                                // Con texto grande, text-4xl + tracking desbordaba a 412px.
+                                fontSize: 'clamp(1.75rem, 9vw, 3.75rem)',
+                                lineHeight: 1.1,
                             }}>
                             Magistratum
                         </div>
@@ -86,11 +94,11 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             style={{ color: '#FFD700' }}>
                             Alcalde de la Sesión
                         </div>
-                        <div className="text-3xl sm:text-4xl font-black flex items-center justify-center gap-3 break-words"
+                        <div className="text-3xl sm:text-4xl font-black flex items-center justify-center gap-3"
                             style={{ color: '#f8fafc' }}>
-                            <Crown size={28} style={{ color: '#FFD700' }} />
-                            {alcaldeName}
-                            <Crown size={28} style={{ color: '#FFD700' }} />
+                            <Crown size={28} className="shrink-0" style={{ color: '#FFD700' }} />
+                            <span className="min-w-0 break-words">{alcaldeName}</span>
+                            <Crown size={28} className="shrink-0" style={{ color: '#FFD700' }} />
                         </div>
                     </div>
                     
@@ -141,6 +149,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                     
                     {/* Botón */}
                     <button
+                        ref={continueRef}
                         onClick={onContinue}
                         className="w-full py-4 rounded-xl font-bold text-lg uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98]"
                         style={{

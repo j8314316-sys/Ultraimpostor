@@ -34,14 +34,23 @@ import {
     PlayerProgression,
     SettingsPreset,
 } from '../types';
-import { CATEGORIES_DATA, CATEGORY_ID_SET } from '../categories';
-import { resolveCategoryId, resolveCategoryIds } from './categoryId';
+import {
+    CATEGORIES_DATA,
+    CATEGORY_ID_SET,
+    canonicalCategoryCivCount,
+    isCategoryCatalogLoaded,
+    isCustomCategoryId,
+} from '../categories';
+import { migrateLegacyCiv, resolveCategoryId, resolveCategoryIds } from './categoryId';
 import {
     createPlayerId,
     normalizePlayerName,
+    ownValue,
     rekeyByNormalizedName,
     sanitizePlayers,
+    setOwnProperty,
     statsKeyForName,
+    stripTextControls,
 } from './identity';
 import { HISTORY_CAPS } from './roundTransaction';
 // Solo IDs (manifiesto ligero): las definiciones completas de
@@ -109,6 +118,12 @@ export const asString = (value: unknown, fallback = ''): string =>
 export const asStringArray = (value: unknown, cap = 500): string[] =>
     Array.isArray(value)
         ? value.filter((v): v is string => typeof v === 'string').slice(0, cap)
+        : [];
+
+/** Lista que crece añadiendo al final: el tope conserva lo RECIENTE. */
+const asRecentStringArray = (value: unknown, cap: number): string[] =>
+    Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string').slice(-cap)
         : [];
 
 const asEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -182,18 +197,22 @@ export const loadVersioned = <T>(
     }
     try {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed && 'data' in parsed) {
-            const version = asInt(parsed.schemaVersion, 1, 1, 999);
-            if (version > SCHEMA_VERSION) {
-                // Datos de una versión futura: no se sanean con reglas
-                // viejas ni se sobrescriben; arranque en memoria.
+        if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed) {
+            // Versión exacta, sin redondear: un 2.5 futuro no es un 2.
+            // Y futura aunque el sobre no traiga `data` (una versión
+            // nueva podría cambiar la forma del sobre): no se
+            // interpreta con reglas viejas ni se sobrescribe.
+            const version = Number(parsed.schemaVersion);
+            if (Number.isFinite(version) && version > SCHEMA_VERSION) {
                 return { data: null, recoveredFromCorrupt: false, fromVersion: version, futureVersion: true };
             }
-            return {
-                data: parsed.data as T,
-                recoveredFromCorrupt: false,
-                fromVersion: version,
-            };
+            if ('data' in parsed) {
+                return {
+                    data: parsed.data as T,
+                    recoveredFromCorrupt: false,
+                    fromVersion: Number.isFinite(version) ? Math.max(1, Math.floor(version)) : 1,
+                };
+            }
         }
         // Formato legado (sin sobre): se acepta y se migra al guardar.
         return { data: parsed as T, recoveredFromCorrupt: false, fromVersion: 1 };
@@ -214,7 +233,32 @@ export interface SaveResult {
     pruned: boolean;
     /** true si se rechazó guardar sobre datos de versión futura. */
     blockedFutureVersion?: boolean;
+    /**
+     * true si se rechazó guardar porque el almacén de categorías
+     * propias no se pudo cargar (corrupto o de versión futura) y
+     * este guardado podaría para siempre las referencias `custom:`
+     * que el saneado en memoria ya descartó como desconocidas.
+     */
+    blockedCustomReferences?: boolean;
 }
+
+/**
+ * ¿La carga del almacén de categorías propias es fiable? Si vino
+ * corrupta (respaldada), de una versión futura o con una forma que
+ * no es la lista esperada, las propias no se registran y el saneado
+ * de los demás almacenes (ajustes, presets, conjuntos, historial)
+ * poda sus referencias `custom:` en memoria. Guardar esos almacenes
+ * haría la poda permanente aunque el almacén de propias quedara
+ * intacto/respaldado: quien carga debe propagar esta bandera y
+ * bloquear esos guardados durante la sesión (la progresión no lo
+ * necesita: ya conserva las referencias `custom:` sin registrar).
+ */
+export const userCategoriesLoadIsUnreliable = (
+    result: LoadResult<unknown>
+): boolean =>
+    result.futureVersion === true ||
+    result.recoveredFromCorrupt ||
+    (result.data !== null && !Array.isArray(result.data));
 
 /**
  * Versión del sobre actualmente guardado en una clave (null si no hay).
@@ -228,8 +272,8 @@ const storedSchemaVersion = (storage: StorageLike, key: string): number | null =
     try {
         const raw = storage.getItem(key);
         if (!raw) return null;
-        const match = /^\s*\{\s*"schemaVersion"\s*:\s*(\d+)/.exec(raw.slice(0, 64));
-        if (match) return asInt(Number(match[1]), 1, 1, 999);
+        const match = /^\s*\{\s*"schemaVersion"\s*:\s*(\d+(?:\.\d+)?)/.exec(raw.slice(0, 64));
+        if (match) return Number(match[1]);
         // Sobre con otro orden de claves (no lo escribimos nosotros):
         // si menciona schemaVersion hay que parsear a cualquier
         // tamaño; asumir legado v1 podría pisar datos de una
@@ -237,7 +281,8 @@ const storedSchemaVersion = (storage: StorageLike, key: string): number | null =
         if (raw.includes('"schemaVersion"')) {
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object' && 'schemaVersion' in parsed) {
-                return asInt(parsed.schemaVersion, 1, 1, 999);
+                const version = Number(parsed.schemaVersion);
+                return Number.isFinite(version) ? version : 1;
             }
         }
         return 1;
@@ -267,8 +312,18 @@ export const saveVersioned = <T>(
     options: {
         storage?: StorageLike | null;
         prune?: (data: T, level: number) => T;
+        /**
+         * true cuando las categorías propias no se pudieron cargar:
+         * no guardar, porque el dato en memoria ya viene con las
+         * referencias `custom:` podadas y escribirlo las perdería
+         * en disco (ver userCategoriesLoadIsUnreliable).
+         */
+        protectCustomReferences?: boolean;
     } = {}
 ): SaveResult => {
+    if (options.protectCustomReferences) {
+        return { ok: false, pruned: false, blockedCustomReferences: true };
+    }
     const storage = options.storage === undefined ? defaultStorage() : options.storage;
     if (!storage) return { ok: false, pruned: false };
     // Nunca pisar datos escritos por una versión más nueva de la app.
@@ -515,7 +570,7 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
     );
     const playerStats: Record<string, InfinityVault> = {};
     for (const [key, vault] of Object.entries(playerStatsRaw)) {
-        playerStats[key] = sanitizeVault(vault, key);
+        setOwnProperty(playerStats, key, sanitizeVault(vault, key));
     }
 
     const categoryExhaustion: NonNullable<GameState['history']['categoryExhaustion']> = {};
@@ -523,15 +578,29 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
         const catId = resolveCategoryId(catRef, CATEGORY_ID_SET);
         if (!catId) continue;
         const entry = asRecord(entryRaw);
+        // Con el catálogo canónico aún sin cargar (arranque ligero),
+        // los pares de una categoría canónica no están en memoria:
+        // filtrar usedWords contra un conjunto vacío quemaría la
+        // exhaustión guardada y las palabras se repetirían. Se
+        // conservan tal cual (deduplicadas) y totalWords sale del
+        // manifiesto; las palabras obsoletas, si las hubiera, las
+        // poda markWordUsed al confirmar con el catálogo ya cargado
+        // y mientras tanto no cuentan (la selección filtra contra
+        // las civ reales). Las propias sí están registradas desde
+        // disco antes de sanear, así que se filtran como siempre.
+        const pairsKnown = isCustomCategoryId(catId) || isCategoryCatalogLoaded();
         const validCivs = new Set((CATEGORIES_DATA[catId] || []).map(w => w.civ));
-        const usedWords = [...new Set(asStringArray(entry.usedWords, 10000))]
-            .filter(w => validCivs.has(w));
+        const usedWords = [...new Set(
+            asStringArray(entry.usedWords, 10000).map(migrateLegacyCiv)
+        )].filter(w => !pairsKnown || validCivs.has(w));
         const existing = categoryExhaustion[catId];
         categoryExhaustion[catId] = {
             usedWords: existing
                 ? [...new Set([...existing.usedWords, ...usedWords])]
                 : usedWords,
-            totalWords: new Set((CATEGORIES_DATA[catId] || []).map(w => w.civ)).size,
+            totalWords: pairsKnown
+                ? validCivs.size
+                : canonicalCategoryCivCount(catId) ?? validCivs.size,
             lastReset: Math.max(existing?.lastReset || 0, asNumber(entry.lastReset, 0, 0)),
             cycleCount: Math.max(existing?.cycleCount || 0, asInt(entry.cycleCount, 0, 0, 100000)),
         };
@@ -567,7 +636,15 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
     const globalWordUsage: Record<string, number> = {};
     for (const [word, count] of Object.entries(asRecord(h.globalWordUsage))) {
         const value = asInt(count, 0, 0, 1000000);
-        if (word && value > 0) globalWordUsage[word] = value;
+        if (!word || value <= 0) continue;
+        // Clave «categoría|civ» o legada solo-civ: la civ renombrada
+        // migra a su grafía actual y los conteos se suman (son
+        // rondas distintas de la misma palabra, antes y después).
+        const sep = word.indexOf('|');
+        const key = sep >= 0
+            ? `${word.slice(0, sep + 1)}${migrateLegacyCiv(word.slice(sep + 1))}`
+            : migrateLegacyCiv(word);
+        setOwnProperty(globalWordUsage, key, (ownValue(globalWordUsage, key) || 0) + value);
     }
     const usageEntries = Object.entries(globalWordUsage)
         .sort((a, b) => b[1] - a[1])
@@ -581,7 +658,9 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
     return {
         ...base,
         roundCounter: asInt(h.roundCounter, 0, 0, 1000000),
-        lastWords: asStringArray(h.lastWords, HISTORY_CAPS.lastWords),
+        lastWords: [...new Set(
+            asStringArray(h.lastWords, HISTORY_CAPS.lastWords).map(migrateLegacyCiv)
+        )],
         lastCategories: resolveCategoryIds(h.lastCategories, CATEGORY_ID_SET)
             .slice(0, HISTORY_CAPS.lastCategories),
         globalWordUsage: Object.fromEntries(usageEntries),
@@ -616,8 +695,8 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
             ? undefined
             : asNumber(h.lastSetupDuration, 0, 0, 900),
         consecutiveNormalRounds: asInt(h.consecutiveNormalRounds, 0, 0, 100000),
-        usedTrollHints: asStringArray(h.usedTrollHints, HISTORY_CAPS.usedTrollHints),
-        confirmedRoundIds: asStringArray(h.confirmedRoundIds, HISTORY_CAPS.confirmedRoundIds),
+        usedTrollHints: asRecentStringArray(h.usedTrollHints, HISTORY_CAPS.usedTrollHints),
+        confirmedRoundIds: asRecentStringArray(h.confirmedRoundIds, HISTORY_CAPS.confirmedRoundIds),
         nightRounds: sanitizeNightRounds(h.nightRounds),
         nightRoundsTotal: Math.max(
             asInt(h.nightRoundsTotal, 0, 0, 1000000),
@@ -814,7 +893,7 @@ export const sanitizeSettingsPresets = (
     const presets: SettingsPreset[] = [];
     for (const entry of raw.slice(0, MAX_PRESETS)) {
         const preset = asRecord(entry);
-        const name = asString(preset.name).trim();
+        const name = stripTextControls(asString(preset.name)).trim().slice(0, 60);
         if (!name) continue;
         presets.push({
             id: asString(preset.id) || createPlayerId(),
@@ -834,12 +913,12 @@ export const sanitizeCategoryPresets = (raw: unknown): Array<{
     const presets = [];
     for (const entry of raw.slice(0, MAX_PRESETS)) {
         const preset = asRecord(entry);
-        const name = asString(preset.name).trim();
+        const name = stripTextControls(asString(preset.name)).trim().slice(0, 60);
         if (!name) continue;
         presets.push({
             id: asString(preset.id) || createPlayerId(),
             name,
-            emoji: asString(preset.emoji, '⭐'),
+            emoji: stripTextControls(asString(preset.emoji, '⭐')).slice(0, 16) || '⭐',
             categories: resolveCategoryIds(preset.categories, CATEGORY_ID_SET),
             createdAt: asNumber(preset.createdAt, Date.now(), 0),
         });
@@ -887,7 +966,7 @@ export const sanitizeProfiles = (raw: unknown): StoredPlayerProfile[] => {
     // lista no se pierda por orden; la poda decide por saved/recencia.
     for (const entry of raw.slice(0, MAX_PROFILES * 10)) {
         const profile = asRecord(entry);
-        const name = asString(profile.name).trim();
+        const name = stripTextControls(asString(profile.name)).trim().slice(0, 40);
         if (!name) continue;
         const statsKey = asString(profile.statsKey) || statsKeyForName(name);
         if (byStatsKey.has(statsKey)) continue;
@@ -1245,14 +1324,14 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             : resolveCategoryIds(pendingRaw.explorerDeckAfter, CATEGORY_ID_SET),
         usedTrollHintsAfter: pendingRaw.usedTrollHintsAfter === undefined
             ? undefined
-            : asStringArray(pendingRaw.usedTrollHintsAfter, HISTORY_CAPS.usedTrollHints),
+            : asRecentStringArray(pendingRaw.usedTrollHintsAfter, HISTORY_CAPS.usedTrollHints),
         setupDurationSeconds: pendingRaw.setupDurationSeconds === undefined
             ? undefined
             : asNumber(pendingRaw.setupDurationSeconds, 0, 0, 900),
         roundStartTime: asNumber(pendingRaw.roundStartTime, Date.now(), 0),
         architectOptions: sanitizeArchitectOptions(pendingRaw.architectOptions),
         architectRegenCount: asInt(pendingRaw.architectRegenCount, 0, 0, 3),
-        architectOfferedWords: asStringArray(pendingRaw.architectOfferedWords, 20),
+        architectOfferedWords: asStringArray(pendingRaw.architectOfferedWords, 20).map(migrateLegacyCiv),
         oracleHint: typeof pendingRaw.oracleHint === 'string' ? pendingRaw.oracleHint : undefined,
         protocols: asStringArray(pendingRaw.protocols, 30),
         confirmed: false,
@@ -1342,14 +1421,14 @@ export const sanitizeProgression = (
         : [])
         .map(v => asInt(v, 0, 0, 20))
         .filter(v => v > 0)
-        .slice(0, 200);
+        .slice(-200);
     // Contadores-objeto: valores siempre números (antes pasaba el
     // objeto crudo: strings/objetos anidados rompían medallas).
     const numericRecord = (raw: unknown, cap = 500): Record<string, number> => {
         const result: Record<string, number> = {};
         for (const [key, value] of Object.entries(asRecord(raw))) {
             const n = asInt(value, 0, 0, 1000000);
-            if (key && n > 0) result[key] = n;
+            if (key && n > 0) setOwnProperty(result, key, n);
             if (Object.keys(result).length >= cap) break;
         }
         return result;
@@ -1455,7 +1534,7 @@ export const sanitizeProgressions = (
         .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
         .slice(0, MAX_PROGRESSION_PROFILES);
     const result: Record<string, PlayerProgression> = {};
-    for (const prog of sanitized) result[prog.uid] = prog;
+    for (const prog of sanitized) setOwnProperty(result, prog.uid, prog);
     return result;
 };
 

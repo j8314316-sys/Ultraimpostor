@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "simulate": "node scripts/simulate-balance.mjs",
-    "test": "node scripts/simulate-balance.mjs && node scripts/validate-categories.mjs && node scripts/test-integrity.mjs && node scripts/test-fase3.mjs && node scripts/test-fase4.mjs && node scripts/test-revision.mjs && node scripts/test-flows.mjs && node scripts/test-contrast.mjs && node scripts/test-performance.mjs && node scripts/test-fiesta.mjs && node scripts/test-pure.mjs && node scripts/test-qa-interfaz.mjs",
+    "test": "node scripts/simulate-balance.mjs && node scripts/validate-categories.mjs && node scripts/test-integrity.mjs && node scripts/test-fase3.mjs && node scripts/test-fase4.mjs && node scripts/test-revision.mjs && node scripts/test-flows.mjs && node scripts/test-contrast.mjs && node scripts/test-performance.mjs && node scripts/test-fiesta.mjs && node scripts/test-pure.mjs && node scripts/test-combinaciones.mjs && node scripts/test-qa-interfaz.mjs && node scripts/test-accesibilidad.mjs && node scripts/test-catalogo.mjs && node scripts/test-pwa.mjs && node scripts/test-balance.mjs && node scripts/test-seguridad.mjs && node scripts/test-migracion.mjs",
     "validate:categories": "node scripts/validate-categories.mjs",
     "test:integrity": "node scripts/test-integrity.mjs",
     "test:fase3": "node scripts/test-fase3.mjs",
@@ -20,8 +20,16 @@
     "test:flows": "node scripts/test-flows.mjs",
     "test:contrast": "node scripts/test-contrast.mjs",
     "test:performance": "node scripts/test-performance.mjs",
+    "test:pure": "node scripts/test-pure.mjs",
     "test:fiesta": "node scripts/test-fiesta.mjs",
-    "test:qa-interfaz": "node scripts/test-qa-interfaz.mjs"
+    "test:qa-interfaz": "node scripts/test-qa-interfaz.mjs",
+    "test:combinaciones": "node scripts/test-combinaciones.mjs",
+    "test:accesibilidad": "node scripts/test-accesibilidad.mjs",
+    "test:catalogo": "node scripts/test-catalogo.mjs",
+    "test:pwa": "node scripts/test-pwa.mjs",
+    "test:balance": "node scripts/test-balance.mjs",
+    "test:seguridad": "node scripts/test-seguridad.mjs",
+    "test:migracion": "node scripts/test-migracion.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",

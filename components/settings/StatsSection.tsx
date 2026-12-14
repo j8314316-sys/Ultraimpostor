@@ -3,11 +3,11 @@ import { ThemeConfig, GameState } from '../../types';
 import { BarChart3, Trophy, Skull, Medal } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { loadAllProgressions, createNewProgression } from '../../utils/progression/storage';
-import { normalizePlayerName } from '../../utils/identity';
+import { normalizePlayerName, ownValue } from '../../utils/identity';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
-import { withAlpha } from '../../utils/color';
+import { withAlpha, readableAccent } from '../../utils/color';
 
 interface StatsSectionProps {
     gameState: GameState;
@@ -56,7 +56,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions);
         const civilStreakRecord = (vault: typeof eligible[number]) => Math.max(
             vault.metrics.civilStreak || 0,
-            progressions[vault.uid]?.counters.civilStreakMax || 0
+            ownValue(progressions, vault.uid)?.counters.civilStreakMax || 0
         );
         let mostImpostor: typeof eligible[number] | null = null;
         let longestCivilStreak: typeof eligible[number] | null = null;
@@ -103,12 +103,12 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             <ContentCard theme={theme}>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl border col-span-2 flex justify-between items-center" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
-                        <span className="text-[10px] font-mono uppercase opacity-70" style={{ color: theme.sub }}>Rondas jugadas</span>
+                        <span className="text-[10px] font-mono uppercase" style={{ color: theme.sub }}>Rondas jugadas</span>
                         <span className="text-xl font-black" style={{ color: theme.text }}>{stats.totalRounds}</span>
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <div className="flex items-center gap-1 opacity-70">
-                            <Skull size={10} style={{ color: theme.accent }} />
+                            <Skull size={10} style={{ color: readableAccent(theme) }} />
                             <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Más veces impostor</span>
                         </div>
                         {stats.mostImpostor ? (
@@ -116,8 +116,8 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                 <span className="text-xs font-bold break-words" style={{ color: theme.text }}>
                                     {displayName(stats.mostImpostor.uid)}
                                 </span>
-                                <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    {`${stats.mostImpostorTimes} veces · ${Math.round(stats.mostImpostor.metrics.impostorRatio * 100)}% de ${stats.mostImpostor.metrics.totalSessions} rondas`}
+                                <span className="text-[9px] font-mono" style={{ color: theme.sub }}>
+                                    {`${stats.mostImpostorTimes} veces · ${Math.round(stats.mostImpostor.metrics.impostorRatio * 100)} % de ${stats.mostImpostor.metrics.totalSessions} rondas`}
                                 </span>
                             </>
                         ) : (
@@ -128,7 +128,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <div className="flex items-center gap-1 opacity-70">
-                            <Trophy size={10} style={{ color: theme.accent }} />
+                            <Trophy size={10} style={{ color: readableAccent(theme) }} />
                             <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Mayor racha sin ser impostor</span>
                         </div>
                         {stats.longestCivilStreak ? (
@@ -136,7 +136,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                 <span className="text-xs font-bold break-words" style={{ color: theme.text }}>
                                     {displayName(stats.longestCivilStreak.uid)}
                                 </span>
-                                <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
+                                <span className="text-[9px] font-mono" style={{ color: theme.sub }}>
                                     {`${stats.longestCivilStreakRecord} rondas seguidas (récord)`}
                                 </span>
                             </>
@@ -150,6 +150,16 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             </ContentCard>
 
             {/* Leaderboard Section */}
+            {leaderboard.length === 0 && (
+                <>
+                    <SectionHeader icon={<Medal size={16} />} title="Clasificación de Agentes" subtitle="XP total acumulado" theme={theme} />
+                    <ContentCard theme={theme}>
+                        <p className="text-xs leading-snug" style={{ color: theme.sub }}>
+                            Todavía no hay agentes con progresión. En cuanto se reparta la primera ronda, aparecerán aquí.
+                        </p>
+                    </ContentCard>
+                </>
+            )}
             {leaderboard.length > 0 && (
                 <>
                     <SectionHeader icon={<Medal size={16} />} title="Clasificación de Agentes" subtitle="XP total acumulado" theme={theme} />
@@ -181,7 +191,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                             <span className="text-xs font-bold block break-words" style={{ color: theme.text }}>
                                                 {displayName(prog.uid)}
                                             </span>
-                                            <span className="text-[9px] font-mono opacity-50 block" style={{ color: theme.sub }}>
+                                            <span className="text-[9px] font-mono block" style={{ color: theme.sub }}>
                                                 XP: {prog.totalXpAllTime.toLocaleString()}
                                             </span>
                                         </div>
@@ -202,7 +212,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             {profilePlayer && (
                 <PlayerProfileView
                     playerName={displayName(profilePlayer)}
-                    progression={progressions[profilePlayer] || createNewProgression(profilePlayer)}
+                    progression={ownValue(progressions, profilePlayer) || createNewProgression(profilePlayer)}
                     theme={theme}
                     onClose={() => setProfilePlayer(null)}
                 />

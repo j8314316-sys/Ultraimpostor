@@ -77,7 +77,7 @@ export const applySifonDecision = (
 
     // Guardia: si el activo no existe, salida segura sin modificar nada
     if (activeImpIndex === -1) {
-        console.error('[SIFON] activePlayerId no encontrado en gameData:', sifonData.activePlayerId);
+        console.error('[SIFON] activePlayerId no encontrado en gameData');
         return { updatedGameData, updatedSifonData };
     }
 

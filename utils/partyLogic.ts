@@ -255,7 +255,8 @@ const injectVariables = (
     gameState: GameState,
     battery: number,
     currentPlayerIndexOverride: number | undefined,
-    options: PartyMessageOptions
+    options: PartyMessageOptions,
+    phase: PartyMessagePhase = 'setup'
 ): string => {
     const rng = options.rng ?? Math.random;
     let result = template;
@@ -282,10 +283,14 @@ const injectVariables = (
         const firstPlayer = gameState.players[0];
         result = result.replace(/{PLAYER_1}/g, firstPlayer ? firstPlayer.name : 'el primer jugador');
     }
-    // {BARTENDER} solo fuera del revelado: nombrarlo durante el
-    // reparto delataría un rol que aún no se ha visto en la carta.
+    // {BARTENDER} solo en resultados: en setup aún no hay Camarero
+    // de esta ronda y gameData es la ronda anterior (nombrarlo era
+    // señalar a quien lo fue, no a quien lo es); en revelado
+    // delataría un rol que aún no se ha visto en la carta.
     if (result.includes('{BARTENDER}')) {
-        const barman = gameState.gameData.find(p => p.partyRole === 'bartender');
+        const barman = phase === 'results'
+            ? gameState.gameData.find(p => p.partyRole === 'bartender')
+            : undefined;
         result = result.replace(/{BARTENDER}/g, barman ? barman.name : 'el Camarero');
     }
     // {CATEGORY}: nombre público de la categoría; nunca la palabra.
@@ -303,9 +308,12 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'DATOS: {PLAYER_1}, eres el primero en la lista. Bebe por liderazgo.',
         'Batería al {BATTERY}%. Si tienes menos energía que el móvil, bebe un trago.',
         'MODO CALENTAMIENTO: {BARTENDER}, manda un trago a quien veas más sobrio.',
-        'APERITIVO: {TARGET}, brinda por la categoría que viene: {CATEGORY}. Trago corto y a repartir.',
+        'APERITIVO: {TARGET}, brinda por {CATEGORY}. Trago corto y a repartir.',
         'BRINDIS DE MESA: a las {TIME} empieza la noche. Quien no brinde, bebe.',
         'CALENTAMIENTO: {RANDOM_PLAYER}, imita el sonido de abrir una botella o bebe un trago.',
+        'ALGUACIL: silencio de brindis en cuanto el Alguacil levante la copa. Quien hable antes de brindar, bebe.',
+        'CRONISTA: el Cronista ya está tomando notas mentales. {RANDOM_PLAYER}, dale material: brinda y cuenta algo breve.',
+        'ANFITRIÓN: el Anfitrión puede declarar pausa de agua cuando la mesa lo necesite. De momento, {TARGET}, trago corto.',
     ],
     hora_punta: [
         'KARMA: {TARGET}, el sorteo te ha elegido. La mesa exige un sacrificio etílico.',
@@ -313,10 +321,13 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'CAMARERO: {BARTENDER} elige a la persona más sospechosa. Esa persona bebe.',
         'Silencio incómodo detectado. El último en hablar bebe.',
         'Atención: Si llevas ropa blanca, el sistema te ha marcado. Bebe un trago.',
-        'INMUNIDAD VIP: El VIP puede mandar un trago a quien quiera. Si no hay VIP, beben todos.',
+        'INMUNIDAD VIP: el VIP puede pasar su trago a quien quiera. Que lo use con cabeza.',
         'HORA PUNTA: llevamos {NIGHT_ROUNDS} rondas Fiesta. {TARGET}, trago de celebración.',
         'CATEGORÍA EN JUEGO: quien no sepa decir algo de {CATEGORY} en cinco segundos, bebe.',
         'RELOJ: son las {TIME}. {RANDOM_PLAYER}, bebe por cada hora que llevéis despiertos… solo un trago, no exageremos.',
+        'ALGUACIL: el Alguacil manda en los brindis. Quien brinde sin su permiso, bebe otro trago.',
+        'CRONISTA: {TARGET}, el Cronista te está mirando. Haz algo digno de la anécdota de la noche o bebe.',
+        'ANFITRIÓN: pausa de agua si el Anfitrión la declara. Si nadie la declara, {RANDOM_PLAYER} brinda por la mesa.',
     ],
     after_hours: [
         'CAOS TOTAL: {TARGET}, el sorteo no admite discusiones: trago largo.',
@@ -327,6 +338,9 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'AFTER HOURS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis general, trago corto.',
         'DUELO DE MIRADAS: {TARGET} contra {RANDOM_PLAYER}. Quien ría primero, bebe.',
         'ÚLTIMA CATEGORÍA: {CATEGORY} manda. Quien falle al nombrarla de memoria, bebe.',
+        'BUFÓN: el Bufón elige a su compañero de brindis. Si no hace reír a nadie, bebe él.',
+        'CRONISTA: la anécdota de la noche se está escribiendo sola. {TARGET}, trago largo por el capítulo de hoy.',
+        'ALGUACIL: silencio de brindis, orden del Alguacil. El primero que hable, bebe.',
     ],
     resaca: [
         'PROTOCOLO SEGURIDAD: Todos beben un trago de AGUA. Ahora.',
@@ -334,6 +348,9 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'La luz molesta. El primero en quejarse del brillo, bebe agua.',
         'RESACA: {TARGET}, reparte agua como si fuera oro. La mesa te lo agradecerá mañana.',
         'MODO SUAVE: brindis con agua y a bajar el ritmo. Son las {TIME}.',
+        'ANFITRIÓN: el Anfitrión declara pausa de agua oficial. Todo el mundo respira y bebe agua.',
+        'CRONISTA: {RANDOM_PLAYER}, resume la noche en una frase bajito. La mesa brinda con agua.',
+        'MODO SUAVE: {TARGET}, elige la música tranquila de fondo. Brindis con agua y sin prisa.',
     ],
 };
 
@@ -352,6 +369,9 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
         'BRINDIS CON AGUA: a las {TIME} empieza la noche. Todo el mundo brinda con agua.',
         'CONFESIÓN LIGERA: {TARGET}, di tu placer culpable más inofensivo o imita a un presentador de teletienda.',
         'CALENTAMIENTO: {RANDOM_PLAYER}, di el abecedario al revés hasta donde llegues. La mesa cuenta.',
+        'ALGUACIL: silencio de brindis con agua en cuanto el Alguacil levante la mano. Quien hable antes, hace mímica.',
+        'CRONISTA: el Cronista ya está tomando notas mentales. {RANDOM_PLAYER}, dale material: cuenta algo breve y gracioso.',
+        'ANFITRIÓN: el Anfitrión puede declarar pausa de agua cuando la mesa lo necesite. De momento, {TARGET}, elige el saludo de la ronda.',
     ],
     hora_punta: [
         'KARMA SOCIAL: {TARGET}, el sorteo te ha elegido: mímica de {CATEGORY} hasta que alguien acierte.',
@@ -359,10 +379,13 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
         'CAMARERO: {BARTENDER} elige a la persona más sospechosa. Esa persona cuenta una anécdota vergonzosa.',
         'Silencio incómodo detectado. El último en hablar hace mímica de una película.',
         'Atención: si llevas ropa blanca, el sistema te ha marcado. Baila diez segundos.',
-        'INMUNIDAD VIP: el VIP puede pasar su reto a quien quiera. Si no hay VIP, reto para todos.',
+        'INMUNIDAD VIP: el VIP puede pasar su reto a quien quiera. Que lo use con cabeza.',
         'HORA PUNTA: llevamos {NIGHT_ROUNDS} rondas Fiesta. {TARGET}, elige la canción mental de la mesa y tararéala.',
         'CATEGORÍA EN JUEGO: quien no sepa decir algo de {CATEGORY} en cinco segundos, hace mímica.',
         'RELOJ: son las {TIME}. {RANDOM_PLAYER}, cuenta qué harías con una hora extra esta noche.',
+        'ALGUACIL: el Alguacil manda en los brindis con agua. Quien brinde sin su permiso, hace una imitación.',
+        'CRONISTA: {TARGET}, el Cronista te está mirando. Haz algo digno de la anécdota de la noche.',
+        'ANFITRIÓN: pausa de agua si el Anfitrión la declara. Si nadie la declara, {RANDOM_PLAYER} propone un brindis con agua.',
     ],
     after_hours: [
         'CAOS TOTAL: {TARGET}, el sorteo no admite discusiones: mímica imposible, la mesa juzga.',
@@ -373,6 +396,9 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
         'AFTER HOURS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis con agua y foto mental de la mesa.',
         'DUELO DE MIRADAS: {TARGET} contra {RANDOM_PLAYER}. Quien ría primero, imita al otro.',
         'ÚLTIMA CATEGORÍA: {CATEGORY} manda. Quien falle al nombrarla de memoria, hace mímica.',
+        'BUFÓN: el Bufón elige compañero de reto. Si no hace reír a nadie, reto para él.',
+        'CRONISTA: la anécdota de la noche se está escribiendo sola. {TARGET}, ponle título en voz alta.',
+        'ALGUACIL: silencio de brindis con agua, orden del Alguacil. El primero que hable, hace mímica.',
     ],
     resaca: [
         'PROTOCOLO SEGURIDAD: brindis con agua para todos. Ahora.',
@@ -380,6 +406,9 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
         'La luz molesta. El primero en quejarse del brillo, reparte agua.',
         'RESACA: {TARGET}, reparte agua como si fuera oro. La mesa te lo agradecerá mañana.',
         'MODO SUAVE: brindis con agua y a bajar el ritmo. Son las {TIME}.',
+        'ANFITRIÓN: el Anfitrión declara pausa de agua oficial. Todo el mundo respira.',
+        'CRONISTA: {RANDOM_PLAYER}, resume la noche en una frase bajito. La mesa brinda con agua.',
+        'MODO SUAVE: {TARGET}, elige la música tranquila de fondo. Brindis con agua y sin prisa.',
     ],
 };
 
@@ -392,10 +421,14 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
 const REVEALING_PROMPTS = [
     'Móvil entregado. {CURRENT_PLAYER}, si llevas algo rojo, bebe un trago antes de pasar el móvil.',
     '¡STOP! Antes de pasar el móvil, el último en brindar bebe un trago.',
-    'Batería al {BATTERY}%. Si tienes menos energía que el móvil, bebe un trago.',
+    'Batería al {BATTERY}% y la mesa al cien por cien. Quien tenga el móvil, trago corto.',
     'Silencio incómodo detectado. El último en hablar bebe un trago.',
     'Si puedes leer esto sin cerrar un ojo, bebe un trago.',
     'Cadena: quien tenga el móvil bebe, y el jugador a su derecha también.',
+    'Pase de móvil con estilo: {CURRENT_PLAYER}, brinda antes de entregarlo o bebe un trago.',
+    'La mesa aguanta la respiración. El último en soltar el aire, bebe un trago.',
+    'Son las {TIME}. Quien tenga el móvil, trago corto y a seguir pasando.',
+    'Regla de la casa: móvil en mano, trago en la otra. Sin derramar.',
 ];
 
 const REVEALING_PROMPTS_ALCOHOL_FREE = [
@@ -405,6 +438,10 @@ const REVEALING_PROMPTS_ALCOHOL_FREE = [
     'Silencio incómodo detectado. El último en hablar hace mímica de un aplauso.',
     'Si puedes leer esto sin cerrar un ojo, guiña a quien tengas enfrente.',
     'Cadena: quien tenga el móvil choca los cinco con el jugador a su derecha.',
+    'Pase de móvil con estilo: {CURRENT_PLAYER}, saluda a la mesa antes de entregarlo.',
+    'La mesa aguanta la respiración. El último en soltar el aire, hace mímica de un pez.',
+    'Son las {TIME}. Quien tenga el móvil, brindis con agua y a seguir pasando.',
+    'Regla de la casa: móvil en mano, sonrisa en la otra. Sin derramar ni una.',
 ];
 
 /**
@@ -414,19 +451,25 @@ const REVEALING_PROMPTS_ALCOHOL_FREE = [
  * descifrar.
  */
 const CLOSING_PROMPTS = [
-    'BRINDIS DE CIERRE: sea quien sea el impostor, la mesa brinda. {TARGET}, tú marcas el ritmo.',
+    'BRINDIS DE CIERRE: la mesa brinda por la ronda. {TARGET}, tú marcas el ritmo.',
     'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis y la mesa sirve.',
     'CIERRE FIESTA: un trago por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
     'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis por la ronda y a la siguiente.',
+    'CRONISTA: que el Cronista cuente la anécdota de la ronda en una frase. Brindis de la mesa.',
+    'CIERRE FIESTA: {TARGET} elige quién brinda a su salud. Trago corto y a la siguiente.',
+    'FIN DE RONDA: agua primero, brindis después. La noche sigue.',
 ];
 
 const CLOSING_PROMPTS_ALCOHOL_FREE = [
-    'BRINDIS DE CIERRE: sea quien sea el impostor, la mesa brinda con agua. {TARGET}, tú marcas el ritmo.',
+    'BRINDIS DE CIERRE: la mesa brinda con agua por la ronda. {TARGET}, tú marcas el ritmo.',
     'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis con agua y reparte los retos.',
     'CIERRE FIESTA: una ovación por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
     'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis con agua por la ronda y a la siguiente.',
+    'CRONISTA: que el Cronista cuente la anécdota de la ronda en una frase. Brindis con agua de la mesa.',
+    'CIERRE FIESTA: {TARGET} elige quién le hace un reto amistoso. Y a la siguiente.',
+    'FIN DE RONDA: agua primero, ovación después. La noche sigue.',
 ];
 
 /** Pools exportados para tests (sin alcohol / no delación). */
@@ -485,5 +528,5 @@ export const getPartyMessage = (
     const template = options.bags
         ? drawFromBag(poolKey, pool, options.bags, rng)
         : pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
-    return injectVariables(template, gameState, battery, currentPlayerIndexOverride, options);
+    return injectVariables(template, gameState, battery, currentPlayerIndexOverride, options, phase);
 };

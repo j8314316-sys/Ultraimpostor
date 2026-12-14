@@ -15,7 +15,8 @@ import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
 import { MagistradoSection, SystemSection } from './settings/SystemSection';
 import { PartySection } from './settings/PartySection';
-import { withAlpha } from '../utils/color';
+import { withAlpha, readableAccent } from '../utils/color';
+import { useTabList } from '../hooks/useTabList';
 
 interface Props {
     isOpen: boolean;
@@ -54,6 +55,7 @@ export const SettingsDrawer: React.FC<Props> = ({
     const dialogRef = useDialogA11y(isOpen && !isInline, onClose);
     const [searchQuery, setSearchQuery] = useState('');
     const searching = searchQuery.trim().length > 0;
+    const tabs = useTabList(TABS.map(t => t.id), activeTab, setActiveTab);
     const searchHasResults = !searching || hasSearchResults(searchQuery);
 
     // Al cerrar, la búsqueda se limpia: reabrir no debe seguir filtrando.
@@ -108,7 +110,12 @@ export const SettingsDrawer: React.FC<Props> = ({
                 </>
             )}
 
-            <div className={isInline
+            <div
+                tabIndex={isInline ? undefined : 0}
+                role={isInline ? undefined : 'region'}
+                aria-label={isInline ? undefined : 'Ajustes'}
+                data-scroll-region={isInline ? undefined : true}
+                className={isInline
                 ? "w-full space-y-6 pb-32"
                 : "h-full overflow-y-auto overflow-x-hidden p-6 space-y-6 pb-32 no-scrollbar"
             }>
@@ -123,7 +130,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                     <div className="flex items-center gap-2 mb-4">
                         <span
                             style={{ color: theme.sub }}
-                            className="text-[10px] font-mono uppercase tracking-widest opacity-70"
+                            className="text-[10px] font-mono uppercase tracking-widest"
                         >
                             Configuración · Entrevelo
                         </span>
@@ -164,7 +171,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         )}
                     </div>
                     {searching && searchHasResults && (
-                        <p role="status" className="text-[10px] font-mono uppercase tracking-widest mt-3" style={{ color: theme.sub }}>
+                        <p role="status" className="text-[10px] font-mono uppercase tracking-widest mt-3 break-words" style={{ color: theme.sub }}>
                             Resultados para «{searchQuery.trim()}»
                         </p>
                     )}
@@ -172,17 +179,17 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                 {/* Tabs - Only show if not searching */}
                 {!searching && (
-                    <div role="group" aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+                    <div {...tabs.tabListProps} aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
                         {TABS.map(tab => (
                             <button
                                 key={tab.id}
                                 type="button"
-                                aria-pressed={activeTab === tab.id}
+                                {...tabs.tabProps(tab.id)}
                                 onClick={() => setActiveTab(tab.id)}
                                 className="flex-1 min-w-[85px] py-2.5 px-3 rounded-xl flex flex-col items-center gap-1.5 transition-all duration-300"
                                 style={{
                                     backgroundColor: activeTab === tab.id ? `${theme.accent}15` : 'rgba(255,255,255,0.03)',
-                                    color: activeTab === tab.id ? theme.accent : theme.sub,
+                                    color: activeTab === tab.id ? readableAccent(theme) : theme.sub,
                                     boxShadow: activeTab === tab.id ? `0 4px 12px -4px ${theme.accent}40` : 'none',
                                     border: `1px solid ${activeTab === tab.id ? `${theme.accent}40` : 'transparent'}`
                                 }}
@@ -196,7 +203,7 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                 {/* Sections Rendering based on activeTab or Search */}
                 {(searching || activeTab === 'Juego') && (
-                    <div className="space-y-6">
+                    <div {...(searching ? {} : tabs.panelProps('Juego'))} className="space-y-6">
                         <CategoryLogicSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <PartySection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <MagistradoSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
@@ -204,14 +211,14 @@ export const SettingsDrawer: React.FC<Props> = ({
                 )}
 
                 {(searching || activeTab === 'Cartas') && (
-                    <div className="space-y-6">
+                    <div {...(searching ? {} : tabs.panelProps('Cartas'))} className="space-y-6">
                         <RevealMethodSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <MemorySection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                     </div>
                 )}
 
                 {(searching || activeTab === 'Visual') && (
-                    <div className="space-y-6">
+                    <div {...(searching ? {} : tabs.panelProps('Visual'))} className="space-y-6">
                         <VisualEngineSection themeName={themeName} setThemeName={setThemeName} theme={theme} searchQuery={searchQuery} />
                         <InterfaceSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <SensorialSection gameState={gameState} theme={theme} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
@@ -219,7 +226,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                 )}
 
                 {(searching || activeTab === 'Sistema') && (
-                    <div className="space-y-6">
+                    <div {...(searching ? {} : tabs.panelProps('Sistema'))} className="space-y-6">
                         <PerformanceSection gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
                         <PresetsSection presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={searchQuery} />
                         <SystemSection gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={searchQuery} />
@@ -243,7 +250,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                             type="button"
                             onClick={() => setSearchQuery('')}
                             className="min-h-[44px] px-5 rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
-                            style={{ borderColor: `${theme.accent}40`, color: theme.accent, backgroundColor: `${theme.accent}12` }}
+                            style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
                         >
                             Limpiar búsqueda
                         </button>
@@ -269,7 +276,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         <div className="flex items-center gap-4 relative z-10">
                             <div
                                 className="w-14 h-14 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3"
-                                style={{ backgroundColor: `${theme.accent}20`, color: theme.accent }}
+                                style={{ backgroundColor: `${theme.accent}20`, color: readableAccent(theme) }}
                             >
                                 <BookOpen size={24} strokeWidth={2.5} />
                             </div>
@@ -277,13 +284,13 @@ export const SettingsDrawer: React.FC<Props> = ({
                                 <p className="text-base font-black uppercase tracking-wide mb-1" style={{ color: theme.text }}>
                                     Manual Operativo
                                 </p>
-                                <p className="text-[10px] font-mono opacity-60 uppercase" style={{ color: theme.sub }}>
+                                <p className="text-[10px] font-mono uppercase" style={{ color: theme.sub }}>
                                     Reglas · Roles · Guías completas
                                 </p>
                             </div>
                             <ChevronRight
                                 size={20}
-                                style={{ color: theme.accent }}
+                                style={{ color: readableAccent(theme) }}
                                 className="opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all"
                             />
                         </div>

@@ -78,6 +78,7 @@ export const IdentityCard: React.FC<Props> = ({
         if (oracleTimerRef.current) window.clearTimeout(oracleTimerRef.current);
     }, [player.id]);
     const cardRef = useRef<HTMLDivElement>(null);
+    const nextButtonRef = useRef<HTMLButtonElement>(null);
     const startPos = useRef({ x: 0, y: 0 });
     const isPointerDown = useRef(false);
 
@@ -232,21 +233,26 @@ export const IdentityCard: React.FC<Props> = ({
         applyDragTransform();
     };
 
-    // Alternativa de teclado: mantener Enter/Espacio revela igual
-    // que mantener pulsado; al soltar, se oculta.
+    // Alternativa de teclado/lector: Enter/Espacio ALTERNA revelar/
+    // ocultar en vez de exigir mantener pulsado. Mantener una tecla
+    // mientras se navega el contenido con el lector es imposible, y
+    // el doble toque de TalkBack llega como clic sintético
+    // (detail 0), no como pulsación sostenida. El dedo sigue
+    // funcionando como siempre: mantener revela, soltar oculta.
+    const toggleReveal = () => {
+        if (isHoldingRef.current) endReveal();
+        else startReveal();
+    };
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if ((e.target as Element).closest('button')) return;
         if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
             e.preventDefault();
-            startReveal();
+            toggleReveal();
         }
     };
     const handleKeyUp = (e: React.KeyboardEvent) => {
         if ((e.target as Element).closest('button')) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            endReveal();
-        }
+        if (e.key === 'Enter' || e.key === ' ') e.preventDefault();
     };
 
     const handlePointerUp = (e: React.PointerEvent) => {
@@ -269,6 +275,15 @@ export const IdentityCard: React.FC<Props> = ({
     };
 
     const isButtonVisible = (readyForNext && !isHolding && !isDragging) && (!player.isOracle || oracleSelectionMade);
+
+    // Al aparecer SIGUIENTE tras elegir pista del Oráculo, el botón
+    // de pista enfocado se desmonta y el foco caía a <body>: se
+    // recoge en SIGUIENTE solo si nadie tiene el foco.
+    useEffect(() => {
+        if (isButtonVisible && document.activeElement === document.body) {
+            nextButtonRef.current?.focus({ preventScroll: true });
+        }
+    }, [isButtonVisible]);
     const isOracleLockedOpen = player.isOracle && !oracleSelectionMade && isHolding;
 
     const idleShadowOuter = `0 0 25px ${color}40, 0 0 50px ${color}20`;
@@ -312,12 +327,13 @@ export const IdentityCard: React.FC<Props> = ({
                 <p style={{ color: theme.sub }} className="text-xs font-black uppercase tracking-[0.3em] mb-4">Identidad</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
-                <div className="relative flex justify-center items-center h-10 w-full">
+                <div className="relative flex justify-center items-center min-h-10 w-full">
                     
                     {/* CAPA 1: AURA INFERIOR (Solo visible durante la Intro) */}
-                    <h2 
-                        className="text-4xl font-bold absolute pointer-events-none"
+                    <h2
+                        className="font-bold absolute pointer-events-none text-center leading-tight"
                         style={{
+                            fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
                             color: 'transparent',
                             // Usamos un easing elástico/smooth para el tamaño
@@ -334,9 +350,10 @@ export const IdentityCard: React.FC<Props> = ({
                     </h2>
                     
                     {/* CAPA 2: NOMBRE PRINCIPAL (Con gradiente brillante animado) */}
-                    <h2 
-                        className={`text-4xl font-bold relative z-10 break-words max-w-full ${isIntroAnim ? 'animate-pulse' : ''}`}
-                        style={{ 
+                    <h2
+                        className={`font-bold relative z-10 break-words max-w-full text-center leading-tight ${isIntroAnim ? 'animate-pulse' : ''}`}
+                        style={{
+                            fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
                             transition: 'all 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.5s ease',
                             transform: isIntroAnim ? 'scale(1.2)' : 'scale(1)',
@@ -386,13 +403,15 @@ export const IdentityCard: React.FC<Props> = ({
                     />
                 </div>
 
-                <div ref={cardRef} role={isOracleLockedOpen ? undefined : 'button'} tabIndex={isOracleLockedOpen ? -1 : 0} aria-pressed={isOracleLockedOpen ? undefined : isHolding}
-                    aria-label={isHolding ? 'Carta revelada. Suelta para ocultarla.' : `Carta de ${player.name} oculta. Mantén pulsado, o mantén Enter o Espacio, para revelar tu rol en secreto.`}
-                    onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onBlur={endReveal}
+                <div ref={cardRef} role={!isHolding && !isOracleLockedOpen ? 'button' : undefined} tabIndex={isOracleLockedOpen ? -1 : 0} aria-pressed={!isHolding && !isOracleLockedOpen ? false : undefined}
+                    aria-label={!isHolding ? `Carta de ${player.name} oculta. Mantén pulsado para revelar tu rol en secreto, o pulsa Enter para mostrarla y Enter otra vez para ocultarla.` : undefined}
+                    onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
+                    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
+                    onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}
                     onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
-                            <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat animate-static-noise" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
+                            <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
                             <div className={`absolute inset-0 z-0 mix-blend-overlay animate-flash pointer-events-none ${player.isImp ? 'bg-red-500/10' : 'bg-green-500/10'}`} />
                         </>
                     )}
@@ -412,12 +431,12 @@ export const IdentityCard: React.FC<Props> = ({
                     <div className={`absolute inset-0 z-10 flex flex-col ${(isHolding || isArchitectLoading) ? 'justify-start pt-8 pb-12' : 'justify-between py-8'} px-6 transition-none`}>
                         {(!isHolding && !isArchitectLoading) ? (
                             <>
-                                <div className="w-full text-center animate-sync">
+                                <div className="w-full text-center">
                                     <h3 className="text-[10px] font-black uppercase tracking-[0.3em] inline-block px-3 py-1.5 rounded-full border" style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}>
                                         {isArchitectLoading ? 'Cargando...' : 'IDENTIDAD CLASIFICADA'}
                                     </h3>
                                 </div>
-                                <div className="flex-1 flex items-center justify-center animate-sync">
+                                <div className="flex-1 flex items-center justify-center">
                                     <div className="relative">
                                         <div className="absolute inset-0 bg-white/10 blur-2xl rounded-full transform scale-150" />
                                         {isArchitectLoading ? (
@@ -430,7 +449,7 @@ export const IdentityCard: React.FC<Props> = ({
                                         ) : <Lock size={48} strokeWidth={1.5} style={{ color: theme.text }} />}
                                     </div>
                                 </div>
-                                <div className="flex-1 flex flex-col items-center justify-end gap-4 animate-sync">
+                                <div className="flex-1 flex flex-col items-center justify-end gap-4">
                                     {!isArchitectLoading && (
                                         <>
                                             <div className="w-20 h-20 rounded-full border-2 flex items-center justify-center transition-colors duration-300 backdrop-blur-sm bg-black/10" style={{ borderColor: `${color}60` }}>
@@ -475,6 +494,7 @@ export const IdentityCard: React.FC<Props> = ({
             </div>
             <div className="h-16 w-full flex items-center justify-center relative mt-4">
                 <button
+                    ref={nextButtonRef}
                     onClick={() => { if (isButtonVisible) { vibrate(20); nextAction(totalViewTime.current); } }}
                     disabled={!isButtonVisible}
                     aria-hidden={!isButtonVisible}

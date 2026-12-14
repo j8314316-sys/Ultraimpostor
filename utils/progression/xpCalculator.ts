@@ -46,8 +46,15 @@ export function calculateRoundXP(ctx: RoundXPContext, era: ProgressionEra): { to
         total += amt;
     }
     if (ctx.activeProtocolCount > 0) {
-        const amt = Math.round(12 * ctx.activeProtocolCount * m.protocol);
-        breakdown.push({ reason: `Protocolos activos (×${ctx.activeProtocolCount})`, amount: amt });
+        // Tope de 4 protocolos contados: es la «ronda rica» con la que
+        // se calibró la curva (xpCurves). Sin tope, Paranoia/Fiesta
+        // sumaban 5-8 protocolos por ronda para TODOS los jugadores
+        // y el primer prestigio caía en ~130-173 rondas frente al
+        // objetivo documentado de 300-500 ricas (medido 2026-12-14
+        // con el motor real; ver docs/MANANA-2026-12-14.md).
+        const countedProtocols = Math.min(ctx.activeProtocolCount, 4);
+        const amt = Math.round(12 * countedProtocols * m.protocol);
+        breakdown.push({ reason: `Protocolos activos (×${countedProtocols})`, amount: amt });
         total += amt;
     }
     if (ctx.civilStreak >= 3) {

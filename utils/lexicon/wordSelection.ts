@@ -1,11 +1,20 @@
 
 
-import { CATEGORIES_DATA } from '../../categories';
+import { CATEGORIES_DATA, CATEGORY_IDS, CATEGORY_ID_SET } from '../../categories';
 import { CategoryData, GameState } from '../../types';
 import { shuffleArray } from '../utils/helpers';
 import { CATEGORY_AFFINITY_GROUPS } from '../../constants';
 import { globalWordUsageCount, resolveCategoryIds } from '../categoryId';
-import { CATEGORY_ID_SET } from '../../categories';
+
+/**
+ * IDs con pares en memoria, en orden de registro (canónicas del
+ * manifiesto y propias al final). Object.keys(CATEGORIES_DATA) daría
+ * las propias primero si se registraron antes de cargar el catálogo
+ * diferido, cambiando el orden de rotación/explorador según el
+ * momento de carga.
+ */
+const loadedCategoryIds = (): string[] =>
+    CATEGORY_IDS.filter(id => (CATEGORIES_DATA[id]?.length ?? 0) > 0);
 
 interface LexiconSelection {
     categoryName: string;
@@ -33,12 +42,12 @@ export interface CategorySelectionTelemetry {
  * No marca nada como usado: solo la palabra finalmente elegida se
  * quema al confirmar la ronda.
  */
-export const generateArchitectOptions = (
+const architectPool = (
     selectedCats: string[],
     history?: GameState['history'],
-    excludeWords: string[] = []
-): [LexiconSelection, LexiconSelection] => {
-    const allCategories = Object.keys(CATEGORIES_DATA);
+    excludeCategories: string[] = []
+): string[] => {
+    const allCategories = loadedCategoryIds();
     const validSelected = resolveCategoryIds(selectedCats, CATEGORY_ID_SET);
     let pool = validSelected.length > 0 ? validSelected : allCategories;
 
@@ -50,6 +59,48 @@ export const generateArchitectOptions = (
         const notRecent = pool.filter(cat => !recent.includes(cat));
         if (notRecent.length > 0) pool = notRecent;
     }
+    // Explorador: las categorías ya jugadas en el ciclo no se ofrecen
+    // al Arquitecto, o su elección repetiría categoría dentro del
+    // ciclo y el deck marcaría la provisional, no la jugada.
+    if (excludeCategories.length > 0) {
+        const notInDeck = pool.filter(cat => !excludeCategories.includes(cat));
+        if (notInDeck.length > 0) pool = notInDeck;
+    }
+    return pool;
+};
+
+/**
+ * Palabras distintas que las opciones del Arquitecto pueden ofrecer
+ * de verdad: pool de opciones, sin quemadas por exhaustión y sin la
+ * palabra provisional. La puerta del protocolo exige ≥2; si no, las
+ * dos opciones saldrían duplicadas o quemadas.
+ */
+export const architectAvailableWordCount = (
+    selectedCats: string[],
+    history: GameState['history'],
+    excludeCiv: string,
+    excludeCategories: string[] = []
+): number => {
+    const pool = architectPool(selectedCats, history, excludeCategories);
+    const available = new Set<string>();
+    for (const cat of pool) {
+        const used = new Set(history?.categoryExhaustion?.[cat]?.usedWords || []);
+        for (const word of CATEGORIES_DATA[cat] || []) {
+            if (!used.has(word.civ) && word.civ !== excludeCiv) {
+                available.add(word.civ);
+            }
+        }
+    }
+    return available.size;
+};
+
+export const generateArchitectOptions = (
+    selectedCats: string[],
+    history?: GameState['history'],
+    excludeWords: string[] = [],
+    excludeCategories: string[] = []
+): [LexiconSelection, LexiconSelection] => {
+    const pool = architectPool(selectedCats, history, excludeCategories);
 
     const excluded = new Set(excludeWords);
     const usedInCategory = (cat: string): Set<string> =>
@@ -102,21 +153,35 @@ export const generateArchitectOptions = (
         }
     }
     while (options.length < 2) {
-        // Fallback: todo el pool agotado/excluido. Se ofrece cualquier
-        // palabra no repetida entre las dos opciones.
-        const cat = pool[Math.floor(Math.random() * pool.length)];
-        let wordPair = pickFrom(cat, taken)
-            || (CATEGORIES_DATA[cat] || []).find(w => !taken.has(w.civ));
-        let chosenCat = cat;
-        if (!wordPair) {
-            for (const other of pool) {
-                const found = (CATEGORIES_DATA[other] || []).find(w => !taken.has(w.civ));
-                if (found) { wordPair = found; chosenCat = other; break; }
+        // Fallback: pool agotado/excluido. Orden de preferencia en
+        // todo el pool: sin quemar y no excluida > quemada no
+        // excluida > excluida sin quemar > cualquier no repetida.
+        // Antes se cogía una categoría al azar y se reofrecía la
+        // palabra excluida (o duplicada) aunque hubiera alternativa.
+        const tiers: Array<(cat: string, w: CategoryData) => boolean> = [
+            (cat, w) => !usedInCategory(cat).has(w.civ) && !excluded.has(w.civ),
+            (_cat, w) => !excluded.has(w.civ),
+            (cat, w) => !usedInCategory(cat).has(w.civ),
+            () => true,
+        ];
+        let found: LexiconSelection | null = null;
+        for (const tier of tiers) {
+            for (const cat of shuffleArray(pool)) {
+                const wordPair = (CATEGORIES_DATA[cat] || []).find(w =>
+                    !taken.has(w.civ) && tier(cat, w));
+                if (wordPair) { found = { categoryName: cat, wordPair }; break; }
             }
+            if (found) break;
         }
-        wordPair = wordPair || CATEGORIES_DATA[cat][0];
-        options.push({ categoryName: chosenCat, wordPair });
-        taken.add(wordPair.civ);
+        // Pool de una sola palabra distinta: duplicar es inevitable;
+        // la puerta del protocolo (architectAvailableWordCount) evita
+        // llegar aquí en una ronda real.
+        const fallback = found || {
+            categoryName: pool[0],
+            wordPair: CATEGORIES_DATA[pool[0]][0],
+        };
+        options.push(fallback);
+        taken.add(fallback.wordPair.civ);
     }
     return [options[0], options[1]];
 };
@@ -350,7 +415,7 @@ export const selectLexiconWord = (
     // Fase 2 (ronda transaccional): seleccionar NO muta el historial.
     // Exhaustión, uso de categoría, rotación y deck explorador se
     // aplican al confirmar la ronda (utils/roundTransaction.ts).
-    const allCategories = Object.keys(CATEGORIES_DATA);
+    const allCategories = loadedCategoryIds();
     // Categorías persistidas que ya no existen se descartan (Fase 1);
     // si no queda ninguna válida se usa el pool completo.
     selectedCats = resolveCategoryIds(selectedCats, CATEGORY_ID_SET);
@@ -472,8 +537,10 @@ export const selectLexiconWord = (
         weights = [{ name: chosenCategoryName, weight: 100, timesUsed: 0 }];
     }
     
-    // ✨ NUEVO: Actualizar Explorer Deck
-    if (settings?.explorerMode) {
+    // Actualizar Explorer Deck solo si el explorador gobierna la
+    // selección: con Rotación+Explorador a la vez manda la rotación
+    // y el deck acumulaba duplicados sin ciclo que lo reseteara.
+    if (settings?.explorerMode && !settings?.rotationMode) {
         explorerDeckAfter = [...(explorerDeckAfter ?? history.explorerDeck ?? []), chosenCategoryName];
     }
     

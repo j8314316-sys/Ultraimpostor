@@ -2,7 +2,8 @@ import React from 'react';
 import { CheckCheck, Sparkles, Utensils, Zap, Clapperboard, Compass, Gamepad2, Diamond, Book, Leaf, Brain, Trophy, Home, type LucideIcon } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 import { CURATED_COLLECTIONS } from '../../constants';
-import { CATEGORIES_DATA } from '../../categories';
+import { categoryPairCount } from '../../categories';
+import { readableOn, readableAccent } from '../../utils/color';
 
 interface Props {
     selectedCategories: string[];
@@ -14,8 +15,9 @@ const IconMap: Record<string, LucideIcon> = {
     Utensils, Zap, Clapperboard, Compass, Gamepad2, Diamond, Book, Leaf, Brain, Trophy, Home
 };
 
-const getCategoryWordCount = (categoryName: string): number =>
-    CATEGORIES_DATA[categoryName]?.length ?? 0;
+// Conteos del manifiesto/registro: correctos antes de que carguen
+// los pares canónicos (antes saldrían a 0 en el arranque ligero).
+const getCategoryWordCount = categoryPairCount;
 
 export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onToggleCollection }) => {
     // Sin filtro (selección vacía) todas las colecciones están en juego.
@@ -68,14 +70,19 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                                 <div
                                     className={`p-2 rounded-xl border transition-colors ${active ? 'bg-white/10' : 'bg-black/20'}`}
                                     style={{
-                                        color: active ? theme.accent : theme.text,
+                                        color: active ? readableAccent(theme) : theme.text,
                                         borderColor: active ? `${theme.accent}40` : 'transparent'
                                     }}
                                 >
                                     <IconComponent size={18} />
                                 </div>
-                                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${active ? 'bg-white border-white' : 'border-white/20'}`}>
-                                    {active && <CheckCheck size={12} className="text-black" strokeWidth={4} />}
+                                <div
+                                    className="w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all"
+                                    style={active
+                                        ? { backgroundColor: theme.accent, borderColor: theme.accent, color: readableOn(theme.accent) }
+                                        : { borderColor: theme.sub }}
+                                >
+                                    {active && <CheckCheck size={12} strokeWidth={4} />}
                                 </div>
                             </div>
 
@@ -83,7 +90,7 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                                 <span className="text-sm font-black tracking-tight leading-tight block" style={{ color: theme.text }}>
                                     {col.name}
                                 </span>
-                                <p style={{ color: theme.sub }} className="text-[10px] leading-snug opacity-70 line-clamp-2">
+                                <p style={{ color: theme.sub }} className="text-[10px] leading-snug line-clamp-2">
                                     {col.description}
                                 </p>
                             </div>
@@ -99,10 +106,10 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                             )}
 
                             <div className="mt-4 pt-3 border-t border-white/5 flex flex-col gap-1">
-                                <p style={{ color: theme.accent }} className="text-[8px] font-black uppercase tracking-widest opacity-60 italic truncate">
+                                <p style={{ color: readableAccent(theme) }} className="text-[8px] font-black uppercase tracking-widest opacity-60 italic break-words">
                                     {col.vibe}
                                 </p>
-                                <span style={{ color: theme.sub }} className="text-[8px] font-mono opacity-50 uppercase">
+                                <span style={{ color: theme.sub }} className="text-[8px] font-mono uppercase">
                                     {col.categories.length} temas · {wordCount} palabras
                                 </span>
                             </div>

@@ -14,6 +14,8 @@ import { importTs } from './ts-loader.mjs';
 const presets = await importTs('utils/experiencePresets.ts');
 const userCats = await importTs('utils/userCategories.ts');
 const categories = await importTs('categories.ts');
+// Catálogo diferido: estos tests ejercen pares canónicos.
+await categories.loadCategoryCatalog();
 const categoryId = await importTs('utils/categoryId.ts');
 const night = await importTs('utils/nightSummary.ts');
 const onboarding = await importTs('utils/onboarding.ts');
@@ -146,6 +148,19 @@ const ctx = (existing = [], editingId) => ({
     }, ctx());
     check('avisos sin bloquear: duplicado con catálogo, pista de dos palabras, civil repetida',
         warned.value !== null && warned.warnings.length >= 3, warned.warnings.join(' | '));
+
+    const editorial = userCats.validateUserCategory({
+        name: 'Cocina de casa',
+        pairs: [
+            { civ: 'Paella', imp: 'Fideuá', hints: ['Arroz/Fideo'] },
+            { civ: 'Fideuá', imp: 'Paella', hints: ['Domingo'] },
+        ],
+    }, ctx());
+    check('avisos editoriales: pista con barra y par invertido en la misma categoría',
+        editorial.value !== null &&
+        editorial.warnings.some(w => w.includes('barra')) &&
+        editorial.warnings.some(w => w.includes('invertido')),
+        editorial.warnings.join(' | '));
 
     const idA = userCats.createUserCategoryId('Cosas de la abuela', new Set());
     const idB = userCats.createUserCategoryId('Cosas de la abuela', new Set([idA]), () => 'xyz1');

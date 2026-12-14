@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ThemeConfig, UserCategory, CategoryData } from '../types';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
-import { readableOn } from '../utils/color';
+import { readableOn, alertTextColor, readableAccent } from '../utils/color';
 import {
     Plus, Pencil, Trash2, Download, Upload, Copy, Check, X, AlertTriangle, FolderHeart,
 } from 'lucide-react';
@@ -14,13 +14,13 @@ interface Props {
     onUpsert: (
         input: UserCategoryInput,
         editingId?: string
-    ) => { ok: boolean; errors: string[]; warnings: string[]; id?: string };
+    ) => Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string }>;
     onDelete: (id: string) => void;
-    onImport: (text: string) => {
+    onImport: (text: string) => Promise<{
         report: MergeReport;
         errors: ImportEntryError[];
         warnings: string[];
-    };
+    }>;
     onExportText: () => string;
 }
 
@@ -56,6 +56,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
     const [showImport, setShowImport] = useState(false);
     const [copied, setCopied] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const deleteConfirmTimeoutRef = useRef<number | null>(null);
 
     const resetForm = () => {
         setEditingId(null);
@@ -85,7 +86,13 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         setShowForm(true);
     };
 
-    const handleSave = () => {
+    // Guardar/importar esperan al catálogo diferido (aviso de par
+    // duplicado): guarda anti-doble-toque mientras tanto.
+    const busyRef = useRef(false);
+    const handleSave = async () => {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        try {
         const filled = pairs.filter(p => p.civ.trim() || p.imp.trim() || p.hint.trim());
         const input: UserCategoryInput = {
             name,
@@ -95,7 +102,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                 hints: [...(p.hint.trim() ? [p.hint] : []), ...(p.extraHints || [])],
             } as CategoryData)),
         };
-        const result = onUpsert(input, editingId ?? undefined);
+        const result = await onUpsert(input, editingId ?? undefined);
         setErrors(result.errors);
         setWarnings(result.warnings);
         if (result.ok) {
@@ -103,6 +110,9 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                 ? `«${name.trim()}» actualizada.`
                 : `«${name.trim()}» creada y en juego.`);
             resetForm();
+        }
+        } finally {
+            busyRef.current = false;
         }
     };
 
@@ -126,9 +136,11 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         }
     };
 
-    const runImport = (text: string) => {
-        if (!text.trim()) return;
-        const { report, errors: importErrors, warnings: importWarnings } = onImport(text);
+    const runImport = async (text: string) => {
+        if (!text.trim() || busyRef.current) return;
+        busyRef.current = true;
+        try {
+        const { report, errors: importErrors, warnings: importWarnings } = await onImport(text);
         const lines: string[] = [];
         if (report.created.length > 0) {
             lines.push(`Creadas: ${report.created.join(', ')}.`);
@@ -146,6 +158,9 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         setNotice(lines.length > 0 ? lines.join('\n') : 'Nada que importar.');
         setImportText('');
         setShowImport(false);
+        } finally {
+            busyRef.current = false;
+        }
     };
 
     const handleFile = (file: File | undefined) => {
@@ -172,14 +187,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         >
             <div className="flex items-center justify-between gap-2 mb-1">
                 <h3 className="text-xs font-black uppercase tracking-[0.2em] flex items-center gap-2" style={{ color: theme.sub }}>
-                    <FolderHeart size={15} style={{ color: theme.accent }} />
+                    <FolderHeart size={15} style={{ color: readableAccent(theme) }} />
                     Tus categorías
                 </h3>
-                <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
+                <span className="text-[9px] font-mono" style={{ color: theme.sub }}>
                     {userCategories.length} propias
                 </span>
             </div>
-            <p className="text-[10px] opacity-60 mb-3" style={{ color: theme.sub }}>
+            <p className="text-[10px] mb-3" style={{ color: theme.sub }}>
                 Crea temas de tu mesa (la familia, el curro, vuestro barrio). Entran en el reparto como una categoría más. Esto es configuración: aquí sí se ven las palabras.
             </p>
 
@@ -197,6 +212,12 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                 >
                     {notice}
                 </div>
+            )}
+
+            {userCategories.length === 0 && !showForm && (
+                <p className="text-[11px] leading-snug mb-3 px-1" style={{ color: theme.sub }}>
+                    Todavía no tienes categorías propias. Crea la primera o importa un JSON de otra mesa.
+                </p>
             )}
 
             {userCategories.length > 0 && (
@@ -221,7 +242,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     <span className="block text-sm font-black truncate" style={{ color: theme.text }}>
                                         {category.name}
                                     </span>
-                                    <span className="block text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
+                                    <span className="block text-[9px] font-mono" style={{ color: theme.sub }}>
                                         {category.pairs.length} pares · {isSelected ? 'en juego' : 'fuera del reparto'}
                                     </span>
                                 </button>
@@ -249,10 +270,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     </button>
                                 ) : (
                                     <button
-                                        onClick={() => { setDeleteConfirmId(category.id); setTimeout(() => setDeleteConfirmId(null), 3000); }}
+                                        onClick={() => {
+                                            if (deleteConfirmTimeoutRef.current) clearTimeout(deleteConfirmTimeoutRef.current);
+                                            setDeleteConfirmId(category.id);
+                                            deleteConfirmTimeoutRef.current = window.setTimeout(() => setDeleteConfirmId(null), 10000);
+                                        }}
                                         aria-label={`Borrar ${category.name}`}
                                         className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform"
-                                        style={{ borderColor: theme.border, color: '#f87171' }}
+                                        style={{ borderColor: theme.border, color: alertTextColor(theme.text, 'error') }}
                                     >
                                         <Trash2 size={14} />
                                     </button>
@@ -303,7 +328,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
 
             {showImport && !showForm && (
                 <div className="mt-3 space-y-2 animate-in fade-in duration-300">
-                    <p className="text-[10px] opacity-70" style={{ color: theme.sub }}>
+                    <p className="text-[10px]" style={{ color: theme.sub }}>
                         Pega el JSON exportado por Entrevelo o sube el archivo. Si una categoría ya existe, se fusionan solo los pares nuevos.
                     </p>
                     <label htmlFor="user-categories-import" className="sr-only">JSON de categorías a importar</label>
@@ -312,7 +337,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         value={importText}
                         onChange={e => setImportText(e.target.value)}
                         placeholder='{"app":"entrevelo","kind":"user-categories",…}'
-                        rows={4} maxLength={512000}
+                        rows={4} maxLength={512000} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                         className="w-full rounded-2xl border p-3 text-[11px] font-mono outline-none"
                         style={inputStyle}
                     />
@@ -404,7 +429,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                         <button
                             onClick={() => setPairs(prev => [...prev, emptyPair()])}
                             className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform"
-                            style={{ color: theme.accent }}
+                            style={{ color: readableAccent(theme) }}
                         >
                             <Plus size={13} strokeWidth={3} /> Añadir par
                         </button>
@@ -413,7 +438,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                     {errors.length > 0 && (
                         <ul className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 space-y-1" role="alert">
                             {errors.map(error => (
-                                <li key={error} className="text-[11px] text-red-300 flex gap-1.5">
+                                <li key={error} className="text-[11px] flex gap-1.5" style={{ color: alertTextColor(theme.text, 'error') }}>
                                     <AlertTriangle size={12} className="shrink-0 mt-0.5" /> {error}
                                 </li>
                             ))}
@@ -422,7 +447,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                     {warnings.length > 0 && (
                         <ul className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1">
                             {warnings.map(warning => (
-                                <li key={warning} className="text-[11px] text-amber-200">· {warning}</li>
+                                <li key={warning} className="text-[11px]" style={{ color: alertTextColor(theme.text, 'warning') }}>· {warning}</li>
                             ))}
                         </ul>
                     )}

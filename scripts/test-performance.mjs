@@ -165,5 +165,125 @@ check('Escape solo cierra el diálogo superior de la pila',
     dialog.includes('if (!isTop()) return;') &&
     dialog.includes('dialogStack.splice(index, 1)'));
 
+
+// --- Bloque 3 mañana 2026-12-14: arranque, fuentes, clases muertas ---
+const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+// Motor de progresión fuera del arranque: import dinámico, precarga
+// en revelado y manualChunks solo para motor/definiciones.
+const useProg = read('hooks/useProgression.ts');
+check('progresión: sin import estático del motor',
+    !/from '\.\.\/utils\/progression\/engine'/.test(useProg) &&
+    useProg.includes("await import('../utils/progression/engine')"));
+check('progresión: precarga exportada y llamada en revelado',
+    useProg.includes('export const preloadProgressionEngine') &&
+    app.includes('preloadProgressionEngine()'));
+const viteCfg = read('vite.config.ts');
+check('manualChunks no fuerza chunk de progresión (arrastraba compartidos al preload)',
+    !viteCfg.includes("return 'feature-progression'"));
+check('progresión por defecto estable (memo de insignias)',
+    useProg.includes('defaultProgressionsRef'));
+
+// Fuentes solo woff2: nada de CSS de fontsource (emitía .woff muertos).
+const indexTsx = read('index.tsx');
+const fontsCss = read('fonts.css');
+check('fuentes: index.tsx sin CSS de @fontsource, con fonts.css',
+    !indexTsx.includes('@fontsource/') && indexTsx.includes("import './fonts.css'"));
+check('fuentes: 17 @font-face y solo woff2',
+    (fontsCss.match(/@font-face/g) || []).length === 17 &&
+    !/\.woff'/.test(fontsCss) && !fontsCss.includes("format('woff')"));
+
+// Arranque de useGameState: claves de pares perezosas y ajustes una vez.
+const useGame = read('hooks/useGameState.ts');
+check('CANONICAL_PAIR_KEYS perezoso (no al cargar el módulo)',
+    useGame.includes('getCanonicalPairKeys') &&
+    !/const CANONICAL_PAIR_KEYS/.test(useGame));
+check('loadInitialSettings se ejecuta una sola vez en el arranque',
+    (useGame.match(/loadInitialSettings\(\)/g) || []).length === 1 &&
+    useGame.includes('settings: initialSettings'));
+
+// Memo de setup con identidad de props estable.
+check('PlayerCardPremium y ProgressionBadge con memo',
+    read('components/PlayerCardPremium.tsx').includes('memo(({') &&
+    read('components/progression/ProgressionBadge.tsx').includes('memo(({'));
+const setup = read('components/views/SetupView.tsx');
+check('handleMovePlayer/handleModeToggle con useCallback',
+    setup.includes('const handleMovePlayer = useCallback') &&
+    setup.includes('const handleModeToggle = useCallback'));
+check('sin pulse-slow infinito sobre degradados enormes de setup',
+    !setup.includes("animation: 'pulse-slow"));
+
+// Clases animate-*/glitch-* usadas = definidas (global, Tailwind por
+// defecto o <style> del mismo archivo). Las muertas continuas se
+// retiraron; impostor-shake quedó finita.
+{
+    const tailwindDefaults = new Set(['animate-spin', 'animate-ping', 'animate-pulse', 'animate-bounce']);
+    const globalCss = css + read('index.html');
+    const walk = (dir) => fs.readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
+        .flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
+    const files = [...walk('components'), 'App.tsx'].filter(f => f.endsWith('.tsx'));
+    const dead = [];
+    for (const f of files) {
+        const src = read(f);
+        const used = new Set(src.match(/\b(?:animate-[a-z0-9-]+|glitch-[a-z0-9-]+)\b/g) || []);
+        for (const cls of used) {
+            if (tailwindDefaults.has(cls)) continue;
+            if (globalCss.includes(`.${cls}`) || src.includes(`.${cls} {`) || src.includes(`.${cls}{`)) continue;
+            dead.push(`${f}:${cls}`);
+        }
+    }
+    check('sin clases animate-*/glitch-* muertas', dead.length === 0, dead.join(', '));
+}
+check('impostor-shake finita y apagada en modo ligero',
+    /\.animate-impostor-shake \{ animation: entrevelo-impostor-shake 350ms ease-in-out 1; \}/.test(css) &&
+    css.includes('[data-perf="low"] .animate-impostor-shake'));
+
+// --- Bloque extra mañana 2026-12-14: cadena eager de categorías ---
+// El catálogo completo (categoryCatalog + extensiones + stubs) solo
+// entra por import dinámico; categories.ts es el registro ligero.
+{
+    const walkAll = (dir) => fs.readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
+        .flatMap(e => e.isDirectory() ? walkAll(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
+    const srcFiles = [...walkAll('components'), ...walkAll('hooks'), ...walkAll('utils'),
+        'App.tsx', 'index.tsx', 'categories.ts', 'categoryManifest.ts', 'constants.ts']
+        .filter(f => /\.tsx?$/.test(f));
+    const staticDataImports = [];
+    for (const f of srcFiles) {
+        const src = read(f);
+        // Import estático (no `import type`, no dinámico) de los datos.
+        for (const m of src.matchAll(/^import\s+(?!type\b)[^;]*?from\s+'([^']+)'/gm)) {
+            if (/categoryCatalog|customCategories|stubCategoryExpansions/.test(m[1])) {
+                staticDataImports.push(`${f} -> ${m[1]}`);
+            }
+        }
+    }
+    check('catálogo: ningún import estático de los datos fuera del chunk diferido',
+        staticDataImports.length === 0, staticDataImports.join(', '));
+    const registry = read('categories.ts');
+    check('catálogo: categories.ts ligero (manifiesto + import dinámico)',
+        registry.includes("from './categoryManifest'") &&
+        registry.includes("import('./categoryCatalog')") &&
+        !registry.includes('BASE_CATEGORIES'));
+    check('manualChunks no fuerza chunk de categorías (arrastraba categoryId al preload)',
+        !viteCfg.includes("return 'data-categories'"));
+    check('catálogo: precarga en reposo y en revelado',
+        (app.match(/preloadCategoryCatalog\(\)/g) || []).length >= 2 &&
+        app.includes('requestIdleCallback'));
+    check('catálogo: generar y reanudar esperan a la carga (sin generar vacío)',
+        useGame.includes('await loadCategoryCatalog()') &&
+        useGame.includes('catalogError: true') &&
+        useGame.includes('generationInFlightRef'));
+    // Registro custom antes de sanear en el arranque.
+    const registerAt = useGame.indexOf('registerUserCategories(initialUserCategories)');
+    const historyAt = useGame.indexOf('const initialHistory = loadInitialHistory()');
+    const settingsAt = useGame.indexOf('const initialSettings = loadInitialSettings()');
+    check('catálogo: registro custom previo al saneado de historial/ajustes',
+        registerAt > 0 && registerAt < historyAt && registerAt < settingsAt);
+    const persistence = read('utils/persistence.ts');
+    check('catálogo: exhaustión pre-carga no se filtra contra vacío',
+        persistence.includes('isCategoryCatalogLoaded()') &&
+        persistence.includes('canonicalCategoryCivCount'));
+}
+
 console.log(failures === 0 ? '\nRendimiento OK.' : `\n${failures} comprobación(es) FALLO.`);
 process.exit(failures === 0 ? 0 : 1);
