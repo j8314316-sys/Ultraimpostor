@@ -6,6 +6,7 @@ import { getPlayerColor, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
 import { useDialogA11y } from '../hooks/useDialog';
 import { matchesSearchText } from '../utils/searchText';
+import { withAlpha } from '../utils/color';
 
 interface Props {
     isOpen: boolean;
@@ -28,7 +29,12 @@ export const PlayerBank: React.FC<Props> = ({
 }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-    const dialogRef = useDialogA11y(isOpen, onClose);
+    const handleClose = () => {
+        setSearchQuery('');
+        setConfirmDelete(null);
+        onClose();
+    };
+    const dialogRef = useDialogA11y(isOpen, handleClose);
 
     if (!isOpen) return null;
 
@@ -46,7 +52,7 @@ export const PlayerBank: React.FC<Props> = ({
             {/* Backdrop */}
             <div 
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-                onClick={onClose}
+                onClick={handleClose}
             />
 
             {/* Modal Content */}
@@ -59,7 +65,7 @@ export const PlayerBank: React.FC<Props> = ({
             >
                 {/* Header */}
                 <div className="flex items-center justify-between p-5 border-b shrink-0"
-                    style={{ borderColor: theme.border, backgroundColor: `${theme.cardBg}F0` }}>
+                    style={{ borderColor: theme.border, backgroundColor: withAlpha(theme.cardBg, 'F0') }}>
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-xl bg-white/5 border border-white/10">
                             <Database size={20} style={{ color: theme.accent }} />
@@ -75,7 +81,7 @@ export const PlayerBank: React.FC<Props> = ({
                     </div>
                     <button
                         type="button" aria-label="Cerrar banco de jugadores"
-                        onClick={onClose}
+                        onClick={handleClose}
                         className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors"
                         style={{ color: theme.text }}
                     >
@@ -100,12 +106,23 @@ export const PlayerBank: React.FC<Props> = ({
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Buscar jugador..."
-                            className="w-full pl-11 pr-4 py-3 rounded-xl outline-none text-sm font-bold transition-all border bg-black/20 focus:bg-black/30"
-                            style={{ 
+                            className="w-full pl-11 pr-14 py-3 rounded-xl outline-none text-sm font-bold transition-all border bg-black/20 focus:bg-black/30"
+                            style={{
                                 color: theme.text,
                                 borderColor: theme.border
                             }}
                         />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                aria-label="Limpiar búsqueda del banco"
+                                onClick={() => setSearchQuery('')}
+                                className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg"
+                                style={{ color: theme.sub }}
+                            >
+                                <X size={16} strokeWidth={2.5} />
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -195,10 +212,10 @@ export const PlayerBank: React.FC<Props> = ({
                                                     onClick={() => !inGame && onAddPlayer(name)}
                                                     disabled={inGame}
                                                     className={`
-                                                        px-4 py-2.5 rounded-lg font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all
+                                                        px-4 py-2.5 min-h-[44px] rounded-lg font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all
                                                         ${inGame 
                                                             ? 'bg-green-500/10 text-green-500 border border-green-500/20 cursor-default' 
-                                                            : 'bg-white/10 hover:bg-white/20 text-white border border-white/10 active:scale-95 shadow-sm'
+                                                            : 'bg-white/10 hover:bg-white/20 border border-white/10 active:scale-95 shadow-sm'
                                                         }
                                                     `}
                                                 >

@@ -1,5 +1,6 @@
 
 import { Player, GameState } from '../../types';
+import { stableHistoryKey } from '../identity';
 
 export const runVocalisProtocol = (
     players: Player[],
@@ -23,7 +24,7 @@ export const runVocalisProtocol = (
 
     const weightedCandidates = candidates.map(p => {
         let weight = 100;
-        const lastStartRound = history.lastStartingPlayers.indexOf(p.id); 
+        const lastStartRound = history.lastStartingPlayers.indexOf(stableHistoryKey(p)); 
         
         if (lastStartRound === 0) weight *= 0.001; 
         else if (lastStartRound === 1) weight *= 0.05; 

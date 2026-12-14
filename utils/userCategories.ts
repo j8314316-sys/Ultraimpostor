@@ -434,17 +434,47 @@ export const parseUserCategoriesImport = (
         );
         if (acceptedNames.has(nameKey) && !mergesWithExisting) {
             // Segunda entrada con el mismo nombre en el archivo: se fusiona
-            // con la primera aceptada en vez de duplicar la categoría.
+            // con la primera aceptada en vez de duplicar la categoría,
+            // pero validada igual que la primera. Antes entraba sin
+            // validar: pistas que delatan la palabra, civ=imp o más de
+            // 200 pares quedaban jugables en la sesión.
             const first = inputs.find(i => normalizeCategoryKey(i.name) === nameKey);
             if (first) {
-                const known = new Set(first.pairs.map(p => wordPairKey(p.civ, p.imp)));
-                for (const pair of pairs) {
-                    const normalized = normalizePair(pair);
-                    if (!known.has(wordPairKey(normalized.civ, normalized.imp))) {
-                        first.pairs.push(normalized);
+                const validation = validateUserCategory(
+                    { name, pairs },
+                    {
+                        ...context,
+                        existing: context.existing.filter(
+                            c => normalizeCategoryKey(c.name) !== nameKey),
                     }
+                );
+                warnings.push(...validation.warnings.map(w => `«${name}»: ${w}`));
+                if (!validation.value) {
+                    for (const message of validation.errors) {
+                        errors.push({ index, name, message });
+                    }
+                    return;
+                }
+                const known = new Set(first.pairs.map(p => wordPairKey(p.civ, p.imp)));
+                let skippedOverCap = 0;
+                for (const pair of validation.value.pairs) {
+                    const key = wordPairKey(pair.civ, pair.imp);
+                    if (known.has(key)) continue;
+                    if (first.pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) {
+                        skippedOverCap += 1;
+                        continue;
+                    }
+                    known.add(key);
+                    first.pairs.push(pair);
                 }
                 warnings.push(`«${name}» venía dos veces en el archivo: se han fusionado sus pares.`);
+                if (skippedOverCap > 0) {
+                    errors.push({
+                        index,
+                        name,
+                        message: `«${name}» supera el máximo de ${MAX_PAIRS_PER_USER_CATEGORY} pares al fusionar: ${skippedOverCap} par${skippedOverCap === 1 ? '' : 'es'} se ha${skippedOverCap === 1 ? '' : 'n'} omitido.`,
+                    });
+                }
                 return;
             }
         }

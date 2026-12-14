@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Crown, Gavel, Sparkles } from 'lucide-react';
 import { ThemeConfig } from '../types';
 import { useDialogA11y } from '../hooks/useDialog';
+import { withAlpha } from '../utils/color';
 
 interface Props {
     alcaldeName: string;
@@ -77,7 +78,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                     {/* Nombre del Alcalde */}
                     <div className="py-6 px-8 rounded-xl border-2"
                         style={{
-                            backgroundColor: `${theme.cardBg}cc`,
+                            backgroundColor: 'rgba(15,23,42,0.88)',
                             borderColor: '#FFD700',
                             boxShadow: '0 0 30px rgba(255, 215, 0, 0.15)'
                         }}>
@@ -86,7 +87,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             Alcalde de la Sesión
                         </div>
                         <div className="text-3xl sm:text-4xl font-black flex items-center justify-center gap-3 break-words"
-                            style={{ color: theme.text }}>
+                            style={{ color: '#f8fafc' }}>
                             <Crown size={28} style={{ color: '#FFD700' }} />
                             {alcaldeName}
                             <Crown size={28} style={{ color: '#FFD700' }} />
@@ -102,10 +103,10 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             }}>
                             <Gavel size={24} className="shrink-0 mt-0.5" style={{ color: '#FFD700' }} />
                             <div>
-                                <div className="font-bold text-sm" style={{ color: theme.text }}>
+                                <div className="font-bold text-sm" style={{ color: '#f8fafc' }}>
                                     Voto de Calidad
                                 </div>
-                                <div className="text-xs opacity-80 mt-1" style={{ color: theme.sub }}>
+                                <div className="text-xs opacity-80 mt-1" style={{ color: '#cbd5e1' }}>
                                     Costumbre de mesa: si hay empate al votar en persona, su voto cuenta doble. La app no vota ni adjudica.
                                 </div>
                             </div>
@@ -118,10 +119,10 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             }}>
                             <Sparkles size={24} className="shrink-0 mt-0.5" style={{ color: '#10b981' }} />
                             <div>
-                                <div className="font-bold text-sm" style={{ color: theme.text }}>
+                                <div className="font-bold text-sm" style={{ color: '#f8fafc' }}>
                                     Civil Confirmado
                                 </div>
-                                <div className="text-xs opacity-80 mt-1" style={{ color: theme.sub }}>
+                                <div className="text-xs opacity-80 mt-1" style={{ color: '#cbd5e1' }}>
                                     El sistema garantiza que NO es impostor. Es 100% de confianza.
                                 </div>
                             </div>
@@ -131,8 +132,8 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                     {/* Advertencia */}
                     <div className="text-xs italic opacity-70 p-3 rounded-lg border text-center"
                         style={{ 
-                            color: theme.sub,
-                            borderColor: `${theme.border}80`
+                            color: '#cbd5e1',
+                            borderColor: withAlpha(theme.border, '80')
                         }}>
                         ⚠️ Los impostores intentarán manipular al Alcalde.<br/>
                         La partida sigue cara a cara, como siempre.

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { readableOn } from '../utils/color';
 import { CategoryData, GamePlayer, ThemeConfig } from '../types';
 import { RefreshCw, EyeOff, MousePointerClick, Check } from 'lucide-react';
 import { categoryDisplayName } from '../categories';
@@ -75,15 +76,15 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
                                 )}
                             </div>
                             <div className="space-y-1">
-                                <p style={{ color: isSelected ? theme.accent : theme.sub }} className="text-xs font-bold uppercase tracking-wide opacity-90">
+                                <span style={{ color: isSelected ? theme.accent : theme.sub }} className="block text-xs font-bold uppercase tracking-wide opacity-90 break-words">
                                     {categoryDisplayName(option.categoryName)}
-                                </p>
-                                <h3
-                                    className="text-3xl font-black uppercase tracking-tight transition-colors"
+                                </span>
+                                <span
+                                    className="block text-3xl font-black uppercase tracking-tight transition-colors break-words"
                                     style={{ color: theme.text }}
                                 >
                                     {option.wordPair.civ}
-                                </h3>
+                                </span>
                             </div>
                         </button>
                     );
@@ -101,12 +102,13 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
                         tabIndex={selectedOption ? 0 : -1}
                         style={{
                             backgroundColor: theme.accent,
+                            color: readableOn(theme.accent),
                             boxShadow: selectedOption ? `0 0 20px ${theme.accent}40` : 'none',
                             opacity: selectedOption ? 1 : 0,
                             transform: selectedOption ? 'scale(1)' : 'scale(0.95)',
                             pointerEvents: selectedOption ? 'auto' : 'none'
                         }}
-                        className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
+                        className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-all duration-300 transform-gpu active:scale-95"
                     >
                         Confirmar y pasar el móvil
                     </button>

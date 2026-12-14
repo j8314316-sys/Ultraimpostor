@@ -4,6 +4,7 @@ import { ThemeConfig, ThemeName } from '../../types';
 import { THEMES } from '../../constants';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
+import { withAlpha } from '../../utils/color';
 
 export const VisualEngineSection: React.FC<{
     themeName: ThemeName;
@@ -38,9 +39,9 @@ export const VisualEngineSection: React.FC<{
             {/* Sticky tabs */}
             <div
                 className="sticky top-0 z-20 p-1.5 rounded-2xl border backdrop-blur-2xl shadow-lg mb-4"
-                style={{ backgroundColor: `${theme.bg}F0`, borderColor: `${theme.border}50` }}
+                style={{ backgroundColor: withAlpha(theme.bg, 'F0'), borderColor: withAlpha(theme.border, '50') }}
             >
-                <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                <div className="grid grid-cols-3 gap-1.5">
                     {(Object.keys(THEME_CATEGORIES) as ThemeCategory[]).map(cat => (
                         <button
                             key={cat}
@@ -48,7 +49,7 @@ export const VisualEngineSection: React.FC<{
                             aria-pressed={activeTab === cat}
                             aria-label={`Categoría de temas ${cat}`}
                             onClick={() => setActiveTab(cat)}
-                            className="flex-1 min-w-[80px] min-h-[44px] py-2.5 px-4 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-300 relative overflow-hidden"
+                            className="min-w-0 min-h-[44px] py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider break-words transition-all duration-300 relative overflow-hidden"
                             style={{
                                 backgroundColor: activeTab === cat ? `${theme.accent}20` : 'transparent',
                                 color: activeTab === cat ? theme.accent : theme.sub

@@ -1,11 +1,18 @@
 
 import { Player } from '../../types';
 import { calculateParanoiaScoreFromIndices } from './balance';
+import { stableHistoryKey } from '../identity';
 
 export const detectLinearPattern = (pastImpostorIds: string[], currentPlayers: Player[]): boolean => {
     if (pastImpostorIds.length < 4) return false;
     
-    const idToIndex = new Map(currentPlayers.map((p, i) => [p.id, i]));
+    // Historial por clave estable; se acepta también el id efímero
+    // de historiales antiguos mientras caducan.
+    const idToIndex = new Map<string, number>();
+    currentPlayers.forEach((p, i) => {
+        idToIndex.set(stableHistoryKey(p), i);
+        idToIndex.set(p.id, i);
+    });
     const indices: number[] = [];
     
     for (let i = 0; i < 4; i++) {
@@ -31,7 +38,13 @@ export const calculateParanoiaScore = (
     currentPlayers: Player[],
     currentRound: number
 ): number => {
-    const idToIndex = new Map(currentPlayers.map((p, i) => [p.id, i]));
+    // Historial por clave estable; se acepta también el id efímero
+    // de historiales antiguos mientras caducan.
+    const idToIndex = new Map<string, number>();
+    currentPlayers.forEach((p, i) => {
+        idToIndex.set(stableHistoryKey(p), i);
+        idToIndex.set(p.id, i);
+    });
     const indices = pastImpostorIds
         .slice(0, 5)
         .map(id => idToIndex.get(id))

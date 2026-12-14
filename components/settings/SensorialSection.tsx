@@ -6,6 +6,7 @@ import {
     SettingRow, PremiumToggle, AudioWaveform
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
+import { withAlpha } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -43,7 +44,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                                 style={{
                                     backgroundColor: gameState.settings.soundEnabled
                                         ? `${theme.accent}20`
-                                        : `${theme.border}50`,
+                                        : withAlpha(theme.border, '50'),
                                     color: gameState.settings.soundEnabled ? theme.accent : theme.sub
                                 }}
                             >

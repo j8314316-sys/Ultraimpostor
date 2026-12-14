@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialog';
+import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { ThemeConfig, ThemeName, GameState, SettingsPreset } from '../types';
 import { X, BookOpen, ChevronRight, Search, Gamepad2, Layers, Palette, Settings2 } from 'lucide-react';
 import { VisualEngineSection } from './settings/VisualEngineSection';
@@ -14,6 +15,7 @@ import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
 import { MagistradoSection, SystemSection } from './settings/SystemSection';
 import { PartySection } from './settings/PartySection';
+import { withAlpha } from '../utils/color';
 
 interface Props {
     isOpen: boolean;
@@ -29,7 +31,7 @@ interface Props {
     isInline?: boolean;
     settingsPresets: SettingsPreset[];
     onSaveSettingsPreset: (name: string) => boolean | void;
-    onLoadSettingsPreset: (id: string) => void;
+    onLoadSettingsPreset: (id: string) => { droppedCategories: number; fellBackToAll: boolean } | null | void;
     onDeleteSettingsPreset: (id: string) => void;
 }
 
@@ -58,6 +60,11 @@ export const SettingsDrawer: React.FC<Props> = ({
     useEffect(() => {
         if (!isOpen) setSearchQuery('');
     }, [isOpen]);
+    // Cerrado y terminada la animación: sin hijos (ni DOM invisible,
+    // ni StatsSection leyendo disco, ni animaciones). El estado del
+    // drawer (pestaña) se conserva porque el componente sigue montado.
+    const contentMounted = useDelayedUnmount(isOpen || isInline);
+    if (!contentMounted) return null;
 
     const content = (
         <div
@@ -86,7 +93,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                     <button
                         onClick={onClose}
                         className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 pointer-events-auto backdrop-blur-md border shadow-lg hover:bg-white/10"
-                        style={{ backgroundColor: `${theme.bg}80`, borderColor: 'rgba(255,255,255,0.1)', color: theme.text }}
+                        style={{ backgroundColor: withAlpha(theme.bg, '80'), borderColor: 'rgba(255,255,255,0.1)', color: theme.text }}
                         aria-label="Cerrar ajustes"
                     >
                         <X size={20} strokeWidth={2.5} />
@@ -138,8 +145,8 @@ export const SettingsDrawer: React.FC<Props> = ({
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full min-h-[44px] pl-10 pr-12 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
                             style={{
-                                backgroundColor: `${theme.cardBg}80`,
-                                borderColor: `${theme.border}40`,
+                                backgroundColor: withAlpha(theme.cardBg, '80'),
+                                borderColor: withAlpha(theme.border, '40'),
                                 color: theme.text,
                                 '--tw-ring-color': `${theme.accent}50`
                             } as React.CSSProperties}
@@ -165,13 +172,12 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                 {/* Tabs - Only show if not searching */}
                 {!searching && (
-                    <div role="tablist" aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+                    <div role="group" aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
                         {TABS.map(tab => (
                             <button
                                 key={tab.id}
                                 type="button"
-                                role="tab"
-                                aria-selected={activeTab === tab.id}
+                                aria-pressed={activeTab === tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 className="flex-1 min-w-[85px] py-2.5 px-3 rounded-xl flex flex-col items-center gap-1.5 transition-all duration-300"
                                 style={{
@@ -225,7 +231,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                     <div
                         role="status"
                         className="p-6 rounded-3xl border text-center space-y-3"
-                        style={{ backgroundColor: `${theme.cardBg}80`, borderColor: `${theme.border}40` }}
+                        style={{ backgroundColor: withAlpha(theme.cardBg, '80'), borderColor: withAlpha(theme.border, '40') }}
                     >
                         <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
                             Sin resultados para «{searchQuery.trim()}»
@@ -305,7 +311,6 @@ export const SettingsDrawer: React.FC<Props> = ({
                 isOpen ? 'opacity-100 pointer-events-auto visible' : 'opacity-0 pointer-events-none invisible'
             }`}
         >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-xl" onClick={onClose} />
             {content}
         </div>
     );

@@ -5,6 +5,7 @@ import {
     SectionContainer, SectionHeader, ContentCard, SegmentedControl
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
+import { withAlpha } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -117,13 +118,13 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                 {/* Hero row */}
                 <div
                     className="flex items-start gap-4 p-1 pb-4 border-b"
-                    style={{ borderColor: `${theme.border}40` }}
+                    style={{ borderColor: withAlpha(theme.border, '40') }}
                 >
                     {/* Icon badge */}
                     <div
                         className="w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center transition-all duration-500"
                         style={{
-                            backgroundColor: isPerfMode ? `${theme.accent}20` : `${theme.border}30`,
+                            backgroundColor: isPerfMode ? `${theme.accent}20` : withAlpha(theme.border, '30'),
                             color: isPerfMode ? theme.accent : theme.sub,
                             boxShadow: isPerfMode ? `0 0 20px ${theme.accent}30` : 'none',
                         }}
@@ -191,10 +192,10 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                     style={{
                                         backgroundColor: active
                                             ? `${theme.accent}12`
-                                            : `${theme.border}18`,
+                                            : withAlpha(theme.border, '18'),
                                         borderColor: active
                                             ? `${theme.accent}40`
-                                            : `${theme.border}30`,
+                                            : withAlpha(theme.border, '30'),
                                     }}
                                 >
                                     {/* dot indicator */}
@@ -245,8 +246,8 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                 <div
                     className="mt-4 px-3 py-2.5 rounded-xl border text-[9px] leading-snug font-mono"
                     style={{
-                        borderColor: `${theme.border}25`,
-                        backgroundColor: `${theme.border}10`,
+                        borderColor: withAlpha(theme.border, '25'),
+                        backgroundColor: withAlpha(theme.border, '10'),
                         color: theme.sub,
                         opacity: 0.7,
                     }}

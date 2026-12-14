@@ -2,6 +2,7 @@ import {
     GameState, PartyIntensity, PartyIntensitySetting, PartyMessageFrequency,
     GamePlayer, SocialRole,
 } from '../types';
+import { stableHistoryKey } from './identity';
 
 /**
  * Modo Fiesta (fases 1-3): roles sociales y mensajes de ambiente.
@@ -17,10 +18,6 @@ import {
 
 export type PartyRoleId = Exclude<SocialRole, 'civil'>;
 export type PartyRoleHistory = Partial<Record<PartyRoleId, string[]>>;
-
-export const PARTY_ROLE_IDS: PartyRoleId[] = [
-    'bartender', 'vip', 'alguacil', 'bufon', 'cronista', 'anfitrion',
-];
 
 export interface PartyRoleInfo {
     name: string;
@@ -141,13 +138,13 @@ const weightFor = (playerId: string, recentIds: string[] | undefined): number =>
     return BASE_WEIGHT;
 };
 
-const weightedPick = <T extends { id: string }>(
+const weightedPick = <T extends { id: string; name: string }>(
     candidates: T[],
     recentIds: string[] | undefined,
     rng: () => number
 ): T | null => {
     if (candidates.length === 0) return null;
-    const weights = candidates.map(p => weightFor(p.id, recentIds));
+    const weights = candidates.map(p => weightFor(stableHistoryKey(p), recentIds));
     const total = weights.reduce((a, b) => a + b, 0);
     let ticket = rng() * total;
     for (let i = 0; i < candidates.length; i++) {
@@ -182,7 +179,7 @@ export const partyRoleIdsFrom = (players: GamePlayer[]): PartyRoleHistory => {
     const ids: PartyRoleHistory = {};
     for (const p of players) {
         if (p.partyRole && p.partyRole !== 'civil') {
-            ids[p.partyRole] = [...(ids[p.partyRole] ?? []), p.id];
+            ids[p.partyRole] = [...(ids[p.partyRole] ?? []), stableHistoryKey(p)];
         }
     }
     return ids;
@@ -195,7 +192,7 @@ export const pickPartyTarget = (
     rng: () => number = Math.random
 ): { id: string; name: string } | null => {
     if (players.length === 0) return null;
-    const fresh = players.filter(p => !recentTargetIds.includes(p.id));
+    const fresh = players.filter(p => !recentTargetIds.includes(stableHistoryKey(p)));
     const pool = fresh.length > 0 ? fresh : players;
     return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
 };
@@ -267,7 +264,7 @@ const injectVariables = (
 
     if (result.includes('{TARGET}')) {
         const target = pickPartyTarget(gameState.players, options.recentTargetIds, rng);
-        if (target) options.onTargetPicked?.(target.id);
+        if (target) options.onTargetPicked?.(stableHistoryKey(target));
         result = result.replace(/{TARGET}/g, target ? target.name : 'alguien');
     }
     if (result.includes('{RANDOM_PLAYER}')) {
@@ -418,7 +415,7 @@ const REVEALING_PROMPTS_ALCOHOL_FREE = [
  */
 const CLOSING_PROMPTS = [
     'BRINDIS DE CIERRE: sea quien sea el impostor, la mesa brinda. {TARGET}, tú marcas el ritmo.',
-    'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis. El Camarero ({BARTENDER}) sirve.',
+    'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis y la mesa sirve.',
     'CIERRE FIESTA: un trago por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
     'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis por la ronda y a la siguiente.',
@@ -426,7 +423,7 @@ const CLOSING_PROMPTS = [
 
 const CLOSING_PROMPTS_ALCOHOL_FREE = [
     'BRINDIS DE CIERRE: sea quien sea el impostor, la mesa brinda con agua. {TARGET}, tú marcas el ritmo.',
-    'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis con agua. El Camarero ({BARTENDER}) reparte los retos.',
+    'FIN DE RONDA: {RANDOM_PLAYER} propone el brindis con agua y reparte los retos.',
     'CIERRE FIESTA: una ovación por la palabra que fue y por la que vendrá.',
     'PROTOCOLO DESCANSO: agua para todos antes de la siguiente ronda. El Bufón, que haga reír a la mesa.',
     'CIERRE: {NIGHT_ROUNDS} rondas Fiesta esta noche. Brindis con agua por la ronda y a la siguiente.',
@@ -461,12 +458,29 @@ export const getPartyMessage = (
         options.now ?? new Date(),
         gameState.settings.partyIntensity ?? 'auto'
     );
-    const pool = phase === 'revealing'
+    const rawPool = phase === 'revealing'
         ? (alcoholFree ? REVEALING_PROMPTS_ALCOHOL_FREE : REVEALING_PROMPTS)
         : phase === 'results'
             ? (alcoholFree ? CLOSING_PROMPTS_ALCOHOL_FREE : CLOSING_PROMPTS)
             : (alcoholFree ? PROMPTS_ALCOHOL_FREE[intensity] : PROMPTS[intensity]);
-    if (!pool || pool.length === 0) return '';
+    // Nada de citar roles que no están en esta mesa (mesa de 3: solo
+    // Camarero; sin VIP ni Bufón que valgan).
+    const presentRoles = new Set<PartyRoleId>(
+        phase === 'setup'
+            ? partyRolesForTable(gameState.players.length)
+            : gameState.gameData.map(p => p.partyRole).filter((r): r is PartyRoleId => !!r && r !== 'civil')
+    );
+    const roleMentions: Array<[RegExp, PartyRoleId]> = [
+        [/\bVIP\b/, 'vip'],
+        [/Bufón/, 'bufon'],
+        [/Cronista/, 'cronista'],
+        [/Anfitrión/, 'anfitrion'],
+        [/Alguacil/, 'alguacil'],
+    ];
+    const pool = (rawPool || []).filter(template =>
+        roleMentions.every(([pattern, role]) => !pattern.test(template) || presentRoles.has(role))
+    );
+    if (pool.length === 0) return '';
     const poolKey = `${phase}:${intensity}:${alcoholFree ? 'sin' : 'con'}`;
     const template = options.bags
         ? drawFromBag(poolKey, pool, options.bags, rng)

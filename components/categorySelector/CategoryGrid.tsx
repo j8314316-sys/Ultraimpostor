@@ -40,9 +40,9 @@ export const CategoryGrid: React.FC<Props> = ({
     );
 
     return (
-        <div className={`${
-            isCompactMode ? 'grid-cols-4 sm:grid-cols-5' : 'grid-cols-3 sm:grid-cols-4'
-        } grid gap-2 md:gap-3 animate-in fade-in slide-in-from-left duration-300`}>
+        <ul className={`${
+            isCompactMode ? 'grid-cols-4 sm:grid-cols-5' : 'grid-cols-2 min-[560px]:grid-cols-3 lg:grid-cols-4'
+        } grid gap-2 md:gap-3 animate-in fade-in slide-in-from-left duration-300 list-none m-0 p-0`}>
             {categories.map(cat => {
                 const noFilter = selectedCategories.length === 0;
                 const isActive = noFilter || selectedCategories.includes(cat);
@@ -52,26 +52,13 @@ export const CategoryGrid: React.FC<Props> = ({
                 const isBlacklisted = blacklistRounds > 0;
                 const count = wordCounts[cat];
 
+                // Tile sin interactivos anidados: el toggle es un botón
+                // real y las acciones son hermanas en su propia fila,
+                // cada una de 44x44. A 412px, 3 columnas dejaban las
+                // acciones en ~32px de ancho; con 2 columnas caben.
                 return (
-                    <div
+                    <li
                         key={cat}
-                        onClick={() => { if (!isBlacklisted) onToggleCategory(cat); }}
-                        role="button"
-                        aria-pressed={isActive}
-                        aria-label={`${displayName}${isBlacklisted
-                            ? ', bloqueada temporalmente'
-                            : noFilter
-                                ? ', en juego (sin filtro); tocar para filtrar solo por esta'
-                                : isActive
-                                    ? ', marcada; tocar para desmarcar'
-                                    : ', sin marcar; tocar para marcar'}`}
-                        tabIndex={isBlacklisted ? -1 : 0}
-                        onKeyDown={e => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                if (!isBlacklisted) onToggleCategory(cat);
-                            }
-                        }}
                         style={{
                             backgroundColor: isBlacklisted
                                 ? 'rgba(0,0,0,0.5)'
@@ -81,90 +68,105 @@ export const CategoryGrid: React.FC<Props> = ({
                                 : isActive ? theme.accent : theme.border,
                             color: isBlacklisted ? '#666' : isActive ? theme.text : theme.sub,
                             opacity: isBlacklisted ? 0.6 : 1,
-                            cursor: isBlacklisted ? 'not-allowed' : 'pointer'
                         }}
                         className={`
                             group relative w-full rounded-xl border font-black text-center select-none
-                            transition-all active:scale-95 flex flex-col items-center justify-center overflow-hidden
-                            ${isCompactMode ? 'h-16 p-1 text-[8px]' : 'h-28 p-2 text-[9px]'}
+                            transition-all flex flex-col overflow-hidden
+                            ${isCompactMode ? 'h-16 text-[8px]' : 'text-[11px]'}
                         `}
                     >
-                        {/* Word Count Badge */}
-                        <div
-                            className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[7px] font-bold"
-                            style={{ backgroundColor: theme.border, color: theme.sub }}
+                        <button
+                            type="button"
+                            aria-pressed={isActive}
+                            aria-disabled={isBlacklisted || undefined}
+                            aria-label={`${displayName}${isBlacklisted
+                                ? `, bloqueada temporalmente ${blacklistRounds} ronda${blacklistRounds === 1 ? '' : 's'}`
+                                : noFilter
+                                    ? ', en juego (sin filtro); tocar para filtrar solo por esta'
+                                    : isActive
+                                        ? ', marcada; tocar para desmarcar'
+                                        : ', sin marcar; tocar para marcar'}`}
+                            onClick={() => { if (!isBlacklisted) onToggleCategory(cat); }}
+                            className={`relative w-full flex flex-col items-center justify-center transition-transform ${isBlacklisted ? 'cursor-not-allowed' : 'active:scale-95 cursor-pointer'} ${isCompactMode ? 'flex-1 p-1' : 'min-h-[68px] p-2'}`}
                         >
-                            {count}
-                        </div>
+                            {/* Word Count Badge */}
+                            <span
+                                aria-hidden="true"
+                                className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full text-[7px] font-bold pointer-events-none"
+                                style={{ backgroundColor: theme.border, color: theme.sub }}
+                            >
+                                {count}
+                            </span>
 
-                        {/* Status Badges */}
-                        <div className="absolute top-1 right-1 flex flex-col gap-1 items-end">
-                            {isFavorite && (
-                                <Heart size={8} className="text-red-500 fill-red-500 animate-pulse" />
+                            {/* Status Badges */}
+                            <span aria-hidden="true" className="absolute top-1 right-1 flex flex-col gap-1 items-end pointer-events-none">
+                                {isFavorite && (
+                                    <Heart size={8} className="text-red-500 fill-red-500 animate-pulse" />
+                                )}
+                                {isBlacklisted && (
+                                    <span className="flex items-center gap-0.5 bg-red-500/20 px-1 rounded">
+                                        <Ban size={8} className="text-red-500" />
+                                        <span className="text-[7px] text-red-500">Bloqueada · {blacklistRounds}</span>
+                                    </span>
+                                )}
+                                {!isBlacklisted && mostUsed.includes(cat) && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" title="De las más jugadas" />
+                                )}
+                            </span>
+
+                            {/* Active border indicator */}
+                            {isActive && !isBlacklisted && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute inset-0 border-2 rounded-xl pointer-events-none"
+                                    style={{ borderColor: theme.accent }}
+                                />
                             )}
-                            {isBlacklisted && (
-                                <div className="flex items-center gap-0.5 bg-red-500/20 px-1 rounded">
-                                    <Ban size={8} className="text-red-500" />
-                                    <span className="text-[7px] text-red-500">{blacklistRounds}</span>
-                                </div>
-                            )}
-                            {!isBlacklisted && mostUsed.includes(cat) && (
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" title="De las más jugadas" />
-                            )}
-                        </div>
 
-                        {/* Active border indicator */}
-                        {isActive && !isBlacklisted && (
-                            <div
-                                className="absolute inset-0 border-2 rounded-xl pointer-events-none"
-                                style={{ borderColor: theme.accent }}
-                            />
-                        )}
+                            <span aria-hidden="true" className="uppercase tracking-tighter leading-tight line-clamp-2 px-1 z-10 pointer-events-none">
+                                {displayName}
+                            </span>
+                        </button>
 
-                        <span className={`uppercase tracking-tighter leading-tight line-clamp-2 px-1 z-10 ${isCompactMode ? '' : 'mb-9'}`}>
-                            {displayName}
-                        </span>
-
-                        {/* Hover overlay actions — only non-compact and non-blacklisted */}
-                        {!isCompactMode && !isBlacklisted && (
-                            <div className="absolute bottom-0 inset-x-0 h-11 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity z-20 flex items-center justify-center gap-1 bg-gradient-to-t from-black/80 to-transparent">
+                        {/* Acciones hermanas, 44x44, solo no compacto */}
+                        {!isCompactMode && (
+                            <div className="h-11 flex items-center justify-center gap-1">
                                 <button
                                     type="button"
                                     aria-label={`Ver ejemplos de ${displayName}`}
-                                    onClick={e => { e.stopPropagation(); onPreviewCategory(cat); }}
-                                    onKeyDown={e => e.stopPropagation()}
-                                    className="flex-1 max-w-[44px] h-11 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                    onClick={() => onPreviewCategory(cat)}
+                                    className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                    style={{ color: theme.sub }}
                                 >
-                                    <Eye size={15} className="text-white" aria-hidden="true" />
+                                    <Eye size={15} aria-hidden="true" />
                                 </button>
                                 {onToggleFavoriteCategory && (
                                     <button
                                         type="button"
                                         aria-pressed={isFavorite}
                                         aria-label={isFavorite ? `Quitar ${displayName} de favoritas` : `Marcar ${displayName} como favorita`}
-                                        onClick={e => { e.stopPropagation(); onToggleFavoriteCategory(cat); }}
-                                        onKeyDown={e => e.stopPropagation()}
-                                        className="flex-1 max-w-[44px] h-11 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                        onClick={() => onToggleFavoriteCategory(cat)}
+                                        className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                        style={{ color: theme.sub }}
                                     >
-                                        <Heart size={15} aria-hidden="true" className={isFavorite ? 'text-red-500 fill-red-500' : 'text-white'} />
+                                        <Heart size={15} aria-hidden="true" className={isFavorite ? 'text-red-500 fill-red-500' : ''} />
                                     </button>
                                 )}
                                 {onBlockCategory && (
                                     <button
                                         type="button"
-                                        aria-label={`Bloquear ${displayName} temporalmente`}
-                                        onClick={e => { e.stopPropagation(); onBlockCategory(cat); }}
-                                        onKeyDown={e => e.stopPropagation()}
-                                        className="flex-1 max-w-[44px] h-11 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                                        aria-label={isBlacklisted ? `Desbloquear ${displayName}` : `Bloquear ${displayName} temporalmente`}
+                                        onClick={() => onBlockCategory(cat)}
+                                        className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
                                     >
                                         <Ban size={15} aria-hidden="true" className="text-red-400" />
                                     </button>
                                 )}
                             </div>
                         )}
-                    </div>
+                    </li>
                 );
             })}
-        </div>
+        </ul>
     );
 };

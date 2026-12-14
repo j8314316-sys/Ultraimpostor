@@ -77,7 +77,7 @@ export function xpToNextLevel(xp: number, era: ProgressionEra): { current: numbe
 }
 
 // --- BASE RANKS (25 ranks, levels 1-100) ---
-const BASE_RANKS: { maxLevel: number; title: string; icon: string; color: string; glow?: boolean }[] = [
+const BASE_RANKS: { maxLevel: number; title: string; icon: string; color: string; glow?: boolean; special?: string }[] = [
     { maxLevel: 4, title: 'RECLUTA SIN NOMBRE', icon: '⬜', color: '#9ca3af' },
     { maxLevel: 8, title: 'CONTACTO INICIAL', icon: '⬜', color: '#d1d5db' },
     { maxLevel: 12, title: 'AGENTE NOVATO', icon: '🔵', color: '#60a5fa' },
@@ -199,10 +199,10 @@ export function getRank(level: number, era: ProgressionEra): RankDefinition {
                 color: rank.color,
                 icon: rank.icon,
                 glow: rank.glow,
-                special: (rank as any).special
+                special: rank.special
             };
         }
     }
     const last = table[table.length - 1];
-    return { title: `${last.icon} ${last.title}`, subtitle: `${eraLabel} · Nivel ${level}`, era: eraLabel, color: last.color, icon: last.icon, glow: last.glow, special: (last as any).special };
+    return { title: `${last.icon} ${last.title}`, subtitle: `${eraLabel} · Nivel ${level}`, era: eraLabel, color: last.color, icon: last.icon, glow: last.glow, special: last.special };
 }

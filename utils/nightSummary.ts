@@ -155,7 +155,7 @@ export const summarizeNight = (
     records: NightRoundRecord[],
     options: {
         revealSpoilers?: boolean;
-        /** Ronda en curso sin confirmar: se excluye siempre. */
+        /** Ronda en curso o confirmada sin descifrar: se excluye siempre. */
         excludeRoundId?: string | null;
         /** Total guardado aparte del cap (history.nightRoundsTotal). */
         totalRounds?: number;
@@ -163,8 +163,10 @@ export const summarizeNight = (
     } = {}
 ): NightSummary => {
     const revealSpoilers = options.revealSpoilers === true;
-    const included = sortNightRecords(records, options.now ?? Date.now())
-        .filter(r => r.id !== options.excludeRoundId);
+    const sorted = sortNightRecords(records, options.now ?? Date.now());
+    const excludedPresent = !!options.excludeRoundId &&
+        sorted.some(r => r.id === options.excludeRoundId);
+    const included = sorted.filter(r => r.id !== options.excludeRoundId);
     const categoryCounts = new Map<string, number>();
     const protocolCounts = new Map<string, number>();
     for (const record of included) {
@@ -178,7 +180,7 @@ export const summarizeNight = (
     ) => b.count - a.count ||
         String(a.name ?? a.label ?? '').localeCompare(String(b.name ?? b.label ?? ''), 'es');
     return {
-        totalRounds: Math.max(options.totalRounds || 0, included.length),
+        totalRounds: Math.max(included.length, (options.totalRounds || 0) - (excludedPresent ? 1 : 0)),
         shownRounds: included.length,
         startedAt: included[0]?.timestamp ?? null,
         endedAt: included[included.length - 1]?.timestamp ?? null,
@@ -218,6 +220,9 @@ export const nightSummaryShareText = (
         lines.push('⚠️ Ojo: este resumen enseña palabras e impostores de rondas ya repartidas.');
     }
     lines.push(`🌙 Resumen de la noche en Entrevelo: ${summary.totalRounds} ronda${summary.totalRounds === 1 ? '' : 's'} repartida${summary.totalRounds === 1 ? '' : 's'}.`);
+    if (summary.shownRounds < summary.totalRounds) {
+        lines.push(`Detalle y conteos de las últimas ${summary.shownRounds} rondas.`);
+    }
     if (summary.categories.length > 0) {
         lines.push(`Categorías: ${summary.categories.map(c => `${c.name} ×${c.count}`).join(', ')}.`);
     }

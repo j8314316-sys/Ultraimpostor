@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/** Lógica pura sin cobertura previa: oráculo, color, buscador, vocalis. */
+import { importTs } from './ts-loader.mjs';
+
+const { buildOracleOptions } = await importTs('utils/oracleHints.ts');
+const { parseColor, withAlpha, readableOn, contrastRatio } = await importTs('utils/color.ts');
+const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
+const { runVocalisProtocol } = await importTs('utils/protocols/vocalis.ts');
+const { sanitizePlayers } = await importTs('utils/identity.ts');
+const { sanitizeInProgressRound } = await importTs('utils/persistence.ts');
+const { getPlayerInitials } = await importTs('utils/playerHelpers.ts');
+const { getTheme, THEMES } = await importTs('constants.ts');
+const { mergePendingUnlocks, MAX_PENDING_UNLOCKS } = await importTs('utils/progression/unlockQueue.ts');
+const { pruneProfiles, sanitizeProfiles } = await importTs('utils/persistence.ts');
+const { resolveCategoryIdsWithReport } = await importTs('utils/categoryId.ts');
+
+let failures = 0;
+const check = (name, cond) => {
+    console.log(`  ${cond ? 'OK  ' : 'FALLO'} ${name}`);
+    if (!cond) failures++;
+};
+
+console.log('== PURO ==');
+// Oráculo: 3 opciones, sin duplicados, nunca la palabra real.
+for (const [cat, word] of [['animales', 'Perro'], ['comida', 'Pizza']]) {
+    const opts = buildOracleOptions(cat, word);
+    check(`oráculo ${cat}: 3 opciones únicas sin la palabra`,
+        opts.length === 3 && new Set(opts).size === 3 &&
+        !opts.some(o => o.toLowerCase() === word.toLowerCase()));
+}
+// Color: parseo y contraste en casos borde.
+check('parseColor hex/rgba/inválido',
+    parseColor('#ff0000')?.r === 255 &&
+    parseColor('rgba(0, 128, 255, 0.5)')?.a === 0.5 &&
+    parseColor('linear-gradient(red, blue)') === null &&
+    parseColor('') === null);
+check('withAlpha sobre hex y sobre inválido',
+    withAlpha('#ff0000', 0.5).includes('255') && typeof withAlpha('basura', 0.5) === 'string');
+check('readableOn claro/oscuro y contraste máximo',
+    readableOn('#ffffff') === '#000000' && readableOn('#000000') === '#ffffff' &&
+    contrastRatio('#000000', '#ffffff') > 20);
+// Buscador sin acentos.
+check('buscador ignora acentos y mayúsculas',
+    normalizeSearchText('Categoría') === 'categoria' &&
+    matchesSearchText('Categoría propia', 'categoria') &&
+    !matchesSearchText('Fiesta', 'xyz'));
+// Vocalis: anti-repetición por clave estable tras re-añadir.
+const players = ['Ana', 'Luis', 'Marta', 'Pablo'].map((name, i) => ({ id: `nuevo-${i}`, name }));
+const history = { lastStartingPlayers: ['ana', 'luis', 'marta'] };
+let pabloStarts = 0;
+for (let i = 0; i < 200; i++) {
+    if (runVocalisProtocol(players, history, false)?.name === 'Pablo') pabloStarts++;
+}
+check('vocalis favorece a quien nunca empezó (clave estable)', pabloStarts > 80);
+// Saneado adversarial de jugadores.
+const cleaned = sanitizePlayers([
+    { id: 'a', name: 'Ana', avatarIdx: -1, profileId: 42 },
+    { id: 'b', name: 'Luis', avatarIdx: 99 },
+    ...Array.from({ length: 30 }, (_, i) => ({ id: `x${i}`, name: `Extra ${i}` })),
+]);
+check('sanitizePlayers acota avatar/perfil y nº de jugadores',
+    cleaned.length === 20 && cleaned[0].avatarIdx === 0 &&
+    cleaned[0].profileId === undefined && cleaned[1].avatarIdx === 11);
+// Ronda restaurada con opcionales corruptos no explota.
+const round = sanitizeInProgressRound({
+    pendingRound: {
+        id: 'r1', roundNumber: 1, categoryId: 'animales',
+        wordPair: { civ: 'Perro', imp: 'Lobo', hint: 'Animal' },
+    },
+    gameData: [
+        { id: 'a', name: 'Ana', role: 'Civil', word: 'Perro', realWord: 'Perro', isImp: false, partyRole: 'x', nexusPartners: 'x', leakedSifonHints: 'x' },
+        { id: 'b', name: 'Luis', role: 'Civil', word: 'Perro', realWord: 'Perro', isImp: false },
+        { id: 'c', name: 'Marta', role: 'Impostor', word: 'PISTA', realWord: 'Perro', isImp: true },
+    ],
+    players: [],
+    currentPlayerIndex: 0,
+});
+check('ronda restaurada: opcionales corruptos saneados',
+    !!round && round.gameData[0].partyRole === undefined &&
+    round.gameData[0].nexusPartners === undefined &&
+    round.gameData[0].leakedSifonHints === undefined);
+
+// Iniciales: espacios repetidos y emoji no rompen el avatar.
+check('iniciales con doble espacio, emoji y vacío',
+    getPlayerInitials('Ana  Luz') === 'AL' &&
+    getPlayerInitials('  Ana\tLuz ') === 'AL' &&
+    getPlayerInitials('🚀Ana') === '🚀A' &&
+    getPlayerInitials('') === '?' &&
+    getPlayerInitials('Ana') === 'AN');
+// Tema heredado del prototipo («toString» importado) cae a luminous.
+check('getTheme rechaza nombres del prototipo',
+    getTheme('toString').bg === THEMES.luminous.bg &&
+    getTheme('constructor').bg === THEMES.luminous.bg);
+
+// Cola de desbloqueos: al pasar del tope se agrupa por jugador, no se pierde.
+{
+    const mk = (player, i) => ({
+        type: 'trophy', id: `t${player}${i}`, name: `Trofeo ${i}`,
+        description: `${player}: Trofeo ${i}`, xpGained: 10,
+    });
+    const many = [];
+    for (let i = 0; i < 50; i++) many.push(mk('Ana', i), mk('Luis', i));
+    const merged = mergePendingUnlocks([], many);
+    const totalXp = merged.reduce((sum, e) => sum + e.xpGained, 0);
+    check('cola de desbloqueos agrupa sin perder XP ni pasarse del tope',
+        merged.length <= MAX_PENDING_UNLOCKS && totalXp === 1000 &&
+        merged.some(e => e.name.includes('desbloqueos')));
+    const prestige = { type: 'prestige', id: 'prestige_1', name: 'Prestigio', description: 'Ana: x', xpGained: 0 };
+    const withPrestige = mergePendingUnlocks([prestige], many);
+    check('el prestigio nunca se agrupa en el resumen',
+        withPrestige.some(e => e.type === 'prestige'));
+    check('cola bajo el tope queda intacta',
+        mergePendingUnlocks([mk('Ana', 1)], [mk('Luis', 2)]).length === 2);
+}
+// Banco de perfiles: la poda protege guardados aunque sean antiguos.
+{
+    const profiles = Array.from({ length: 205 }, (_, i) => ({
+        profileId: `p${i}`, name: `User ${i}`, createdAt: i,
+        lastSeenAt: i, statsKey: `user ${i}`, saved: i < 3,
+    }));
+    const pruned = pruneProfiles(profiles);
+    check('poda de perfiles conserva guardados antiguos y recientes',
+        pruned.length === 200 && pruned.some(p => p.profileId === 'p0') &&
+        pruned.some(p => p.profileId === 'p204') && !pruned.some(p => p.profileId === 'p3'));
+    const raw = [
+        ...Array.from({ length: 210 }, (_, i) => ({ name: `Extra ${i}`, lastSeenAt: i, saved: false })),
+        { name: 'Guardada', lastSeenAt: 1, saved: true },
+    ];
+    const sanitized = sanitizeProfiles(raw);
+    check('saneado de perfiles no pierde un guardado al final de la lista',
+        sanitized.length === 200 && sanitized.some(p => p.name === 'Guardada'));
+}
+// Importar ajustes: categorías desconocidas contadas, no calladas.
+{
+    const report = resolveCategoryIdsWithReport(
+        ['animales', 'custom:de-otro-movil', 'Animales', 'inventada'],
+        new Set(['animales', 'comida']));
+    check('informe de categorías desconocidas al importar',
+        report.ids.join() === 'animales' && report.unknown === 2);
+}
+
+// Manifiestos ligeros de arranque sincronizados con los datos reales:
+// un ID ausente podaría referencias/logros guardados al cargar.
+{
+    const { CANONICAL_CATEGORY_MANIFEST, CANONICAL_CATEGORY_ID_SET } =
+        await importTs('categoryManifest.ts');
+    const cat = await importTs('categories.ts');
+    check('manifiesto de categorías = catálogo canónico (ids, nombres, conteos)',
+        CANONICAL_CATEGORY_MANIFEST.length === cat.CANONICAL_CATEGORY_IDS.length &&
+        CANONICAL_CATEGORY_MANIFEST.every((entry, i) =>
+            entry.id === cat.CANONICAL_CATEGORY_IDS[i] &&
+            entry.name === cat.CANONICAL_CATEGORY_NAMES[entry.id] &&
+            entry.pairs === cat.CANONICAL_CATEGORIES_DATA[entry.id].length &&
+            entry.civs === new Set(
+                cat.CANONICAL_CATEGORIES_DATA[entry.id].map(w => w.civ)).size) &&
+        CANONICAL_CATEGORY_ID_SET.size === CANONICAL_CATEGORY_MANIFEST.length);
+    const manifest = await importTs('utils/progressionManifest.ts');
+    const { MEDALS } = await importTs('utils/progression/medals.ts');
+    const { TROPHIES } = await importTs('utils/progression/trophies.ts');
+    const { COLLECTIBLES, SETS } = await importTs('utils/progression/collectibles.ts');
+    const sameIds = (a, defs) =>
+        a.length === defs.length && a.every((id, i) => id === defs[i].id);
+    check('manifiesto de progresión = definiciones reales (medallas/trofeos/coleccionables/sets)',
+        sameIds(manifest.MEDAL_IDS, MEDALS) &&
+        sameIds(manifest.TROPHY_IDS, TROPHIES) &&
+        sameIds(manifest.COLLECTIBLE_IDS, COLLECTIBLES) &&
+        sameIds(manifest.SET_IDS, SETS));
+}
+
+if (failures > 0) { console.log(`Puro: ${failures} FALLOS`); process.exit(1); }
+console.log('Puro OK.');

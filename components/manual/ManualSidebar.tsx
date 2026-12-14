@@ -8,6 +8,7 @@ import {
 import { ThemeConfig } from '../../types';
 import { manualTheme } from './manualTheme';
 import { manualSections } from './manualData';
+import { withAlpha } from '../../utils/color';
 
 // Icono y color por sección; la lista sale de manualData para que el
 // índice nunca apunte a secciones que ya no existen.
@@ -99,7 +100,7 @@ export const ManualSidebar: React.FC<Props> = ({
           ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}
         style={{
-          backgroundColor: `${theme.cardBg}F5`,
+          backgroundColor: withAlpha(theme.cardBg, 'F5'),
           borderColor: theme.border,
           backdropFilter: 'blur(20px)'
         }}
@@ -119,7 +120,7 @@ export const ManualSidebar: React.FC<Props> = ({
           <button
             type="button" aria-label="Cerrar índice"
             onClick={onClose}
-            className="p-2 rounded-lg transition-all active:scale-95 bg-white/5"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all active:scale-95 bg-white/5"
             style={{ color: theme.text }}
           >
             <X size={18} />
@@ -194,7 +195,7 @@ export const ManualSidebar: React.FC<Props> = ({
               {visited.size}/{sections.length}
             </span>
           </div>
-          <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: `${theme.border}60` }}>
+          <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '60') }}>
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{

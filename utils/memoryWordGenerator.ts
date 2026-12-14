@@ -1,19 +1,11 @@
 import { CATEGORIES_DATA } from '../categories';
 import { MemoryDifficulty } from '../types';
+import { shuffleArray } from './utils/helpers';
 
 export interface MemoryWordSet {
     displayWords: string[];
     correctIndex: number; // -1 for impostors
 }
-
-const shuffleArray = <T>(array: T[]): T[] => {
-    const arr = [...array];
-    for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-};
 
 /** Palabras civiles únicas de una categoría (hay civ repetidas con otro imp). */
 const uniqueCivs = (category: string, exclude: string): string[] => {

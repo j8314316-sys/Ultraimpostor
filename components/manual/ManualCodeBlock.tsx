@@ -1,7 +1,7 @@
 
 
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 
@@ -18,11 +18,26 @@ interface Props {
 
 export const ManualCodeBlock: React.FC<Props> = ({ code, theme }) => {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const timeoutRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+  }, []);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(code.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code.content);
+      setCopied(true);
+      setCopyFailed(false);
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+    }
+    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+    timeoutRef.current = window.setTimeout(() => {
+      setCopied(false);
+      setCopyFailed(false);
+    }, 2000);
   };
 
   return (
@@ -39,9 +54,9 @@ export const ManualCodeBlock: React.FC<Props> = ({ code, theme }) => {
         </span>
         <button
           type="button"
-          aria-label={copied ? 'Copiado' : 'Copiar ejemplo'}
+          aria-label={copied ? 'Copiado' : copyFailed ? 'No se pudo copiar' : 'Copiar ejemplo'}
           onClick={handleCopy}
-          className="p-1.5 rounded-lg transition-all hover:bg-white/10 active:scale-95"
+          className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all hover:bg-white/10 active:scale-95"
           style={{ color: theme.text }}
         >
           {copied ? <Check size={14} className="text-green-400" /> : <Copy size={14} />}

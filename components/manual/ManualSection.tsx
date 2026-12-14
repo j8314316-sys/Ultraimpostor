@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ThemeConfig } from '../../types';
 import { ManualCard } from './ManualCard';
 import { ManualCodeBlock } from './ManualCodeBlock';
@@ -28,6 +28,7 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
     }
   }, [searchQuery, section.subsections]);
 
+  const baseId = useId();
   const toggleSubsection = (idx: number) => {
     setOpenSubsections(prev => ({ ...prev, [idx]: !prev[idx] }));
   };
@@ -74,16 +75,17 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
               <button
                 type="button"
                 aria-expanded={isOpen}
+                aria-controls={`${baseId}-panel-${idx}`}
                 onClick={() => toggleSubsection(idx)}
                 className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-white/5 transition-colors"
               >
                 {/* Fix 10: subsecciones usan h3 dentro de cada sección */}
-                <h3
+                <span
                   className="text-base sm:text-lg font-black uppercase flex items-center gap-3"
                   style={{ color: theme.text }}
                 >
                   {highlightText(subsection.title)}
-                </h3>
+                </span>
                 <ChevronDown
                   size={18}
                   style={{
@@ -97,6 +99,8 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
 
               {/* Contenido animado */}
               <div
+                id={`${baseId}-panel-${idx}`}
+                hidden={!isOpen}
                 style={{
                   maxHeight: isOpen ? '2000px' : '0px',
                   overflow: 'hidden',

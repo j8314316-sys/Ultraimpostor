@@ -333,6 +333,18 @@ console.log('\n== PERSISTENCIA ROBUSTA ==');
         savedFuture.ok === false && savedFuture.blockedFutureVersion === true &&
         JSON.parse(future.getItem('k')).data.x === 1);
 
+    // Guardar lo mismo no reescribe (amplificación al montar)
+    class CountingStorage extends FakeStorage {
+        constructor() { super(); this.writes = 0; }
+        setItem(k, v) { this.writes++; super.setItem(k, v); }
+    }
+    const counting = new CountingStorage();
+    persistence.saveVersioned('k', { x: [1, 2], y: 'a' }, { storage: counting });
+    const again = persistence.saveVersioned('k', { x: [1, 2], y: 'a' }, { storage: counting });
+    persistence.saveVersioned('k', { x: [1, 3], y: 'a' }, { storage: counting });
+    check('saveVersioned no reescribe datos idénticos',
+        again.ok === true && counting.writes === 2, `writes=${counting.writes}`);
+
     // Respaldo corrupto fallido: el original se conserva
     class BackupFailStorage extends FakeStorage {
         setItem(k, v) {

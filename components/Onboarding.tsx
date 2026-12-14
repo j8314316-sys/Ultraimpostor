@@ -3,6 +3,7 @@ import { ThemeConfig } from '../types';
 import { PROTOCOL_INFO } from '../utils/onboarding';
 import { useDialogA11y } from '../hooks/useDialog';
 import { Users, Smartphone, MessagesSquare, BookOpen, Check, ChevronRight } from 'lucide-react';
+import { readableOn } from '../utils/color';
 
 /**
  * Onboarding inicial corto (Fase 3): tres pasos, saltable y no
@@ -42,14 +43,14 @@ export const IntroOverlay: React.FC<{
     return (
         <div
             ref={dialogRef}
-            className="fixed inset-0 z-[240] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
+            className="fixed inset-0 z-[240] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
             role="dialog"
             aria-modal="true"
             aria-label="Cómo se juega a Entrevelo"
         >
             <div
-                className="w-full max-w-sm rounded-3xl border p-6 text-center space-y-4 animate-in zoom-in-95 fade-in duration-300"
+                className="w-full max-w-sm my-auto rounded-3xl border p-6 text-center space-y-4 animate-in zoom-in-95 fade-in duration-300"
                 style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
             >
                 <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
@@ -72,8 +73,8 @@ export const IntroOverlay: React.FC<{
                 </div>
                 <button
                     onClick={() => (isLast ? onDone() : setStep(step + 1))}
-                    className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs text-white active:scale-95 transition-transform flex items-center justify-center gap-1"
-                    style={{ backgroundColor: theme.accent }}
+                    className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs active:scale-95 transition-transform flex items-center justify-center gap-1"
+                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                 >
                     {isLast ? 'A repartir' : 'Siguiente'}
                     <ChevronRight size={15} strokeWidth={3} />
@@ -134,8 +135,8 @@ export const ProtocolExplanationCard: React.FC<{
             <div className="flex gap-2 mt-3">
                 <button
                     onClick={() => onUnderstood(protocolId)}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider text-white active:scale-95 transition-transform flex items-center justify-center gap-1"
-                    style={{ backgroundColor: theme.accent }}
+                    className="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform flex items-center justify-center gap-1"
+                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                 >
                     <Check size={13} strokeWidth={3} /> Entendido
                 </button>

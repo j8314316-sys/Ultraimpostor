@@ -1,17 +1,15 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { GameState, ThemeConfig, ThemeName, SettingsPreset, UserCategory } from '../../types';
 import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronDown, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw } from 'lucide-react';
 import { GameModeWithTabs, GameModeItem } from '../GameModeWithTabs';
-import { CategorySelector } from '../CategorySelector';
-import { SettingsDrawer } from '../SettingsDrawer';
+const CategorySelector = lazy(() => import('../CategorySelector').then(m => ({ default: m.CategorySelector })));
+const SettingsDrawer = lazy(() => import('../SettingsDrawer').then(m => ({ default: m.SettingsDrawer })));
 import { StatsSection } from '../settings/StatsSection';
 import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
 import { getPlayerColor, getPlayerInitials } from '../../utils/playerHelpers';
 import { getVault } from '../../utils/core/vault';
-import { getProgression } from '../../utils/progression/storage';
 import { GAME_LIMITS } from '../../constants';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
-// @ts-ignore
 import { fireConfetti } from '../../utils/effects';
 import { PlayerBank } from '../PlayerBank';
 import { PlayerCardPremium } from '../PlayerCardPremium';
@@ -28,6 +26,8 @@ import {
     calculatePartyIntensity, PARTY_INTENSITY_LABELS, PARTY_ROLE_INFO, partyRolesForTable,
 } from '../../utils/partyLogic';
 import { vibrate } from '../../utils/haptics';
+import { readableOn, withAlpha } from '../../utils/color';
+import { useDialogA11y } from '../../hooks/useDialog';
 
 
 interface Props {
@@ -60,7 +60,7 @@ interface Props {
     onOpenHowToPlay?: () => void;
     settingsPresets?: SettingsPreset[];
     onSaveSettingsPreset?: (name: string) => void;
-    onLoadSettingsPreset?: (id: string) => void;
+    onLoadSettingsPreset?: (id: string) => { droppedCategories: number; fellBackToAll: boolean } | null | void;
     onDeleteSettingsPreset?: (id: string) => void;
     // Fase 3: presets de experiencia, categorías propias, onboarding
     activeExperiencePreset?: ExperiencePresetId | 'personalizado' | null;
@@ -79,8 +79,12 @@ interface Props {
         warnings: string[];
     };
     onExportUserCategoriesText?: () => string;
+    categoryPresets?: import('../../types').CategoryPreset[];
+    onCategoryPresetsChange?: React.Dispatch<React.SetStateAction<import('../../types').CategoryPreset[]>>;
     onboarding?: OnboardingState;
     onProtocolExplained?: (protocolId: string) => void;
+    nightSummaryExcludeRoundId?: string | null;
+    getPlayerProgression?: (playerName: string) => import('../../types').PlayerProgression;
 }
 
 export const SetupView: React.FC<Props> = ({
@@ -94,7 +98,8 @@ export const SetupView: React.FC<Props> = ({
     activeExperiencePreset, canUndoPreset, onApplyPreset, onUndoPreset,
     userCategories, onUpsertUserCategory, onDeleteUserCategory,
     onImportUserCategories, onExportUserCategoriesText,
-    onboarding, onProtocolExplained
+    categoryPresets, onCategoryPresetsChange,
+    onboarding, onProtocolExplained, nightSummaryExcludeRoundId, getPlayerProgression
 }) => {
     const [newPlayerName, setNewPlayerName] = useState('');
     const [showAutocomplete, setShowAutocomplete] = useState(false);
@@ -103,6 +108,10 @@ export const SetupView: React.FC<Props> = ({
     const [showBank, setShowBank] = useState(false);
     const [isEditingPlayers, setIsEditingPlayers] = useState(false);
     const [showProgressionModal, setShowProgressionModal] = useState(false);
+    const progressionDialogRef = useDialogA11y(
+        showProgressionModal,
+        () => setShowProgressionModal(false)
+    );
     const [showNightSummary, setShowNightSummary] = useState(false);
     // Mejora 4: mostrar botón Save expandido dentro del área de Database
     const [showSaveInBank, setShowSaveInBank] = useState(false);
@@ -333,7 +342,7 @@ export const SetupView: React.FC<Props> = ({
         const sifonEligible = hintMode && impostorCount >= 2;
         return [
         { id: 'hint',       name: 'Pistas',     description: 'El impostor recibe una pista.',    icon: <ScanEye size={20} />,     isActive: hintMode },
-        { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional (≈8–35 %).',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
+        { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional (≈8–35 %): sustituye Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma y Vanguardia; quedan Fiesta, Memoria, Nexus y Pistas.',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
         { id: 'party',      name: 'Fiesta',     description: gameState.settings.partyAlcoholFree ? 'Roles sociales y retos sin alcohol. Solo si la mesa quiere.' : 'Roles sociales y retos de bebida opcionales. Solo si la mesa quiere.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
         { id: 'memory',     name: 'Memoria',    description: 'La palabra aparece y desaparece; el impostor solo ve distractores.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
         { id: 'architect',  name: 'Arquitecto', description: 'Un civil puede elegir la palabra entre dos opciones.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
@@ -343,8 +352,8 @@ export const SetupView: React.FC<Props> = ({
         { id: 'prisma',     name: 'Prisma',     description: 'Impostor solitario: dos pistas filtradas a civiles posteriores o ninguna.',         icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaMode, isDisabled: impostorCount !== 1 || !hintMode, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : (!hintMode ? 'Requiere el modo Pistas.' : undefined) },
         { id: 'prismaLite', name: 'Prisma Lite',description: 'Como Prisma, pero la filtración llega a un solo civil posterior.',    icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaLiteMode, isDisabled: impostorCount !== 1 || !hintMode, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : (!hintMode ? 'Requiere el modo Pistas.' : undefined) },
         { id: 'nexus',      name: 'Nexus',      description: impostorCount < 2 ? 'Inerte con 1 impostor: requiere ≥2.' : 'Los impostores se conocen entre sí.', icon: <Network size={20} />, isActive: gameState.settings.nexusMode },
-        { id: 'oracle',     name: 'Oráculo',    description: 'Un civil elige en secreto la pista que recibirá el impostor.',        icon: <Eye size={20} />,         isActive: gameState.settings.oracleMode, isDisabled: !hintMode || gameState.settings.memoryModeConfig.enabled, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : (gameState.settings.memoryModeConfig.enabled ? 'Incompatible con Memoria: la pista no se vería.' : undefined) },
-        { id: 'vanguardia', name: 'Vanguardia', description: 'Pista extra si el impostor es el iniciador sugerido.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode, isDisabled: !hintMode || gameState.settings.memoryModeConfig.enabled, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : (gameState.settings.memoryModeConfig.enabled ? 'Incompatible con Memoria: la pista extra no se vería.' : undefined) },
+        { id: 'oracle',     name: 'Oráculo',    description: 'Un civil elige en secreto la pista que recibirá el impostor.',        icon: <Eye size={20} />,         isActive: gameState.settings.oracleMode, isDisabled: !hintMode, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : undefined },
+        { id: 'vanguardia', name: 'Vanguardia', description: 'Pista extra si el impostor es el iniciador sugerido.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode, isDisabled: !hintMode, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : undefined },
         ];
     }, [gameState.settings, gameState.players.length, gameState.impostorCount]);
 
@@ -356,6 +365,15 @@ export const SetupView: React.FC<Props> = ({
     }
     if (gameState.players.length >= 3 && gameState.impostorCount >= gameState.players.length - 1) {
         modeWarnings.push(`Casi todos serían impostores (${gameState.impostorCount} de ${gameState.players.length}): quedaría como mucho un civil con la palabra.`);
+    }
+    const civilians = gameState.players.length - gameState.impostorCount;
+    const specialCivilRoles = [
+        gameState.settings.architectMode,
+        gameState.settings.oracleMode && gameState.settings.hintMode,
+        gameState.settings.protocolMagistrado,
+    ].filter(Boolean).length;
+    if (gameState.players.length >= 3 && civilians <= 2 && specialCivilRoles >= 2) {
+        modeWarnings.push('Mesa pequeña con varios papeles civiles especiales: por eliminación puede deducirse quién es impostor. Considera apagar algún protocolo o añadir jugadores.');
     }
     const modeWarningsBlock = modeWarnings.length > 0 ? (
         <div className="space-y-2">
@@ -371,7 +389,14 @@ export const SetupView: React.FC<Props> = ({
         </div>
     ) : null;
 
-    const nightRoundsCount = deriveNightRecords(gameState.history).records.length;
+    // Total real de la noche (puede superar los 60 registros
+    // conservados), menos la ronda excluida si está entre ellos.
+    const nightDerived = deriveNightRecords(gameState.history);
+    const nightRoundsCount = Math.max(
+        nightDerived.records.filter(record => record.id !== nightSummaryExcludeRoundId).length,
+        nightDerived.totalRounds -
+            (nightDerived.records.some(record => record.id === nightSummaryExcludeRoundId) ? 1 : 0)
+    );
     const unseenActiveProtocols = onboarding
         ? activeProtocolIds(gameState.settings).filter(id => shouldExplainProtocol(onboarding, id))
         : [];
@@ -392,7 +417,7 @@ export const SetupView: React.FC<Props> = ({
             onClick={() => setShowNightSummary(true)}
             className="w-full flex items-center justify-center gap-2 py-3.5 rounded-[24px] border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
             style={{
-                backgroundColor: `${theme.cardBg}F5`,
+                backgroundColor: withAlpha(theme.cardBg, 'F5'),
                 borderColor: theme.border,
                 color: theme.text,
             }}
@@ -448,6 +473,7 @@ export const SetupView: React.FC<Props> = ({
             gameState={gameState}
             theme={theme}
             onClose={() => setShowNightSummary(false)}
+            excludeRoundId={nightSummaryExcludeRoundId}
         />
     ) : null;
 
@@ -484,7 +510,7 @@ export const SetupView: React.FC<Props> = ({
                     <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50 animate-pulse" />
                 )}
 
-                <div id="main-scroll-container" className="flex-1 overflow-y-auto overflow-x-hidden px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-48 no-scrollbar">
+                <div id="main-scroll-container" className="flex-1 overflow-y-auto overflow-x-hidden px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(12rem+env(safe-area-inset-bottom))] no-scrollbar">
                     {activeTab === 'players' && (
                         <div className="space-y-6 pt-4 px-1 animate-in fade-in duration-300">
                             {/* Header */}
@@ -503,7 +529,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Impostores Count selector */}
                             <div 
                                 className="p-5 border backdrop-blur-2xl relative overflow-hidden"
-                                style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
+                                style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
                             >
                                 <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
                                 
@@ -548,7 +574,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Add Player Input */}
                             <div 
                                 className="p-5 border backdrop-blur-2xl relative overflow-visible"
-                                style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
+                                style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
                             >
                                 <div className="flex items-center justify-between mb-4 relative z-10">
                                     <div className="flex items-center gap-2">
@@ -577,7 +603,7 @@ export const SetupView: React.FC<Props> = ({
                                 </div>
 
                                 <div className="relative z-10 mb-4">
-                                    <div className="relative rounded-2xl overflow-visible backdrop-blur-xl mb-3" style={{ backgroundColor: `${theme.border}80`, border: `2px solid ${validationError ? '#ef4444' : 'transparent'}`, boxShadow: validationError ? '0 0 0 4px rgba(239,68,68,0.1)' : 'inset 0 2px 4px rgba(0,0,0,0.1)' }}>
+                                    <div className="relative rounded-2xl overflow-visible backdrop-blur-xl mb-3" style={{ backgroundColor: withAlpha(theme.border, '80'), border: `2px solid ${validationError ? '#ef4444' : 'transparent'}`, boxShadow: validationError ? '0 0 0 4px rgba(239,68,68,0.1)' : 'inset 0 2px 4px rgba(0,0,0,0.1)' }}>
                                         <div className="flex gap-2 p-2">
                                             <div className="relative shrink-0">
                                                 <button
@@ -589,12 +615,12 @@ export const SetupView: React.FC<Props> = ({
                                                     <Database size={18} />
                                                 </button>
                                                 {showSaveInBank && (
-                                                    <div className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200" style={{ backgroundColor: `${theme.cardBg}F8`, borderColor: theme.accent, minWidth: '160px' }}>
+                                                    <div className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200" style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, minWidth: '160px' }}>
                                                         <button onClick={() => { setShowBank(true); setShowSaveInBank(false); }} className="w-full px-4 py-2.5 text-left flex items-center gap-2 hover:bg-white/10 transition-colors">
                                                             <Database size={13} style={{ color: theme.accent }} />
                                                             <span className="text-xs font-bold" style={{ color: theme.text }}>Ver banco</span>
                                                         </button>
-                                                        <div className="h-px" style={{ backgroundColor: `${theme.border}50` }} />
+                                                        <div className="h-px" style={{ backgroundColor: withAlpha(theme.border, '50') }} />
                                                         <button onClick={() => { if (newPlayerName.trim()) { onSaveToBank(newPlayerName); setNewPlayerName(''); } setShowSaveInBank(false); }} disabled={!newPlayerName.trim()} className="w-full px-4 py-2.5 text-left flex items-center gap-2 hover:bg-white/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                                                             <Save size={13} style={{ color: theme.accent }} />
                                                             <span className="text-xs font-bold" style={{ color: theme.text }}>Guardar en banco</span>
@@ -625,8 +651,8 @@ export const SetupView: React.FC<Props> = ({
                                         </div>
                                     )}
                                     {showAutocomplete && autocompleteResults.length > 0 && (
-                                        <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 backdrop-blur-2xl animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: `${theme.cardBg}F8`, borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
-                                            <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: `${theme.border}50` }}>
+                                        <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 backdrop-blur-2xl animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
+                                            <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                                 <Database size={10} style={{ color: theme.accent }} />
                                                 <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: theme.accent }}>Desde tu banco</span>
                                             </div>
@@ -634,7 +660,7 @@ export const SetupView: React.FC<Props> = ({
                                                 const key = statsKeyForName(name);
                                                 const vault = getVault(key, gameState.history.playerStats);
                                                 return (
-                                                    <button key={idx} onClick={() => handleAddFromAutocomplete(name)} className="w-full px-4 py-3 text-left hover:bg-white/10 transition-colors flex items-center justify-between border-b last:border-b-0" style={{ borderColor: `${theme.border}30` }}>
+                                                    <button key={idx} onClick={() => handleAddFromAutocomplete(name)} className="w-full px-4 py-3 text-left hover:bg-white/10 transition-colors flex items-center justify-between border-b last:border-b-0" style={{ borderColor: withAlpha(theme.border, '30') }}>
                                                         <span className="text-xs font-bold" style={{ color: theme.text }}>{name}</span>
                                                         {vault.metrics.totalSessions > 0 && (
                                                             <span className="text-[8px] font-mono opacity-50" style={{ color: theme.sub }}>{vault.metrics.totalSessions} part.</span>
@@ -679,7 +705,7 @@ export const SetupView: React.FC<Props> = ({
                                             key={p.id}
                                             className="p-5 rounded-[24px] border relative overflow-hidden transition-all duration-300 hover:scale-[1.01] animate-in slide-in-from-bottom-3 duration-300"
                                             style={{
-                                                backgroundColor: `${theme.cardBg}F5`,
+                                                backgroundColor: withAlpha(theme.cardBg, 'F5'),
                                                 borderColor: `${avatarColor.bg}40`,
                                                 boxShadow: `0 10px 30px -10px ${avatarColor.bg}15`
                                             }}
@@ -745,11 +771,13 @@ export const SetupView: React.FC<Props> = ({
                                                         <p className="text-[10px] font-mono opacity-60" style={{ color: theme.sub }}>
                                                             Orden: {idx + 1}º
                                                         </p>
-                                                        <ProgressionBadge
-                                                            progression={getProgression(statsKeyForName(p.name))}
-                                                            theme={theme}
-                                                            compact
-                                                        />
+                                                        {getPlayerProgression && (
+                                                            <ProgressionBadge
+                                                                progression={getPlayerProgression(p.name)}
+                                                                theme={theme}
+                                                                compact
+                                                            />
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -796,7 +824,7 @@ export const SetupView: React.FC<Props> = ({
                                 {gameState.players.length === 0 && (
                                     <div
                                         className="col-span-1 sm:col-span-2 py-12 text-center space-y-3 rounded-3xl border-2 border-dashed animate-in fade-in duration-300"
-                                        style={{ borderColor: `${theme.border}40` }}
+                                        style={{ borderColor: withAlpha(theme.border, '40') }}
                                     >
                                         <Users size={48} style={{ color: theme.accent }} className="opacity-20 mx-auto" />
                                         <p className="text-base font-black" style={{ color: theme.text }}>¿Quién juega hoy?</p>
@@ -838,7 +866,7 @@ export const SetupView: React.FC<Props> = ({
                                                 mode.isDisabled && !mode.isActive ? 'opacity-50' : 'hover:scale-[1.01]'
                                             }`}
                                             style={{ 
-                                                backgroundColor: mode.isActive ? `${theme.accent}08` : `${theme.cardBg}F5`, 
+                                                backgroundColor: mode.isActive ? `${theme.accent}08` : withAlpha(theme.cardBg, 'F5'), 
                                                 borderColor: mode.isActive ? theme.accent : theme.border,
                                                 boxShadow: mode.isActive ? `0 10px 30px -10px ${theme.accent}20` : 'none'
                                             }}
@@ -848,7 +876,7 @@ export const SetupView: React.FC<Props> = ({
                                                     <div 
                                                         className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
                                                         style={{ 
-                                                            backgroundColor: mode.isActive ? `${theme.accent}20` : `${theme.border}40`,
+                                                            backgroundColor: mode.isActive ? `${theme.accent}20` : withAlpha(theme.border, '40'),
                                                             color: mode.isActive ? theme.accent : theme.sub
                                                         }}
                                                     >
@@ -954,7 +982,7 @@ export const SetupView: React.FC<Props> = ({
                                                                 disabled={(gameState.settings.magistradoMinPlayers ?? 6) <= 3}
                                                                 onClick={() => onUpdateSettings({ magistradoMinPlayers: Math.max(3, (gameState.settings.magistradoMinPlayers ?? 6) - 1) })}
                                                                 className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center font-black transition-all active:scale-95 disabled:opacity-40"
-                                                                style={{ borderColor: `${theme.border}60`, color: theme.text }}
+                                                                style={{ borderColor: withAlpha(theme.border, '60'), color: theme.text }}
                                                             >
                                                                 −
                                                             </button>
@@ -972,7 +1000,7 @@ export const SetupView: React.FC<Props> = ({
                                                                 disabled={(gameState.settings.magistradoMinPlayers ?? 6) >= 20}
                                                                 onClick={() => onUpdateSettings({ magistradoMinPlayers: Math.min(20, (gameState.settings.magistradoMinPlayers ?? 6) + 1) })}
                                                                 className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center font-black transition-all active:scale-95 disabled:opacity-40"
-                                                                style={{ borderColor: `${theme.border}60`, color: theme.text }}
+                                                                style={{ borderColor: withAlpha(theme.border, '60'), color: theme.text }}
                                                             >
                                                                 +
                                                             </button>
@@ -1001,6 +1029,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {activeTab === 'categories' && (
                         <div className="animate-in fade-in duration-300">
+                          <Suspense fallback={null}>
                             <CategorySelector
                                 isOpen={true}
                                 onClose={() => {}}
@@ -1020,7 +1049,10 @@ export const SetupView: React.FC<Props> = ({
                                 onDeleteUserCategory={onDeleteUserCategory}
                                 onImportUserCategories={onImportUserCategories}
                                 onExportUserCategoriesText={onExportUserCategoriesText}
+                                categoryPresets={categoryPresets}
+                                onCategoryPresetsChange={onCategoryPresetsChange}
                             />
+                          </Suspense>
                         </div>
                     )}
 
@@ -1032,6 +1064,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {activeTab === 'settings' && (
                         <div className="animate-in fade-in duration-300">
+                          <Suspense fallback={null}>
                             <SettingsDrawer
                                 isOpen={true}
                                 onClose={() => {}}
@@ -1049,6 +1082,7 @@ export const SetupView: React.FC<Props> = ({
                                 onLoadSettingsPreset={onLoadSettingsPreset || (() => {})}
                                 onDeleteSettingsPreset={onDeleteSettingsPreset || (() => {})}
                             />
+                          </Suspense>
                         </div>
                     )}
                 </div>
@@ -1086,7 +1120,7 @@ export const SetupView: React.FC<Props> = ({
                                     />
                                 )}
                                 <div className="relative z-10 h-full flex items-center justify-center px-6">
-                                    <span className="text-white font-black text-sm uppercase tracking-wider flex items-center gap-1.5">
+                                    <span className="font-black text-sm uppercase tracking-wider flex items-center gap-1.5" style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }}>
                                         {isParty ? 'EL BOTELLÓN' : 'INICIAR MISIÓN'}
                                         <ChevronRight strokeWidth={4} size={16} />
                                     </span>
@@ -1132,27 +1166,30 @@ export const SetupView: React.FC<Props> = ({
                         className="max-w-md mx-auto rounded-full border flex items-center justify-around px-4 backdrop-blur-xl shadow-lg relative overflow-hidden transition-all duration-500"
                         style={{
                             height: isCompactUI ? '48px' : '64px',
-                            backgroundColor: `${theme.cardBg}C0`,
+                            backgroundColor: withAlpha(theme.cardBg, 'C0'),
                             borderColor: theme.border,
                             boxShadow: '0 20px 40px -10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)'
                         }}
                     >
-                        {[
+                        {([
                             { id: 'players', label: 'Jugadores', icon: <Users size={18} /> },
                             { id: 'protocols', label: 'Protocolos', icon: <Gamepad2 size={18} /> },
                             { id: 'progression', label: 'Progreso', icon: <Trophy size={18} /> },
                             { id: 'categories', label: 'Categorías', icon: <LayoutGrid size={18} /> },
                             { id: 'settings', label: 'Ajustes', icon: <Settings size={18} /> }
-                        ].map(tab => {
+                        ] as const).map(tab => {
                             const active = activeTab === tab.id;
                             return (
                                 <button
                                     key={tab.id}
+                                    type="button"
+                                    aria-label={tab.label}
+                                    aria-pressed={active}
                                     onClick={() => {
-                                        setActiveTab(tab.id as any);
+                                        setActiveTab(tab.id);
                                         vibrate(10);
                                     }}
-                                    className="flex flex-col items-center justify-center w-14 h-full rounded-xl transition-all relative"
+                                    className="flex flex-col items-center justify-center flex-1 min-w-0 h-full rounded-xl transition-all relative"
                                     style={{
                                         color: active ? theme.accent : theme.sub,
                                         opacity: active ? 1 : 0.6
@@ -1162,7 +1199,7 @@ export const SetupView: React.FC<Props> = ({
                                         {tab.icon}
                                     </div>
                                     <span 
-                                        className="text-[8px] font-black uppercase mt-1 tracking-normal truncate w-full text-center px-0.5 transition-all duration-500"
+                                        className="text-[8px] font-black uppercase mt-1 tracking-normal break-words w-full text-center px-0.5 transition-all duration-500"
                                         style={{ 
                                             opacity: isCompactUI ? 0 : 1, 
                                             maxHeight: isCompactUI ? 0 : '20px',
@@ -1205,7 +1242,7 @@ export const SetupView: React.FC<Props> = ({
 
             <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/20 to-transparent z-20 pointer-events-none" />
 
-            <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-60 space-y-4 no-scrollbar">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-[calc(15rem+env(safe-area-inset-bottom))] space-y-4 no-scrollbar">
 
                 {/* ─── HEADER ─────────────────────────────────────────── */}
                 {/* Mejora 1: sin caja intermedia, glow directo sobre h1 */}
@@ -1287,7 +1324,7 @@ export const SetupView: React.FC<Props> = ({
                             <div className="absolute -top-3 -right-3 animate-in zoom-in duration-300">
                                 <div
                                     className="relative px-3 py-1.5 rounded-xl border-2 backdrop-blur-xl"
-                                    style={{ backgroundColor: `${theme.cardBg}F0`, borderColor: theme.accent, boxShadow: `0 0 20px ${theme.accent}60, inset 0 1px 0 rgba(255,255,255,0.2)` }}
+                                    style={{ backgroundColor: withAlpha(theme.cardBg, 'F0'), borderColor: theme.accent, boxShadow: `0 0 20px ${theme.accent}60, inset 0 1px 0 rgba(255,255,255,0.2)` }}
                                 >
                                     <div
                                         className="absolute inset-0 rounded-xl opacity-50"
@@ -1325,7 +1362,7 @@ export const SetupView: React.FC<Props> = ({
                 {/* ─── JUGADORES ───────────────────────────────────────── */}
                 <div
                     className="p-5 border backdrop-blur-2xl relative overflow-visible"
-                    style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
+                    style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
                 >
                     <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)`, animation: 'pulse-slow 4s ease-in-out infinite' }} />
 
@@ -1445,7 +1482,7 @@ export const SetupView: React.FC<Props> = ({
                         {gameState.players.length === 0 && (
                             <div
                                 className="col-span-2 py-8 text-center space-y-3 rounded-2xl border-2 border-dashed animate-in fade-in duration-300"
-                                style={{ borderColor: `${theme.border}40` }}
+                                style={{ borderColor: withAlpha(theme.border, '40') }}
                             >
                                 <div className="flex flex-col items-center gap-2">
                                     <Users size={36} style={{ color: theme.accent }} className="opacity-30" />
@@ -1466,7 +1503,7 @@ export const SetupView: React.FC<Props> = ({
                         <div
                             className="relative rounded-2xl overflow-visible backdrop-blur-xl mb-3"
                             style={{
-                                backgroundColor: `${theme.border}80`,
+                                backgroundColor: withAlpha(theme.border, '80'),
                                 border: `2px solid ${validationError ? '#ef4444' : 'transparent'}`,
                                 boxShadow: validationError ? '0 0 0 4px rgba(239,68,68,0.1)' : 'inset 0 2px 4px rgba(0,0,0,0.1)'
                             }}
@@ -1489,7 +1526,7 @@ export const SetupView: React.FC<Props> = ({
                                     {showSaveInBank && (
                                         <div
                                             className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200"
-                                            style={{ backgroundColor: `${theme.cardBg}F8`, borderColor: theme.accent, minWidth: '160px' }}
+                                            style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, minWidth: '160px' }}
                                         >
                                             <button
                                                 onClick={() => { setShowBank(true); setShowSaveInBank(false); }}
@@ -1498,7 +1535,7 @@ export const SetupView: React.FC<Props> = ({
                                                 <Database size={13} style={{ color: theme.accent }} />
                                                 <span className="text-xs font-bold" style={{ color: theme.text }}>Ver banco</span>
                                             </button>
-                                            <div className="h-px" style={{ backgroundColor: `${theme.border}50` }} />
+                                            <div className="h-px" style={{ backgroundColor: withAlpha(theme.border, '50') }} />
                                             <button
                                                 onClick={() => {
                                                     if (newPlayerName.trim()) {
@@ -1577,9 +1614,9 @@ export const SetupView: React.FC<Props> = ({
                         {showAutocomplete && autocompleteResults.length > 0 && (
                             <div
                                 className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 backdrop-blur-2xl animate-in slide-in-from-top-4 fade-in duration-300"
-                                style={{ backgroundColor: `${theme.cardBg}F8`, borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
+                                style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
                             >
-                                <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: `${theme.border}50` }}>
+                                <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                     <Database size={10} style={{ color: theme.accent }} />
                                     <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: theme.accent }}>Desde tu banco</span>
                                 </div>
@@ -1613,7 +1650,7 @@ export const SetupView: React.FC<Props> = ({
                     </div>
 
                     {/* Mejora 5: Contador impostores con transición suave en subtítulo */}
-                    <div className="mt-5 pt-5 border-t relative" style={{ borderColor: `${theme.border}50` }}>
+                    <div className="mt-5 pt-5 border-t relative" style={{ borderColor: withAlpha(theme.border, '50') }}>
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 rounded-xl" style={{ backgroundColor: `${theme.accent}10` }}>
@@ -1632,7 +1669,7 @@ export const SetupView: React.FC<Props> = ({
                             </div>
                             <div
                                 className="flex items-center gap-1 p-1 rounded-xl backdrop-blur-xl"
-                                style={{ backgroundColor: `${theme.border}80`, border: `1px solid ${theme.border}` }}
+                                style={{ backgroundColor: withAlpha(theme.border, '80'), border: `1px solid ${theme.border}` }}
                             >
                                 <button
                                     type="button" aria-label="Un impostor menos" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
@@ -1662,7 +1699,7 @@ export const SetupView: React.FC<Props> = ({
                 {/* ─── MODOS ───────────────────────────────────────────── */}
                 <div
                     className="p-5 border backdrop-blur-2xl relative overflow-hidden"
-                    style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
+                    style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
                 >
                     <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)`, animation: 'pulse-slow 4s ease-in-out infinite' }} />
                     <div className="flex items-center gap-2 mb-4 relative z-10">
@@ -1681,7 +1718,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={onOpenCategories}
                         className="relative p-4 rounded-[24px] border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
-                        style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', height: '102px' }}
+                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', height: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
                             <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
@@ -1697,7 +1734,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={onOpenSettings}
                         className="relative p-4 rounded-[24px] border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
-                        style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', height: '102px' }}
+                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', height: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
                             <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: theme.border }}>
@@ -1713,7 +1750,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={() => setShowProgressionModal(true)}
                         className="col-span-2 relative p-4 rounded-[24px] border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
-                        style={{ backgroundColor: `${theme.cardBg}F5`, borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', height: '102px' }}
+                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', height: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
                             <div className="flex items-center justify-between">
@@ -1762,7 +1799,7 @@ export const SetupView: React.FC<Props> = ({
                         <div className="relative z-10 h-full flex items-center justify-center px-6">
                             {/* Texto + chevron: chevron no reserva espacio cuando invisible */}
                             <div className="flex items-center gap-2">
-                                <span className="text-white font-black text-lg uppercase tracking-wider">
+                                <span className="font-black text-lg uppercase tracking-wider" style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }}>
                                     {isParty ? 'EL BOTELLÓN' : 'EMPEZAR'}
                                 </span>
                                 <span
@@ -1772,13 +1809,13 @@ export const SetupView: React.FC<Props> = ({
                                         opacity: isValidToStart ? 1 : 0
                                     }}
                                 >
-                                    <ChevronRight strokeWidth={4} size={20} className="text-white" />
+                                    <ChevronRight strokeWidth={4} size={20} style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }} />
                                 </span>
                             </div>
                             {/* Badge — oculto en pantallas muy pequeñas */}
                             {isValidToStart && (
                                 <div
-                                    className="hidden xs:block absolute right-4 px-3 py-1 rounded-full text-[9px] font-black uppercase shrink-0"
+                                    className="hidden min-[380px]:block absolute right-4 px-3 py-1 rounded-full text-[9px] font-black uppercase shrink-0"
                                     style={{ backgroundColor: 'rgba(0,0,0,0.25)', color: 'white' }}
                                 >
                                     {playerCount} jugadores
@@ -1805,6 +1842,10 @@ export const SetupView: React.FC<Props> = ({
             {/* FULLSCREEN PROGRESSION MODAL */}
             {showProgressionModal && (
                 <div
+                    ref={progressionDialogRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Progresión de jugadores"
                     className="fixed inset-0 z-[200] flex flex-col animate-in slide-in-from-bottom duration-500 overflow-hidden"
                     style={{ background: theme.bg, color: theme.text }}
                 >
@@ -1813,12 +1854,12 @@ export const SetupView: React.FC<Props> = ({
                         className="flex items-center justify-between px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))] border-b backdrop-blur-xl shrink-0"
                         style={{
                             borderColor: theme.border,
-                            backgroundColor: `${theme.cardBg}F5`
+                            backgroundColor: withAlpha(theme.cardBg, 'F5')
                         }}
                     >
                         <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: theme.accent }}>
-                                <Trophy size={16} className="text-white" />
+                            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}>
+                                <Trophy size={16} />
                             </div>
                             <h1 className="text-lg font-black uppercase tracking-wider">
                                 Progresión de Jugadores
@@ -1839,7 +1880,7 @@ export const SetupView: React.FC<Props> = ({
                     </div>
 
                     {/* Content */}
-                    <div className="flex-1 overflow-y-auto p-6 pb-24 no-scrollbar">
+                    <div className="flex-1 overflow-y-auto p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] no-scrollbar">
                         <StatsSection gameState={gameState} theme={theme} />
                     </div>
                 </div>

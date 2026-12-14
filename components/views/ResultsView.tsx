@@ -12,6 +12,7 @@ import { NightSummary } from '../NightSummary';
 import { useDialogA11y } from '../../hooks/useDialog';
 import { categoryDisplayName } from '../../categories';
 import { vibrate } from '../../utils/haptics';
+import { readableOn, withAlpha } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -93,27 +94,57 @@ const AmbientClock: React.FC<{
     const [manuallyPaused, setManuallyPaused] = useState(false);
     const onSecondsRef = useRef(onSeconds);
     onSecondsRef.current = onSeconds;
+    // Por marcas de tiempo, no contando ticks: con la pestaña oculta
+    // setInterval se estrangula y el reloj se quedaba atrás.
+    const accumulatedRef = useRef(0);
+    const startedAtRef = useRef<number | null>(null);
 
     useEffect(() => {
-        if (pausedExternally || manuallyPaused) return;
-        const interval = setInterval(() => {
-            setSeconds(prev => {
-                onSecondsRef.current(prev + 1);
-                return prev + 1;
-            });
-        }, 1000);
-        return () => clearInterval(interval);
+        if (pausedExternally || manuallyPaused) {
+            if (startedAtRef.current !== null) {
+                accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000;
+                startedAtRef.current = null;
+            }
+            return;
+        }
+        startedAtRef.current = Date.now();
+        const tick = () => {
+            const total = Math.floor(accumulatedRef.current +
+                (startedAtRef.current ? (Date.now() - startedAtRef.current) / 1000 : 0));
+            setSeconds(prev => (prev === total ? prev : total));
+            onSecondsRef.current(total);
+        };
+        tick();
+        const interval = setInterval(tick, 500);
+        return () => {
+            clearInterval(interval);
+            if (startedAtRef.current !== null) {
+                accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000;
+                startedAtRef.current = null;
+            }
+        };
     }, [pausedExternally, manuallyPaused]);
 
-    const mm = Math.floor(seconds / 60);
+    const hh = Math.floor(seconds / 3600);
+    const mm = Math.floor((seconds % 3600) / 60);
     const ss = seconds % 60;
     return (
         <div className="flex flex-col items-center gap-3">
             <div
                 className="relative flex items-center justify-center gap-1 sm:gap-2 scale-90 sm:scale-100 transition-transform"
                 role="timer"
-                aria-label={`Reloj ambiental: ${mm} minutos y ${ss} segundos`}
+                aria-label={`Reloj ambiental: ${hh > 0 ? `${hh} horas, ` : ''}${mm} minutos y ${ss} segundos`}
             >
+                {hh > 0 && (
+                    <>
+                        <DigitFlip value={Math.floor(hh / 10)} theme={theme} />
+                        <DigitFlip value={hh % 10} theme={theme} />
+                        <div aria-hidden="true" className="flex flex-col gap-1.5 sm:gap-2 px-1">
+                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse" style={{ backgroundColor: theme.accent }} />
+                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse delay-500" style={{ backgroundColor: theme.accent }} />
+                        </div>
+                    </>
+                )}
                 <DigitFlip value={Math.floor(mm / 10)} theme={theme} />
                 <DigitFlip value={mm % 10} theme={theme} />
                 <div aria-hidden="true" className="flex flex-col gap-1.5 sm:gap-2 px-1">
@@ -144,6 +175,7 @@ const ReRevealModal: React.FC<{
     onClose: () => void;
 }> = ({ gameState, theme, onClose }) => {
     const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+    const [gateConfirmedFor, setGateConfirmedFor] = useState<string | null>(null);
     const selectedPlayer = selectedPlayerId
         ? gameState.gameData.find(p => p.id === selectedPlayerId) ?? null
         : null;
@@ -158,22 +190,22 @@ const ReRevealModal: React.FC<{
             role="dialog"
             aria-modal="true"
             aria-label="Consulta de rol"
-            className="fixed inset-0 z-[200] flex flex-col items-center justify-center p-4"
+            className="fixed inset-0 z-[200] flex flex-col items-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{ backgroundColor: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(20px)' }}
         >
             <div className="absolute inset-0" onClick={onClose} />
 
             <div
-                className="relative z-10 w-full max-w-sm rounded-3xl overflow-hidden animate-in zoom-in-95 fade-in duration-300 max-h-[90dvh] flex flex-col"
+                className="relative z-10 w-full max-w-sm my-auto rounded-3xl overflow-hidden animate-in zoom-in-95 fade-in duration-300 max-h-[90dvh] flex flex-col"
                 style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.border}` }}
             >
                 <div
                     className="flex items-center justify-between px-5 py-4 border-b shrink-0"
-                    style={{ borderColor: `${theme.border}50` }}
+                    style={{ borderColor: withAlpha(theme.border, '50') }}
                 >
                     {selectedPlayer ? (
                         <button
-                            onClick={() => setSelectedPlayerId(null)}
+                            onClick={() => { setSelectedPlayerId(null); setGateConfirmedFor(null); }}
                             className="flex items-center gap-2 opacity-70 hover:opacity-100 transition-opacity active:scale-95"
                             style={{ color: theme.text }}
                             aria-label="Volver a la lista"
@@ -203,6 +235,25 @@ const ReRevealModal: React.FC<{
 
                 {selectedPlayer ? (
                     <div className="p-5 flex flex-col items-center gap-4 overflow-y-auto min-h-0">
+                        {gateConfirmedFor !== selectedPlayer.id ? (
+                            <div className="w-full text-center space-y-4 py-6">
+                                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: theme.sub }}>
+                                    Pasa el móvil a
+                                </p>
+                                <p className="text-3xl font-black uppercase break-words" style={{ color: theme.text }}>
+                                    {selectedPlayer.name}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => setGateConfirmedFor(selectedPlayer.id)}
+                                    className="min-h-[44px] px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                                >
+                                    Soy {selectedPlayer.name}, ver mi carta
+                                </button>
+                            </div>
+                        ) : (
+                        <>
                         <div className="w-full max-w-[290px] mx-auto">
                             <IdentityCard
                                 player={selectedPlayer}
@@ -234,16 +285,18 @@ const ReRevealModal: React.FC<{
                             className="w-full mt-1 py-3 px-6 rounded-2xl font-black uppercase tracking-wider text-xs transition-all duration-300 active:scale-95 border shrink-0"
                             style={{
                                 backgroundColor: theme.accent,
-                                color: '#ffffff',
+                                color: readableOn(theme.accent),
                                 borderColor: 'rgba(255,255,255,0.1)',
                                 boxShadow: `0 8px 30px -6px ${theme.accent}50`
                             }}
                         >
                             Ya he revisado mi rol
                         </button>
+                        </>
+                        )}
                     </div>
                 ) : (
-                    <div className="p-4 space-y-2 max-h-[60vh] overflow-y-auto">
+                    <div className="p-4 space-y-2 max-h-[60dvh] overflow-y-auto">
                         <p
                             className="text-[10px] font-mono uppercase tracking-widest opacity-50 mb-2 px-1"
                             style={{ color: theme.sub }}
@@ -266,7 +319,7 @@ const ReRevealModal: React.FC<{
                                     onClick={() => setSelectedPlayerId(player.id)}
                                     className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border transition-all active:scale-[0.98] hover:bg-white/5"
                                     style={{
-                                        borderColor: `${theme.border}60`,
+                                        borderColor: withAlpha(theme.border, '60'),
                                         backgroundColor: 'transparent'
                                     }}
                                 >
@@ -349,6 +402,10 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
     const getSuspicionLevel = (time: number): { label: string, color: string, dotColor: string } => {
         if (time === 0) return { label: "-", color: theme.sub, dotColor: 'bg-gray-500' };
+        // En Memoria todos miran el mismo displayTime: sin etiqueta.
+        if (gameState.settings.memoryModeConfig?.enabled) {
+            return { label: "Memoria", color: theme.sub, dotColor: 'bg-gray-500' };
+        }
         if (time > avgViewTime * 1.5) return { label: "Lento", color: '#fbbf24', dotColor: 'bg-amber-400' };
         if (time < avgViewTime * 0.5) return { label: "Rápido", color: '#f87171', dotColor: 'bg-red-400' };
         return { label: "Normal", color: theme.sub, dotColor: 'bg-emerald-400' };
@@ -435,7 +492,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         onClick={() => { setShowReReveal(true); vibrate(20); }}
                         className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-4 z-[150] flex items-center gap-2 px-4 py-3 rounded-2xl border shadow-xl active:scale-95 transition-all duration-200 animate-in fade-in slide-in-from-bottom-4"
                         style={{
-                            backgroundColor: `${theme.cardBg}E0`,
+                            backgroundColor: withAlpha(theme.cardBg, 'E0'),
                             backdropFilter: 'blur(16px)',
                             borderColor: `${theme.accent}60`,
                             boxShadow: `0 8px 32px -8px ${theme.accent}40`
@@ -453,8 +510,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     <div 
                         className="flex items-center justify-between p-3 rounded-2xl backdrop-blur-2xl transition-all duration-500 animate-in slide-in-from-top"
                         style={{
-                            backgroundColor: `${theme.cardBg}80`,
-                            border: `1px solid ${theme.border}50`
+                            backgroundColor: withAlpha(theme.cardBg, '80'),
+                            border: `1px solid ${withAlpha(theme.border, '50')}`
                         }}
                     >
                         <div className="flex items-center gap-3">
@@ -668,7 +725,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             <div 
                 className="w-full max-w-sm p-5 border rounded-3xl mb-6"
                 style={{ 
-                    backgroundColor: `${theme.cardBg}F0`, 
+                    backgroundColor: withAlpha(theme.cardBg, 'F0'), 
                     borderColor: theme.border,
                     boxShadow: '0 4px 24px -8px rgba(0,0,0,0.2)'
                 }}
@@ -679,19 +736,19 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
-                    <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
+                    <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: withAlpha(theme.border, '40') }}>
                         <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Categoría</span>
                         <span className="text-xs font-black truncate block" style={{ color: theme.text }}>
                             {lastLog.category ? categoryDisplayName(lastLog.category) : 'Aleatoria'}
                         </span>
                     </div>
-                    <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
+                    <div className="rounded-xl p-3 border" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: withAlpha(theme.border, '40') }}>
                         <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Reloj ambiental</span>
                         <span className="text-xs font-black block" style={{ color: theme.text }}>
                             {formatTime(frozenTimerRef.current)}
                         </span>
                     </div>
-                    <div className="rounded-xl p-3 border col-span-2 flex items-center justify-between" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: `${theme.border}40` }}>
+                    <div className="rounded-xl p-3 border col-span-2 flex items-center justify-between" style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: withAlpha(theme.border, '40') }}>
                         <div>
                             <span className="text-[8px] font-mono uppercase opacity-60 block mb-1 tracking-wider" style={{ color: theme.sub }}>Iniciador sugerido (opcional)</span>
                             <span className="text-xs font-black block" style={{ color: theme.text }}>
@@ -833,7 +890,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 </div>
                 <div
                     className="rounded-2xl border overflow-hidden backdrop-blur-md"
-                    style={{ backgroundColor: `${theme.cardBg}80`, borderColor: theme.border }}
+                    style={{ backgroundColor: withAlpha(theme.cardBg, '80'), borderColor: theme.border }}
                 >
                     {gameState.gameData.map((player, idx) => {
                         const suspicion = getSuspicionLevel(player.viewTime || 0);
@@ -871,7 +928,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     className={`w-full flex items-center gap-3 px-4 py-3.5 transition-colors ${
                                         idx < gameState.gameData.length - 1 ? 'border-b' : ''
                                     } ${isExpanded ? 'bg-white/5 border-b-0' : 'hover:bg-white/5'}`}
-                                    style={{ borderColor: `${theme.border}50` }}
+                                    style={{ borderColor: withAlpha(theme.border, '50') }}
                                 >
                                     <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
                                     <div className="flex-1 text-left min-w-0">
@@ -900,7 +957,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     <div 
                                         className="px-5 pb-5 pt-3 border-b animate-in slide-in-from-top-2 duration-300 space-y-4"
                                         style={{ 
-                                            borderColor: `${theme.border}50`,
+                                            borderColor: withAlpha(theme.border, '50'),
                                             backgroundColor: 'rgba(255, 255, 255, 0.02)'
                                         }}
                                     >
@@ -1036,8 +1093,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         <div
             className="shrink-0 flex items-center gap-2 px-3 py-2 border-t backdrop-blur-xl"
             style={{
-                backgroundColor: `${theme.cardBg}E8`,
-                borderColor: `${theme.border}60`,
+                backgroundColor: withAlpha(theme.cardBg, 'E8'),
+                borderColor: withAlpha(theme.border, '60'),
                 paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))'
             }}
         >
@@ -1059,7 +1116,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all active:scale-[0.97] border"
                 style={{
                     backgroundColor: 'rgba(255,255,255,0.05)',
-                    borderColor: `${theme.border}80`,
+                    borderColor: withAlpha(theme.border, '80'),
                     color: theme.sub
                 }}
                 aria-label="Resumen de la noche"
@@ -1073,7 +1130,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all active:scale-[0.97] border"
                 style={{
                     backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
-                    borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : `${theme.border}80`,
+                    borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : withAlpha(theme.border, '80'),
                     color: showMenuConfirm ? '#f87171' : theme.sub
                 }}
             >

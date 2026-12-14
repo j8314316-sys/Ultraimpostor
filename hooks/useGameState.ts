@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
     GameState,
     Player,
@@ -7,12 +7,13 @@ import {
     SifonDecision,
     PrismaDecision,
     SettingsPreset,
+    CategoryPreset,
     PendingRound,
     UserCategory
 } from '../types';
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
 import { generateGameData } from '../utils/gameLogic';
-import { generateArchitectOptions } from '../utils/lexicon/wordSelection';
+import { generateArchitectOptions, realHints } from '../utils/lexicon/wordSelection';
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
@@ -74,10 +75,12 @@ import {
     migrateProfiles,
     profileForName,
     pruneHistoryForQuota,
+    pruneProfiles,
     sanitizeHistory,
     sanitizeInProgressRound,
     sanitizeProfiles,
     sanitizeSettings,
+    sanitizeCategoryPresets,
     sanitizeSettingsPresets,
     saveVersioned,
 } from '../utils/persistence';
@@ -145,6 +148,7 @@ const STORAGE_KEY_SESSION = 'impostor_session_state_v1';
 const STORAGE_KEY_SAVED_PLAYERS = 'impostor_saved_players';
 const STORAGE_KEY_PROFILES = 'impostor_player_profiles_v1';
 const STORAGE_KEY_PRESETS = 'impostor_settings_presets';
+const STORAGE_KEY_CATEGORY_PRESETS = 'impostor_category_presets';
 export const STORAGE_KEY_IN_PROGRESS = 'impostor_in_progress_round_v1';
 const STORAGE_KEY_PERF_SNAPSHOT = 'impostor_perf_snapshot_v1';
 export const STORAGE_KEY_REDUCED_MOTION = 'impostor_reduced_motion_v1';
@@ -292,8 +296,12 @@ const withProfileIds = (players: Player[]): Player[] =>
         profileId: p.profileId || profileForName(initialProfiles, p.name)?.profileId,
     }));
 
+// Ronda en curso guardada por una versión FUTURA: no se interpreta
+// ni se borra; abrir una versión antigua no debe destruirla.
+let inProgressFutureVersion = false;
 const loadRestoredRound = (): InProgressRound | null => {
-    const { data } = loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS);
+    const { data, futureVersion } = loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS);
+    if (futureVersion) { inProgressFutureVersion = true; return null; }
     if (data === null) return null;
     const round = sanitizeInProgressRound(data);
     if (!round) return null;
@@ -343,6 +351,12 @@ export const useGameState = () => {
         return sanitizeSettingsPresets(data, DEFAULT_SETTINGS);
     });
     const [userCategories, setUserCategories] = useState<UserCategory[]>(initialUserCategories);
+    // Conjuntos de categorías en fuente única: modal e inline ya no
+    // tienen fotos separadas que puedan pisarse al cambiar de layout.
+    const [categoryPresets, setCategoryPresets] = useState<CategoryPreset[]>(() => {
+        const { data } = loadVersioned<unknown>(STORAGE_KEY_CATEGORY_PRESETS);
+        return sanitizeCategoryPresets(data) as CategoryPreset[];
+    });
     const [onboarding, setOnboarding] = useState<OnboardingState>(initialOnboarding);
     const [gameState, setGameStateRaw] = useState<GameState>(INITIAL_STATE);
     const [restoredRound, setRestoredRound] = useState<InProgressRound | null>(() => loadRestoredRound());
@@ -407,6 +421,10 @@ export const useGameState = () => {
     }, [settingsPresets]);
 
     useEffect(() => {
+        saveVersioned(STORAGE_KEY_CATEGORY_PRESETS, categoryPresets);
+    }, [categoryPresets]);
+
+    useEffect(() => {
         saveVersioned(STORAGE_KEY_HISTORY, gameState.history, {
             prune: pruneHistoryForQuota,
         });
@@ -431,7 +449,8 @@ export const useGameState = () => {
             (gameState.phase === 'revealing' || gameState.phase === 'oracle' ||
                 gameState.phase === 'architect');
         if (!inProgress) {
-            if (gameState.phase === 'setup' || gameState.phase === 'results') {
+            if ((gameState.phase === 'setup' || gameState.phase === 'results') &&
+                !inProgressFutureVersion) {
                 try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
             }
             return;
@@ -445,6 +464,7 @@ export const useGameState = () => {
             gameData: gameState.gameData,
             impostorCount: gameState.impostorCount,
             currentPlayerIndex: gameState.currentPlayerIndex,
+            pendingNextIndex: gameState.pendingNextIndex ?? null,
             startingPlayer: gameState.startingPlayer,
             isTrollEvent: gameState.isTrollEvent,
             trollScenario: gameState.trollScenario,
@@ -473,6 +493,7 @@ export const useGameState = () => {
         gameState.pendingRound,
         gameState.gameData,
         gameState.currentPlayerIndex,
+        gameState.pendingNextIndex,
         gameState.players,
         gameState.impostorCount,
         gameState.startingPlayer,
@@ -492,12 +513,18 @@ export const useGameState = () => {
     const ensureProfile = useCallback((name: string, saved: boolean, avatarIdx?: number): StoredPlayerProfile => {
         const existing = profileForName(profilesRef.current, name);
         if (existing) {
-            if (saved && !existing.saved) {
-                setPlayerProfiles(prev => prev.map(p =>
-                    p.profileId === existing.profileId ? { ...p, saved: true, lastSeenAt: Date.now() } : p
-                ));
-            }
-            return existing;
+            // lastSeenAt se refresca al volver a la mesa: si no, la
+            // poda por antigüedad expulsaba a quien juega a menudo
+            // pero se creó hace mucho.
+            const refreshed: StoredPlayerProfile = {
+                ...existing,
+                saved: existing.saved || saved,
+                lastSeenAt: Date.now(),
+            };
+            setPlayerProfiles(prev => prev.map(p =>
+                p.profileId === existing.profileId ? refreshed : p
+            ));
+            return refreshed;
         }
         const profile: StoredPlayerProfile = {
             profileId: createPlayerId(),
@@ -508,7 +535,8 @@ export const useGameState = () => {
             statsKey: normalizePlayerName(name),
             saved,
         };
-        setPlayerProfiles(prev => [...prev, profile].slice(-200));
+        // Poda protegiendo el banco guardado, no «fuera el más antiguo».
+        setPlayerProfiles(prev => pruneProfiles([...prev, profile]));
         return profile;
     }, []);
 
@@ -633,11 +661,20 @@ export const useGameState = () => {
         return true;
     }, [settingsPresets]);
 
-    const loadSettingsPreset = useCallback((presetId: string) => {
+    const loadSettingsPreset = useCallback((presetId: string):
+        { droppedCategories: number; fellBackToAll: boolean } | null => {
         const preset = settingsPresets.find(p => p.id === presetId);
-        if (!preset) return;
+        if (!preset) return null;
         const prev = stateRef.current;
         const loaded = sanitizeSettings(preset.settings, DEFAULT_SETTINGS);
+        // Categorías propias borradas desde que se guardó el perfil:
+        // sanitizeSettings las poda; si era la única marcada, la
+        // selección cae a «todas» y hay que decirlo, no callarlo.
+        const droppedCategories = Math.max(0,
+            (preset.settings.selectedCategories?.length ?? 0) -
+            loaded.selectedCategories.length);
+        const fellBackToAll = droppedCategories > 0 &&
+            loaded.selectedCategories.length === 0;
         // Un perfil manual no resucita un preset de experiencia: su
         // foto de impostores/categorías puede no encajar con la mesa
         // actual. La configuración cargada queda como personalizada.
@@ -651,6 +688,7 @@ export const useGameState = () => {
             settings.performancePreference === 'on' ? perfSnapshotOf(settings) : null
         );
         setGameState({ ...prev, settings });
+        return { droppedCategories, fellBackToAll };
     }, [settingsPresets, setGameState]);
 
     const deleteSettingsPreset = useCallback((presetId: string) => {
@@ -704,15 +742,14 @@ export const useGameState = () => {
         const cat = resolveCategoryId(catRef, CATEGORY_ID_SET);
         if (!cat) return;
         const prev = stateRef.current;
+        // Bloquear es reversible: volver a tocar desbloquea al
+        // instante (un toque accidental no condena 5 rondas).
+        const blacklist = { ...prev.history.temporaryBlacklist };
+        if ((blacklist[cat] ?? 0) > 0) delete blacklist[cat];
+        else blacklist[cat] = Math.min(100, Math.max(1, Math.round(rounds)));
         setGameState({
             ...prev,
-            history: {
-                ...prev.history,
-                temporaryBlacklist: {
-                    ...prev.history.temporaryBlacklist,
-                    [cat]: Math.min(100, Math.max(1, Math.round(rounds))),
-                },
-            },
+            history: { ...prev.history, temporaryBlacklist: blacklist },
         });
     }, [setGameState]);
 
@@ -838,6 +875,7 @@ export const useGameState = () => {
             currentPlayerIndex: result.isArchitectTriggered
                 ? Math.max(0, result.players.findIndex(p => p.isArchitect))
                 : 0,
+            pendingNextIndex: null,
             // El historial NO cambia al generar.
             partyState: {
                 ...prev.partyState,
@@ -903,14 +941,10 @@ export const useGameState = () => {
 
         let oracleSetup = prev.oracleSetup;
         if (oracleSetup) {
-            const hints = selection.wordPair.hints && selection.wordPair.hints.length >= 3
-                ? selection.wordPair.hints.slice(0, 3)
-                : shuffleArray([
-                    ...(selection.wordPair.hints || []),
-                    selection.wordPair.hint || 'Sin Pista',
-                    'RUIDO',
-                ]).slice(0, 3);
-            oracleSetup = { ...oracleSetup, availableHints: hints, civilWord: selection.wordPair.civ };
+            const hints = shuffleArray(realHints(selection.wordPair)).slice(0, 3);
+            oracleSetup = hints.length > 0
+                ? { ...oracleSetup, availableHints: hints, civilWord: selection.wordPair.civ }
+                : undefined;
         }
 
         setGameState({
@@ -927,6 +961,7 @@ export const useGameState = () => {
             // jugador de setup; el Arquitecto verá su carta en su turno.
             phase: oracleSetup ? 'oracle' : 'revealing',
             currentPlayerIndex: 0,
+            pendingNextIndex: null,
         });
     }, [claimDecision, setGameState]);
 
@@ -936,9 +971,13 @@ export const useGameState = () => {
         const pending = prev.pendingRound;
         if (!pending || pending.oracleHint) return null;
         if (!claimDecision(`oraculo:${pending.id}`)) return null;
+        const extraHint = realHints(pending.wordPair).find(h => h !== selectedHint);
         const gameData = prev.gameData.map(p => {
             if (p.isImp) {
-                return { ...p, word: `PISTA: ${selectedHint}`, oracleChosen: true, oracleTriggered: true };
+                const word = p.isVanguardia && extraHint
+                    ? `PISTAS: ${selectedHint} | ${extraHint}`
+                    : `PISTA: ${selectedHint}`;
+                return { ...p, word, oracleChosen: true, oracleTriggered: true };
             }
             if (p.isOracle) return { ...p, oracleHintChosen: true };
             return p;
@@ -956,7 +995,7 @@ export const useGameState = () => {
         if (!next) {
             // Ya elegida (p. ej. en su carta): solo avanzar de fase.
             if (prev.phase === 'oracle') {
-                setGameState({ ...prev, phase: 'revealing', oracleSetup: undefined });
+                setGameState({ ...prev, phase: 'revealing', currentPlayerIndex: 0, pendingNextIndex: null, oracleSetup: undefined });
             }
             return;
         }
@@ -1091,6 +1130,7 @@ export const useGameState = () => {
             gameData: finalGameData ?? prev.gameData,
             history: result.history,
             pendingRound: { ...pending, confirmed: true },
+            pendingNextIndex: null,
             phase: 'results',
             partyState: {
                 ...prev.partyState,
@@ -1111,6 +1151,7 @@ export const useGameState = () => {
             phase: 'setup',
             gameData: [],
             currentPlayerIndex: 0,
+            pendingNextIndex: null,
             pendingRound: null,
             oracleSetup: undefined,
             renunciaData: undefined,
@@ -1137,6 +1178,7 @@ export const useGameState = () => {
             gameData: round.gameData,
             impostorCount: round.impostorCount,
             currentPlayerIndex: round.currentPlayerIndex,
+            pendingNextIndex: round.pendingNextIndex ?? null,
             startingPlayer: round.startingPlayer,
             isTrollEvent: round.isTrollEvent,
             trollScenario: round.trollScenario,
@@ -1184,7 +1226,8 @@ export const useGameState = () => {
     // --- Presets de experiencia (Fase 3) ---
     const activeExperiencePreset = detectActivePreset(
         gameState.settings,
-        gameState.impostorCount
+        gameState.impostorCount,
+        gameState.players.length
     );
 
     const applyPreset = useCallback((presetId: ExperiencePresetId): string[] => {
@@ -1204,7 +1247,7 @@ export const useGameState = () => {
 
     const undoPreset = useCallback((): string[] | null => {
         const prev = stateRef.current;
-        const result = undoExperiencePreset(prev.settings, prev.impostorCount);
+        const result = undoExperiencePreset(prev.settings, prev.impostorCount, prev.players.length);
         if (!result) return null;
         setGameState({
             ...prev,
@@ -1342,12 +1385,71 @@ export const useGameState = () => {
         setOnboarding(prev => markIntroSeen(prev));
     }, []);
 
+    // Identidad estable: sin esto, `actions` era un objeto nuevo en
+    // cada render y cualquier efecto/memo que dependiera de él (p. ej.
+    // el avance de jugador en App) se re-ejecutaba sin motivo.
+    const actions = useMemo(() => ({
+        updateSettings,
+        saveSettingsPreset,
+        loadSettingsPreset,
+        deleteSettingsPreset,
+        addPlayer,
+        removePlayer,
+        cyclePlayerColor,
+        saveToBank,
+        deleteFromBank,
+        toggleCategory,
+        setCategories,
+        toggleFavoriteCategory,
+        blockCategoryTemporarily,
+        toggleCollection,
+        toggleAllCategories,
+        runGameGeneration,
+        handleArchitectConfirm,
+        handleArchitectRegenerate,
+        setArchitectRegenCount,
+        handleOracleConfirm,
+        handleOracleSelection,
+        handleRenunciaDecision,
+        handleRenunciaRoleSeen,
+        handleSifonDecision,
+        handlePrismaDecision,
+        recordRoundDuration,
+        confirmCurrentRound,
+        abandonRound,
+        resumeRestoredRound,
+        discardRestoredRound,
+        applyPreset,
+        undoPreset,
+        upsertUserCategory,
+        deleteUserCategory,
+        importUserCategories,
+        exportUserCategoriesText,
+        markProtocolExplained,
+        dismissIntro,
+    }), [
+        updateSettings, saveSettingsPreset, loadSettingsPreset,
+        deleteSettingsPreset, addPlayer, removePlayer, cyclePlayerColor,
+        saveToBank, deleteFromBank, toggleCategory, setCategories,
+        toggleFavoriteCategory, blockCategoryTemporarily, toggleCollection,
+        toggleAllCategories, runGameGeneration, handleArchitectConfirm,
+        handleArchitectRegenerate, handleOracleConfirm, handleOracleSelection,
+        handleRenunciaDecision, handleRenunciaRoleSeen, handleSifonDecision,
+        handlePrismaDecision, recordRoundDuration, confirmCurrentRound,
+        abandonRound, resumeRestoredRound, discardRestoredRound, applyPreset,
+        undoPreset, upsertUserCategory, deleteUserCategory,
+        importUserCategories, exportUserCategoriesText, markProtocolExplained,
+        dismissIntro,
+    ]);
+
     return {
         gameState,
         setGameState,
         savedPlayers,
         playerProfiles,
         settingsPresets,
+        categoryPresets,
+        setCategoryPresets,
         userCategories,
         onboarding,
         activeExperiencePreset,
@@ -1355,45 +1457,6 @@ export const useGameState = () => {
         architectRegenCount,
         currentWordPair,
         restoredRound,
-        actions: {
-            updateSettings,
-            saveSettingsPreset,
-            loadSettingsPreset,
-            deleteSettingsPreset,
-            addPlayer,
-            removePlayer,
-            cyclePlayerColor,
-            saveToBank,
-            deleteFromBank,
-            toggleCategory,
-            setCategories,
-            toggleFavoriteCategory,
-            blockCategoryTemporarily,
-            toggleCollection,
-            toggleAllCategories,
-            runGameGeneration,
-            handleArchitectConfirm,
-            handleArchitectRegenerate,
-            setArchitectRegenCount,
-            handleOracleConfirm,
-            handleOracleSelection,
-            handleRenunciaDecision,
-            handleRenunciaRoleSeen,
-            handleSifonDecision,
-            handlePrismaDecision,
-            recordRoundDuration,
-            confirmCurrentRound,
-            abandonRound,
-            resumeRestoredRound,
-            discardRestoredRound,
-            applyPreset,
-            undoPreset,
-            upsertUserCategory,
-            deleteUserCategory,
-            importUserCategories,
-            exportUserCategoriesText,
-            markProtocolExplained,
-            dismissIntro,
-        },
+        actions,
     };
 };

@@ -5,12 +5,14 @@ import { SwipeRevealCard } from '../SwipeRevealCard';
 import { MemoryRevealCard } from '../MemoryRevealCard';
 import { ArchitectCuration } from '../ArchitectCuration';
 import { SifonDecisionView } from '../SifonDecisionView';
+import { realHints } from '../../utils/lexicon/wordSelection';
 import { PrismaDecisionView } from '../PrismaDecisionView';
 
 import { PLAYER_COLORS } from '../../constants';
 import { Smartphone, ArrowRight, AlertTriangle, Sparkles } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
 import { ProtocolExplanationCard } from '../Onboarding';
+import { readableOn } from '../../utils/color';
 import {
     OnboardingState,
     protocolsForPlayer,
@@ -34,6 +36,7 @@ interface Props {
     architectRegenCount: number;
     isExiting: boolean;
     transitionName?: string | null;
+    onTransitionConfirm?: () => void;
     onboarding?: OnboardingState;
     onProtocolExplained?: (protocolId: string) => void;
     onOpenManual?: () => void;
@@ -56,6 +59,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     onAbandonRound,
     isExiting,
     transitionName,
+    onTransitionConfirm,
     onboarding,
     onProtocolExplained,
     onOpenManual
@@ -70,13 +74,19 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const [isRenunciaTransitioning, setIsRenunciaTransitioning] = useState(false);
     const [showRenunciaSelection, setShowRenunciaSelection] = useState(false);
     const [confirmAbandon, setConfirmAbandon] = useState(false);
+    // Tras memorizar, si hay filtración o explicación pendiente se
+    // pausa antes de pasar el móvil: antes esos textos competían con
+    // las palabras durante la cuenta atrás y luego se avanzaba solo.
+    const [postMemoryViewTime, setPostMemoryViewTime] = useState<number | null>(null);
     // Puerta neutra también antes del primer jugador (antes solo
     // entre jugadores vía transitionName en App): al montar el
     // revelado se muestra «Pasa el móvil a X» y se entra tocando.
     const [firstGateOpen, setFirstGateOpen] = useState(
-        // En la fase previa del Arquitecto la puerta es obligatoria:
-        // sin ella, quien pulsa EMPEZAR vería la carta del Arquitecto.
-        () => gameState.settings.passPhoneMode || gameState.phase === 'architect'
+        // Primera carta siempre tras puerta, también con la puerta
+        // entre jugadores apagada: quien pulsa EMPEZAR o confirma en
+        // Arquitecto/Oráculo no debe quedar frente a la carta ajena.
+        // passPhoneMode gobierna solo los pases entre jugadores.
+        () => true
     );
 
     // Timeouts de transición/abandono: se cancelan al cambiar de
@@ -100,6 +110,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
         setShowPrismaSelection(false);
         setIsRenunciaTransitioning(false);
         setShowRenunciaSelection(false);
+        setPostMemoryViewTime(null);
     }, [gameState.currentPlayerIndex]);
     const isParty = gameState.settings.partyMode;
     const isMemoryMode = gameState.settings.memoryModeConfig?.enabled;
@@ -154,6 +165,40 @@ export const RevealingView: React.FC<Props> = React.memo(({
         }
     };
 
+    // Onboarding contextual: primera vez que un protocolo le toca a
+    // quien tiene el móvil. Solo lo suyo, tras revelar su carta o
+    // antes de su decisión; nunca delata a otro.
+    const unseenProtocolForPlayer = onboarding && onProtocolExplained
+        ? protocolsForPlayer(currentPlayer, {
+            renunciaCandidateId: gameState.renunciaData?.candidatePlayerId,
+            sifonActiveId: gameState.sifonData?.activePlayerId,
+            prismaActiveId: gameState.prismaData?.activePlayerId,
+            prismaLite: gameState.prismaData?.isLite,
+            memoryEnabled: gameState.settings.memoryModeConfig?.enabled,
+        // Memoria se explica en setup: durante la memorización no se
+        // interrumpe con texto.
+        }).filter(id => id !== 'memory')
+            .find(id => shouldExplainProtocol(onboarding, id))
+        : undefined;
+
+    const hasPostMemoryInfo = hasSifonLeak || hasPrismaLeak || !!unseenProtocolForPlayer;
+    // Renuncia aceptada con Memoria: el candidato decidió ANTES de
+    // ver su carta (hasSeenInitialRole nace true), así que nunca
+    // memorizó nada: debe ver su MemoryRevealCard normal, como
+    // cualquier impostor. Antes se le saltaba con un «ya
+    // memorizaste tu carta» falso.
+    const renunciaAcceptedCurrent = false;
+    const handleMemorized = (time: number) => {
+        if (isRenunciaPhase1) {
+            handleNext(time);
+        } else if (hasPostMemoryInfo) {
+            setHasSeenCurrentCard(true);
+            setPostMemoryViewTime(time);
+        } else {
+            handleNext(time);
+        }
+    };
+
     const auraExplosion = isExiting && (
         <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none">
             <div
@@ -169,9 +214,10 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             memoryConfig={gameState.settings.memoryModeConfig}
             theme={theme}
-            onMemorized={(time) => handleNext(time)}
-            onRevealStart={() => setHasSeenCurrentCard(true)}
+            onMemorized={handleMemorized}
+            onRevealStart={() => { /* filtración/explicación: después de memorizar */ }}
             partyAlcoholFree={gameState.settings.partyAlcoholFree}
+            discreetMode={gameState.settings.discreetRevealMode ?? true}
         />
     ) : (gameState.settings.revealMethod === 'swipe' && !isArchitectCard && !isSifonCard && !isPrismaCard && !isRenunciaCard) ? (
         <SwipeRevealCard
@@ -217,7 +263,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         setShowRenunciaSelection(true);
                         setIsRenunciaTransitioning(false);
                     }, 150);
-                } else if (!currentPlayer.isOracle) {
+                } else if (!currentPlayer.isOracle || currentPlayer.oracleHintChosen) {
+                    // Oráculo que ya eligió en fase previa: al soltar
+                    // su carta normal queda vista y puede avanzar.
                     setHasSeenCurrentCard(true);
                 }
             }}
@@ -276,21 +324,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     const impostorCount = gameState.gameData.filter(p => p.isImp).length;
 
-    // Onboarding contextual: primera vez que un protocolo le toca a
-    // quien tiene el móvil. Solo lo suyo, tras revelar su carta o
-    // antes de su decisión; nunca delata a otro.
-    const unseenProtocolForPlayer = onboarding && onProtocolExplained
-        ? protocolsForPlayer(currentPlayer, {
-            renunciaCandidateId: gameState.renunciaData?.candidatePlayerId,
-            sifonActiveId: gameState.sifonData?.activePlayerId,
-            prismaActiveId: gameState.prismaData?.activePlayerId,
-            prismaLite: gameState.prismaData?.isLite,
-            memoryEnabled: gameState.settings.memoryModeConfig?.enabled,
-        // Memoria se explica en setup: durante la memorización no se
-        // interrumpe con texto.
-        }).filter(id => id !== 'memory')
-            .find(id => shouldExplainProtocol(onboarding, id))
-        : undefined;
     const protocolExplanation = unseenProtocolForPlayer && onProtocolExplained ? (
         <div className="mt-3 w-full">
             <ProtocolExplanationCard
@@ -307,6 +340,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             theme={theme}
             impostorCount={impostorCount}
+            hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
             onDecision={(decision) => onSifonDecision(decision, gameState.sifonData?.activePlayerId)}
         />
     ) : null;
@@ -316,6 +350,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             theme={theme}
             isLite={gameState.prismaData?.isLite}
+            hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
             onDecision={(decision) => onPrismaDecision(decision, gameState.prismaData?.activePlayerId)}
         />
     ) : null;
@@ -372,18 +407,37 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                         {transitionName ?? currentPlayer.name}
                                     </h2>
                                 </div>
-                                {!transitionName && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setFirstGateOpen(false)}
-                                        className="px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
-                                        style={{ backgroundColor: theme.accent, color: '#fff' }}
-                                    >
-                                        Soy {currentPlayer.name}, ver mi carta
-                                    </button>
-                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (transitionName) onTransitionConfirm?.();
+                                        else setFirstGateOpen(false);
+                                    }}
+                                    className="px-6 py-3 min-h-[44px] rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                                >
+                                    Soy {transitionName ?? currentPlayer.name}, ver mi carta
+                                </button>
                             </div>
                         </div>
+                    </div>
+                ) : renunciaAcceptedCurrent ? (
+                    <div className="w-full flex flex-col items-center gap-4 py-10 text-center">
+                        <p className="text-sm font-bold uppercase tracking-widest" style={{ color: theme.text }}>
+                            Ya memorizaste tu carta
+                        </p>
+                        <p className="text-sm max-w-xs leading-relaxed" style={{ color: theme.sub }}>
+                            Tu decisión queda registrada. Pasa el móvil cuando quieras.
+                        </p>
+                        {protocolExplanation}
+                        <button
+                            type="button"
+                            onClick={() => handleNext(gameState.settings.memoryModeConfig.displayTime * 1000)}
+                            className="min-h-[44px] px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                            style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                        >
+                            Continuar
+                        </button>
                     </div>
                 ) : isArchitectCard && architectSelection ? (
                     showArchitectSelection ? (
@@ -539,11 +593,25 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                     <p className="text-[10px] leading-relaxed" style={{ color: 'rgba(207,250,254,0.9)' }}>
                                         El impostor tiene las pistas:{' '}
                                         <span className="font-extrabold tracking-wide text-cyan-300">
-                                            {currentPlayer.leakedPrismaHints![0]} y {currentPlayer.leakedPrismaHints![1]}
+                                            {currentPlayer.leakedPrismaHints!.join(' y ')}
                                         </span>
                                     </p>
                                 </div>
                             </div>
+                        )}
+                        {postMemoryViewTime !== null && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const time = postMemoryViewTime;
+                                    setPostMemoryViewTime(null);
+                                    handleNext(time);
+                                }}
+                                className="mt-4 mx-auto flex min-h-[44px] items-center px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
+                                style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                            >
+                                Continuar
+                            </button>
                         )}
                     </div>
                 )}
@@ -600,7 +668,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 </div>
             )}
 
-            {onAbandonRound && !transitionName && (
+            {onAbandonRound && (
                 <button
                     onClick={() => {
                         if (confirmAbandon) onAbandonRound();

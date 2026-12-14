@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { readableOn } from '../utils/color';
 import { Player, ThemeConfig, PrismaDecision } from '../types';
 import { Sparkles, Moon, Zap, Check } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
@@ -7,10 +8,12 @@ interface Props {
     player: Player;
     theme: ThemeConfig;
     isLite?: boolean;
+    /** Pistas reales del par (categorías propias pueden tener 1). */
+    hintCount?: number;
     onDecision: (decision: PrismaDecision) => void;
 }
 
-export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onDecision }) => {
+export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hintCount = 2, onDecision }) => {
     const [selected, setSelected] = useState<PrismaDecision | null>(null);
 
     const handleConfirm = () => {
@@ -69,12 +72,12 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
                         )}
                     </div>
                     <div className="space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
-                            Doble Pista
-                        </h3>
-                        <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
-                            Obtienes dos pistas, pero se filtran a {isLite ? 'un civil de los que revelen después de ti' : 'los civiles que revelen después de ti'}.
-                        </p>
+                        <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
+                            {hintCount >= 2 ? 'Doble Pista' : 'Pista Única'}
+                        </span>
+                        <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                            {hintCount >= 2 ? 'Obtienes dos pistas, pero se filtran a' : 'Esta categoría solo tiene una pista: la obtienes, pero se filtra a'} {isLite ? 'un civil de los que revelen después de ti' : 'los civiles que revelen después de ti'}.
+                        </span>
                     </div>
                 </button>
 
@@ -102,12 +105,12 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
                         )}
                     </div>
                     <div className="space-y-1">
-                        <h3 className="text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
+                        <span className="block text-lg font-black uppercase tracking-tight" style={{ color: theme.text }}>
                             Sin pistas
-                        </h3>
-                        <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+                        </span>
+                        <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
                             Juegas sin pistas, sin filtración y sin testigo.
-                        </p>
+                        </span>
                     </div>
                 </button>
             </div>
@@ -123,12 +126,13 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, onD
                         tabIndex={selected ? 0 : -1}
                         style={{
                             backgroundColor: theme.accent,
+                            color: readableOn(theme.accent),
                             boxShadow: selected ? `0 0 20px ${theme.accent}40` : 'none',
                             opacity: selected ? 1 : 0,
                             transform: selected ? 'scale(1)' : 'scale(0.95)',
                             pointerEvents: selected ? 'auto' : 'none'
                         }}
-                        className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
+                        className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-all duration-300 transform-gpu active:scale-95"
                     >
                         {selected === 'overload' ? 'Confirmar y ver pistas' :
                          'Confirmar y ver tu carta'}

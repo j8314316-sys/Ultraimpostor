@@ -273,6 +273,100 @@ console.log('\n== NOCHE: PROTOCOLOS DE DECISIÓN ==');
         }
     }
     check('Sifón nunca es gratis (siempre hay civil posterior)', sifonGratis === 0);
+
+    // Oráculo sin fuga de prefijo: puede salir tras el primer
+    // impostor y puede no salir aunque el primer jugador sea civil.
+    // Antes, su identidad confirmaba civiles y su ausencia señalaba
+    // al primer jugador.
+    const oracleSnap = { ...baseSnap, oracleMode: true };
+    let oracleRounds = 0;
+    let oracleAfterFirstImp = 0;
+    let noOracleFirstCivil = 0;
+    let oracleNotCivil = 0;
+    for (let i = 0; i < 400; i++) {
+        const r = gameLogic.generateGameData(configFromSnapshot(
+            oracleSnap, players, persistence.emptyHistory()));
+        const oracleIndex = r.players.findIndex(p => p.isOracle);
+        const firstImpIndex = r.players.findIndex(p => p.isImp);
+        if (oracleIndex >= 0) {
+            oracleRounds++;
+            if (r.players[oracleIndex].isImp) oracleNotCivil++;
+            if (oracleIndex > firstImpIndex) oracleAfterFirstImp++;
+        } else if (!r.players[0].isImp) {
+            noOracleFirstCivil++;
+        }
+    }
+    check('Oráculo: siempre civil, sin fuga de prefijo ni de ausencia',
+        oracleRounds > 100 && oracleAfterFirstImp > 20 &&
+        noOracleFirstCivil > 20 && oracleNotCivil === 0,
+        `rondas=${oracleRounds} trasImpostor=${oracleAfterFirstImp} ausenciaConPrimerCivil=${noOracleFirstCivil}`);
+
+    // Memoria ya no anula Oráculo/Vanguardia (preset Paranoia veraz):
+    // la pista prometida se muestra en la carta de memoria.
+    const memorySnap = {
+        ...baseSnap, oracleMode: true, vanguardiaMode: true,
+        memoryModeConfig: { enabled: true, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+    };
+    let memoryOracle = 0;
+    let memoryVanguardia = 0;
+    let memoryWordsOk = true;
+    for (let i = 0; i < 200; i++) {
+        const r = gameLogic.generateGameData(configFromSnapshot(
+            memorySnap, players, persistence.emptyHistory()));
+        if (r.players.some(p => p.isOracle)) memoryOracle++;
+        if (r.players.some(p => p.isVanguardia && p.word.startsWith('PISTAS:'))) memoryVanguardia++;
+        if (r.players.some(p => !p.memoryWords?.length)) memoryWordsOk = false;
+    }
+    check('Memoria + Oráculo/Vanguardia: ambos pueden salir',
+        memoryOracle > 50 && memoryVanguardia > 5 && memoryWordsOk,
+        `oráculo=${memoryOracle} vanguardia=${memoryVanguardia}`);
+
+    // Troll Civil Solitario no determinista con rachas empatadas y
+    // Nexus real en Espejo Total (compañeros + protocolo registrado).
+    const civilIds = new Set();
+    for (let i = 0; i < 120; i++) {
+        const r = gameLogic.generateGameData(configFromSnapshot(
+            baseSnap, players, persistence.emptyHistory(),
+            { debugOverrides: { forceTroll: 'civil_solitario' } }));
+        const civil = r.players.filter(p => !p.isImp);
+        if (civil.length === 1) civilIds.add(civil[0].id);
+    }
+    check('Civil Solitario: el único civil no es siempre el primero',
+        civilIds.size >= 4, `civiles distintos=${civilIds.size}`);
+    const espejo = gameLogic.generateGameData(configFromSnapshot(
+        baseSnap, players, persistence.emptyHistory(),
+        { debugOverrides: { forceTroll: 'espejo_total' } }));
+    // Nexus no se activa en Troll: listaría a toda la mesa (Espejo)
+    // o identificaría al civil por eliminación (Civil Solitario).
+    check('Espejo Total sin Nexus: secreto del evento intacto',
+        espejo.players.every(p => p.isImp && !p.nexusPartners?.length) &&
+        !espejo.pendingRound.protocols.includes('nexus') &&
+        espejo.pendingRound.nexusMode === false);
+    const falsa = gameLogic.generateGameData(configFromSnapshot(
+        baseSnap, players, persistence.emptyHistory(),
+        { debugOverrides: { forceTroll: 'falsa_alarma' } }));
+    check('Falsa Alarma: sin Nexus fantasma',
+        falsa.players.every(p => !p.isImp && !p.nexusPartners?.length) &&
+        !falsa.pendingRound.protocols.includes('nexus') &&
+        falsa.pendingRound.nexusMode === false);
+}
+
+console.log('\n== TELEMETRÍA MULTI-IMPOSTOR ==');
+{
+    // La foto de telemetría es del primer sorteo: probabilidades que
+    // suman 100 y sin penalización de sinergia (esa es del 2º sorteo).
+    // Antes la referencia compartida se sobrescribía en cada sorteo.
+    const players = makePlayers(8);
+    let ok = true;
+    for (let i = 0; i < 30 && ok; i++) {
+        const r = gameLogic.generateGameData(configFromSnapshot(
+            { ...baseSnap, impostorCount: 3 }, players, persistence.emptyHistory()));
+        const t = r.pendingRound.telemetry || [];
+        const sum = t.reduce((a, x) => a + x.probabilityPercent, 0);
+        ok = t.length === 8 && Math.abs(sum - 100) < 0.5 &&
+            t.every(x => x.synergyPenalty === 0 && x.finalWeight === x.baseWeight);
+    }
+    check('telemetría multi-impostor: foto del primer sorteo', ok);
 }
 
 if (failures > 0) {

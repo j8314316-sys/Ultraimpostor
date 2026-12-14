@@ -13,7 +13,8 @@ export default defineConfig({
       // `prompt`: la actualización nunca recarga a mitad de partida.
       // pwa.ts la aplica solo al volver a la pantalla de configuración.
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
+      // Sin includeAssets: globPatterns ya cubre ico/png y listar
+      // los iconos en ambos sitios los duplicaba en el precache.
       manifest: {
         name: 'Entrevelo',
         short_name: 'Entrevelo',
@@ -51,6 +52,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Los iconos del manifest ya los añade el plugin al
+        // precache; sin ignorarlos en el glob entraban dos veces.
+        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
         // El chunk de categorías supera el límite por defecto de Workbox
         // (2 MB) en cuanto crece el banco de palabras; sin esto quedaría
         // fuera del precache en silencio y la app fallaría sin conexión.

@@ -58,7 +58,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             mousePosRef.current = { x, y };
         };
 
-        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mousemove', handleMouseMove, { passive: true });
         window.addEventListener('touchmove', handleTouchMove, { passive: true });
 
         return () => {
@@ -137,9 +137,9 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         if (!ctx) return;
 
         let animationFrameId: number;
-        let particles: any[] = [];
         let time = 0;
 
+        let particles: Particle[] = [];
         const dpr = Math.min(window.devicePixelRatio || 1, BACKGROUND_MAX_DPR);
         const resize = () => {
             canvas.width = Math.floor(window.innerWidth * dpr);
@@ -433,11 +433,14 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         // Bucle con presupuesto: se duerme con setTimeout hasta el
         // siguiente fotograma en vez de despertar en cada vsync
         // (120/s en pantallas de 120 Hz) y se para del todo con la
-        // pestaña oculta, reanudando al volver.
+        // pestaña oculta o en reposo (data-idle tras 30 s sin
+        // interacción, ver App.tsx), reanudando al volver/tocar.
+        // El último fotograma queda pintado: el fondo no desaparece.
         const fps = liveRef.current.performanceMode ? BACKGROUND_FPS_LOW : BACKGROUND_FPS;
         const fpsInterval = 1000 / fps;
         let timerId = 0;
         let stopped = false;
+        let idle = document.documentElement.dataset.idle === 'true';
 
         const drawFrame = () => {
             time++;
@@ -449,30 +452,50 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         };
 
         const schedule = () => {
-            if (stopped) return;
+            if (stopped || idle) return;
             timerId = window.setTimeout(() => {
                 animationFrameId = requestAnimationFrame(() => {
-                    if (!stopped && isPageVisibleRef.current) drawFrame();
+                    if (!stopped && !idle && isPageVisibleRef.current) drawFrame();
                     schedule();
                 });
             }, fpsInterval);
         };
 
+        const resume = () => {
+            if (stopped || idle) return;
+            window.clearTimeout(timerId);
+            cancelAnimationFrame(animationFrameId);
+            drawFrame();
+            schedule();
+        };
+
         const onVisibility = () => {
-            if (document.visibilityState === 'visible' && !stopped) {
-                window.clearTimeout(timerId);
-                cancelAnimationFrame(animationFrameId);
-                drawFrame();
-                schedule();
-            }
+            if (document.visibilityState === 'visible') resume();
         };
         document.addEventListener('visibilitychange', onVisibility);
+
+        const idleObserver = new MutationObserver(() => {
+            const nowIdle = document.documentElement.dataset.idle === 'true';
+            if (nowIdle === idle) return;
+            idle = nowIdle;
+            if (idle) {
+                window.clearTimeout(timerId);
+                cancelAnimationFrame(animationFrameId);
+            } else if (isPageVisibleRef.current) {
+                resume();
+            }
+        });
+        idleObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['data-idle'],
+        });
 
         drawFrame();
         schedule();
 
         return () => {
             stopped = true;
+            idleObserver.disconnect();
             window.clearTimeout(timerId);
             cancelAnimationFrame(animationFrameId);
             document.removeEventListener('visibilitychange', onVisibility);

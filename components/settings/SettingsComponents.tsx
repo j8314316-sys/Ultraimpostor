@@ -5,6 +5,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
 import { vibrate } from '../../utils/haptics';
+import { withAlpha } from '../../utils/color';
 
 // ---------------------------------------------------------------------------
 // SectionContainer
@@ -64,7 +65,7 @@ export const ContentCard: React.FC<{
     <div
         className="p-5 rounded-[24px] border backdrop-blur-2xl relative overflow-hidden"
         style={{
-            backgroundColor: variant === 'glass' ? `${theme.cardBg}40` : `${theme.cardBg}F5`,
+            backgroundColor: variant === 'glass' ? withAlpha(theme.cardBg, '40') : withAlpha(theme.cardBg, 'F5'),
             borderColor: theme.border,
             boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)'
         }}
@@ -92,7 +93,7 @@ export const SettingRow: React.FC<{
 }> = ({ icon, iconColor, title, subtitle, badge, action, theme, noBorder = false }) => (
     <div
         className={`flex items-center justify-between gap-4 py-3 ${!noBorder ? 'border-b' : ''} last:border-0`}
-        style={{ borderColor: `${theme.border}30` }}
+        style={{ borderColor: withAlpha(theme.border, '30') }}
     >
         <div className="flex items-center gap-3 flex-1 min-w-0">
             {icon && (
@@ -249,7 +250,7 @@ export const AudioWaveform: React.FC<{
                 if (e.key === 'Home') { e.preventDefault(); onChange(0); }
                 if (e.key === 'End') { e.preventDefault(); onChange(1); }
             }}
-            className="relative h-10 w-full flex items-center gap-1 cursor-pointer select-none"
+            className="relative h-11 min-h-[44px] w-full flex items-center gap-1 cursor-pointer select-none touch-pan-y"
             // Mouse
             onClick={e => handlePointer(e.clientX)}
             onMouseMove={e => { if (e.buttons === 1) handlePointer(e.clientX); }}
@@ -277,11 +278,37 @@ export const AudioWaveform: React.FC<{
     );
 };
 
+
+// Patrón radio APG compartido: una sola parada de Tab (la opción
+// marcada), flechas mueven y seleccionan con wrap, Home/End extremos.
+function useRadioGroup<T extends string>(
+    options: readonly T[], value: T, onChange: (v: T) => void
+) {
+    const refs = useRef<(HTMLButtonElement | null)[]>([]);
+    const selected = Math.max(0, options.indexOf(value));
+    const select = (i: number) => {
+        const n = (i + options.length) % options.length;
+        onChange(options[n]);
+        refs.current[n]?.focus();
+    };
+    const onKeyDown = (e: React.KeyboardEvent, i: number) => {
+        switch (e.key) {
+            case 'ArrowRight': case 'ArrowDown': select(i + 1); break;
+            case 'ArrowLeft': case 'ArrowUp': select(i - 1); break;
+            case 'Home': select(0); break;
+            case 'End': select(options.length - 1); break;
+            default: return;
+        }
+        e.preventDefault();
+    };
+    return { refs, selected, onKeyDown };
+}
+
 // ---------------------------------------------------------------------------
 // SegmentedControl  — reusable pill selector
 // ---------------------------------------------------------------------------
 export const SegmentedControl = <T extends string>({
-    options, value, onChange, labels, theme, ariaLabel
+    options, value, onChange, labels, theme, ariaLabel, wrap = false
 }: {
     options: readonly T[];
     value: T;
@@ -289,22 +316,29 @@ export const SegmentedControl = <T extends string>({
     labels: Record<string, string>;
     theme: ThemeConfig;
     ariaLabel?: string;
-}) => (
+    /** Rejilla 3+2 para grupos de 5 etiquetas largas a 412px. */
+    wrap?: boolean;
+}) => {
+    const { refs, selected, onKeyDown } = useRadioGroup(options, value, onChange);
+    return (
     <div
         role="radiogroup"
         aria-label={ariaLabel}
-        className="flex gap-1.5 p-1.5 rounded-xl border"
-        style={{ backgroundColor: `${theme.bg}40`, borderColor: `${theme.border}40` }}
+        className={wrap ? "grid grid-cols-3 gap-1.5 p-1.5 rounded-xl border" : "flex gap-1.5 p-1.5 rounded-xl border"}
+        style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
     >
-        {options.map(opt => (
+        {options.map((opt, i) => (
             <button
                 key={opt}
+                ref={el => { refs.current[i] = el; }}
                 type="button"
                 role="radio"
                 aria-checked={value === opt}
                 aria-label={labels[opt] ?? opt}
+                tabIndex={i === selected ? 0 : -1}
+                onKeyDown={e => onKeyDown(e, i)}
                 onClick={() => onChange(opt)}
-                className="flex-1 min-h-[40px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
+                className="flex-1 min-w-0 min-h-[44px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
                     color: value === opt ? theme.accent : theme.sub,
@@ -315,7 +349,8 @@ export const SegmentedControl = <T extends string>({
             </button>
         ))}
     </div>
-);
+    );
+};
 
 // ---------------------------------------------------------------------------
 // IconSegmentedControl — icono + etiqueta visible en español
@@ -331,19 +366,24 @@ export const IconSegmentedControl = <T extends string>({
     labels?: Record<string, string>;
     theme: ThemeConfig;
     ariaLabel?: string;
-}) => (
+}) => {
+    const { refs, selected, onKeyDown } = useRadioGroup(options, value, onChange);
+    return (
     <div
         role="radiogroup"
         aria-label={ariaLabel}
         className="flex gap-1 p-1 rounded-xl border"
-        style={{ backgroundColor: `${theme.bg}40`, borderColor: `${theme.border}40` }}
+        style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
     >
-        {options.map(opt => (
+        {options.map((opt, i) => (
             <button
                 key={opt}
+                ref={el => { refs.current[i] = el; }}
                 type="button"
                 role="radio"
                 aria-checked={value === opt}
+                tabIndex={i === selected ? 0 : -1}
+                onKeyDown={e => onKeyDown(e, i)}
                 onClick={() => onChange(opt)}
                 className="flex-1 min-h-[44px] py-2 px-1 flex flex-col items-center justify-center gap-1 rounded-lg transition-all duration-200"
                 style={{
@@ -362,4 +402,5 @@ export const IconSegmentedControl = <T extends string>({
             </button>
         ))}
     </div>
-);
+    );
+};

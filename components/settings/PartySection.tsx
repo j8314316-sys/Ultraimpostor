@@ -62,6 +62,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                             labels={{ auto: 'Automática', ...PARTY_INTENSITY_LABELS }}
                             theme={theme}
                             ariaLabel="Intensidad del modo Fiesta"
+                            wrap
                         />
                     </div>
                     <div>

@@ -14,9 +14,9 @@ import { getNextSifonCandidate } from './protocols/sifon';
 import { runVocalisProtocol } from './protocols/vocalis';
 import { calculateArchitectTrigger } from './protocols/architect';
 import { isEligibleForPrisma } from './protocols/prisma';
-import { selectLexiconWord, generateSmartHint, generateVanguardHints } from './lexicon/wordSelection';
+import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
-import { clampImpostorCount, createPlayerId, normalizePlayerName, statsKeyForName } from './identity';
+import { clampImpostorCount, createPlayerId, normalizePlayerName, stableHistoryKey, statsKeyForName } from './identity';
 import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT } from './core/balance';
 
 interface GameConfig {
@@ -292,24 +292,40 @@ export const generateGameData = (config: GameConfig): {
 
         let trollPlayers: GamePlayer[] = [];
         
-        // MAHR v2.1 Assignments
-        const sortedByKarma = [...players].sort((a, b) => {
-            const aStreak = getVault(statsKeyForName(a.name), history.playerStats).metrics.civilStreak;
-            const bStreak = getVault(statsKeyForName(b.name), history.playerStats).metrics.civilStreak;
-            return aStreak - bStreak; // Ascending: [lowest streak (impostor), ..., highest streak]
-        });
+        // Civil Solitario: sorteo ponderado hacia rachas civiles bajas.
+        // Antes era argmax determinista y con rachas empatadas (al
+        // empezar, todas a 0) el único civil era siempre el primer
+        // jugador de setup: predecible en el escenario más raro.
+        const streaks = players.map(p =>
+            getVault(statsKeyForName(p.name), history.playerStats).metrics.civilStreak);
+        const maxStreak = Math.max(0, ...streaks);
+        const civilWeights = players.map((player, i) => ({
+            player,
+            weight: 1 + maxStreak - streaks[i],
+        }));
+        const pickCivilSolitario = () => {
+            const total = civilWeights.reduce((sum, w) => sum + w.weight, 0);
+            let ticket = Math.random() * total;
+            for (const item of civilWeights) {
+                ticket -= item.weight;
+                if (ticket <= 0) return item.player;
+            }
+            return civilWeights[civilWeights.length - 1].player;
+        };
         
         const lastImpIds = history.pastImpostorIds.slice(0, 2); // Ex-impostors
         
         if (trollScenario === 'espejo_total') {
             trollPlayers = players.map((p, idx) => {
-                const isExImpOrArch = lastImpIds.includes(p.id) || p.id === history.lastArchitectRound?.toString();
+                // lastArchitectRound es un número de ronda, no un id:
+                // la antigua comparación con p.id nunca era cierta.
+                const isExImp = lastImpIds.includes(stableHistoryKey(p)) || lastImpIds.includes(p.id);
                 const diffPair = catDataList[Math.floor(Math.random() * catDataList.length)]; // Hardest hints
-                const fallback = generateBabylonHint(idx, isExImpOrArch ? diffPair : trollBasePair);
+                const fallback = generateBabylonHint(idx, isExImp ? diffPair : trollBasePair);
                 return { ...p, role: 'Impostor', word: getTrollHint(fallback), realWord: trollBasePair.civ, isImp: true, category: catName, areScore: 0, impostorProbability: 100, viewTime: 0 };
             });
         } else if (trollScenario === 'civil_solitario') {
-            const civilPlayer = sortedByKarma[0] || players[0];
+            const civilPlayer = pickCivilSolitario() || players[0];
             trollPlayers = players.map((p, idx) => {
                 const fallback = generateBabylonHint(idx);
                 return { ...p, role: p.id === civilPlayer.id ? 'Civil' : 'Impostor', word: p.id === civilPlayer.id ? trollBasePair.civ : getTrollHint(fallback), realWord: trollBasePair.civ, isImp: p.id !== civilPlayer.id, category: catName, areScore: 0, impostorProbability: p.id === civilPlayer.id ? 0 : 100, viewTime: 0 };
@@ -337,6 +353,11 @@ export const generateGameData = (config: GameConfig): {
         // Orden de paso = orden de setup, siempre (decisión de Jose,
         // 2026-12-13): ningún modo baraja el orden de revelado. La
         // animación de barajado es solo visual.
+        // Nexus no se activa en Troll: en Espejo Total listaría a
+        // toda la mesa y en Civil Solitario el único nombre ausente
+        // identificaría al civil por eliminación. El secreto del
+        // evento manda sobre el protocolo.
+        const trollNexusActive = false;
         const vocalisStarter = runVocalisProtocol(players, history, false);
 
         let bartenderId: string | undefined;
@@ -367,7 +388,7 @@ export const generateGameData = (config: GameConfig): {
             bartenderId,
             partyRoleIds,
             categorySelectionTelemetry: categoryTelemetry,
-            nexusMode: !!useNexusMode,
+            nexusMode: trollNexusActive,
             hintMode: !!useHintMode,
             memoryModeConfig,
             rotationMode: !!categorySettings?.rotationMode,
@@ -384,6 +405,7 @@ export const generateGameData = (config: GameConfig): {
                 'troll',
                 ...(isPartyMode ? ['party'] : []),
                 ...(memoryModeConfig?.enabled ? ['memory'] : []),
+                ...(trollNexusActive ? ['nexus'] : []),
             ],
             confirmed: false,
         };
@@ -408,13 +430,35 @@ export const generateGameData = (config: GameConfig): {
     
     if (breakProtocolType === 'leteo' && leteoGrade > 0) {
         calculationStats = JSON.parse(JSON.stringify(currentStats));
-        if (leteoGrade >= 1) { 
-            Object.values(calculationStats).forEach(v => { v.sequenceAnalytics.roleSequence = []; });
+        // Solo la mesa actual: atenuar historiales de gente que no
+        // está jugando no cambia el reparto y ensucia el cálculo.
+        const tableVaults = players.map(p =>
+            getVault(statsKeyForName(p.name), calculationStats));
+        if (leteoGrade >= 1) {
+            tableVaults.forEach(v => { v.sequenceAnalytics.roleSequence = []; });
         }
         if (leteoGrade >= 2) {
-            const allStreaks = players.map(p => getVault(statsKeyForName(p.name), calculationStats).metrics.civilStreak);
-            const avgStreak = allStreaks.reduce((a, b) => a + b, 0) / (allStreaks.length || 1);
-            Object.values(calculationStats).forEach(v => { v.metrics.civilStreak = avgStreak; });
+            const avgStreak = tableVaults.reduce((a, v) => a + v.metrics.civilStreak, 0)
+                / (tableVaults.length || 1);
+            tableVaults.forEach(v => { v.metrics.civilStreak = avgStreak; });
+        }
+        if (leteoGrade >= 3) {
+            // Olvido completo: sin esto el grado 3 era idéntico al 2
+            // salvo el enfriamiento, y el ratio histórico, la
+            // afinidad de categoría y los compañeros Nexus seguían
+            // haciendo el reparto predecible. Todos parten del prior
+            // de la mesa (K/N) con la misma experiencia ficticia; la
+            // cuarentena se conserva, como en Ciego, para que quien
+            // acaba de ser impostor no repita por la puerta de atrás.
+            const avgSessions = tableVaults.reduce((a, v) => a + v.metrics.totalSessions, 0)
+                / (tableVaults.length || 1);
+            const priorRatio = players.length > 0 ? impostorCount / players.length : 0;
+            tableVaults.forEach(v => {
+                v.metrics.totalSessions = avgSessions;
+                v.metrics.impostorRatio = priorRatio;
+                v.categoryDNA = {};
+                v.sequenceAnalytics.lastImpostorPartners = [];
+            });
         }
     }
 
@@ -434,7 +478,9 @@ export const generateGameData = (config: GameConfig): {
         let weight = 0;
 
         if (breakProtocolType === 'blind') {
-            weight = 100;
+            // Ciego ignora el historial, pero no la cuarentena: quien
+            // acaba de ser impostor no repite por la puerta de atrás.
+            weight = vault.metrics.quarantineRounds > 0 ? 0.01 : 100;
         } else {
             // Sin peso plano para jugadores nuevos: el prior bayesiano
             // de INFINITUM ya les da una probabilidad razonable.
@@ -498,9 +544,23 @@ export const generateGameData = (config: GameConfig): {
 
         if (i > 0) {
             availableCandidates = availableCandidates.map(pw => {
-                const newWeight = applySynergyFactor(pw.weight, pw.vault, selectedIds, players.length);
-                pw.telemetry.synergyPenalty = pw.weight - newWeight;
-                return { ...pw, weight: newWeight };
+                const selectedKeys = players
+                    .filter(p => selectedIds.includes(p.id))
+                    .map(p => stableHistoryKey(p));
+                // Leteo grado 3 es olvido completo: la penalización
+                // Nexus tampoco aplica, o el 2º sorteo no es uniforme.
+                const newWeight = leteoGrade === 3
+                    ? pw.weight
+                    : applySynergyFactor(pw.weight, pw.vault, selectedKeys, players.length);
+                // Telemetría clonada por sorteo: compartir el objeto
+                // hacía que cada sorteo posterior sobrescribiera
+                // finalWeight/probabilityPercent del primero, y el
+                // registro guardado no reflejaba ningún sorteo real.
+                return {
+                    ...pw,
+                    weight: newWeight,
+                    telemetry: { ...pw.telemetry, synergyPenalty: pw.weight - newWeight },
+                };
             });
         }
 
@@ -521,7 +581,10 @@ export const generateGameData = (config: GameConfig): {
         
         availableCandidates.forEach(pw => {
             if (!telemetryData.find(t => t.playerId === pw.player.id)) {
-                telemetryData.push(pw.telemetry);
+                // Foto del primer sorteo en el que participó: los
+                // sorteos siguientes (multi-impostor) no deben
+                // reescribirla a través de la referencia compartida.
+                telemetryData.push({ ...pw.telemetry });
             }
         });
 
@@ -551,7 +614,10 @@ export const generateGameData = (config: GameConfig): {
     let magistradoData: MagistradoData | undefined;
     let alcaldePlayer: Player | null = null;
 
-    if (useMagistradoMode && players.length >= magistradoMinPlayers) {
+    // Con 1-2 civiles el anuncio confirmaría públicamente a casi
+    // todo el bando civil: el Magistrado exige al menos 3 civiles.
+    if (useMagistradoMode && players.length >= magistradoMinPlayers &&
+        players.length - impostorCount >= 3) {
         alcaldePlayer = selectAlcalde(players, selectedImpostors.map(i => i.id), priorStats);
         
         if (alcaldePlayer) {
@@ -575,7 +641,11 @@ export const generateGameData = (config: GameConfig): {
     let isArchitectTriggered = false;
     let architectId: string | undefined;
 
-    if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0) {
+    const architectPoolWords = new Set(
+        (selectedCats && selectedCats.length > 0 ? selectedCats : Object.keys(CATEGORIES_DATA))
+            .flatMap(cat => (CATEGORIES_DATA[cat] || []).map(w => w.civ))
+    );
+    if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0 && architectPoolWords.size >= 2) {
         let eligible = players.filter(p =>
             !selectedIds.includes(p.id) && p.id !== alcaldePlayer?.id
         );
@@ -605,23 +675,26 @@ export const generateGameData = (config: GameConfig): {
     let oracleId: string | undefined;
     let oracleSetup: OracleSetupData | undefined;
     
-    if (useOracleMode && useHintMode && !memoryModeConfig?.enabled && players.length > 2) {
-        let firstImpIndex = -1;
-        
-        for (let i = 0; i < players.length; i++) {
-            if (selectedIds.includes(players[i].id)) {
-                firstImpIndex = i;
-                break; 
+    if (useOracleMode && useHintMode && players.length > 2) {
+        // La decisión del Oráculo ocurre en una fase previa, antes de
+        // revelar a nadie, así que puede ser cualquier civil. Limitarlo
+        // a quienes preceden al primer impostor filtraba que todo ese
+        // prefijo de setup era civil; y su ausencia delataba que el
+        // primer jugador probablemente era impostor. La aparición se
+        // sortea con una probabilidad independiente de las posiciones
+        // (parecida a la frecuencia histórica 1 - impostores/jugadores)
+        // para que ni su identidad ni su ausencia digan nada del orden.
+        const oracleChance = Math.min(0.85, Math.max(
+            0.5, 1 - impostorCount / players.length));
+        if (Math.random() < oracleChance) {
+            const civilians = players.filter(p => !selectedIds.includes(p.id));
+            let potentialOracles = civilians.filter(
+                p => p.id !== architectId && p.id !== alcaldePlayer?.id);
+            if (potentialOracles.length === 0) {
+                potentialOracles = civilians.filter(p => p.id !== architectId);
             }
-        }
+            if (potentialOracles.length === 0) potentialOracles = civilians;
 
-        // El orden de revelado es el de setup: el Oráculo debe revelar
-        // antes que el primer impostor para que su elección de pista
-        // llegue a tiempo a la carta del impostor.
-        if (firstImpIndex > 0) {
-            const potentialOracles = players.slice(0, firstImpIndex)
-                .filter(p => !selectedIds.includes(p.id) && p.id !== architectId && p.id !== alcaldePlayer?.id);
-            
             if (potentialOracles.length > 0) {
                 const oracleWeights = potentialOracles.map(p => {
                     const key = statsKeyForName(p.name);
@@ -631,11 +704,11 @@ export const generateGameData = (config: GameConfig): {
                         weight: Math.max(1, vault.metrics.civilStreak)
                     };
                 });
-                
+
                 const totalWeight = oracleWeights.reduce((sum, w) => sum + w.weight, 0);
                 let ticket = Math.random() * totalWeight;
                 let chosenOracle: Player | undefined;
-                
+
                 for (const item of oracleWeights) {
                     ticket -= item.weight;
                     if (ticket <= 0) {
@@ -643,17 +716,17 @@ export const generateGameData = (config: GameConfig): {
                         break;
                     }
                 }
-                
-                if (!chosenOracle && oracleWeights.length > 0) chosenOracle = oracleWeights[0].player;
+
+                if (!chosenOracle && oracleWeights.length > 0) {
+                    chosenOracle = oracleWeights[oracleWeights.length - 1].player;
+                }
 
                 if (chosenOracle) {
                     oracleId = chosenOracle.id;
-                    
-                    const hints = wordPair.hints && wordPair.hints.length >= 3 
-                        ? wordPair.hints.slice(0, 3) 
-                        : shuffleArray([...(wordPair.hints || []), wordPair.hint || "Sin Pista", "RUIDO"]).slice(0, 3);
 
-                    oracleSetup = {
+                    const hints = shuffleArray(realHints(wordPair)).slice(0, 3);
+
+                    if (hints.length > 0) oracleSetup = {
                         oraclePlayerId: oracleId,
                         availableHints: hints,
                         civilWord: wordPair.civ
@@ -677,7 +750,7 @@ export const generateGameData = (config: GameConfig): {
         const isAlcalde = p.id === alcaldePlayer?.id;
 
         let isVanguardia = false;
-        if (useVanguardiaMode && useHintMode && !memoryModeConfig?.enabled && isImp) {
+        if (useVanguardiaMode && useHintMode && isImp) {
             if (p.id === vocalisStarter.id) {
                 isVanguardia = true;
             }
@@ -749,7 +822,7 @@ export const generateGameData = (config: GameConfig): {
     // turno de setup, igual que todos.
 
     let renunciaData: RenunciaData | undefined;
-    let renunciaTelemetry: any | undefined;
+    let renunciaTelemetry: ReturnType<typeof calculateRenunciaProbability>['telemetry'] | undefined;
 
     const shouldTryRenuncia = (
         (useRenunciaMode || debugOverrides?.forceRenuncia) &&
@@ -781,6 +854,13 @@ export const generateGameData = (config: GameConfig): {
                 !selectedIds.includes(p.id)
             ).length;
             
+            // Con Nexus, si otro impostor ya reveló vio al candidato
+            // como compañero; transferir después le deja información
+            // falsa. El candidato debe ser el primer impostor.
+            if (useNexusMode && impostorCount > 1) {
+                const firstImpostorIndex = gamePlayers.findIndex(p => p.isImp);
+                if (impostorIndex !== firstImpostorIndex) return false;
+            }
             return civiliansBeforeCount >= 2;
         });
         
@@ -903,7 +983,9 @@ export const generateGameData = (config: GameConfig): {
         breakProtocol: breakProtocolType,
         leteoGrade,
         entropyLevel,
-        paranoiaLevel: breakProtocolType ? 0 : paranoiaLevel,
+        // Paranoia REAL de la ronda (para log/medallas); el historial
+        // la resetea al confirmar si hubo ruptura o Troll.
+        paranoiaLevel,
         coolingDownRounds: finalCoolingRounds,
         designatedStarterId: vocalisStarter.id,
         designatedStarterName: vocalisStarter.name,
@@ -943,7 +1025,7 @@ export const generateGameData = (config: GameConfig): {
             ...(sifonData ? ['sifon'] : []),
             ...(prismaData ? [prismaData.isLite ? 'prismaLite' : 'prisma'] : []),
             ...(useNexusMode && impostorCount > 1 ? ['nexus'] : []),
-            ...(useVanguardiaMode && useHintMode && !memoryModeConfig?.enabled ? ['vanguardia'] : []),
+            ...(useVanguardiaMode && useHintMode ? ['vanguardia'] : []),
         ],
         confirmed: false,
     };

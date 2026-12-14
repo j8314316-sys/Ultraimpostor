@@ -70,6 +70,11 @@ function ensureContext(): AudioContext | null {
 
 export function startAmbient(): void {
     if (!config.enabled || ambientNodes) return;
+    // En reposo (data-idle) todo lo decorativo para, también el
+    // ambiente: los osciladores mantenían despierto el hardware de
+    // audio con el móvil olvidado sobre la mesa.
+    if (typeof document !== 'undefined' &&
+        document.documentElement.dataset.idle === 'true') return;
     const ac = ensureContext();
     if (!ac || !master || ac.state !== 'running') return;
 
@@ -131,6 +136,15 @@ export function handleAudioVisibility(visible: boolean): void {
         stopAmbient();
         void ctx.suspend().catch(() => { /* noop */ });
     } else if (config.enabled && gestureSeen) {
+        void ctx.resume().then(() => startAmbient()).catch(() => { /* noop */ });
+    }
+}
+
+/** Reposo: para el ambiente; al despertar, reanuda si sigue activo. */
+export function handleAudioIdle(idle: boolean): void {
+    if (idle) {
+        stopAmbient();
+    } else if (config.enabled && gestureSeen && ctx) {
         void ctx.resume().then(() => startAmbient()).catch(() => { /* noop */ });
     }
 }

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { readableOn } from '../utils/color';
 import { GamePlayer, ThemeConfig, RenunciaDecision } from '../types';
 import { Shield, X, Users, AlertTriangle, Eye, Check } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
@@ -73,12 +74,12 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
+            <span className="block text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
               Asumir Rol
-            </h3>
-            <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+            </span>
+            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
               Continúa como Impostor y procede normalmente con la misión.
-            </p>
+            </span>
           </div>
         </button>
 
@@ -106,12 +107,12 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
+            <span className="block text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
               Ser Civil
-            </h3>
-            <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+            </span>
+            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
               Serás civil, pero tu plaza pasará a un sustituto forzado entre quienes aún no han revelado su carta. No sabrás quién es.
-            </p>
+            </span>
           </div>
         </button>
 
@@ -140,12 +141,12 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
+            <span className="block text-base font-black uppercase tracking-tight" style={{ color: theme.text }}>
               Pasar Destino
-            </h3>
-            <p className="text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
+            </span>
+            <span className="block text-[10px] leading-relaxed opacity-70" style={{ color: theme.sub }}>
               Pasa tu destino a un civil elegible por sorteo ponderado por su racha civil. No sabrás quién es.
-            </p>
+            </span>
             {!canTransfer && (
               <p className="text-[9px] text-red-500 font-bold leading-none mt-1">
                 No hay jugadores elegibles disponibles para transferir.
@@ -166,12 +167,13 @@ export const RenunciaDecisionView: React.FC<Props> = ({
             tabIndex={selected ? 0 : -1}
             style={{
               backgroundColor: theme.accent,
+              color: readableOn(theme.accent),
               boxShadow: selected ? `0 0 20px ${theme.accent}40` : 'none',
               opacity: selected ? 1 : 0,
               transform: selected ? 'scale(1)' : 'scale(0.95)',
               pointerEvents: selected ? 'auto' : 'none'
             }}
-            className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 text-white transition-all duration-300 transform-gpu active:scale-95"
+            className="absolute inset-0 w-full h-full rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2 transition-all duration-300 transform-gpu active:scale-95"
           >
             Confirmar y ver tu carta
           </button>

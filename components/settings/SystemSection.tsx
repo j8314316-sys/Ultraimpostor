@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
     Gavel, Minus, Plus, Wind, Download, Upload, Copy, RotateCcw, Settings2,
 } from 'lucide-react';
@@ -9,6 +9,10 @@ import {
     SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle,
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
+import { readableOn, withAlpha } from '../../utils/color';
+import { useInlineAlertDialog } from '../../hooks/useDialog';
+import { CATEGORY_ID_SET } from '../../categories';
+import { resolveCategoryIdsWithReport } from '../../utils/categoryId';
 
 // ---------------------------------------------------------------------------
 // Magistrado: mínimo de jugadores con control real (3–20)
@@ -34,7 +38,7 @@ export const MagistradoSection: React.FC<{
             disabled={disabled}
             onClick={onClick}
             className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center transition-all active:scale-95 disabled:opacity-40"
-            style={{ borderColor: `${theme.border}60`, color: theme.text }}
+            style={{ borderColor: withAlpha(theme.border, '60'), color: theme.text }}
         >
             {icon}
         </button>
@@ -122,6 +126,10 @@ interface ParsedConfig {
     volume?: number;
     reducedMotion?: boolean;
     ignoredKeys: number;
+    /** Categorías del archivo que no existen en este dispositivo. */
+    unknownCategories: number;
+    /** La selección importada queda vacía (= todas) pese a traer categorías. */
+    selectionFallsBackToAll: boolean;
 }
 
 /** Valida un JSON de configuración exportado. Lanza Error con motivo legible. */
@@ -171,13 +179,24 @@ const parseConfig = (text: string): ParsedConfig => {
         }
         settings.magistradoMinPlayers = Math.round(value);
     }
+    let unknownCategories = 0;
+    let selectionFallsBackToAll = false;
     for (const key of ['selectedCategories', 'favoriteCategories'] as const) {
         if (!(key in source)) continue;
         const value = source[key];
         if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) {
             throw new Error(`«${key}» debe ser una lista de categorías.`);
         }
-        settings[key] = value;
+        // Categorías de otro dispositivo (p. ej. propias que aquí no
+        // existen) se cuentan para avisar antes de aplicar: antes
+        // desaparecían en silencio al sanear, y si era la única
+        // marcada la selección caía a «todas» sin decirlo.
+        const report = resolveCategoryIdsWithReport(value, CATEGORY_ID_SET);
+        unknownCategories += report.unknown;
+        if (key === 'selectedCategories' && value.length > 0 && report.ids.length === 0) {
+            selectionFallsBackToAll = true;
+        }
+        settings[key] = report.ids;
     }
     if ('memoryModeConfig' in source) {
         const memory = source.memoryModeConfig;
@@ -209,9 +228,11 @@ const parseConfig = (text: string): ParsedConfig => {
     const parsed: ParsedConfig = {
         settings: settings as Partial<GameState['settings']>,
         ignoredKeys,
+        unknownCategories,
+        selectionFallsBackToAll,
     };
     if ('themeName' in envelope) {
-        if (typeof envelope.themeName !== 'string' || !(envelope.themeName in THEMES)) {
+        if (typeof envelope.themeName !== 'string' || !Object.prototype.hasOwnProperty.call(THEMES, envelope.themeName)) {
             throw new Error('El tema guardado no existe en esta versión.');
         }
         parsed.themeName = envelope.themeName as ThemeName;
@@ -259,8 +280,16 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
     }, []);
     const [message, setMessage] = useState<string | null>(null);
     const [pasteText, setPasteText] = useState('');
+    const importTextId = useId();
     const [confirmingReset, setConfirmingReset] = useState(false);
     const [confirmingImport, setConfirmingImport] = useState<ParsedConfig | null>(null);
+    const importAlert = useInlineAlertDialog(!!confirmingImport, () => setConfirmingImport(null));
+    const importTitleId = useId();
+    const importDescId = useId();
+    const resetTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const resetAlert = useInlineAlertDialog(confirmingReset, () => setConfirmingReset(false), resetTriggerRef);
+    const resetTitleId = useId();
+    const resetDescId = useId();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.sistema)) return null;
@@ -346,6 +375,12 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
             'Configuración importada.' +
             (parsed.ignoredKeys > 0
                 ? ` Se ignoraron ${parsed.ignoredKeys} claves desconocidas.`
+                : '') +
+            (parsed.unknownCategories > 0
+                ? ` ${parsed.unknownCategories} categorías del archivo no existen en este dispositivo y se omitieron.`
+                : '') +
+            (parsed.selectionFallsBackToAll
+                ? ' La selección de categorías quedó vacía, así que entran todas.'
                 : '')
         );
     };
@@ -371,9 +406,11 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
         label: string,
         icon: React.ReactNode,
         onClick: () => void,
-        danger = false
+        danger = false,
+        ref?: React.Ref<HTMLButtonElement>
     ) => (
         <button
+            ref={ref}
             type="button"
             onClick={onClick}
             className="flex-1 min-h-[44px] px-3 rounded-xl border text-xs font-black uppercase flex items-center justify-center gap-2 transition-all active:scale-95"
@@ -435,6 +472,10 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                 const file = event.target.files?.[0];
                                 event.target.value = '';
                                 if (!file) return;
+                                if (file.size > 512_000) {
+                                    setMessage('Archivo demasiado grande (máx. 512 KB).');
+                                    return;
+                                }
                                 file.text()
                                     .then(stageImport)
                                     .catch(() => setMessage('No se pudo leer el archivo.'));
@@ -442,22 +483,22 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         />
                     </div>
                     <label
-                        htmlFor="importar-config-texto"
+                        htmlFor={importTextId}
                         className="text-xs font-bold block"
                         style={{ color: theme.text }}
                     >
                         O pega aquí una configuración exportada
                     </label>
                     <textarea
-                        id="importar-config-texto"
+                        id={importTextId}
                         value={pasteText}
                         onChange={event => setPasteText(event.target.value)}
                         rows={4}
                         placeholder='{"app":"entrevelo","kind":"settings",…}'
                         className="w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2"
                         style={{
-                            backgroundColor: `${theme.cardBg}80`,
-                            borderColor: `${theme.border}40`,
+                            backgroundColor: withAlpha(theme.cardBg, '80'),
+                            borderColor: withAlpha(theme.border, '40'),
                             color: theme.text,
                             '--tw-ring-color': `${theme.accent}50`,
                         } as React.CSSProperties}
@@ -468,34 +509,45 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
 
                     {confirmingImport && (
                         <div
+                            ref={importAlert.panelRef}
+                            data-inline-alert
+                            onKeyDown={importAlert.onKeyDown}
                             role="alertdialog"
-                            aria-label="Confirmar importación de configuración"
+                            aria-labelledby={importTitleId}
+                            aria-describedby={importDescId}
                             className="p-4 rounded-2xl border space-y-3"
                             style={{ backgroundColor: `${theme.accent}08`, borderColor: `${theme.accent}35` }}
                         >
-                            <p className="text-sm font-bold" style={{ color: theme.text }}>
+                            <p id={importTitleId} className="text-sm font-bold" style={{ color: theme.text }}>
                                 ¿Aplicar la configuración importada?
                             </p>
-                            <p className="text-xs leading-relaxed" style={{ color: theme.sub }}>
+                            <p id={importDescId} className="text-xs leading-relaxed" style={{ color: theme.sub }}>
                                 Sustituye tus ajustes actuales
                                 {confirmingImport.themeName ? ', el tema' : ''}
                                 {confirmingImport.volume !== undefined ? ' y el volumen' : ''}.
                                 Jugadores, perfiles e historial no se tocan.
+                                {confirmingImport.unknownCategories > 0 && (
+                                    <> {confirmingImport.unknownCategories} categorías del archivo no existen en este dispositivo y se omitirán.</>
+                                )}
+                                {confirmingImport.selectionFallsBackToAll && (
+                                    <> La selección de categorías quedaría vacía, así que entrarían todas.</>
+                                )}
                             </p>
                             <div className="flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={applyImport}
+                                    onClick={() => importAlert.close(applyImport)}
                                     className="flex-1 min-h-[44px] rounded-xl text-xs font-black uppercase transition-all active:scale-95"
-                                    style={{ backgroundColor: theme.accent, color: '#fff' }}
+                                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                                 >
                                     Aplicar
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setConfirmingImport(null)}
+                                    data-alert-cancel
+                                    onClick={() => importAlert.close(() => setConfirmingImport(null))}
                                     className="flex-1 min-h-[44px] rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
-                                    style={{ borderColor: `${theme.border}60`, color: theme.sub }}
+                                    style={{ borderColor: withAlpha(theme.border, '60'), color: theme.sub }}
                                 >
                                     Cancelar
                                 </button>
@@ -504,28 +556,32 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     )}
                 </div>
 
-                <div className="pt-5 mt-5 border-t space-y-3" style={{ borderColor: `${theme.border}30` }}>
+                <div className="pt-5 mt-5 border-t space-y-3" style={{ borderColor: withAlpha(theme.border, '30') }}>
                     <p className="text-sm font-bold" style={{ color: theme.text }}>
                         Restablecer ajustes
                     </p>
-                    <p className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
+                    <p id={resetDescId} className="text-[10px] leading-snug opacity-70" style={{ color: theme.sub }}>
                         Vuelve a los valores de fábrica (tema y volumen incluidos).
                         No borra jugadores, perfiles guardados ni historial.
                     </p>
                     {confirmingReset ? (
                         <div
+                            ref={resetAlert.panelRef}
+                            data-inline-alert
+                            onKeyDown={resetAlert.onKeyDown}
                             role="alertdialog"
-                            aria-label="Confirmar restablecimiento a fábrica"
+                            aria-labelledby={resetTitleId}
+                            aria-describedby={resetDescId}
                             className="p-4 rounded-2xl border space-y-3"
                             style={{ borderColor: 'rgba(239,68,68,0.4)', backgroundColor: 'rgba(239,68,68,0.06)' }}
                         >
-                            <p className="text-sm font-bold" style={{ color: theme.text }}>
+                            <p id={resetTitleId} className="text-sm font-bold" style={{ color: theme.text }}>
                                 ¿Restablecer todos los ajustes a fábrica?
                             </p>
                             <div className="flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={handleReset}
+                                    onClick={() => resetAlert.close(handleReset)}
                                     className="flex-1 min-h-[44px] rounded-xl text-xs font-black uppercase transition-all active:scale-95"
                                     style={{ backgroundColor: '#dc2626', color: '#fff' }}
                                 >
@@ -533,9 +589,10 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setConfirmingReset(false)}
+                                    data-alert-cancel
+                                    onClick={() => resetAlert.close(() => setConfirmingReset(false))}
                                     className="flex-1 min-h-[44px] rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
-                                    style={{ borderColor: `${theme.border}60`, color: theme.sub }}
+                                    style={{ borderColor: withAlpha(theme.border, '60'), color: theme.sub }}
                                 >
                                     Cancelar
                                 </button>
@@ -543,7 +600,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         </div>
                     ) : (
                         <div className="flex gap-2">
-                            {actionButton('Restablecer a fábrica', <RotateCcw size={14} />, () => setConfirmingReset(true), true)}
+                            {actionButton('Restablecer a fábrica', <RotateCcw size={14} />, () => setConfirmingReset(true), true, resetTriggerRef)}
                         </div>
                     )}
                 </div>

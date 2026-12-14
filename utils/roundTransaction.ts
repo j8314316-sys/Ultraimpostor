@@ -30,9 +30,9 @@ import {
 } from '../types';
 import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
 import { getVault } from './core/vault';
-import { statsKeyForName } from './identity';
+import { statsKeyForName, stableHistoryKey } from './identity';
 import { generateMemoryWords } from './memoryWordGenerator';
-import { generateSmartHint, generateVanguardHints, trimCategorySelectionTelemetry } from './lexicon/wordSelection';
+import { generateSmartHint, generateVanguardHints, trimCategorySelectionTelemetry, realHints } from './lexicon/wordSelection';
 import { globalWordUsageCount, globalWordUsageKey } from './categoryId';
 import { appendNightRecord, nightRecordFromLog, nightTotalAfterAppend } from './nightSummary';
 
@@ -111,7 +111,12 @@ export const applyWordToGameData = (
         if (!p.isImp) {
             word = wordPair.civ;
         } else if (options.oracleHint) {
-            word = `PISTA: ${options.oracleHint}`;
+            const extra = p.isVanguardia
+                ? realHints(wordPair).find(h => h !== options.oracleHint)
+                : undefined;
+            word = extra
+                ? `PISTAS: ${options.oracleHint} | ${extra}`
+                : `PISTA: ${options.oracleHint}`;
         } else if (!options.hintMode) {
             word = 'ERES EL IMPOSTOR';
         } else if (p.isVanguardia) {
@@ -206,7 +211,6 @@ const applyFinalPlayerStats = (
     if (pending.isTrollEvent) return history.playerStats;
 
     const stats: Record<string, InfinityVault> = { ...history.playerStats };
-    const impostorIds = final.gameData.filter(p => p.isImp).map(p => p.id);
 
     for (const player of final.gameData) {
         const key = statsKeyForName(player.name);
@@ -243,8 +247,9 @@ const applyFinalPlayerStats = (
             ...vault.sequenceAnalytics.roleSequence,
         ].slice(0, HISTORY_CAPS.roleSequence);
         if (player.isImp) {
-            vault.sequenceAnalytics.lastImpostorPartners =
-                impostorIds.filter(id => id !== player.id);
+            vault.sequenceAnalytics.lastImpostorPartners = final.gameData
+                .filter(p => p.isImp && p.id !== player.id)
+                .map(p => stableHistoryKey(p));
         }
 
         if (player.isAlcalde) {
@@ -264,6 +269,7 @@ const applyFinalPlayerStats = (
 };
 
 const buildMatchLog = (
+    history: GameState['history'],
     pending: PendingRound,
     final: FinalRoundState,
     exhaustionRate: number
@@ -312,8 +318,8 @@ const buildMatchLog = (
         categoryExhaustionRate: exhaustionRate,
         sifonTriggered: !!final.sifonData,
         sifonDecision: final.sifonData?.decision,
-        sifonSiphoner: final.sifonData
-            ? nameOf(final.gameData.find(p => p.isSiphoner)?.id ?? final.sifonData.activePlayerId)
+        sifonSiphoner: final.sifonData?.decision === 'sifon'
+            ? nameOf(final.gameData.find(p => p.isSiphoner)?.id)
             : undefined,
         sifonVictims: final.sifonData
             ? final.sifonData.siphonedImpostorsIds
@@ -324,7 +330,14 @@ const buildMatchLog = (
         prismaDecision: final.prismaData?.decision,
         prismaExposureCount: final.gameData.filter(p => (p.leakedPrismaHints?.length ?? 0) > 0).length,
         prismaWitness: nameOf(final.prismaData?.witnessPlayerId),
-        protocols: pending.protocols,
+        // Vanguardia solo cuenta si alguien la vivió de verdad: el
+        // iniciador puede ser civil y entonces no hay Vanguardia.
+        protocols: pending.protocols.filter(
+            pr => pr !== 'vanguardia' || final.gameData.some(p => p.isVanguardia)
+        ),
+        quarantinePlayerNames: final.gameData
+            .filter(p => !p.isImp && (getVault(statsKeyForName(p.name), history.playerStats).metrics.quarantineRounds > 0))
+            .map(p => p.name),
     };
 };
 
@@ -357,7 +370,7 @@ export const confirmRound = (
     const exhaustionRate = exhaustionEntry && exhaustionEntry.totalWords > 0
         ? exhaustionEntry.usedWords.length / exhaustionEntry.totalWords
         : 0;
-    const log = buildMatchLog(pending, final, exhaustionRate);
+    const log = buildMatchLog(history, pending, final, exhaustionRate);
 
     // Uso global claveado categoría|civ (migración suave desde la
     // clave antigua solo-civ: se parte del máximo de ambas).
@@ -380,7 +393,7 @@ export const confirmRound = (
     const pastImpostorIds = pending.isTrollEvent
         ? [...(history.pastImpostorIds || [])]
         : [
-            ...final.gameData.filter(p => p.isImp).map(p => p.id),
+            ...final.gameData.filter(p => p.isImp).map(p => stableHistoryKey(p)),
             ...(history.pastImpostorIds || []),
         ].slice(0, HISTORY_CAPS.pastImpostorIds);
 
@@ -400,10 +413,10 @@ export const confirmRound = (
             ? 0
             : (history.consecutiveNormalRounds || 0) + 1,
         lastArchitectRound: pending.architectId ? pending.roundNumber : history.lastArchitectRound,
-        lastStartingPlayers: [pending.designatedStarterId, ...history.lastStartingPlayers]
+        lastStartingPlayers: [statsKeyForName(pending.designatedStarterName), ...history.lastStartingPlayers]
             .slice(0, HISTORY_CAPS.lastStartingPlayers),
-        lastBartenders: pending.bartenderId
-            ? [pending.bartenderId, ...history.lastBartenders].slice(0, HISTORY_CAPS.lastBartenders)
+        lastBartenders: pending.partyRoleIds?.bartender?.length
+            ? [...pending.partyRoleIds.bartender, ...history.lastBartenders].slice(0, HISTORY_CAPS.lastBartenders)
             : history.lastBartenders,
         // Anti-repetición de los roles Fiesta: solo al confirmar,
         // como el resto del historial. Migración: sin campo previo,

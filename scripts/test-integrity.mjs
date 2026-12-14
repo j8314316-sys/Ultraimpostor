@@ -166,10 +166,19 @@ console.log('\n== ARQUITECTO ==');
 console.log('\n== RENUNCIA / NEXUS / LOG FINAL ==');
 {
     const history = persistence.emptyHistory();
-    const r = gameLogic.generateGameData(baseConfig(history, {
-        useRenunciaMode: true,
-        debugOverrides: { forceRenuncia: true },
-    }));
+    // Con 6 jugadores y 2 impostores, si ambos caen en los dos
+    // últimos asientos no hay civil posterior que reciba la
+    // transferencia y Renuncia no se ofrece (1 de cada 15 layouts):
+    // forzarla salta la probabilidad, no la elegibilidad. Se
+    // regenera hasta un layout elegible en vez de exigir que el
+    // primer sorteo lo sea (era el fallo intermitente).
+    let r = null;
+    for (let attempt = 0; attempt < 50 && !r?.renunciaData; attempt++) {
+        r = gameLogic.generateGameData(baseConfig(history, {
+            useRenunciaMode: true,
+            debugOverrides: { forceRenuncia: true },
+        }));
+    }
     check('Renuncia forzada genera candidato pendiente', !!r.renunciaData);
     if (r.renunciaData) {
         const candidateIndex = r.players.findIndex(p => p.id === r.renunciaData.candidatePlayerId);
@@ -421,6 +430,18 @@ console.log('\n== RESTAURACIÓN ANTI-SPOILER Y PERFILES ==');
     check('la pantalla neutra no contiene rol ni palabra',
         !JSON.stringify(prompt).includes(r.pendingRound.wordPair.civ) &&
         !('role' in prompt) && !('word' in prompt) && !('isImp' in prompt));
+    const gateSnapshot = clone(snapshot);
+    gateSnapshot.currentPlayerIndex = 1;
+    gateSnapshot.pendingNextIndex = 2;
+    const gateRestored = persistence.sanitizeInProgressRound(gateSnapshot);
+    const gatePrompt = persistence.resumePromptFor(gateRestored);
+    check('recarga en la puerta nombra a quien recibe, no al anterior',
+        gateRestored.pendingNextIndex === 2 &&
+        gatePrompt.nextPlayerName === r.players[2].name && gatePrompt.index === 2);
+    const badGateSnapshot = clone(snapshot);
+    badGateSnapshot.pendingNextIndex = 99;
+    check('pendingNextIndex corrupto se sanea a null',
+        persistence.sanitizeInProgressRound(badGateSnapshot).pendingNextIndex === null);
     const confirmedSnapshot = clone(snapshot);
     confirmedSnapshot.pendingRound.confirmed = true;
     check('una ronda confirmada no se resucita',

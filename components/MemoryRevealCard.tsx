@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
 import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
 import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
@@ -11,6 +11,7 @@ interface Props {
     onMemorized: (viewTime: number) => void;
     onRevealStart?: () => void;
     partyAlcoholFree?: boolean;
+    discreetMode?: boolean;
 }
 
 export const MemoryRevealCard: React.FC<Props> = ({
@@ -19,7 +20,8 @@ export const MemoryRevealCard: React.FC<Props> = ({
     theme,
     onMemorized,
     onRevealStart,
-    partyAlcoholFree = false
+    partyAlcoholFree = false,
+    discreetMode = true
 }) => {
     const [step, setStep] = useState<'hold' | 'reveal' | 'done'>('hold');
     const [timeLeft, setTimeLeft] = useState(memoryConfig.displayTime);
@@ -43,33 +45,51 @@ export const MemoryRevealCard: React.FC<Props> = ({
     if (player.isVanguardia) {
         badges.push({
             label: player.oracleChosen
-                ? 'Vanguardia: empiezas a hablar'
-                : 'Vanguardia: empiezas a hablar, pista adicional',
+                ? `Vanguardia: empiezas a hablar · ${player.word}`
+                : `Vanguardia: empiezas a hablar · ${player.word}`,
             icon: <Zap size={12} />,
         });
+    } else if (player.isImp && player.oracleChosen) {
+        badges.push({
+            label: `Pista del Oráculo: ${player.word.replace(/^PISTA:\s*/, '')}`,
+            icon: <Eye size={12} />,
+        });
+    }
+    if (player.isImp && (player.isSiphoner || player.prismaChoice === 'overload')) {
+        badges.push({ label: `Tus pistas: ${player.word.replace(/^PISTAS?:\s*/, '')}`, icon: <Zap size={12} /> });
+    }
+    if (player.isSiphoned) {
+        badges.push({ label: player.word, icon: <Eye size={12} /> });
+    } else if (player.isImp && /MODO FANTASMA/.test(player.word)) {
+        badges.push({ label: 'Sin pistas esta ronda', icon: <Eye size={12} /> });
     }
     if (player.isWitness) badges.push({ label: 'Testigo de Renuncia', icon: <Eye size={12} /> });
 
+    // Cuenta atrás por deadline, no por ticks: con la pestaña
+    // oculta el intervalo se estrangula y las palabras se verían
+    // más tiempo del configurado. onMemorized, una sola vez.
+    const memorizedRef = useRef(false);
     useEffect(() => {
-        let interval: number;
-        
-        if (step === 'reveal') {
-            interval = window.setInterval(() => {
-                setTimeLeft(prev => {
-                    if (prev <= 1) {
-                        clearInterval(interval);
-                        setTimeout(() => {
-                            setStep('done');
-                            onMemorized(memoryConfig.displayTime * 1000);
-                        }, 500);
-                        return 0;
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-        }
-
-        return () => clearInterval(interval);
+        if (step !== 'reveal') return;
+        const deadline = Date.now() + memoryConfig.displayTime * 1000;
+        let doneTimeout: number | undefined;
+        const tick = () => {
+            const remaining = Math.ceil((deadline - Date.now()) / 1000);
+            setTimeLeft(Math.max(0, remaining));
+            if (remaining <= 0 && !memorizedRef.current) {
+                memorizedRef.current = true;
+                doneTimeout = window.setTimeout(() => {
+                    setStep('done');
+                    onMemorized(memoryConfig.displayTime * 1000);
+                }, 500);
+            }
+        };
+        tick();
+        const interval = window.setInterval(tick, 250);
+        return () => {
+            clearInterval(interval);
+            if (doneTimeout) clearTimeout(doneTimeout);
+        };
     }, [step, memoryConfig.displayTime, onMemorized]);
 
     const handleHoldStart = () => {
@@ -141,13 +161,13 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     {/* Header */}
                     <div className="flex flex-col items-center gap-2">
                         <div className="flex items-center gap-2 bg-white/5 px-4 py-2 rounded-full border border-white/10">
-                            <Clock size={16} className={timeLeft <= 3 ? 'text-red-500 animate-pulse' : 'text-white'} />
-                            <span className={`text-2xl font-black tabular-nums ${timeLeft <= 3 ? 'text-red-500' : 'text-white'}`}>
+                            <Clock size={16} className={timeLeft <= 3 ? 'text-red-500 animate-pulse' : ''} style={timeLeft <= 3 ? undefined : { color: theme.text }} />
+                            <span className={`text-2xl font-black tabular-nums ${timeLeft <= 3 ? 'text-red-500' : ''}`} style={timeLeft <= 3 ? undefined : { color: theme.text }}>
                                 {timeLeft}s
                             </span>
                         </div>
                         <p className="text-[10px] font-black uppercase tracking-widest opacity-60 text-center" style={{ color: theme.sub }}>
-                            Carta de {player.name} · {player.isImp ? 'MEMORIZA PARA DISIMULAR' : 'MEMORIZA LA PALABRA CLAVE'}
+                            Carta de {player.name} · MEMORIZA LAS PALABRAS
                         </p>
                         {badges.length > 0 && (
                             <div className="flex flex-wrap justify-center gap-2 mt-1">
@@ -196,7 +216,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                                         transform: showHighlight && memoryConfig.highlightIntensity > 0.8 ? 'scale(1.02)' : 'scale(1)'
                                     }}
                                 >
-                                    <span className="text-xl font-bold uppercase tracking-wide" style={{ color: theme.text }}>
+                                    <span className="text-xl font-bold uppercase tracking-wide break-words min-w-0" style={{ color: theme.text }}>
                                         {word}
                                     </span>
                                     {showHighlight && memoryConfig.highlightIntensity > 0.7 && (
@@ -207,14 +227,15 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         })}
                     </div>
 
-                    {/* Footer Warning for Impostor */}
-                    {player.isImp && (
-                        <div className="bg-red-500/10 border border-red-500/20 p-3 rounded-lg text-center animate-pulse">
-                            <p className="text-[10px] font-bold text-red-400 uppercase leading-tight">
-                                ⚠️ NINGUNA ES LA CORRECTA
-                            </p>
-                        </div>
-                    )}
+                    {/* Pie con la misma altura para todos: en discreto,
+                        mismo color; el texto solo se lee de cerca. */}
+                    <div className={`min-h-[44px] flex items-center justify-center border p-3 rounded-lg text-center ${discreetMode ? '' : player.isImp ? 'bg-red-500/10 border-red-500/20 animate-pulse' : ''}`}
+                        style={discreetMode || !player.isImp ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
+                        <p className="text-[10px] font-bold uppercase leading-tight"
+                            style={{ color: discreetMode ? theme.text : player.isImp ? '#f87171' : theme.text }}>
+                            {player.isImp ? 'Ninguna es la correcta' : 'Memoriza la palabra clave'}
+                        </p>
+                    </div>
                     
                     {/* Progress Bar */}
                     <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden mt-4">

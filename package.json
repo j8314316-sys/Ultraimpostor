@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "simulate": "node scripts/simulate-balance.mjs",
-    "test": "node scripts/simulate-balance.mjs && node scripts/validate-categories.mjs && node scripts/test-integrity.mjs && node scripts/test-fase3.mjs && node scripts/test-fase4.mjs && node scripts/test-revision.mjs && node scripts/test-flows.mjs && node scripts/test-contrast.mjs && node scripts/test-performance.mjs && node scripts/test-fiesta.mjs",
+    "test": "node scripts/simulate-balance.mjs && node scripts/validate-categories.mjs && node scripts/test-integrity.mjs && node scripts/test-fase3.mjs && node scripts/test-fase4.mjs && node scripts/test-revision.mjs && node scripts/test-flows.mjs && node scripts/test-contrast.mjs && node scripts/test-performance.mjs && node scripts/test-fiesta.mjs && node scripts/test-pure.mjs",
     "validate:categories": "node scripts/validate-categories.mjs",
     "test:integrity": "node scripts/test-integrity.mjs",
     "test:fase3": "node scripts/test-fase3.mjs",

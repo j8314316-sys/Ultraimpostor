@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { readableOn } from '../utils/color';
 import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
@@ -8,6 +9,7 @@ import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
 import { prefersReducedMotion } from '../hooks/useDialog';
 import { vibrate } from '../utils/haptics';
+import { withAlpha } from '../utils/color';
 
 interface SwipeRevealCardProps {
     player: GamePlayer;
@@ -79,6 +81,14 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     const lastHapticAt = useRef({ threshold30: false, threshold70: false });
     const viewStartTime = useRef<number>(0);
     const totalViewTime = useRef<number>(0);
+    const timersRef = useRef<number[]>([]);
+    const later = (fn: () => void, ms: number) => {
+        timersRef.current.push(window.setTimeout(fn, ms));
+    };
+    useEffect(() => () => {
+        timersRef.current.forEach(id => window.clearTimeout(id));
+        timersRef.current = [];
+    }, [player.id]);
 
     const threshold = SWIPE_THRESHOLDS[settings.swipeSensitivity];
 
@@ -126,8 +136,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         document.body.style.overflow = 'hidden';
         document.body.style.position = 'fixed';
         document.body.style.width = '100%';
-        // @ts-ignore
-        document.body.style.WebkitOverflowScrolling = 'auto';
+        document.body.style.setProperty('-webkit-overflow-scrolling', 'auto');
         document.addEventListener('touchmove', preventScroll, { passive: false });
 
         return () => {
@@ -135,8 +144,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             document.body.style.overflow = '';
             document.body.style.position = '';
             document.body.style.width = '';
-            // @ts-ignore
-            document.body.style.WebkitOverflowScrolling = '';
+            document.body.style.removeProperty('-webkit-overflow-scrolling');
             document.removeEventListener('touchmove', preventScroll);
         };
     }, [isDragging]);
@@ -193,8 +201,6 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
         lastHapticAt.current = { threshold30: false, threshold70: false };
 
-        if (viewStartTime.current === 0) viewStartTime.current = Date.now();
-
         try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { }
     };
 
@@ -235,7 +241,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             {
                 vibrate([10, 5, 10]);
             }
-            setTimeout(() => setIsBouncing(false), 500); // Reset after animation
+            later(() => setIsBouncing(false), 500);
         }
     };
 
@@ -248,6 +254,12 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         {
             vibrate([50, 20, 100]);
         }
+        // viewTime mide lectura con la carta visible (como en hold),
+        // no el gesto de deslizar: el reloj arranca al revelarse.
+        viewStartTime.current = Date.now();
+    };
+
+    const accumulateViewTime = () => {
         if (viewStartTime.current > 0) {
             totalViewTime.current += Date.now() - viewStartTime.current;
             viewStartTime.current = 0;
@@ -257,6 +269,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     // Ocultar tras revelar: la carta vuelve a taparse (p. ej. si
     // alguien se acerca) sin avanzar de jugador. Se puede re-revelar.
     const handleHide = () => {
+        accumulateViewTime();
         setIsRevealed(false);
         setIsDragging(false);
         dragYRef.current = 0;
@@ -267,22 +280,24 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
     const handleOracleOptionSelect = (hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;
+        accumulateViewTime();
         // Fase 2: la pista elegida se propaga de verdad a los impostores
         // (antes el swipe la descartaba y nunca llegaba).
         onOracleConfirm?.(hint);
         setIsTransmitting(true);
         vibrate([50, 100, 50]);
-        setTimeout(() => {
+        later(() => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
             setIsExiting(true);
-            setTimeout(() => onRevealComplete(totalViewTime.current), 600);
+            later(() => onRevealComplete(totalViewTime.current), 600);
         }, 1200);
     };
 
     const handleProceed = () => {
+        accumulateViewTime();
         setIsExiting(true);
-        setTimeout(() => onRevealComplete(totalViewTime.current), 600);
+        later(() => onRevealComplete(totalViewTime.current), 600);
     };
 
     const isHighIntensity = partyIntensity === 'after_hours' || partyIntensity === 'resaca';
@@ -317,7 +332,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                 >
                     <div
                         className="absolute inset-0 rounded-full animate-ping opacity-20"
-                        style={{ backgroundColor: color }}
+                        style={{ backgroundColor: color, color: readableOn(color) }}
                     />
                     <span className="text-3xl font-black relative z-10" style={{ color }}>
                         {player.name.charAt(0).toUpperCase()}
@@ -353,7 +368,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             borderRadius: theme.radius,
                             inset: 0,
                             backgroundColor: theme.cardBg,
-                            borderColor: isRevealed ? color : `${theme.border}80`,
+                            borderColor: isRevealed ? color : withAlpha(theme.border, '80'),
                             // Sombra fija: animarla en el gesto cuesta GPU.
                             boxShadow: isRevealed ? `0 0 60px ${color}40` : `0 0 24px ${color}26`,
                             transform: 'translate3d(0, 0, 0) scale3d(0.96, 0.96, 1)',
@@ -425,8 +440,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
                         {isRevealed && isRenunciaPending && (
                             <div className="absolute top-4 right-4 z-50 animate-in fade-in zoom-in duration-300">
-                                <div className="px-3 py-1.5 rounded-full backdrop-blur-xl border border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20">
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-purple-300 animate-pulse">
+                                <div className={`px-3 py-1.5 rounded-full backdrop-blur-xl border ${(settings.discreetRevealMode ?? true) ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
+                            style={(settings.discreetRevealMode ?? true) ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
+                                    <p className={`text-[9px] font-black uppercase tracking-widest ${(settings.discreetRevealMode ?? true) ? '' : 'text-purple-300 animate-pulse'}`} style={(settings.discreetRevealMode ?? true) ? { color: theme.text } : undefined}>
                                         DECISIÓN PENDIENTE
                                     </p>
                                 </div>
@@ -448,7 +464,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                         type="button"
                                         onClick={handleProceed}
                                         style={{ backgroundColor: color }}
-                                        className="px-8 py-3 rounded-full text-white font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all"
+                                        className="px-8 py-3 rounded-full font-bold uppercase tracking-widest text-xs shadow-lg active:scale-95 transition-all"
                                     >
                                         {isRenunciaPending ? 'CONTINUAR' : 'SIGUIENTE'}
                                     </button>
@@ -468,7 +484,6 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         onKeyDown={e => {
                             if ((e.key === 'Enter' || e.key === ' ') && !isRevealed) {
                                 e.preventDefault();
-                                if (viewStartTime.current === 0) viewStartTime.current = Date.now();
                                 handleComplete();
                             }
                         }}
@@ -673,10 +688,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             {!isRevealed && !isExiting && (
                 <button
                     type="button"
-                    onClick={() => {
-                        if (viewStartTime.current === 0) viewStartTime.current = Date.now();
-                        handleComplete();
-                    }}
+                    onClick={() => handleComplete()}
                     className="mt-6 px-6 py-3 rounded-full border font-bold uppercase tracking-widest text-xs active:scale-95 transition-transform"
                     style={{ borderColor: theme.border, color: theme.sub }}
                 >

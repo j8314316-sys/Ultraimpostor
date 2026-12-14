@@ -194,6 +194,14 @@ export interface ExperienceConfigSnapshot {
     useSifonMode: boolean;
     usePrismaMode: boolean;
     usePrismaLiteMode: boolean;
+    /** Mesa para la que se calculó el preset: si cambia, deja de ser exacto. */
+    playerCount?: number;
+    favoriteCategories?: string[];
+    partyIntensity?: PartyIntensitySetting;
+    partyMessageFrequency?: PartyMessageFrequency;
+    partyAlcoholFree?: boolean;
+    partyVoiceEnabled?: boolean;
+    partySpeakerMode?: boolean;
 }
 
 export interface OracleSetupData {
@@ -295,6 +303,8 @@ export interface MatchLog {
     prismaWitness?: string;
     /** Protocolos activos en ESTA ronda (XP por ronda actual, Fase 2). */
     protocols?: string[];
+    /** Quién jugó esta ronda en cuarentena INFINITUM (antes de decrementarla). */
+    quarantinePlayerNames?: string[];
 }
 
 export type TrollScenario = 'espejo_total' | 'civil_solitario' | 'falsa_alarma';
@@ -398,6 +408,8 @@ export interface GameState {
     gameData: GamePlayer[];
     impostorCount: number;
     currentPlayerIndex: number;
+    /** Siguiente jugador tras la puerta neutra, si el móvil está pasando. */
+    pendingNextIndex?: number | null;
     startingPlayer: string;
     isTrollEvent: boolean;
     trollScenario: TrollScenario | null;

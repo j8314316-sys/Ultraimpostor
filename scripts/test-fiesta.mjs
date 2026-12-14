@@ -111,8 +111,21 @@ console.log('\n== FIESTA: INTENSIDAD Y OBJETIVO ==');
         const target = pickPartyTarget(pool, recent, rng);
         if (target.id === last) repeats++;
         last = target.id;
-        recent = [target.id, ...recent].slice(0, 3);
+        recent = [target.name.toLowerCase(), ...recent].slice(0, 3); // clave estable de historial
     }
+
+    // Quitar y re-añadir (id nuevo, mismo nombre) no resetea la
+    // anti-repetición: el historial va por clave estable, no por id.
+    let bartenderRepeats = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+        const readded = players(6).map(p => ({ ...p, id: `nuevo-${p.id}` }));
+        const a = assignPartyRoles(readded,
+            { lastBartenders: ['jugador0'], partyRoleHistory: { bartender: ['jugador0'] } },
+            mulberry32(seed));
+        if (a.find(p => p.partyRole === 'bartender')?.name === 'Jugador0') bartenderRepeats++;
+    }
+    check('Fiesta: re-añadir no resetea anti-repetición', bartenderRepeats <= 2,
+        `repeticiones=${bartenderRepeats}/200`);
     check('{TARGET} no repite seguido y rota', repeats === 0, `repeticiones=${repeats}`);
 }
 

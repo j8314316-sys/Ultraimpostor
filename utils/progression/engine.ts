@@ -1,3 +1,4 @@
+import { calculatePartyIntensity } from '../partyLogic';
 import {
     PlayerProgression, ProgressionUnlockEvent, GameState, GamePlayer, ProgressionEra,
     MatchLog, InfinityVault, MedalTier, ProgressionCounters
@@ -102,11 +103,14 @@ export function updateCounters(
     // mirada / restaurada) no entra en la ventana de últimas 10.
     const vt = Math.min(Math.max(player.viewTime || 0, 0) / 1000, 120);
     c.totalViewTimeSeconds += vt;
-    if (vt > 0) {
+    // En Memoria el tiempo es el displayTime configurado, igual para
+    // todos: no debe alimentar medallas de rápido/lento ni la ventana.
+    const memoryRound = !!gameState.settings.memoryModeConfig?.enabled;
+    if (!memoryRound && vt > 0) {
         c.viewTimesLast10 = [vt, ...(c.viewTimesLast10 || []).filter(t => t > 0)].slice(0, 10);
     }
-    if (vt > 0 && vt < 1) c.fastRevealCount += 1;
-    if (vt > 5) c.slowRevealCount += 1;
+    if (!memoryRound && vt > 0 && vt < 1) c.fastRevealCount += 1;
+    if (!memoryRound && vt > 5) c.slowRevealCount += 1;
 
     // Group hash
     const groupHash = gameState.players.map(p => p.profileId || statsKeyForName(p.name)).sort().join('|');
@@ -228,7 +232,7 @@ export function updateCounters(
             ...(gameState.renunciaData ? ['renuncia'] : []),
             ...(gameState.sifonData ? ['sifon'] : []),
             ...(gameState.prismaData ? ['prisma'] : []),
-            ...(gameState.settings.nexusMode ? ['nexus'] : []),
+            ...(gameState.settings.nexusMode && allPlayers.filter(p => p.isImp).length > 1 ? ['nexus'] : []),
             ...(player.isVanguardia ? ['vanguardia'] : []),
         ];
     const protocolCount = protocols.length;
@@ -242,7 +246,8 @@ export function updateCounters(
     // Special modes
     if (gameState.settings.memoryModeConfig?.enabled) c.memoryModeCount += 1;
     if (gameState.settings.memoryModeConfig?.enabled && ['hard', 'extreme'].includes(gameState.settings.memoryModeConfig.difficulty)) c.memoryHardCount += 1;
-    if (gameState.settings.nexusMode) c.nexusActiveCount += 1;
+    if (player.isImp && (player.nexusPartners?.length ?? 0) > 0 &&
+        protocols.includes('nexus')) c.nexusActiveCount += 1;
     if (gameState.settings.partyMode) c.partyModeCount += 1;
     if (gameState.settings.explorerMode) c.explorerModeCount += 1;
 
@@ -253,10 +258,18 @@ export function updateCounters(
     // fiesta de la sesión; resaca en franja 04-11 h. Así una sesión
     // nueva vuelve a aperitivo aunque el historial lleve 200 rondas.
     if (gameState.settings.partyMode) {
-        const sessionRounds = c.consecutiveRoundsInSession;
-        const isResaca = hour >= 4 && hour < 11;
-        if (isResaca) c.partyResacaCount += 1;
-        else if (sessionRounds >= 7) c.partyAfterHoursCount += 1;
+        // Intensidad real de la ronda: ajuste manual o automática por
+        // rondas Fiesta de la sesión (no rondas totales ni hora sola).
+        const partySessionRoundsForIntensity = Math.max(
+            1, gameState.partyState.sessionPartyRounds ?? 1
+        );
+        const intensity = calculatePartyIntensity(
+            partySessionRoundsForIntensity,
+            new Date(),
+            gameState.settings.partyIntensity ?? 'auto'
+        );
+        if (intensity === 'resaca') c.partyResacaCount += 1;
+        else if (intensity === 'after_hours') c.partyAfterHoursCount += 1;
         // Pausa de hidratación alcanzable: cada 5 rondas fiesta de la
         // sesión (o si la interfaz activa el bloqueo). Antes dependía
         // de isHydrationLocked, que nada llegaba a poner a true, y
@@ -278,7 +291,7 @@ export function updateCounters(
     const entropyRaw = matchLog.entropyLevel || 0;
     const entropy = entropyRaw > 1 ? entropyRaw / 10 : entropyRaw;
     if (entropy >= 0.8) c.highEntropyCount += 1;
-    if (matchLog.paranoiaLevel >= 90) c.highParanoiaCount += 1;
+    if (matchLog.paranoiaLevel > 64) c.highParanoiaCount += 1;
     if (matchLog.exhaustionWarning === 'critical') c.exhaustionCriticalCount += 1;
 
     // Konami
@@ -288,7 +301,7 @@ export function updateCounters(
     const viewTimes = allPlayers
         .map(p => Math.min(Math.max(p.viewTime || 0, 0) / 1000, 120))
         .filter(t => t > 0);
-    if (vt > 0 && viewTimes.length > 1) {
+    if (!memoryRound && vt > 0 && viewTimes.length > 1) {
         const avg = viewTimes.reduce((a, b) => a + b, 0) / viewTimes.length;
         if (vt < avg * 0.5) {
             c.fastSuspicionCount += 1;
@@ -313,7 +326,7 @@ export function updateCounters(
     // Quarantine
     const vault = getVault(statsKeyForName(player.name), gameState.history.playerStats);
     c.civilStreakMax = Math.max(c.civilStreakMax || 0, vault.metrics.civilStreak);
-    if (vault.metrics.quarantineRounds > 0 && !player.isImp) {
+    if ((matchLog.quarantinePlayerNames || []).includes(player.name)) {
         c.quarantineCount += 1;
         c.roundsWithoutQuarantine = 0;
     } else {

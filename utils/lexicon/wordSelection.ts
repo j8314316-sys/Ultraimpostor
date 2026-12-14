@@ -105,10 +105,17 @@ export const generateArchitectOptions = (
         // Fallback: todo el pool agotado/excluido. Se ofrece cualquier
         // palabra no repetida entre las dos opciones.
         const cat = pool[Math.floor(Math.random() * pool.length)];
-        const wordPair = pickFrom(cat, taken)
-            || (CATEGORIES_DATA[cat] || []).find(w => !taken.has(w.civ))
-            || CATEGORIES_DATA[cat][0];
-        options.push({ categoryName: cat, wordPair });
+        let wordPair = pickFrom(cat, taken)
+            || (CATEGORIES_DATA[cat] || []).find(w => !taken.has(w.civ));
+        let chosenCat = cat;
+        if (!wordPair) {
+            for (const other of pool) {
+                const found = (CATEGORIES_DATA[other] || []).find(w => !taken.has(w.civ));
+                if (found) { wordPair = found; chosenCat = other; break; }
+            }
+        }
+        wordPair = wordPair || CATEGORIES_DATA[cat][0];
+        options.push({ categoryName: chosenCat, wordPair });
         taken.add(wordPair.civ);
     }
     return [options[0], options[1]];
@@ -525,23 +532,32 @@ export const selectLexiconWord = (
     };
 };
 
+/**
+ * Pistas reales de un par, sin placeholders inventados: las
+ * categorías propias pueden tener 1 sola pista (o ninguna), y
+ * Sifón/Prisma/Vanguardia/Oráculo deben degradar honestamente
+ * en vez de mostrar «Pista Secundaria»/«RUIDO» como si fueran reales.
+ */
+export const realHints = (pair: CategoryData): string[] => {
+    const hints = [...(pair.hints || [])];
+    if (pair.hint && !hints.includes(pair.hint)) hints.push(pair.hint);
+    return hints
+        .map(h => h.trim())
+        .filter(h => h.length > 0 && h !== 'Sin Pista' && h !== 'RUIDO');
+};
+
 export const generateSmartHint = (pair: CategoryData): string => {
-    if (pair.hints && pair.hints.length > 0) {
-        const randomIndex = Math.floor(Math.random() * pair.hints.length);
-        return pair.hints[randomIndex];
+    const hints = realHints(pair);
+    if (hints.length > 0) {
+        return hints[Math.floor(Math.random() * hints.length)];
     }
-    return pair.hint || "Sin Pista";
+    return 'Sin pista en esta categoría';
 };
 
 export const generateVanguardHints = (pair: CategoryData): string => {
-    let hintsToUse = pair.hints || [];
-    if (hintsToUse.length < 2) {
-        hintsToUse = [...hintsToUse, pair.hint || "Sin Pista", "RUIDO"];
-    }
-    
-    const shuffled = shuffleArray(hintsToUse);
-    const selected = shuffled.slice(0, 2);
-    
+    const selected = shuffleArray(realHints(pair)).slice(0, 2);
+    if (selected.length === 0) return 'PISTA: Sin pista en esta categoría';
+    if (selected.length === 1) return `PISTA: ${selected[0]}`;
     return `PISTAS: ${selected[0]} | ${selected[1]}`;
 };
 /**

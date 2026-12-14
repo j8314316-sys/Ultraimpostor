@@ -1,6 +1,7 @@
 import { GamePlayer, CategoryData, PrismaData, PrismaDecision, InfinityVault, MatchLog } from '../../types';
 import { statsKeyForName } from '../identity';
 import { shouldApplyDecision } from './decisionGuard';
+import { realHints } from '../lexicon/wordSelection';
 
 /**
  * PROTOCOLO PRISMA: El Dilema del Infiltrado Solitario
@@ -57,11 +58,10 @@ export const applyPrismaDecision = (
     }
 
     if (decision === 'overload') {
-        const hints = wordPair.hints ?? [];
-        const hint1 = hints[0] ?? wordPair.hint ?? 'Pista 1';
-        const hint2 = hints[1] ?? 'Pista Secundaria';
+        const hints = realHints(wordPair).slice(0, 2);
+        const leaked = hints.length > 0 ? hints : ['Sin pista en esta categoría'];
 
-        updatedPrismaData.leakedHints = [hint1, hint2];
+        updatedPrismaData.leakedHints = leaked;
 
         let targetCivilianIndex = -1;
         if (prismaData.isLite) {
@@ -123,7 +123,7 @@ export const applyPrismaDecision = (
             if (p.id === prismaData.activePlayerId) {
                 return {
                     ...p,
-                    word: `PISTAS: 1) ${hint1} | 2) ${hint2}`,
+                    word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : `PISTA: ${leaked[0]}`,
                     prismaChoice: 'overload',
                     oracleChosen: false,
                     oracleTriggered: false
@@ -132,11 +132,11 @@ export const applyPrismaDecision = (
             if (!p.isImp && index > activeImpIndex) {
                 if (prismaData.isLite) {
                     if (index === targetCivilianIndex) {
-                        return { ...p, leakedPrismaHints: [hint1, hint2] };
+                        return { ...p, leakedPrismaHints: leaked };
                     }
                 } else {
                     // Civil revelando después del impostor: recibe filtración (Resplandor del Prisma)
-                    return { ...p, leakedPrismaHints: [hint1, hint2] };
+                    return { ...p, leakedPrismaHints: leaked };
                 }
             }
             return p;
