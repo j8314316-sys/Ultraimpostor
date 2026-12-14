@@ -53,6 +53,11 @@ export const usePartyPrompts = (gameState: GameState) => {
         return () => { cancelled = true; clearInterval(interval); };
     }, [partyMode]);
 
+    // Ampliar a altavoz a mano: el mensaje se queda hasta descartarlo.
+    const holdPartyMessage = useCallback(() => {
+        if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
+    }, []);
+
     const dismissPartyMessage = useCallback(() => {
         if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
         setPartyPrompt(null);
@@ -121,5 +126,5 @@ export const usePartyPrompts = (gameState: GameState) => {
         if (!partyMode) dismissPartyMessage();
     }, [partyMode, dismissPartyMessage]);
 
-    return { partyPrompt, triggerPartyMessage, dismissPartyMessage, batteryLevel };
+    return { partyPrompt, triggerPartyMessage, dismissPartyMessage, holdPartyMessage, batteryLevel };
 };

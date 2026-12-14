@@ -34,7 +34,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
             <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
                 <SectionHeader
                     icon={<Brain size={16} />}
-                    title="Configuración de Memoria"
+                    title="Configuración de memoria"
                     subtitle="Ajustes de dificultad"
                     theme={theme}
                 />
@@ -52,7 +52,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<Brain size={16} />}
-                title="Configuración de Memoria"
+                title="Configuración de memoria"
                 subtitle="Ajustes de dificultad"
                 badge="ACTIVO"
                 theme={theme}
@@ -79,7 +79,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                         aria-pressed={isActive}
                                         aria-label={`Dificultad de memoria: ${DIFFICULTY_LABELS[d]}${isActive ? ' (activa)' : ''}`}
                                         onClick={() => handleDifficultyChange(d)}
-                                        className="min-h-[44px] py-2.5 px-1 rounded-lg text-[9px] font-black uppercase break-words transition-all duration-200"
+                                        className="min-h-[44px] py-2.5 px-1 rounded-lg text-[11px] font-extrabold break-words transition-all duration-200"
                                         style={{
                                             backgroundColor: isActive
                                                 ? isExtreme ? '#dc262660' : `${theme.accent}25`
@@ -110,7 +110,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                             >
                                 <div className="text-lg mb-1">{stat.icon}</div>
                                 <p className="text-xl font-black mb-1" style={{ color: readableAccent(theme) }}>{stat.val}</p>
-                                <p className="text-[9px] uppercase font-bold" style={{ color: theme.sub }}>{stat.lbl}</p>
+                                <p className="text-[11px] font-bold" style={{ color: theme.sub }}>{stat.lbl}</p>
                             </div>
                         ))}
                     </div>

@@ -29,6 +29,8 @@ interface Props {
     hapticEnabled?: boolean;
     revealSpeed?: 'low' | 'medium' | 'high';
     isArchitectLoading?: boolean;
+    /** Revisar carta: sin botón Siguiente ni su hueco invisible. */
+    hideNextAction?: boolean;
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
 }
 
@@ -51,6 +53,7 @@ export const IdentityCard: React.FC<Props> = ({
     hapticEnabled = true,
     revealSpeed = 'medium',
     isArchitectLoading = false,
+    hideNextAction = false,
     specialHoldType
 }) => {
     const [isHolding, setIsHolding] = useState(false);
@@ -324,7 +327,7 @@ export const IdentityCard: React.FC<Props> = ({
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
             <div className={`text-center transition-all duration-300 ease-out origin-center ${isHolding ? 'scale-90 opacity-80 -translate-y-2' : 'scale-100 opacity-100 translate-y-0'} mb-2 rounded-[2rem] border px-6 py-3 max-w-full`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
-                <p style={{ color: theme.sub }} className="text-xs font-black uppercase tracking-[0.3em] mb-4">Identidad</p>
+                <p style={{ color: theme.sub }} className="ev-eyebrow mb-2">Tu carta</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
                 <div className="relative flex justify-center items-center min-h-10 w-full">
@@ -351,7 +354,7 @@ export const IdentityCard: React.FC<Props> = ({
                     
                     {/* CAPA 2: NOMBRE PRINCIPAL (Con gradiente brillante animado) */}
                     <h2
-                        className={`font-bold relative z-10 break-words max-w-full text-center leading-tight ${isIntroAnim ? 'animate-pulse' : ''}`}
+                        className={`font-bold relative z-10 break-words max-w-full text-center leading-tight ${isIntroAnim ? '' : ''}`}
                         style={{
                             fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
@@ -408,7 +411,7 @@ export const IdentityCard: React.FC<Props> = ({
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
                     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
                     onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}
-                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : 'blur(24px)', transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
+                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, animation: (isHolding && (discreetMode || !player.isImp)) ? 'reveal-pulse 2s infinite' : 'none', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: 'transform' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
                             <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
@@ -419,9 +422,9 @@ export const IdentityCard: React.FC<Props> = ({
                     {/* RENUNCIA BADGE */}
                     {isHolding && isRenunciaPending && (
                         <div className="absolute top-4 right-4 z-50 animate-in fade-in zoom-in duration-300">
-                            <div className={`px-3 py-1.5 rounded-full backdrop-blur-xl border ${discreetMode ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
+                            <div className={`px-3 py-1.5 rounded-full border ${discreetMode ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
                             style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
-                                <p className={`text-[9px] font-black uppercase tracking-widest ${discreetMode ? '' : 'text-purple-300 animate-pulse'}`} style={discreetMode ? { color: theme.text } : undefined}>
+                                <p className={`text-[11px] font-black uppercase tracking-widest ${discreetMode ? '' : 'text-purple-300'}`} style={discreetMode ? { color: theme.text } : undefined}>
                                     DECISIÓN PENDIENTE
                                 </p>
                             </div>
@@ -443,7 +446,7 @@ export const IdentityCard: React.FC<Props> = ({
                                             <RefreshCw size={48} strokeWidth={1.5} className="text-white animate-spin" />
                                         ) : player.isOracle && readyForNext && !discreetMode ? (
                                              <div className="relative">
-                                                <div className="absolute inset-0 bg-violet-500/50 blur-xl animate-pulse" />
+                                                <div className="absolute inset-0 bg-violet-500/50 blur-xl" />
                                                 <Eye size={48} className="text-violet-400 relative z-10" />
                                              </div>
                                         ) : <Lock size={48} strokeWidth={1.5} style={{ color: theme.text }} />}
@@ -452,10 +455,10 @@ export const IdentityCard: React.FC<Props> = ({
                                 <div className="flex-1 flex flex-col items-center justify-end gap-4">
                                     {!isArchitectLoading && (
                                         <>
-                                            <div className="w-20 h-20 rounded-full border-2 flex items-center justify-center transition-colors duration-300 backdrop-blur-sm bg-black/10" style={{ borderColor: `${color}60` }}>
+                                            <div className="w-20 h-20 rounded-full border-2 flex items-center justify-center transition-colors duration-300 " style={{ borderColor: `${color}60` }}>
                                                 <Fingerprint size={40} color={color} className="opacity-80" />
                                             </div>
-                                            <p style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="text-[9px] font-black tracking-widest uppercase px-3 py-1.5 rounded-full border">Mantener pulsado</p>
+                                            <p style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="ev-chip border">Mantener pulsado</p>
                                         </>
                                     )}
                                 </div>
@@ -481,8 +484,8 @@ export const IdentityCard: React.FC<Props> = ({
                     </div>
                     {isHolding && !oracleSelectionMade && !specialHoldType && (
                         <div className="absolute bottom-8 left-0 w-full flex justify-center">
-                            <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="text-[9px] font-black uppercase tracking-widest text-center flex flex-col items-center gap-1 px-3 py-1.5 rounded-full border">
-                                {isOracleLockedOpen ? <><MousePointerClick size={12} className="animate-bounce" /> Selecciona una opción</> : "Soltar"}
+                            <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="ev-chip border text-center">
+                                {isOracleLockedOpen ? <><MousePointerClick size={12} className="" /> Selecciona una opción</> : "Suelta para ocultar"}
                             </p>
                         </div>
                     )}
@@ -492,6 +495,7 @@ export const IdentityCard: React.FC<Props> = ({
             <div className="sr-only" role="status" aria-live="polite">
                 {isHolding ? 'Carta revelada.' : ''}
             </div>
+            {!hideNextAction && (
             <div className="h-16 w-full flex items-center justify-center relative mt-4">
                 <button
                     ref={nextButtonRef}
@@ -499,23 +503,19 @@ export const IdentityCard: React.FC<Props> = ({
                     disabled={!isButtonVisible}
                     aria-hidden={!isButtonVisible}
                     tabIndex={isButtonVisible ? 0 : -1}
-                    style={{ backgroundColor: color, color: readableOn(color), opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 20px ${color}` : undefined, animation: isButtonVisible ? (isLastPlayer ? 'none' : 'shadow-pulse 2s infinite ease-in-out') : 'none' }}
+                    style={{ backgroundColor: color, color: readableOn(color), opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 20px ${color}` : undefined, animation: 'none' }}
                     className={`relative z-20 w-full max-w-xs py-3 px-6 font-bold transition-all duration-300 flex items-center justify-center gap-2 rounded-full overflow-hidden transform-gpu ${isLastPlayer ? 'active:scale-90' : 'active:scale-95'}`}
                 >
-                    {isLastPlayer && (
-                        <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden rounded-full">
-                            <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.5s_infinite]" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)' }} />
-                        </div>
-                    )}
                     <div className="absolute inset-[2px] rounded-full z-0" style={{ backgroundColor: color }} />
                     <span className="relative z-10 tracking-widest">
-                        {isLastPlayer ? (isParty && !partyAlcoholFree ? 'EMPEZAR EL BOTELLÓN' : 'EMPEZAR PARTIDA') : (
-                            isRenunciaPending ? 'CONTINUAR' : (isParty && !partyAlcoholFree ? 'SIGUIENTE BORRACHO' : 'SIGUIENTE JUGADOR')
+                        {isLastPlayer ? 'A la mesa' : (
+                            isRenunciaPending ? 'Continuar' : 'Siguiente jugador'
                         )}
                     </span>
                     {isLastPlayer ? <Play size={20} fill="currentColor" className="relative z-10"/> : <ArrowRight size={20} className="relative z-10"/>}
                 </button>
             </div>
+            )}
         </div>
     );
 };

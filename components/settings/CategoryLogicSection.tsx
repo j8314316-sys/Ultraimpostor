@@ -3,7 +3,7 @@ import { Filter, Star, Repeat, Compass, AlertTriangle } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
     SectionContainer, SectionHeader, ContentCard,
-    SettingRow, PremiumToggle, SegmentedControl, ConfirmToggle
+    SettingRow, PremiumToggle, SegmentedControl
 } from './SettingsComponents';
 import { REPETITION_LABELS, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { CATEGORY_ID_SET } from '../../categories';
@@ -47,7 +47,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
         <SectionHeader
             icon={<Filter size={16} />}
-            title="Lógica de Categorías"
+            title="Lógica de categorías"
             subtitle="Distribución y repetición"
             theme={theme}
         />
@@ -59,7 +59,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
             >
                 <div className="mb-3">
                     <span className="text-sm font-bold block mb-1" style={{ color: theme.text }}>
-                        Control Anti-Repetición
+                        Control anti-repetición
                     </span>
                     <span className="text-[10px] leading-snug block" style={{ color: theme.sub }}>
                         {`Solo actúa dentro de una selección manual de categorías (de 2 a ${totalCategories - 1}). Sin selección manual —o con todas marcadas— manda el enfriamiento automático y este ajuste no se aplica.`}
@@ -87,7 +87,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
                 <SettingRow
                     icon={<Star size={14} />}
                     iconColor="#eab308"
-                    title="Boost de Rareza"
+                    title="Impulso de rareza"
                     subtitle="Prioriza las categorías menos usadas al sortear la categoría de la ronda"
                     action={
                         <PremiumToggle
@@ -100,10 +100,10 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
                 />
                 <SettingRow
                     icon={<Repeat size={14} />}
-                    title="Modo Rotación"
+                    title="Modo rotación"
                     subtitle="Recorre tu selección manual en orden estricto, una categoría por ronda. Sin selección manual no actúa. Excluye al Modo Explorador."
                     action={
-                        <ConfirmToggle
+                        <PremiumToggle
                             active={!!settings.rotationMode}
                             hapticEnabled={settings.hapticFeedback}
                             onClick={() => onUpdateSettings(
@@ -119,10 +119,10 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
                 <SettingRow
                     icon={<Compass size={14} />}
                     iconColor="#10b981"
-                    title="Modo Explorador"
+                    title="Modo explorador"
                     subtitle="No repite categoría hasta agotar el mazo: tu selección manual, o todas si no seleccionas ninguna. Excluye al Modo Rotación."
                     action={
-                        <ConfirmToggle
+                        <PremiumToggle
                             active={!!settings.explorerMode}
                             hapticEnabled={settings.hapticFeedback}
                             onClick={() => onUpdateSettings(

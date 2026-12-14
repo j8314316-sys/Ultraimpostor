@@ -1,0 +1,336 @@
+#!/usr/bin/env node
+/**
+ * Guardas del sistema visual (interfaz 2026-12-14): utilidades ev-*
+ * presentes y usadas, calma de animaciones decorativas continuas
+ * (solo estado real: cuenta atrás crítica, mantener pulsado,
+ * batería crítica, confirmación de borrado) y sin blur nuevo.
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+let failures = 0;
+let checked = 0;
+const ok = (cond, label) => {
+    checked++;
+    if (cond) console.log(`OK  ${label}`);
+    else { failures++; console.log(`FALLO  ${label}`); }
+};
+
+console.log('\n== INTERFAZ 2026-12-14 ==');
+
+const css = read('index.css');
+for (const cls of ['ev-card', 'ev-inner', 'ev-eyebrow', 'ev-section-title',
+    'ev-lead', 'ev-chip', 'ev-btn', 'ev-btn-primary', 'ev-pressable',
+    'ev-selected', 'ev-dialog', 'ev-nums']) {
+    ok(css.includes(`.${cls}`), `sistema visual: .${cls} definida`);
+}
+ok(!/\.ev-[^{]*\{[^}]*backdrop-filter/.test(css), 'sistema visual sin backdrop-filter nuevo');
+ok(!/\.ev-[^{]*\{[^}]*animation:[^}]*infinite/.test(css), 'sistema visual sin animaciones infinitas');
+
+const walk = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })
+    .flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
+const files = [...walk('components'), 'App.tsx'].filter(f => f.endsWith('.tsx'));
+const all = files.map(f => [f, read(f)]);
+
+// Las utilidades se usan de verdad, no son CSS muerto.
+const evUses = all.reduce((n, [, src]) => n + (src.match(/\bev-(card|chip|btn|pressable|eyebrow|section-title|lead|dialog|selected|nums|inner)\b/g) || []).length, 0);
+ok(evUses >= 40, `utilidades ev-* usadas en pantallas (${evUses} usos)`);
+
+// Calma: pulsos/rebotes continuos solo donde señalan estado.
+const allowed = [
+    ['components/MemoryRevealCard.tsx', 'timeLeft <= 3'],
+    ['components/views/ResultsView.tsx', 'isHoldingDecrypt'],
+    ['components/views/ResultsView.tsx', "exhaustionWarning === 'critical'"],
+];
+const stray = [];
+for (const [f, src] of all) {
+    for (const line of src.split('\n')) {
+        if (/animate-(pulse|ping|bounce)\b/.test(line)
+            && !allowed.some(([af, marker]) => af === f && line.includes(marker))) {
+            stray.push(`${f}: ${line.trim().slice(0, 80)}`);
+        }
+    }
+}
+ok(stray.length === 0, `sin pulsos decorativos continuos${stray.length ? ' — ' + stray.join(' | ') : ''}`);
+
+// Objetivos: ningún botón nuevo por debajo de 44px vía touch-compact
+// fuera de los ya conocidos (badge de borrar preset).
+const compact = all.filter(([, src]) => src.includes('touch-compact')).map(([f]) => f);
+ok(compact.length <= 2, `touch-compact acotado (${compact.join(', ') || 'ninguno'})`);
+
+// Lenguaje de mesa y secreto de silueta (bloques 2-4).
+const setup = read('components/views/SetupView.tsx');
+ok(!setup.includes('Fuerza Infiltrada') && !setup.includes('Reclutamiento')
+    && !setup.includes('INICIAR MISIÓN'), 'setup sin jerga: Impostores/Jugadores/Empezar');
+ok(setup.includes('El móvil pasará en este orden'), 'orden de paso explicado en la sala');
+ok((setup.match(/jugadores más.*para empezar|jugador más.*para empezar/g) || []).length >= 2,
+    'motivo visible cuando Empezar está deshabilitado (ambos layouts)');
+const memory = read('components/MemoryRevealCard.tsx');
+ok(memory.includes('decoyIndex') && memory.includes('discreetMode && player.isImp'),
+    'Memoria discreta: fila señuelo para el impostor');
+for (const f of ['ArchitectCuration', 'RenunciaDecisionView', 'SifonDecisionView', 'PrismaDecisionView']) {
+    const src = read(`components/${f}.tsx`);
+    ok(!/opacity: \w+ \? 1 : 0,/.test(src) && src.includes('Elige una'),
+        `${f}: confirmar visible deshabilitado hasta elegir`);
+}
+const results = read('components/views/ResultsView.tsx');
+ok(results.includes('Tiempos de carta') && !results.includes('Análisis de tiempos'),
+    'resultados: tiempos sin juicio de sospecha');
+ok(!read('components/settings/StatsSection.tsx').includes('Clasificación de Agentes'),
+    'progresión sin clasificación/podio');
+ok(read('components/CardShuffle.tsx').includes('Toca para saltar'),
+    'barajado saltable con un toque');
+
+
+// --- Bloque A (setup, continuación 2026-12-14) ---
+const bank = read('components/PlayerBank.tsx');
+ok(!bank.includes('Banco de Agentes') && bank.includes('Banco de jugadores'),
+    'banco: «Banco de jugadores», sin jerga de agentes');
+ok(!/opacity-0 group-hover/.test(bank) && bank.includes('opacity-60 hover:opacity-100'),
+    'banco: borrar visible tenue en táctil, no invisible tocable');
+ok(!bank.includes('text-center opacity-50'),
+    'banco: estado vacío sin atenuar el texto');
+ok(bank.includes('Sala completa ({currentPlayers.length}/{GAME_LIMITS.MAX_PLAYERS})')
+    && bank.includes('disabled={inGame || roomFull}'),
+    'banco: sala completa anunciada y Añadir deshabilitado');
+
+const modeTabs = read('components/GameModeWithTabs.tsx');
+ok(modeTabs.includes('grid grid-cols-2 gap-2.5') && !modeTabs.includes('grid-cols-3'),
+    'modos: tarjetas a 2 columnas');
+ok(modeTabs.includes('min-h-[132px]') && modeTabs.includes('ev-inner ev-pressable')
+    && modeTabs.includes('justify-start') && !modeTabs.includes('opacity-80'),
+    'modos: tarjeta del sistema, sin atenuar inactivos');
+ok(modeTabs.includes('w-5 h-5 rounded-full') && !modeTabs.includes('w-1.5 h-1.5 rounded-full'),
+    'modos: activo con check de 20px, no punto de 6px');
+ok(modeTabs.includes('{mode.disabledReason && (')
+    && modeTabs.includes('{mode.description}'),
+    'modos: descripción intacta y motivo debajo a opacidad plena');
+ok(!modeTabs.includes('max-w-0 opacity-0') && modeTabs.includes('{tab.label}'),
+    'modos: pestañas con etiqueta de texto siempre visible');
+
+// Descripciones de protocolo legibles de un vistazo (≤100 caracteres).
+for (const id of ['troll', 'magistrado', 'renuncia', 'sifon', 'prisma']) {
+    const line = setup.split('\n').find(l => l.includes(`id: '${id}'`)) || '';
+    const desc = (line.match(/description: '([^']*)'/) || [])[1] || '';
+    ok(desc.length > 0 && desc.length <= 100,
+        `descripción ${id} ≤100 caracteres (${desc.length})`);
+}
+
+ok(!setup.includes('backdrop-blur') && !setup.includes('infinite'),
+    'setup: sin backdrop-blur ni animaciones infinitas residuales');
+ok(!setup.includes('SALA DE JUGADORES') && !setup.includes('escuadrón')
+    && !setup.includes('Falta 1 agente') && !setup.includes('Protocolos de Misión'),
+    'setup: jerga residual a lenguaje de mesa');
+ok((setup.match(/El móvil pasará en este orden/g) || []).length >= 2,
+    'orden de paso explicado en ambos layouts');
+ok(setup.includes("'Sin protocolos'") && setup.includes("'Todas las categorías'")
+    && (setup.match(/tableSummaryBlock/g) || []).length >= 3,
+    'resumen de mesa antes de Empezar en ambos layouts');
+ok((setup.match(/Cómo se juega/g) || []).length >= 2
+    && setup.includes('{categoriesSummary}'),
+    'fila Cómo se juega/Progresión y subtítulo dinámico de Categorías');
+ok(setup.includes('playerCount > 10') && setup.includes('playerCount > 12 || gameState.settings.largeText'),
+    'sala compacta: pestañas >10, sin pestañas >12 o texto grande');
+ok(setup.indexOf('id="player-name-input"') < setup.indexOf('<PlayerCardPremium'),
+    'sin pestañas: input de añadir sobre la rejilla');
+ok(setup.indexOf('{experiencePresetsBlock}') > setup.indexOf('Extended Player Grid'),
+    'pestañas: presets tras la sala');
+ok((setup.match(/disabled=\{gameState\.impostorCount <= 1\}/g) || []).length === 2
+    && (setup.match(/disabled=\{gameState\.impostorCount >= maxImpostors\}/g) || []).length === 2,
+    'stepper de impostores deshabilitado en extremos (ambos layouts)');
+ok(setup.includes('trimmed.length < 2') && setup.includes('newPlayerName.trim().length < 2'),
+    'sin error «Mínimo 2 caracteres» con 1 carácter');
+ok((setup.match(/>Banco<\/span>/g) || []).length === 2,
+    'banco con etiqueta de texto en ambos layouts');
+
+const presets = read('components/ExperiencePresets.tsx');
+ok(presets.includes('Sin preset') && presets.includes("'--ev-ring': theme.accent"),
+    'presets: «Sin preset» y anillo activo en accent');
+ok(/\.ev-eyebrow \{[^}]*font-size: 0\.6875rem/.test(css)
+    && /\.ev-chip \{[^}]*font-size: 0\.6875rem/.test(css),
+    'ev-eyebrow/ev-chip en rem: crecen con texto grande');
+const playerCard = read('components/PlayerCardPremium.tsx');
+ok(!playerCard.includes('showStats') && playerCard.includes('title={player.name}'),
+    'tarjeta de jugador: tooltip muerto fuera, nombre con title');
+
+// --- Bloque B (reparto/resultados, continuación 2026-12-14) ---
+const revealing = read('components/views/RevealingView.tsx');
+const roleContent = read('components/RoleContent.tsx');
+ok(revealing.includes('cardVisible && protocolExplanation')
+    && !revealing.includes('hasSeenCurrentCard && hasSifonLeak')
+    && !revealing.includes('postMemoryViewTime'),
+    'reparto: explicación solo con la carta visible, sin pausa post-Memoria');
+ok(roleContent.includes('Filtración: uno de los impostores tiene estas pistas')
+    && memory.includes('Filtración: un impostor tiene'),
+    'filtración Sifón/Prisma dentro de la carta (hold/swipe y Memoria)');
+ok(revealing.includes('decisionHidden') && revealing.includes('savedSifonSel')
+    && revealing.includes('> Ocultar'),
+    'decisiones: Ocultar a puerta neutra conservando la selección');
+ok(revealing.includes('playerColor(player, i)') && revealing.includes(': theme.border'),
+    'puntos de progreso: pasado/futuro neutros, activo en color de jugador');
+ok(read('constants.ts').includes('export const playerColor')
+    && read('App.tsx').includes('playerColor(player, gameState.currentPlayerIndex)'),
+    'color de jugador único vía playerColor(player, index)');
+
+const shell = read('components/DecisionShell.tsx');
+ok(shell.includes('ev-action-bar') && shell.includes('discreetMode ? <Fingerprint')
+    && shell.includes('ev-selected') && !shell.includes('aria-hidden={!'),
+    'decisiones: confirmar fijo, discreto neutro, selección check+anillo');
+for (const f of ['ArchitectCuration', 'RenunciaDecisionView', 'SifonDecisionView', 'PrismaDecisionView']) {
+    const src = read(`components/${f}.tsx`);
+    ok(src.includes('DecisionShell') && src.includes('discreetMode')
+        && !src.includes('aria-hidden={!') && !src.includes('backdrop-blur'),
+        `${f}: carcasa común, discreto y sin blur`);
+}
+const renuncia = read('components/RenunciaDecisionView.tsx');
+ok(renuncia.includes('Quedarme de impostor')
+    && renuncia.includes('Ser civil y que otro ocupe mi plaza sin elegirlo yo')
+    && renuncia.includes('Ser civil y sortear mi plaza entre elegibles')
+    && renuncia.indexOf('El sorteo no está disponible') > renuncia.indexOf("title=\"Ser civil y sortear"),
+    'Renuncia: títulos únicos de mesa y motivo fuera del botón');
+const oracle = read('components/views/OracleSelectionView.tsx');
+ok(oracle.includes('discreetMode') && oracle.includes('Sigue manteniendo…')
+    && oracle.includes('No se pudo preparar esta carta') && oracle.includes('ev-action-bar'),
+    'Oráculo: discreto, progreso al mantener, error neutro y confirmar fijo');
+const swipe = read('components/SwipeRevealCard.tsx');
+ok(swipe.includes('w-12 h-12') && swipe.includes('100dvh - 16rem')
+    && swipe.includes('Desliza hacia arriba') && swipe.includes('Math.max(0.85')
+    && !swipe.includes("touchAction: 'none',\n                WebkitOverflowScrolling"),
+    'swipe: avatar 48, carta acotada por dvh, pista legible, touch solo en tapa');
+ok(memory.includes('seed ??') && memory.includes('player.id')
+    && memory.includes('Sigue manteniendo…') && memory.includes('wordsToShow.length === 0')
+    && !memory.includes('backdrop-blur') && !memory.includes('bg-white/5'),
+    'Memoria: señuelo ronda+jugador, superficies de tema, vacío con salida');
+
+const identity = read('components/IdentityCard.tsx');
+ok(identity.includes("'Siguiente jugador'") && identity.includes("'A la mesa'")
+    && !identity.includes('SIGUIENTE BORRACHO') && !identity.includes('BOTELLÓN')
+    && identity.includes("theme.blur ? `blur(${theme.blur})` : undefined"),
+    'carta: Siguiente jugador/A la mesa sin bebida, blur solo si el tema lo pide');
+ok(roleContent.includes('cuenta doble solo en ese empate')
+    && !roleContent.includes('Tu voto cuenta doble en caso de empate'),
+    'Alcalde: voto doble solo como desempate en persona, la app no vota');
+ok(read('components/SifonDecisionView.tsx').includes('Sin pistas que robar')
+    && read('components/PrismaDecisionView.tsx').includes('quedará como testigo'),
+    'Sifón sin pistas re-etiquetado y testigo Prisma explicado');
+
+ok(results.includes('Revisar una carta') && !results.includes('Revisar Rol')
+    && !results.includes('fixed bottom-[calc(1.5rem')
+    && results.includes('overflow-y-auto'),
+    'debate: scroll y Revisar una carta en flujo, no flotante');
+ok(results.includes('Reloj en pausa por un anuncio de la app')
+    && results.includes('disabled={pausedExternally}')
+    && !results.includes('animate-flip') && !results.includes('DigitFlip'),
+    'reloj: estado textual, toggle deshabilitado en pausa externa, dígito directo');
+ok(results.indexOf('Los Impostores eran') < results.indexOf('Resumen del reparto')
+    && results.includes('summaryOpen') && results.includes('Tiempo mirando la carta · no incluye decisiones')
+    && results.includes('ChevronDown'),
+    'descifrado: impostores tras la palabra, resumen plegado, chevron y etiqueta');
+ok(results.includes('hideNextAction') && results.includes('isParty={gameState.settings.partyMode}')
+    && !results.includes('backdrop-blur'),
+    'revisar carta: sin hueco de Siguiente, isParty real, sin blur');
+
+const night = read('components/NightSummary.tsx');
+ok(night.includes('Copiar resumen sin spoilers') && night.includes('ev-action-bar')
+    && !night.includes('backdropFilter'),
+    'noche: pie fijo, velo sólido y copiar sin spoilers');
+const unlocks = read('components/progression/UnlockNotification.tsx');
+ok(unlocks.includes('Para {playerName}') && unlocks.includes("bronze: 'Bronce'")
+    && unlocks.includes('unlocks.length > 8'),
+    'desbloqueos: Para {nombre}, tier en español, barra si >8');
+const prestige = read('components/progression/PrestigeSequence.tsx');
+ok(prestige.includes("phase !== 'flash'") && prestige.includes("data-perf') === 'low'"),
+    'Prestigio: Continuar sin esperar al final y respeto a ligero');
+const profile = read('components/progression/PlayerProfileView.tsx');
+ok(!profile.includes('backdropFilter') && !profile.includes('30px')
+    && profile.includes('Bronce ${medal.bronze}')
+    && profile.includes('break-words') && profile.includes('Bronce (${medalStats.bronze})'),
+    'perfil: sin blur, medallas con criterio, filtros con texto, nombre entero');
+const shuffle = read('components/CardShuffle.tsx');
+ok(shuffle.includes('players.slice(0, 8)') && !shuffle.includes('blur'),
+    'barajado: máximo 8 cartas y sin blur');
+ok(css.includes('[class*="animate-["]') && /\.ev-action-bar \{[^}]*position: sticky/.test(css),
+    'ligero apaga animate-[ arbitrarias y ev-action-bar es fija');
+
+// --- Bloque C (ajustes/categorías/manual/onboarding/Fiesta) ---
+const manualView = read('components/manual/ManualView.tsx');
+const manualCard = read('components/manual/ManualCard.tsx');
+const manualSidebar = read('components/manual/ManualSidebar.tsx');
+ok(!manualView.includes('FLOATING NAVIGATION PILL') && manualView.includes('>Índice</span>')
+    && manualView.includes('Anterior sección') && manualView.includes('Siguiente sección'),
+    'manual: sin pill flotante, botón Índice con texto y anterior/siguiente en flujo');
+ok(!manualView.includes('backdropFilter') && !manualSidebar.includes('backdrop')
+    && !manualCard.includes('backdrop-blur') && !manualCard.includes('rotateX')
+    && manualCard.includes('color: theme.text'),
+    'manual: sin blur ni tilt 3D, título de tarjeta en color de texto');
+ok(manualView.includes('secciones') && manualView.includes('jumpToSection')
+    && manualView.includes('sectionBeforeSearchRef')
+    && read('components/manual/manualSearch.tsx').includes('tokens.every'),
+    'manual: búsqueda por palabras con contador, chips de salto y restaurar al limpiar');
+ok(manualSidebar.includes('Secciones visitadas') && manualView.includes('visitedSections'),
+    'manual: progreso veraz de secciones visitadas');
+
+const drawer = read('components/SettingsDrawer.tsx');
+ok(drawer.includes('sticky top-0 z-30') && drawer.includes('--ev-settings-header-h')
+    && drawer.includes('searchNotices') && !drawer.includes('BUSCAR'),
+    'ajustes: cabecera fija sólida, avisos de callejón y título en frase');
+const settingsComponents = read('components/settings/SettingsComponents.tsx');
+ok(settingsComponents.includes('repeating-linear-gradient') && settingsComponents.includes("min-w-[4.5rem]")
+    && settingsComponents.includes('Bajar volumen') && settingsComponents.includes('Subir volumen')
+    && !settingsComponents.includes('ConfirmToggle'),
+    'ajustes: deshabilitado rayado, confirmación con ancho reservado, volumen +/−');
+const categoryLogic = read('components/settings/CategoryLogicSection.tsx');
+ok(!categoryLogic.includes('ConfirmToggle') && categoryLogic.includes('Impulso de rareza')
+    && read('components/settings/RevealMethodSection.tsx').includes('confirmText="¿Apagar?"'),
+    'ajustes: confirmación solo en Discreto, Rotación/Explorador directos');
+ok(!read('components/settings/PerformanceSection.tsx').includes('opacity'),
+    'rendimiento: sin opacidades inline que el contraste reforzado no alcanza');
+const allSettings = ['CategoryLogicSection','InterfaceSection','VisualEngineSection','SensorialSection']
+    .map(f => read(`components/settings/${f}.tsx`)).join('\n');
+ok(!/Boost de Rareza|Layout por pestañas|Silenciar Popups|Motor Visual|Experiencia Sensorial/.test(allSettings),
+    'ajustes: anglicismos fuera (impulso/presentación/avisos/temas/sonido)');
+ok(read('components/settings/VisualEngineSection.tsx').includes('var(--ev-settings-header-h')
+    && read('components/settings/SystemSection.tsx').includes('flex flex-col gap-3 sm:flex-row'),
+    'ajustes: sticky de temas bajo la cabecera y stepper Magistrado apilado en móvil');
+ok(read('components/settings/PartySection.tsx').includes('×${count}'),
+    'Fiesta en ajustes: Bufón ×2, no «Bufón, Bufón»');
+
+const categories = read('components/CategorySelector.tsx');
+ok(categories.includes('selectionUndo') && categories.includes('Deshacer')
+    && categories.includes("if (mode === 'collections') setSearchQuery('')")
+    && categories.includes('Guardar conjunto') && categories.includes('Compacta'),
+    'categorías: deshacer en bloque, búsqueda no huérfana, botones con texto');
+ok(!/MARCAR TODAS|SORPRÉNDEME|RESULTADO/.test(categories)
+    && categories.includes('¿Borrar?') && !categories.includes('animate-pulse')
+    && categories.includes('Vista compacta: se ocultan'),
+    'categorías: sin grito, borrar textual sin pulso y aviso de compacta');
+ok(!read('components/categorySelector/CollectionGrid.tsx').includes('backdropFilter')
+    && read('components/categorySelector/PreviewModal.tsx').includes('Desmarcar categoría')
+    && read('components/categorySelector/SavePresetModal.tsx').includes('onClick={onClose}'),
+    'categorías: colecciones sin blur, vista previa desmarca, modales cierran tocando fuera');
+
+const userCats = read('components/UserCategoriesPanel.tsx');
+ok(userCats.includes('Palabra civil') && userCats.includes('grid grid-cols-2')
+    && userCats.includes('¿Descartar los cambios sin guardar?')
+    && userCats.includes('Guardando…') && userCats.includes('errorsRef'),
+    'propias: tarjeta por par con etiquetas, cancelar con confirmación, Guardando…, errores con foco');
+
+const party = read('components/PartyNotification.tsx');
+ok(!party.includes('pr-24') && party.includes('Ampliar') && party.includes('Descartar')
+    && party.includes('Cerrar mensaje de Fiesta'),
+    'Fiesta: aviso con botones etiquetados y altavoz con X visible');
+ok(setup.includes('Cada 5 rondas Fiesta toca pausa') && setup.includes('role="progressbar"')
+    && setup.includes('aria-label="Tiempo de pausa de agua"'),
+    'hidratación: texto veraz y barra de progreso');
+const onboarding = read('components/Onboarding.tsx');
+ok(onboarding.includes('orden de jugadores del menú principal')
+    && onboarding.includes('suspended') && (onboarding.match(/Saltar/g) || []).length >= 1
+    && !read('App.tsx').includes('dismissIntro(); openManual'),
+    'onboarding: orden de paso, Saltar siempre y Manual sin quemar la intro');
+ok(bank.includes('getPlayerColorForName(name)') && bank.includes('data-dialog-initial')
+    && profile.includes('Perfil de jugador') && profile.includes('grid grid-cols-3')
+    && profile.includes('Sin desbloquear') && !profile.includes('PERFIL DE AGENTE'),
+    'banco/perfil: avatar estable, sin robar teclado, colectables legibles');
+
+console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
+if (failures) process.exit(1);

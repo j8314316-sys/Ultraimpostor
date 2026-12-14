@@ -81,8 +81,6 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
     // leerse (los acentos de temas claros caían a ~3:1 como texto).
     const accentOnDark = readableOnDark(theme.accent);
     const rankOnDark = readableOnDark(progression.rank.color);
-    const isPerfMode = typeof document !== 'undefined' && document.documentElement.getAttribute('data-perf') === 'low';
-    const blurValue = isPerfMode ? '4px' : (theme.blur ? `${parseInt(theme.blur)}px` : '30px');
 
     return (
         <div
@@ -91,11 +89,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             aria-modal="true"
             aria-label={`Perfil de ${playerName}`}
             className="fixed inset-0 z-[250] flex flex-col"
-            style={{ 
-                backgroundColor: 'rgba(0,0,0,0.92)', 
-                backdropFilter: `blur(${blurValue})`,
-                WebkitBackdropFilter: `blur(${blurValue})`
-            }}
+            style={{ backgroundColor: 'rgba(0,0,0,0.96)' }}
         >
             {/* Header */}
             <div className="flex items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
@@ -108,8 +102,8 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                 >
                     <X size={18} />
                 </button>
-                <span className="text-[9px] font-black uppercase tracking-[0.3em]" style={{ color: '#cbd5e1' }}>
-                    PERFIL DE AGENTE
+                <span className="ev-eyebrow" style={{ color: '#cbd5e1' }}>
+                    Perfil de jugador
                 </span>
                 <div className="w-11" />
             </div>
@@ -137,7 +131,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                             {progression.rank.icon}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h2 className="text-lg font-black tracking-wider truncate" style={{ color: '#fff' }}>
+                            <h2 className="text-lg font-black tracking-wider break-words" style={{ color: '#fff' }}>
                                 {playerName}
                             </h2>
                             <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: rankOnDark }}>
@@ -157,10 +151,10 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                     {!isSupremo ? (
                         <div>
                             <div className="flex justify-between mb-1">
-                                <span className="text-[9px] font-mono opacity-60" style={{ color: '#fff' }}>
+                                <span className="text-[11px] font-mono opacity-60" style={{ color: '#fff' }}>
                                     Nivel {progression.level}
                                 </span>
-                                <span className="text-[9px] font-mono opacity-60" style={{ color: '#fff' }}>
+                                <span className="text-[11px] font-mono opacity-60" style={{ color: '#fff' }}>
                                     {current} / {needed} XP
                                 </span>
                             </div>
@@ -174,11 +168,11 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                 />
                             </div>
                             <div className="flex justify-between mt-1.5">
-                                <span className="text-[8px] font-mono" style={{ color: '#fff' }}>
+                                <span className="text-[11px] font-mono" style={{ color: '#fff' }}>
                                     XP Total: {progression.totalXpAllTime.toLocaleString()}
                                 </span>
                                 {progression.prestigeCount > 0 && (
-                                    <span className="text-[8px] font-black uppercase" style={{ color: rankOnDark }}>
+                                    <span className="text-[11px] font-black uppercase" style={{ color: rankOnDark }}>
                                         ✦ Prestige ×{progression.prestigeCount}
                                     </span>
                                 )}
@@ -189,7 +183,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                             <span className="text-xl font-black" style={{ color: rankOnDark }}>
                                 ∞ SUPREMO
                             </span>
-                            <p className="text-[9px] font-mono mt-1" style={{ color: '#fff' }}>
+                            <p className="text-[11px] font-mono mt-1" style={{ color: '#fff' }}>
                                 Legado: {(progression.legacyPoints || 0).toLocaleString()} pts
                             </p>
                         </div>
@@ -199,19 +193,19 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                     <div className="grid grid-cols-4 gap-2 mt-4 pt-3 border-t" style={{ borderColor: `${progression.rank.color}15` }}>
                         <div className="text-center">
                             <p className="text-sm font-black" style={{ color: '#fff' }}>{medalStats.unlocked}</p>
-                            <p className="text-[7px] font-mono uppercase" style={{ color: '#fff' }}>Medallas</p>
+                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Medallas</p>
                         </div>
                         <div className="text-center">
                             <p className="text-sm font-black" style={{ color: '#fff' }}>{progression.trophies.length}</p>
-                            <p className="text-[7px] font-mono uppercase" style={{ color: '#fff' }}>Trofeos</p>
+                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Trofeos</p>
                         </div>
                         <div className="text-center">
                             <p className="text-sm font-black" style={{ color: '#fff' }}>{progression.collectibles.length}</p>
-                            <p className="text-[7px] font-mono uppercase" style={{ color: '#fff' }}>Items</p>
+                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Objetos</p>
                         </div>
                         <div className="text-center">
                             <p className="text-sm font-black" style={{ color: '#fff' }}>{progression.counters.sessionsPlayed}</p>
-                            <p className="text-[7px] font-mono uppercase" style={{ color: '#fff' }}>Sesiones</p>
+                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Sesiones</p>
                         </div>
                     </div>
                 </div>
@@ -222,7 +216,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                 {([
                     { id: 'medals' as const, label: 'Medallas', icon: <Award size={13} />, count: `${medalStats.unlocked}/${MEDALS.length}` },
                     { id: 'trophies' as const, label: 'Trofeos', icon: <Trophy size={13} />, count: `${progression.trophies.length}/${TROPHIES.length}` },
-                    { id: 'collectibles' as const, label: 'Items', icon: <Package size={13} />, count: `${progression.collectibles.length}/${COLLECTIBLES.length}` },
+                    { id: 'collectibles' as const, label: 'Objetos', icon: <Package size={13} />, count: `${progression.collectibles.length}/${COLLECTIBLES.length}` },
                 ]).map(tab => (
                     <button
                         key={tab.id}
@@ -237,8 +231,8 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                         }}
                     >
                         {tab.icon}
-                        <span className="text-[8px] font-black uppercase tracking-wider">{tab.label}</span>
-                        <span className="text-[7px] font-mono">{tab.count}</span>
+                        <span className="text-xs font-extrabold">{tab.label}</span>
+                        <span className="text-[11px] font-mono">{tab.count}</span>
                     </button>
                 ))}
             </div>
@@ -257,13 +251,13 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                     type="button"
                                     aria-pressed={medalFilter === f}
                                     onClick={() => setMedalFilter(f)}
-                                    className="flex-1 min-w-0 py-1.5 rounded-md text-[8px] font-black uppercase tracking-wider transition-all"
+                                    className="flex-1 min-w-0 min-h-[44px] py-1.5 rounded-md text-xs font-extrabold transition-colors"
                                     style={{
                                         backgroundColor: medalFilter === f ? `${filterColor}20` : 'transparent',
                                         color: medalFilter === f ? filterColor : '#cbd5e1',
                                     }}
                                 >
-                                    {f === 'all' ? `Todas (${medalStats.unlocked})` : f === 'bronze' ? `🥉 ${medalStats.bronze}` : f === 'silver' ? `🥈 ${medalStats.silver}` : `🥇 ${medalStats.gold}`}
+                                    {f === 'all' ? `Todas (${medalStats.unlocked})` : f === 'bronze' ? `Bronce (${medalStats.bronze})` : f === 'silver' ? `Plata (${medalStats.silver})` : `Oro (${medalStats.gold})`}
                                 </button>
                                 );
                             })}
@@ -281,7 +275,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                 return (
                                     <div
                                         key={medal.id}
-                                        className={`p-3 rounded-xl border text-center transition-all ${isLocked ? 'opacity-50' : ''}`}
+                                        className="p-3 rounded-xl border text-center"
                                         style={{
                                             backgroundColor: isLocked ? 'rgba(255,255,255,0.02)' : `${color}08`,
                                             borderColor: isLocked ? 'rgba(255,255,255,0.05)' : `${color}30`,
@@ -290,11 +284,14 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                         <div className="text-xl mb-1" style={{ filter: !isLocked ? `drop-shadow(0 0 4px ${color})` : 'none' }}>
                                             {medal.tier === 'gold' ? '🥇' : medal.tier === 'silver' ? '🥈' : medal.tier === 'bronze' ? '🥉' : '🔒'}
                                         </div>
-                                        <p className="text-[8px] font-bold leading-tight break-words" style={{ color: isLocked ? '#cbd5e1' : readableOnDark(color) }}>
+                                        <p className="text-[11px] font-bold leading-tight break-words" style={{ color: isLocked ? '#cbd5e1' : readableOnDark(color) }}>
                                             {medal.name}
                                         </p>
-                                        <p className="text-[7px] font-mono mt-0.5" style={{ color: '#cbd5e1' }}>
-                                            {medal.block}
+                                        <p className="text-[11px] font-semibold mt-0.5" style={{ color: '#cbd5e1' }}>
+                                            {medal.tier === 'gold' ? 'Oro' : medal.tier === 'silver' ? 'Plata' : medal.tier === 'bronze' ? 'Bronce' : 'Sin desbloquear'}
+                                        </p>
+                                        <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
+                                            {`Bronce ${medal.bronze} · Plata ${medal.silver}${medal.gold !== null ? ` · Oro ${medal.gold}` : ''}`}
                                         </p>
                                     </div>
                                 );
@@ -309,7 +306,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                         {trophyList.map(trophy => (
                             <div
                                 key={trophy.id}
-                                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-all ${!trophy.unlocked ? 'opacity-50' : ''}`}
+                                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border"
                                 style={{
                                     backgroundColor: trophy.unlocked ? `${theme.accent}08` : 'rgba(255,255,255,0.02)',
                                     borderColor: trophy.unlocked ? `${theme.accent}30` : 'rgba(255,255,255,0.05)',
@@ -320,7 +317,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                     <p className="text-[10px] font-black uppercase tracking-wider break-words" style={{ color: trophy.unlocked ? '#fff' : '#cbd5e1' }}>
                                         {trophy.name}
                                     </p>
-                                    <p className="text-[8px] font-mono" style={{ color: '#cbd5e1' }}>
+                                    <p className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
                                         {trophy.series} · +{trophy.xpReward} XP
                                     </p>
                                 </div>
@@ -345,28 +342,28 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                         <p className="text-[10px] font-black uppercase tracking-wider break-words" style={{ color: set.isComplete ? accentOnDark : '#fff' }}>
                                             {set.name}
                                         </p>
-                                        <p className="text-[8px] font-mono" style={{ color: '#cbd5e1' }}>
+                                        <p className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
                                             {set.subtitle} · {set.completedCount}/{set.items.length}
                                         </p>
                                     </div>
                                     {set.isComplete && (
-                                        <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ml-2" style={{ backgroundColor: `${theme.accent}20`, color: accentOnDark }}>
+                                        <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ml-2" style={{ backgroundColor: `${theme.accent}20`, color: accentOnDark }}>
                                             ✓ COMPLETO
                                         </span>
                                     )}
                                 </div>
-                                <div className="grid grid-cols-5 gap-1 p-2">
+                                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 p-3">
                                     {set.items.map(item => (
                                         <div
                                             key={item.id}
-                                            className={`flex flex-col items-center gap-0.5 py-2 px-0.5 rounded-lg transition-all ${!item.unlocked ? 'opacity-40' : ''}`}
+                                            className="flex flex-col items-center gap-1 py-3 px-1 rounded-lg"
                                             style={{
                                                 backgroundColor: item.unlocked ? 'rgba(255,255,255,0.05)' : 'transparent',
                                             }}
                                         >
-                                            <span className="text-lg">{item.unlocked ? item.icon : '❓'}</span>
-                                            <span className="text-[6px] font-bold text-center leading-tight break-words w-full px-0.5" style={{ color: '#cbd5e1' }}>
-                                                {item.unlocked ? item.name : '???'}
+                                            <span className="text-2xl" aria-hidden="true">{item.unlocked ? item.icon : '🔒'}</span>
+                                            <span className="text-[11px] font-bold text-center leading-tight break-words w-full px-0.5" style={{ color: item.unlocked ? '#fff' : '#cbd5e1' }}>
+                                                {item.unlocked ? item.name : 'Sin desbloquear'}
                                             </span>
                                         </div>
                                     ))}

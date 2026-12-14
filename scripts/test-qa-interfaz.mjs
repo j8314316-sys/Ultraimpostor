@@ -41,8 +41,9 @@ ok(card.includes('color: theme.text'), 'nombre en color de texto del tema');
 ok(card.includes('Mantener pulsado</p>') && card.includes('rounded-full border'), 'textos de acción sobre pastilla sólida');
 const revealing = read('components/views/RevealingView.tsx');
 ok(revealing.includes('background: theme.cardBg'), 'puerta neutra con fondo sólido');
-ok(/Abandonar ronda/.test(revealing) && revealing.includes('min-h-[44px] max-w-[calc(100vw-1.5rem)]'),
-    'Abandonar ronda ≥44px, sólido y sin desbordar a 412px');
+ok(/Abandonar ronda/.test(revealing) && revealing.includes('min-h-[44px] max-w-full')
+    && !revealing.includes('absolute bottom-[calc(0.75rem'),
+    'Abandonar ronda ≥44px, en flujo y sin desbordar a 412px');
 
 // 2. Medalla/desbloqueo sobre panel sólido, sin blur.
 const unlock = read('components/progression/UnlockNotification.tsx');
@@ -58,7 +59,12 @@ ok(toggle.includes("withAlpha(theme.sub, '59')"), 'toggle apagado con pista teñ
 for (const [file, label] of [['components/SettingsDrawer.tsx', 'ajustes'], ['components/CategorySelector.tsx', 'categorías']]) {
     const src = read(file);
     ok(!src.includes("withAlpha(theme.bg, '80')"), `X de ${label} sin fondo translúcido`);
-    ok(src.includes('pt-[calc(4.75rem+env(safe-area-inset-top))]'), `${label} con aire bajo la X fija`);
+    // Bloque C: en ajustes la X vive en la cabecera fija; en
+    // categorías sigue flotante con su aire superior.
+    ok(label === 'ajustes'
+        ? src.includes('sticky top-0 z-30') && src.includes('aria-label="Cerrar ajustes"')
+        : src.includes('pt-[calc(4.75rem+env(safe-area-inset-top))]'),
+        `${label} con X sólida sin tapar contenido`);
 }
 
 // 5. EMPEZAR sin resplandor blur e input activo.
@@ -86,12 +92,14 @@ const mark = read('components/manual/manualSearch.tsx');
 ok(mark.includes("backgroundColor: '#fde047'") && ratio('#713f12', '#fde047') >= 4.5,
     `resaltado del manual AA (${ratio('#713f12', '#fde047').toFixed(1)}:1)`);
 const manual = read('components/manual/ManualView.tsx');
-ok((manual.match(/>\s*Limpiar\s*</g) || []).length >= 2, 'limpiar búsqueda con texto, no otra X');
+ok(manual.includes('Limpiar') && (manual.match(/searchField\('manual-search-/g) || []).length === 2,
+    'limpiar búsqueda con texto en escritorio y móvil, no otra X');
 ok(read('components/manual/ManualSection.tsx').includes('leading-[1.2] pt-2'), 'título del manual sin acento recortado');
 
 // 9. Encabezado de ajustes coherente con la pestaña.
 const drawer = read('components/SettingsDrawer.tsx');
-ok(drawer.includes('activeTab.toUpperCase()'), 'encabezado de ajustes según pestaña activa');
+ok(drawer.includes("{searching ? 'Buscar ajustes' : activeTab}") && !drawer.includes('toUpperCase()'),
+    'encabezado de ajustes según pestaña activa, en frase');
 
 // 10. Puerta de paso descrita con veracidad.
 ok(read('components/settings/SensorialSection.tsx').includes('La primera carta siempre pide confirmar'),
@@ -114,8 +122,9 @@ for (const file of [
 }
 // Blanco sobre casi nada / acento sin readableOn.
 const preview = read('components/categorySelector/PreviewModal.tsx');
-ok(preview.includes('readableOn(theme.accent)') && preview.includes('color: isAlreadySelected ? theme.text'),
-    'vista previa: botón marcada legible en temas claros');
+ok(preview.includes('readableOn(theme.accent)') && preview.includes('Desmarcar categoría')
+    && preview.includes('color: theme.text'),
+    'vista previa: desmarcar legible en temas claros');
 ok(read('components/PartyNotification.tsx').includes('color: readableOn(theme.accent)'),
     'altavoz Fiesta: botón con readableOn');
 ok(!read('components/PartyNotification.tsx').includes('p-4 pr-20'),
@@ -151,7 +160,8 @@ ok(read('components/UserCategoriesPanel.tsx').includes('Todavía no tienes categ
     'categorías propias: estado vacío');
 ok(read('components/PlayerBank.tsx').includes('Ningún perfil guardado coincide'),
     'banco: vacío por búsqueda con texto propio');
-ok(read('components/Onboarding.tsx').includes("'Atrás'"), 'onboarding con botón Atrás');
+ok(read('components/Onboarding.tsx').includes('Atrás') && read('components/Onboarding.tsx').includes('Saltar'),
+    'onboarding con botones Atrás y Saltar');
 ok(!setup.includes('Espere {hydrationTimer}'), 'hidratación en tú («Espera»)');
 
 console.log(`\nQA interfaz: ${checked - failures}/${checked} OK`);

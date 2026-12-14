@@ -31,29 +31,29 @@ const CHIPS: Array<{
 }> = [
     {
         icon: <Sparkles size={12} />,
-        label: 'Partículas FX',
-        detail: 'GPU compositor',
+        label: 'Partículas del impostor',
+        detail: 'Efecto visual en su carta',
         activeKey: 'impostorEffects',
         inverted: true,
     },
     {
         icon: <Layers size={12} />,
-        label: 'Anim. Barajado',
-        detail: '3D transform',
+        label: 'Animación de barajado',
+        detail: 'Movimiento de cartas',
         activeKey: 'shuffleEnabled',
         inverted: true,
     },
     {
         icon: <Smartphone size={12} />,
         label: 'Vibración',
-        detail: 'Haptic engine',
+        detail: 'Respuesta háptica',
         activeKey: 'hapticFeedback',
         inverted: true,
     },
     {
         icon: <Wind size={12} />,
-        label: 'Reveal rápido',
-        detail: 'Animación hold',
+        label: 'Revelado rápido',
+        detail: 'Al mantener pulsado',
         activeKey: 'holdRevealSpeed',
         inverted: false,
     },
@@ -109,7 +109,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
             <SectionHeader
                 icon={<Gauge size={16} />}
                 title="Rendimiento"
-                subtitle="Optimización para dispositivos justos de potencia"
+                subtitle="Para dispositivos justos de potencia"
                 theme={theme}
             />
 
@@ -139,7 +139,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                     Modo ligero
                                 </p>
                                 <p className="text-[10px] leading-snug mt-0.5" style={{ color: theme.sub }}>
-                                    Reduce la carga GPU/CPU. En automático se activa solo si el dispositivo va lento de forma sostenida.
+                                    Reduce el trabajo gráfico y de proceso. En automático se activa solo si el dispositivo va lento de forma sostenida.
                                 </p>
                             </div>
                         </div>
@@ -176,8 +176,8 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                 {/* Status chips */}
                 <div className="pt-4 space-y-1.5">
                     <p
-                        className="text-[9px] font-black uppercase tracking-[0.2em] mb-3 px-0.5"
-                        style={{ color: theme.sub, opacity: 0.6 }}
+                        className="ev-eyebrow mb-3 px-0.5"
+                        style={{ color: theme.sub }}
                     >
                         {isPerfMode ? 'Optimizaciones aplicadas' : 'Estado actual de esos ajustes'}
                     </p>
@@ -203,7 +203,6 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                         className="w-1.5 h-1.5 rounded-full shrink-0 transition-colors duration-300"
                                         style={{
                                             backgroundColor: active ? theme.accent : theme.sub,
-                                            opacity: active ? 1 : 0.3,
                                         }}
                                     />
                                     <div className="min-w-0">
@@ -211,27 +210,26 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                             className="flex items-center gap-1"
                                             style={{ color: active ? readableAccent(theme) : theme.sub }}
                                         >
-                                            <span className="opacity-80">{chip.icon}</span>
+                                            <span>{chip.icon}</span>
                                             <span
-                                                className="text-[10px] font-bold break-words"
+                                                className="text-[11px] font-bold break-words"
                                                 style={{
                                                     color: active ? theme.text : theme.sub,
-                                                    opacity: active ? 1 : 0.45,
                                                 }}
                                             >
                                                 {chip.label}
                                             </span>
                                         </div>
                                         <p
-                                            className="text-[8px] font-mono break-words"
-                                            style={{ color: theme.sub, opacity: active ? 0.6 : 0.3 }}
+                                            className="text-[11px] break-words"
+                                            style={{ color: theme.sub }}
                                         >
                                             {chip.detail}
                                         </p>
                                     </div>
                                     <span
-                                        className="ml-auto shrink-0 flex items-center gap-1 text-[8px] font-black uppercase"
-                                        style={{ color: active ? readableAccent(theme) : theme.sub, opacity: active ? 1 : 0.55 }}
+                                        className="ml-auto shrink-0 flex items-center gap-1 text-[11px] font-extrabold"
+                                        style={{ color: active ? readableAccent(theme) : theme.sub }}
                                     >
                                         {active && <Zap size={10} />}
                                         {active ? 'Ligero' : 'Normal'}
@@ -243,20 +241,17 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                 </div>
 
                 {/* Blur CSS note */}
-                <div
-                    className="mt-4 px-3 py-2.5 rounded-xl border text-[9px] leading-snug font-mono"
+                <p
+                    className="mt-4 px-3 py-2.5 rounded-xl border text-xs leading-snug"
                     style={{
                         borderColor: withAlpha(theme.border, '25'),
                         backgroundColor: withAlpha(theme.border, '10'),
                         color: theme.sub,
-                        opacity: 0.7,
                     }}
                 >
-                    Además reduce <span style={{ color: theme.text }}>backdrop-blur</span>,
-                    &nbsp;<span style={{ color: theme.text }}>box-shadow</span> y duración de
-                    &nbsp;<span style={{ color: theme.text }}>transiciones CSS</span> en toda la app via{' '}
-                    <span style={{ color: readableAccent(theme) }}>data-perf="low"</span>.
-                </div>
+                    Además reduce desenfoques, sombras y la duración de las
+                    transiciones en toda la app.
+                </p>
             </ContentCard>
         </SectionContainer>
     );

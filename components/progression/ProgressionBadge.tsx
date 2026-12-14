@@ -16,10 +16,10 @@ export const ProgressionBadge: React.FC<Props> = memo(({ progression, theme, com
     if (compact) {
         return (
             <div className="flex items-center gap-1.5">
-                <span className="text-[9px] font-black" style={{ color: rank.color }}>
+                <span className="text-[11px] font-black" style={{ color: rank.color }}>
                     {rank.icon}
                 </span>
-                <span className="text-[9px] font-mono tabular-nums" style={{ color: theme.sub }}>
+                <span className="text-[11px] font-mono tabular-nums" style={{ color: theme.sub }}>
                     {isSupremo ? '∞' : `Nv.${progression.level}`}
                 </span>
             </div>
@@ -39,7 +39,7 @@ export const ProgressionBadge: React.FC<Props> = memo(({ progression, theme, com
             </span>
             <div className="flex flex-col min-w-0">
                 <span
-                    className="text-[9px] font-black uppercase tracking-wider truncate leading-tight"
+                    className="text-[11px] font-black uppercase tracking-wider truncate leading-tight"
                     style={{ color: rank.color }}
                 >
                     {isSupremo ? (progression.supremoTitle || 'SUPREMO') : `Nv.${progression.level}`}

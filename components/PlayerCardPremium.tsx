@@ -1,29 +1,27 @@
-import React, { memo, useState } from 'react';
-import { readableAccent } from '../utils/color';
-import { Player, ThemeConfig } from '../types';
-import { X, ChevronUp, ChevronDown, Palette, TrendingUp, Crown, Shield } from 'lucide-react';
+import React, { memo } from 'react';
+import { Player } from '../types';
+import { X, ChevronUp, ChevronDown, Palette } from 'lucide-react';
 import { getPlayerColor } from '../utils/playerHelpers';
 
 interface PlayerCardPremiumProps {
   player: Player;
   index: number;
   total: number;
-  theme: ThemeConfig;
   onRemove: (id: string) => void;
   onMove: (index: number, direction: -1 | 1) => void;
   isEditing: boolean;
   className?: string;
-  stats?: { games: number; impostorTimes: number; civilStreak: number } | null;
+  /** Sala grande o texto grande: menos relleno, nombre más ancho. */
+  compact?: boolean;
   onCycleColor: (id: string) => void;
 }
 
 // Memo: teclear un nombre re-renderiza SetupView entero; con props
-// estables (callbacks de actions/handleMovePlayer, stats del memo
-// playerVaults, tema memoizado) las tarjetas no se repintan.
+// estables (callbacks de actions/handleMovePlayer) las tarjetas
+// no se repintan al teclear.
 export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
-  player, index, total, theme, onRemove, onMove, isEditing, className, stats, onCycleColor
+  player, index, total, onRemove, onMove, isEditing, className, compact, onCycleColor
 }) => {
-  const [showStats, setShowStats] = useState(false);
 
   const colorIndex = player.avatarIdx !== undefined ? player.avatarIdx : index;
   const avatarColor = getPlayerColor(colorIndex);
@@ -31,15 +29,11 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
   return (
     <div
       className={`relative group min-w-0 max-w-full animate-in slide-in-from-left fade-in duration-300 ${className || ''}`}
-      onMouseEnter={() => setShowStats(true)}
-      onMouseLeave={() => setShowStats(false)}
-      onFocus={() => setShowStats(true)}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setShowStats(false); }}
     >
       <div
-        className={`relative overflow-hidden rounded-xl p-2.5 transition-all duration-300 ${
-          isEditing ? 'pr-1' : ''
-        } hover:scale-[1.02]`}
+        className={`relative overflow-hidden ev-inner transition-colors duration-200 ${
+          compact ? 'p-1.5' : 'p-2.5'
+        } ${isEditing ? 'pr-1' : ''}`}
         style={{
           backgroundColor: avatarColor.bg,
           boxShadow: `0 4px 12px -6px ${avatarColor.bg}80`,
@@ -52,22 +46,24 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
           style={{ background: 'radial-gradient(circle, white 2px, transparent 2px)', backgroundSize: '10px 10px' }}
         />
 
-        <div className="relative z-10 flex items-center gap-2 pl-1">
+        {/* En edición los controles bajan a su propia fila: la tarjeta
+            sigue a media columna y el nombre no queda aplastado. */}
+        <div className={`relative z-10 flex items-center pl-1 ${compact ? 'gap-1.5' : 'gap-2'} ${isEditing ? 'flex-wrap' : ''}`}>
           <span
             aria-label={`Posición ${index + 1} en el orden de paso`}
             title={`Orden de paso: ${index + 1}`}
-            className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 bg-black/25"
+            className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} rounded-full flex items-center justify-center ev-nums text-[11px] font-extrabold shrink-0 bg-black/25`}
             style={{ color: avatarColor.text }}
           >
             {index + 1}
           </span>
 
-          <span className="flex-1 min-w-0 truncate font-bold text-xs leading-tight" style={{ color: avatarColor.text }}>
+          <span title={player.name} className="flex-1 min-w-0 truncate font-bold text-sm leading-tight" style={{ color: avatarColor.text }}>
             {player.name}
           </span>
 
           {isEditing ? (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 w-full justify-end">
               <button
                 type="button"
                 aria-label={`Cambiar color de ${player.name}`}
@@ -126,34 +122,6 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
           )}
         </div>
 
-        {showStats && stats && !isEditing && (
-          <div
-            className="absolute top-full left-0 right-0 mt-2 p-3 rounded-xl backdrop-blur-2xl border z-50 animate-in slide-in-from-top-2 fade-in duration-200"
-            style={{
-              backgroundColor: theme.cardBg,
-              borderColor: avatarColor.bg,
-              boxShadow: `0 10px 40px -10px ${avatarColor.bg}60`
-            }}
-          >
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div>
-                <div className="flex items-center justify-center mb-1"><TrendingUp size={12} style={{ color: readableAccent(theme) }} /></div>
-                <p className="text-lg font-black" style={{ color: theme.text }}>{stats.games}</p>
-                <p className="text-[8px] font-bold uppercase" style={{ color: theme.sub }}>Partidas</p>
-              </div>
-              <div>
-                <div className="flex items-center justify-center mb-1"><Crown size={12} className="text-yellow-400" /></div>
-                <p className="text-lg font-black" style={{ color: theme.text }}>{stats.impostorTimes}</p>
-                <p className="text-[8px] font-bold uppercase" style={{ color: theme.sub }}>Impostor</p>
-              </div>
-              <div>
-                <div className="flex items-center justify-center mb-1"><Shield size={12} className="text-green-400" /></div>
-                <p className="text-lg font-black" style={{ color: theme.text }}>{stats.civilStreak}</p>
-                <p className="text-[8px] font-bold uppercase" style={{ color: theme.sub }}>Racha</p>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

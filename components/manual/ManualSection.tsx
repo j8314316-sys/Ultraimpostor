@@ -45,7 +45,7 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
     <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom duration-500 mb-12">
       {/* Fix 10: título con nivel correcto */}
       <SectionTitle
-        className="text-3xl sm:text-4xl md:text-5xl font-black uppercase mb-6 sm:mb-8 leading-[1.2] pt-2 tracking-tight drop-shadow-sm break-words"
+        className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-6 sm:mb-8 leading-[1.2] pt-2 tracking-tight break-words"
         style={{ color: theme.text }}
       >
         {highlightText(section.title)}
@@ -53,7 +53,7 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
 
       {/* Main Content */}
       <div className="prose prose-invert max-w-none mb-10">
-        <p className="text-sm sm:text-base leading-relaxed opacity-80 whitespace-pre-line" style={{ color: theme.text }}>
+        <p className="text-sm sm:text-base leading-relaxed whitespace-pre-line" style={{ color: theme.text }}>
           {highlightText(section.content)}
         </p>
       </div>
@@ -67,8 +67,8 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
               key={idx}
               className="rounded-xl border overflow-hidden transition-all duration-200"
               style={{
-                borderColor: isOpen ? `${theme.accent}40` : 'rgba(255,255,255,0.08)',
-                backgroundColor: isOpen ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.01)'
+                borderColor: isOpen ? `${theme.accent}40` : theme.border,
+                backgroundColor: theme.cardBg
               }}
             >
               {/* Header del acordeón */}
@@ -77,11 +77,11 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
                 aria-expanded={isOpen}
                 aria-controls={`${baseId}-panel-${idx}`}
                 onClick={() => toggleSubsection(idx)}
-                className="w-full flex items-center justify-between p-4 sm:p-5 text-left hover:bg-white/5 transition-colors"
+                className="w-full min-h-[52px] flex items-center justify-between gap-3 p-4 sm:p-5 text-left transition-colors"
               >
                 {/* Fix 10: subsecciones usan h3 dentro de cada sección */}
                 <span
-                  className="text-base sm:text-lg font-black uppercase flex items-center gap-3"
+                  className="text-base sm:text-lg font-extrabold flex items-center gap-3 break-words"
                   style={{ color: theme.text }}
                 >
                   {highlightText(subsection.title)}
@@ -112,7 +112,7 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
               >
                 <div className="px-4 sm:px-5 pb-6 pt-1">
                   <p
-                    className="text-sm sm:text-base leading-relaxed mb-6 opacity-70 whitespace-pre-line"
+                    className="text-sm sm:text-base leading-relaxed mb-6 whitespace-pre-line"
                     style={{ color: theme.text }}
                   >
                     {highlightText(subsection.content)}

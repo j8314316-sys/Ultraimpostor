@@ -1,0 +1,167 @@
+import React from 'react';
+import { Check, Fingerprint } from 'lucide-react';
+import { ThemeConfig } from '../types';
+import { readableOn } from '../utils/color';
+import { useInitialFocus } from '../hooks/useDialog';
+
+/**
+ * Carcasa común de las decisiones secretas (Arquitecto, Renuncia,
+ * Sifón, Prisma): cabecera de una línea (nombre + qué decides),
+ * opciones con selección inconfundible y confirmar fijo abajo.
+ *
+ * Modo discreto: icono neutro idéntico, bordes de tema y selección
+ * con check + anillo en accent; ningún color por protocolo que la
+ * mesa pueda distinguir de lejos. Fuera de discreto se conserva el
+ * color propio de cada protocolo (opt-in con confirmación).
+ */
+
+interface ShellProps {
+    theme: ThemeConfig;
+    discreetMode?: boolean;
+    /** Nombre de quien decide (público, ya está en la puerta). */
+    playerName: string;
+    /** Qué decides, en lenguaje de mesa. Una sola línea con el nombre. */
+    heading: string;
+    confirmLabel: string;
+    confirmDisabled: boolean;
+    onConfirm: () => void;
+    /** Nota breve bajo las opciones (consecuencia/aviso), opcional. */
+    note?: React.ReactNode;
+    /** Controles extra sobre la barra de confirmar (p. ej. regenerar). */
+    extra?: React.ReactNode;
+    children: React.ReactNode;
+}
+
+export const DecisionShell: React.FC<ShellProps> = ({
+    theme,
+    playerName,
+    heading,
+    confirmLabel,
+    confirmDisabled,
+    onConfirm,
+    note,
+    extra,
+    children,
+}) => {
+    const headingRef = useInitialFocus<HTMLHeadingElement>();
+    return (
+        <div className="flex flex-col h-full items-center p-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto relative z-10 animate-in slide-in-from-bottom-4 duration-500">
+            <h3
+                ref={headingRef}
+                tabIndex={-1}
+                className="w-full max-w-sm text-center text-lg font-extrabold leading-snug break-words"
+                style={{ color: theme.text }}
+            >
+                {playerName} · {heading}
+            </h3>
+
+            <div className="w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4">
+                {children}
+            </div>
+
+            {note && (
+                <div className="w-full max-w-sm mb-3 text-center text-xs leading-relaxed" style={{ color: theme.text }}>
+                    {note}
+                </div>
+            )}
+            {extra && <div className="w-full max-w-sm mb-3">{extra}</div>}
+
+            {/* Confirmar fijo abajo: visible siempre, también
+                deshabilitado hasta elegir (sin aria-hidden: el lector
+                debe poder encontrarlo y oír qué falta). */}
+            <div
+                className="ev-action-bar w-full max-w-sm mt-auto border-t"
+                style={{ background: theme.bg, borderColor: theme.border }}
+            >
+                <button
+                    type="button"
+                    onClick={onConfirm}
+                    disabled={confirmDisabled}
+                    style={{
+                        backgroundColor: theme.accent,
+                        color: readableOn(theme.accent),
+                    }}
+                    className="ev-btn ev-btn-primary w-full min-h-[56px] text-base"
+                >
+                    {confirmLabel}
+                </button>
+            </div>
+        </div>
+    );
+};
+
+interface OptionProps {
+    theme: ThemeConfig;
+    discreetMode?: boolean;
+    selected: boolean;
+    disabled?: boolean;
+    onSelect: () => void;
+    /** Color del protocolo; solo se usa fuera del modo discreto. */
+    protocolColor: string;
+    /** Icono del protocolo; en discreto se sustituye por uno neutro. */
+    icon: React.ReactNode;
+    eyebrow?: string;
+    title: string;
+    description: string;
+}
+
+export const DecisionOption: React.FC<OptionProps> = ({
+    theme,
+    discreetMode = true,
+    selected,
+    disabled = false,
+    onSelect,
+    protocolColor,
+    icon,
+    eyebrow,
+    title,
+    description,
+}) => {
+    const ringColor = discreetMode ? theme.accent : protocolColor;
+    return (
+        <button
+            type="button"
+            onClick={onSelect}
+            aria-pressed={selected}
+            disabled={disabled}
+            className={`ev-inner ev-pressable relative w-full p-4 border text-left ${selected ? 'ev-selected' : ''}`}
+            style={{
+                '--ev-ring': ringColor,
+                borderWidth: selected ? '2px' : '1px',
+                borderColor: selected ? ringColor : theme.border,
+                backgroundColor: theme.cardBg,
+            } as React.CSSProperties}
+        >
+            <span className="flex justify-between items-start gap-3 mb-1">
+                {eyebrow && (
+                    <span className="ev-eyebrow" style={{ color: theme.sub }}>
+                        {eyebrow}
+                    </span>
+                )}
+                {selected ? (
+                    <span
+                        aria-hidden="true"
+                        className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center"
+                        style={{ backgroundColor: ringColor }}
+                    >
+                        <Check size={14} strokeWidth={3.5} style={{ color: readableOn(ringColor) }} />
+                    </span>
+                ) : (
+                    <span
+                        aria-hidden="true"
+                        className="shrink-0"
+                        style={{ color: discreetMode ? theme.sub : protocolColor }}
+                    >
+                        {discreetMode ? <Fingerprint size={18} /> : icon}
+                    </span>
+                )}
+            </span>
+            <span className="block text-base font-extrabold leading-snug break-words" style={{ color: theme.text }}>
+                {title}
+            </span>
+            <span className="block text-xs leading-relaxed mt-1" style={{ color: theme.sub }}>
+                {description}
+            </span>
+        </button>
+    );
+};

@@ -37,9 +37,11 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
     // Diálogo accesible como el resto: Escape completa la secuencia
     // sin esperar a la fase final y el foco queda atrapado dentro.
     const dialogRef = useDialogA11y(true, onComplete);
+    // Movimiento reducido y modo ligero: sin destello ni flotación.
     const reducedMotion = typeof window !== 'undefined' && (
         window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-        document.documentElement.getAttribute('data-motion') === 'reduced'
+        document.documentElement.getAttribute('data-motion') === 'reduced' ||
+        document.documentElement.getAttribute('data-perf') === 'low'
     );
     // Con movimiento reducido ni siquiera el primer fotograma es
     // destello a pantalla completa.
@@ -110,12 +112,12 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
                     </div>
                 )}
 
-                {phase === 'done' && (
+                {phase !== 'flash' && (
                     <button
                         type="button"
-                        autoFocus
+                        autoFocus={phase === 'done'}
                         onClick={(e) => { e.stopPropagation(); onComplete(); }}
-                        className="mt-8 min-h-[44px] px-6 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+                        className="ev-btn ev-btn-ghost mt-8 min-h-[52px] px-7 border text-base"
                         style={{ color: '#fff', borderColor: `${msg.color}80` }}
                     >
                         Continuar

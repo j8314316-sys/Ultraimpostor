@@ -27,7 +27,7 @@ const REVEAL_METHODS = [
         id: 'swipe' as const,
         icon: <ChevronUp size={24} />,
         title: 'Deslizar',
-        subtitle: 'Swipe dinámico',
+        subtitle: 'Deslizar hacia arriba',
         badge: 'Nuevo'
     }
 ];
@@ -45,7 +45,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<MousePointer2 size={16} />}
-                title="Método de Revelación"
+                title="Método de revelación"
                 subtitle="Cómo descubrir tu rol"
                 theme={theme}
             />
@@ -70,7 +70,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             {/* Active indicator dot */}
                             {isActive && (
                                 <div
-                                    className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full animate-pulse"
+                                    className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full"
                                     style={{ backgroundColor: theme.accent, boxShadow: `0 0 12px ${theme.accent}` }}
                                 />
                             )}
@@ -78,7 +78,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             {/* Badge */}
                             {method.badge && !isActive && (
                                 <div
-                                    className="absolute top-3 right-3 px-2 py-0.5 rounded-lg text-[8px] font-black"
+                                    className="absolute top-3 right-3 px-2 py-0.5 rounded-lg text-[11px] font-black"
                                     style={{ backgroundColor: `${theme.accent}30`, color: readableAccent(theme) }}
                                 >
                                     {method.badge}
@@ -88,7 +88,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             <div className="mb-4 opacity-80" style={{ color: theme.text }}>{method.icon}</div>
                             <div className="text-left">
                                 <p className="text-base font-bold mb-1" style={{ color: theme.text }}>{method.title}</p>
-                                <p className="text-[10px] font-medium uppercase" style={{ color: theme.sub }}>
+                                <p className="text-xs font-medium" style={{ color: theme.sub }}>
                                     {method.subtitle}
                                 </p>
                             </div>
@@ -103,7 +103,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                     <div className="animate-in fade-in zoom-in duration-300">
                         <div>
                             <span className="text-xs font-bold block mb-3" style={{ color: theme.text }}>
-                                Sensibilidad de Deslizamiento
+                                Sensibilidad de deslizamiento
                             </span>
                             <IconSegmentedControl
                                 options={['low', 'medium', 'high'] as const}
@@ -124,7 +124,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                 <ContentCard theme={theme} variant="glass">
                     <div className="animate-in fade-in zoom-in duration-300">
                         <span className="text-xs font-bold block mb-3" style={{ color: theme.text }}>
-                            Velocidad de Revelación
+                            Velocidad de revelación
                         </span>
                         <IconSegmentedControl
                             options={['low', 'medium', 'high'] as const}
@@ -143,7 +143,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         <ContentCard theme={theme} variant="glass">
             <SettingRow
                 icon={<Smartphone size={14} />}
-                title="Feedback Háptico"
+                title="Respuesta háptica"
                 subtitle={gameState.settings.revealMethod === 'swipe'
                     ? 'Vibración al deslizar la carta'
                     : 'Vibración al mantener pulsada la carta'}
@@ -163,12 +163,13 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         <ContentCard theme={theme} variant="glass">
             <SettingRow
                 icon={<EyeOff size={14} />}
-                title="Modo Discreto"
+                title="Modo discreto"
                 subtitle="Color, vibración y efectos idénticos para todos los roles al revelar. Apagarlo pide confirmación: la carta del impostor se distinguiría."
                 action={
                     <PremiumToggle
                         active={gameState.settings.discreetRevealMode ?? true}
                         confirmBeforeTurningOff
+                        confirmText="¿Apagar?"
                         hapticEnabled={gameState.settings.hapticFeedback}
                         onClick={() => onUpdateSettings({ discreetRevealMode: !(gameState.settings.discreetRevealMode ?? true) })}
                         theme={theme}
@@ -183,7 +184,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         <ContentCard theme={theme} variant="glass">
             <SettingRow
                 icon={<Eye size={14} />}
-                title="Consulta de Rol"
+                title="Consulta de rol"
                 subtitle="Permite revisar la carta en resultados si alguien olvidó su rol"
                 action={
                     <PremiumToggle

@@ -25,8 +25,15 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.fiesta)) return null;
 
     const settings = gameState.settings;
-    const roles = partyRolesForTable(gameState.players.length)
-        .map(role => PARTY_ROLE_INFO[role].name);
+    // Sin duplicados en la lista: con 16+ hay dos Bufones y se dice
+    // «Bufón ×2», no «Bufón, Bufón».
+    const roleCounts = new Map<string, number>();
+    for (const role of partyRolesForTable(gameState.players.length)) {
+        const name = PARTY_ROLE_INFO[role].name;
+        roleCounts.set(name, (roleCounts.get(name) ?? 0) + 1);
+    }
+    const roles = [...roleCounts.entries()]
+        .map(([name, count]) => count > 1 ? `${name} ×${count}` : name);
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -34,7 +41,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                 icon={<Beer size={16} />}
                 title="Modo Fiesta"
                 subtitle="Roles sociales, retos e intensidad de la noche"
-                badge={settings.partyMode ? 'ACTIVO' : undefined}
+                badge={settings.partyMode ? 'Activo' : undefined}
                 theme={theme}
             />
             <ContentCard theme={theme} variant="glass">

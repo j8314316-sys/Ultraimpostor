@@ -2,6 +2,7 @@
 import React, { useState, useEffect, memo } from 'react';
 import { ThemeConfig } from '../types';
 import { readableOn, readableAccent, alertTextColor } from '../utils/color';
+import { Check } from 'lucide-react';
 import { useTabList } from '../hooks/useTabList';
 
 export interface GameModeItem {
@@ -73,15 +74,16 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
 
     return (
         <div className="space-y-4 animate-in fade-in duration-300">
-            {/* Tab Navigation */}
-            <div {...tabs.tabListProps} aria-label="Grupos de modos" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
+            {/* Tab Navigation: etiqueta de texto siempre visible,
+                no solo emoji (en táctil no hay hover que la revele). */}
+            <div {...tabs.tabListProps} aria-label="Grupos de modos" className="flex gap-2">
                 {(Object.keys(TABS) as TabId[]).map(tabId => {
                     const tab = TABS[tabId];
                     const isActive = activeTab === tabId;
                     const activeCount = modes.filter(m =>
                         tab.modeIds.includes(m.id) && m.isActive
                     ).length;
-                    
+
                     return (
                         <button
                             key={tabId}
@@ -89,47 +91,26 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                             {...tabs.tabProps(tabId)}
                             aria-label={`${tab.label}${activeCount > 0 ? `, ${activeCount} activos` : ''}`}
                             onClick={() => setActiveTab(tabId)}
-                            className={`
-                                relative py-2.5 rounded-xl font-bold text-[10px] uppercase tracking-wider
-                                transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] active:scale-95
-                                flex items-center justify-center shrink-0 overflow-hidden border
-                                ${isActive ? 'px-5 flex-grow' : 'px-0 w-12'}
-                            `}
+                            className="ev-pressable relative min-h-[48px] flex-1 min-w-0 px-1.5 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border"
                             style={{
                                 backgroundColor: isActive ? theme.accent : theme.cardBg,
                                 borderColor: isActive ? theme.accent : theme.border,
                                 color: isActive ? readableOn(theme.accent) : theme.sub,
-                                opacity: isActive ? 1 : 0.6,
                                 boxShadow: isActive ? `0 4px 15px -5px ${theme.accent}50` : 'none'
                             }}
                         >
-                            <span className="text-base relative z-10 transition-transform duration-300 group-hover:scale-110">{tab.icon}</span>
-                            
-                            <div className={`
-                                overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex items-center
-                                ${isActive ? 'max-w-[150px] opacity-100 ml-2' : 'max-w-0 opacity-0 ml-0'}
-                            `}>
-                                <span className="whitespace-nowrap">{tab.label}</span>
-                            </div>
-
+                            <span aria-hidden="true" className="text-base shrink-0">{tab.icon}</span>
+                            <span className="whitespace-nowrap">{tab.label}</span>
                             {activeCount > 0 && (
-                                isActive ? (
-                                    <div className={`
-                                        ml-2 min-w-[18px] h-[18px] rounded-full flex items-center justify-center text-[9px] font-black px-1
-                                        animate-in zoom-in duration-300
-                                    `}
-                                    style={{
-                                        backgroundColor: readableOn(theme.accent),
-                                        color: readableAccent(theme)
-                                    }}>
-                                        {activeCount}
-                                    </div>
-                                ) : (
-                                    <div
-                                        className="absolute top-2 right-2 w-2 h-2 rounded-full border border-white/10 animate-in zoom-in duration-300 shadow-sm"
-                                        style={{ backgroundColor: theme.accent }}
-                                    />
-                                )
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full flex items-center justify-center text-[11px] font-black px-1 shrink-0"
+                                    style={isActive
+                                        ? { backgroundColor: readableOn(theme.accent), color: readableAccent(theme) }
+                                        : { backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                                >
+                                    {activeCount}
+                                </span>
                             )}
                         </button>
                     );
@@ -139,7 +120,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
             {/* Mode Grid */}
             <div
                 {...tabs.panelProps(activeTab)}
-                className="grid grid-cols-3 max-[370px]:grid-cols-2 gap-2.5 min-h-[90px]"
+                className="grid grid-cols-2 gap-2.5"
                 style={{
                     animationDelay: '100ms'
                 }}
@@ -168,67 +149,79 @@ const ModeCard: React.FC<{
     onClick: () => void;
     index: number;
 }> = ({ mode, theme, onClick, index }) => {
+    const disabled = mode.isDisabled && !mode.isActive;
     return (
         <button
             type="button"
             aria-pressed={mode.isActive}
-            aria-label={`${mode.name}: ${mode.disabledReason ?? mode.description}`}
+            aria-label={`${mode.name}: ${mode.description}${mode.disabledReason ? ` ${mode.disabledReason}` : ''}`}
             onClick={onClick}
             // Un modo activo siempre se puede apagar, aunque ahora sea
             // inelegible; el disabled solo bloquea encenderlo.
-            disabled={mode.isDisabled && !mode.isActive}
+            disabled={disabled}
             className={`
-                relative p-3 rounded-lg border transition-all duration-300 text-left
-                flex flex-col h-full justify-between min-h-[112px]
-                ${mode.isActive
-                    ? 'scale-[1.02] shadow-lg'
-                    : 'hover:scale-[1.01] hover:bg-white/5 opacity-80 hover:opacity-100'
-                }
-                disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100
+                ev-inner ev-pressable relative p-3.5 border text-left
+                flex flex-col h-full justify-start gap-2 min-h-[132px]
+                ${mode.isActive ? 'ev-selected' : ''}
+                ${disabled ? 'cursor-not-allowed' : ''}
                 animate-in slide-in-from-bottom duration-300
             `}
             style={{
                 backgroundColor: mode.isActive ? `${theme.accent}15` : theme.cardBg,
                 borderColor: mode.isActive ? theme.accent : theme.border,
+                // Anillo ev-selected en el acento del tema.
+                '--ev-ring': theme.accent,
                 animationDelay: `${index * 50}ms`
-            }}
+            } as React.CSSProperties}
         >
-            <div className="flex justify-between items-start w-full mb-2">
+            <div className="flex justify-between items-start w-full">
                 <div
-                    className="text-xl transition-transform duration-300 group-hover:scale-110"
+                    aria-hidden="true"
+                    className="text-xl"
                     style={{ color: mode.isActive ? readableAccent(theme) : theme.text }}
                 >
                     {mode.icon}
                 </div>
-                
+
                 {mode.isActive && (
-                    <div
-                        className="w-1.5 h-1.5 rounded-full shadow-[0_0_6px_currentColor] animate-pulse"
-                        style={{ backgroundColor: theme.accent, color: readableAccent(theme) }}
-                    />
+                    <span
+                        aria-hidden="true"
+                        className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                    >
+                        <Check size={12} strokeWidth={3.5} />
+                    </span>
                 )}
             </div>
 
             <div className="w-full">
-                <div className="flex items-center gap-1.5 mb-1">
+                <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                     <span
-                        className="text-[10px] font-black uppercase tracking-wide truncate"
+                        className="text-sm font-extrabold break-words"
                         style={{ color: theme.text }}
                     >
                         {mode.name}
                     </span>
                     {mode.isNew && (
-                        <span className="text-[7px] font-bold bg-red-500 text-white px-1 py-0.5 rounded-full shrink-0 animate-pulse">
+                        <span className="text-[11px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full shrink-0">
                             NUEVO
                         </span>
                     )}
                 </div>
-                <p
-                    className="text-[10px] leading-snug font-medium"
-                    style={{ color: mode.disabledReason ? alertTextColor(theme.text, 'warning') : theme.sub }}
-                >
-                    {mode.disabledReason ?? mode.description}
+                {/* La descripción se lee siempre; el motivo de
+                    inelegibilidad va debajo, a opacidad plena, sin
+                    sustituirla ni atenuar la tarjeta. */}
+                <p className="text-xs leading-snug" style={{ color: theme.sub }}>
+                    {mode.description}
                 </p>
+                {mode.disabledReason && (
+                    <p
+                        className="text-xs font-bold leading-snug mt-1.5"
+                        style={{ color: alertTextColor(theme.text, 'warning') }}
+                    >
+                        {mode.disabledReason}
+                    </p>
+                )}
             </div>
         </button>
     );

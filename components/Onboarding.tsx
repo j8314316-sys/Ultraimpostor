@@ -16,10 +16,15 @@ export const IntroOverlay: React.FC<{
     onOpenManual: () => void;
     /** Solo con Pistas el impostor recibe una pista en su carta. */
     hintMode?: boolean;
-}> = ({ theme, onDone, onOpenManual, hintMode = false }) => {
+    /**
+     * Manual abierto encima: la intro se oculta sin quemarse ni
+     * perder el paso; al cerrar el manual vuelve donde estaba.
+     */
+    suspended?: boolean;
+}> = ({ theme, onDone, onOpenManual, hintMode = false, suspended = false }) => {
     const [step, setStep] = useState(0);
-    const titleRef = useInitialFocus<HTMLHeadingElement>(step);
-    const dialogRef = useDialogA11y(true, onDone);
+    const titleRef = useInitialFocus<HTMLHeadingElement>(suspended ? null : step);
+    const dialogRef = useDialogA11y(!suspended, onDone);
     const steps = [
         {
             icon: <Users size={36} style={{ color: readableAccent(theme) }} />,
@@ -30,8 +35,8 @@ export const IntroOverlay: React.FC<{
             icon: <Smartphone size={36} style={{ color: readableAccent(theme) }} />,
             title: 'Pasad el móvil',
             text: hintMode
-                ? 'Cada uno mira su carta en secreto: la palabra si es civil, una pista si es el impostor. Nadie más debe verla.'
-                : 'Cada uno mira su carta en secreto: la palabra si es civil; el impostor solo sabrá que lo es, sin pista. Nadie más debe verla.',
+                ? 'El móvil pasa en el orden de jugadores del menú principal. Cada uno mira su carta en secreto: la palabra si es civil, una pista si es el impostor. Nadie más debe verla.'
+                : 'El móvil pasa en el orden de jugadores del menú principal. Cada uno mira su carta en secreto: la palabra si es civil; el impostor solo sabrá que lo es, sin pista. Nadie más debe verla.',
         },
         {
             icon: <MessagesSquare size={36} style={{ color: readableAccent(theme) }} />,
@@ -45,8 +50,8 @@ export const IntroOverlay: React.FC<{
     return (
         <div
             ref={dialogRef}
-            className="fixed inset-0 z-[240] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
-            style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}
+            className={`fixed inset-0 z-[240] ${suspended ? 'hidden' : 'flex'} justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto`}
+            style={{ backgroundColor: 'rgba(0,0,0,0.72)' }}
             role="dialog"
             aria-modal="true"
             aria-label="Cómo se juega a Entrevelo"
@@ -55,12 +60,12 @@ export const IntroOverlay: React.FC<{
                 className="w-full max-w-sm my-auto rounded-3xl border p-6 text-center space-y-4 animate-in zoom-in-95 fade-in duration-300"
                 style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
             >
-                <p className="text-[10px] font-black uppercase tracking-[0.25em] opacity-60">
+                <p className="ev-eyebrow">
                     Entrevelo · {step + 1}/{steps.length}
                 </p>
                 <div className="flex justify-center">{current.icon}</div>
-                <h2 ref={titleRef} tabIndex={-1} data-dialog-initial className="text-2xl font-black uppercase leading-tight">{current.title}</h2>
-                <p className="text-sm opacity-80 leading-relaxed">{current.text}</p>
+                <h2 ref={titleRef} tabIndex={-1} data-dialog-initial className="ev-section-title">{current.title}</h2>
+                <p className="text-sm leading-relaxed" style={{ color: theme.sub }}>{current.text}</p>
                 <div className="flex justify-center gap-1.5" aria-hidden="true">
                     {steps.map((_, i) => (
                         <span
@@ -75,26 +80,38 @@ export const IntroOverlay: React.FC<{
                 </div>
                 <button
                     onClick={() => (isLast ? onDone() : setStep(step + 1))}
-                    className="w-full py-3 rounded-2xl font-black uppercase tracking-wider text-xs active:scale-95 transition-transform flex items-center justify-center gap-1"
+                    className="ev-btn ev-btn-primary w-full text-sm"
                     style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                 >
                     {isLast ? 'A repartir' : 'Siguiente'}
                     <ChevronRight size={15} strokeWidth={3} />
                 </button>
                 <div className="flex gap-2">
+                    {step > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setStep(step - 1)}
+                            className="ev-btn ev-btn-ghost flex-1 min-h-[48px] border text-sm"
+                            style={{ borderColor: theme.border, color: theme.sub }}
+                        >
+                            Atrás
+                        </button>
+                    )}
                     <button
-                        onClick={() => (step === 0 ? onDone() : setStep(step - 1))}
-                        className="flex-1 py-2.5 rounded-2xl border font-black uppercase tracking-wider text-[10px] active:scale-95 transition-transform"
+                        type="button"
+                        onClick={onOpenManual}
+                        className="ev-btn ev-btn-ghost flex-1 min-h-[48px] border text-sm"
                         style={{ borderColor: theme.border, color: theme.sub }}
                     >
-                        {step === 0 ? 'Saltar' : 'Atrás'}
+                        <BookOpen size={13} aria-hidden="true" /> Manual
                     </button>
                     <button
-                        onClick={onOpenManual}
-                        className="flex-1 py-2.5 rounded-2xl border font-black uppercase tracking-wider text-[10px] active:scale-95 transition-transform flex items-center justify-center gap-1.5"
+                        type="button"
+                        onClick={onDone}
+                        className="ev-btn ev-btn-ghost flex-1 min-h-[48px] border text-sm"
                         style={{ borderColor: theme.border, color: theme.sub }}
                     >
-                        <BookOpen size={13} /> Manual
+                        Saltar
                     </button>
                 </div>
             </div>
@@ -127,7 +144,7 @@ export const ProtocolExplanationCard: React.FC<{
             role="note"
             aria-label={`Qué es ${info.name}`}
         >
-            <p className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: readableAccent(theme) }}>
+            <p className="ev-eyebrow" style={{ color: readableAccent(theme) }}>
                 Primera vez · {info.name}
             </p>
             <p className="text-xs font-bold mt-1 leading-snug">{info.short}</p>
@@ -137,7 +154,7 @@ export const ProtocolExplanationCard: React.FC<{
             <div className="flex gap-2 mt-3">
                 <button
                     onClick={() => onUnderstood(protocolId)}
-                    className="flex-1 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform flex items-center justify-center gap-1"
+                    className="ev-btn flex-1 min-h-[48px] text-sm"
                     style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                 >
                     <Check size={13} strokeWidth={3} /> Entendido
@@ -145,7 +162,7 @@ export const ProtocolExplanationCard: React.FC<{
                 {onOpenManual && (
                     <button
                         onClick={onOpenManual}
-                        className="px-3 py-2 rounded-xl border text-[10px] font-black uppercase tracking-wider active:scale-95 transition-transform flex items-center gap-1"
+                        className="ev-btn ev-btn-ghost min-h-[48px] px-3 border text-sm"
                         style={{ borderColor: theme.border, color: theme.sub }}
                     >
                         <BookOpen size={13} /> Manual

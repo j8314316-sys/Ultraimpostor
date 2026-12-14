@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { ThemeConfig, ThemeName, GameState, SettingsPreset } from '../types';
@@ -9,7 +9,7 @@ import { RevealMethodSection } from './settings/RevealMethodSection';
 import { CategoryLogicSection } from './settings/CategoryLogicSection';
 import { MemorySection } from './settings/MemorySection';
 import { PerformanceSection } from './settings/PerformanceSection';
-import { hasSearchResults } from './settings/settingsUtils';
+import { hasSearchResults, searchNotices } from './settings/settingsUtils';
 import { InterfaceSection } from './settings/InterfaceSection';
 import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
@@ -57,6 +57,20 @@ export const SettingsDrawer: React.FC<Props> = ({
     const searching = searchQuery.trim().length > 0;
     const tabs = useTabList(TABS.map(t => t.id), activeTab, setActiveTab);
     const searchHasResults = !searching || hasSearchResults(searchQuery);
+    const notices = searching ? searchNotices(searchQuery) : [];
+    // Alto real de la cabecera fija: las pestañas de temas se pegan
+    // justo debajo (variable CSS), sin quedar tapadas por ella ni la X.
+    const headerRef = useRef<HTMLDivElement>(null);
+    const [headerH, setHeaderH] = useState(0);
+    useEffect(() => {
+        const el = headerRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return;
+        const update = () => setHeaderH(el.offsetHeight);
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [searching, isInline, isOpen]);
 
     // Al cerrar, la búsqueda se limpia: reabrir no debe seguir filtrando.
     useEffect(() => {
@@ -90,57 +104,52 @@ export const SettingsDrawer: React.FC<Props> = ({
                 />
             )}
 
-            {!isInline && (
-                <div className="absolute top-0 right-0 z-50 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pointer-events-none">
-                    <button
-                        onClick={onClose}
-                        className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 pointer-events-auto border shadow-lg"
-                        style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
-                        aria-label="Cerrar ajustes"
-                    >
-                        <X size={20} strokeWidth={2.5} />
-                    </button>
-                </div>
-            )}
-
-            {!isInline && (
-                <>
-                    <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-black/10 to-transparent z-10 pointer-events-none" />
-                    <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-black/20 to-transparent z-10 pointer-events-none" />
-                </>
-            )}
-
             <div
                 tabIndex={isInline ? undefined : 0}
                 role={isInline ? undefined : 'region'}
                 aria-label={isInline ? undefined : 'Ajustes'}
                 data-scroll-region={isInline ? undefined : true}
                 className={isInline
-                ? "w-full space-y-6 pb-32"
-                : "h-full overflow-y-auto overflow-x-hidden p-6 space-y-6 pb-32 no-scrollbar"
-            }>
-                {/* Header */}
-                <div className={isInline ? "pt-2" : "pt-[calc(4.75rem+env(safe-area-inset-top))]"}>
-                    <h2
-                        style={{ color: theme.text }}
-                        className="text-3xl font-black italic tracking-tighter drop-shadow-sm mb-2"
-                    >
-                        {searching ? 'BUSCAR' : activeTab.toUpperCase()}
-                    </h2>
-                    <div className="flex items-center gap-2 mb-4">
-                        <span
-                            style={{ color: theme.sub }}
-                            className="text-[10px] font-mono uppercase tracking-widest"
-                        >
-                            Configuración · Entrevelo
-                        </span>
-                        <div className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
+                ? "w-full space-y-6 pb-8"
+                : "h-full overflow-y-auto overflow-x-hidden px-4 sm:px-6 space-y-6 pb-[calc(2rem+env(safe-area-inset-bottom))] no-scrollbar"
+            }
+                style={{ '--ev-settings-header-h': `${headerH}px` } as React.CSSProperties}>
+                {/* Cabecera fija sólida: título, buscador y pestañas
+                    siempre a mano sin volver arriba. Sin blur. */}
+                <div
+                    ref={headerRef}
+                    className={`sticky top-0 z-30 pb-3 border-b ${isInline ? '-mx-4 px-4 pt-3' : '-mx-4 px-4 sm:-mx-6 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))]'}`}
+                    style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+                >
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                            <h2
+                                style={{ color: theme.text }}
+                                className="text-2xl font-extrabold tracking-tight break-words"
+                            >
+                                {searching ? 'Buscar ajustes' : activeTab}
+                            </h2>
+                            <p style={{ color: theme.sub }} className="ev-eyebrow mt-0.5">
+                                Ajustes · Entrevelo
+                            </p>
+                        </div>
+                        {!isInline && (
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full flex items-center justify-center transition-all active:scale-90 border"
+                                style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
+                                aria-label="Cerrar ajustes"
+                            >
+                                <X size={20} strokeWidth={2.5} />
+                            </button>
+                        )}
                     </div>
 
                     {/* Search Bar */}
-                    <div className="relative group">
+                    <div className="relative group mt-3">
                         <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-                            <Search size={16} style={{ color: theme.sub }} className="group-focus-within:text-white transition-colors" />
+                            <Search size={16} style={{ color: theme.sub }} aria-hidden="true" />
                         </div>
                         <input
                             type="search"
@@ -150,9 +159,9 @@ export const SettingsDrawer: React.FC<Props> = ({
                             aria-label="Buscar ajustes"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full min-h-[44px] pl-10 pr-12 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
+                            className="w-full min-h-[48px] pl-10 pr-12 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
                             style={{
-                                backgroundColor: withAlpha(theme.cardBg, '80'),
+                                backgroundColor: theme.bg,
                                 borderColor: withAlpha(theme.border, '40'),
                                 color: theme.text,
                                 '--tw-ring-color': `${theme.accent}50`
@@ -171,35 +180,48 @@ export const SettingsDrawer: React.FC<Props> = ({
                         )}
                     </div>
                     {searching && searchHasResults && (
-                        <p role="status" className="text-[10px] font-mono uppercase tracking-widest mt-3 break-words" style={{ color: theme.sub }}>
+                        <p role="status" className="text-xs mt-2 break-words" style={{ color: theme.sub }}>
                             Resultados para «{searchQuery.trim()}»
                         </p>
                     )}
-                </div>
+                    {notices.map(notice => (
+                        <p
+                            key={notice}
+                            role="status"
+                            className="text-xs leading-relaxed mt-2 px-3 py-2.5 rounded-xl border"
+                            style={{
+                                color: theme.text,
+                                borderColor: `${theme.accent}35`,
+                                backgroundColor: `${theme.accent}0d`,
+                            }}
+                        >
+                            {notice}
+                        </p>
+                    ))}
 
-                {/* Tabs - Only show if not searching */}
-                {!searching && (
-                    <div {...tabs.tabListProps} aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
-                        {TABS.map(tab => (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                {...tabs.tabProps(tab.id)}
-                                onClick={() => setActiveTab(tab.id)}
-                                className="flex-1 min-w-[85px] py-2.5 px-3 rounded-xl flex flex-col items-center gap-1.5 transition-all duration-300"
-                                style={{
-                                    backgroundColor: activeTab === tab.id ? `${theme.accent}15` : 'rgba(255,255,255,0.03)',
-                                    color: activeTab === tab.id ? readableAccent(theme) : theme.sub,
-                                    boxShadow: activeTab === tab.id ? `0 4px 12px -4px ${theme.accent}40` : 'none',
-                                    border: `1px solid ${activeTab === tab.id ? `${theme.accent}40` : 'transparent'}`
-                                }}
-                            >
-                                {tab.icon}
-                                <span className="text-[9px] font-black uppercase tracking-wider">{tab.id}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
+                    {/* Tabs - Only show if not searching */}
+                    {!searching && (
+                        <div {...tabs.tabListProps} aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar mt-3">
+                            {TABS.map(tab => (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    {...tabs.tabProps(tab.id)}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className="flex-1 min-w-[76px] min-h-[52px] py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-300"
+                                    style={{
+                                        backgroundColor: activeTab === tab.id ? `${theme.accent}15` : 'transparent',
+                                        color: activeTab === tab.id ? readableAccent(theme) : theme.sub,
+                                        border: `1px solid ${activeTab === tab.id ? `${theme.accent}40` : theme.border}`
+                                    }}
+                                >
+                                    {tab.icon}
+                                    <span className="text-xs font-extrabold">{tab.id}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
 
                 {/* Sections Rendering based on activeTab or Search */}
                 {(searching || activeTab === 'Juego') && (
@@ -249,7 +271,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         <button
                             type="button"
                             onClick={() => setSearchQuery('')}
-                            className="min-h-[44px] px-5 rounded-xl border text-xs font-black uppercase transition-all active:scale-95"
+                            className="ev-btn ev-btn-ghost min-h-[48px] px-5 border text-sm"
                             style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
                         >
                             Limpiar búsqueda
@@ -267,7 +289,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                             borderColor: `${theme.accent}40`,
                             boxShadow: `0 8px 32px -12px ${theme.accent}30`
                         }}
-                        aria-label="Abrir manual operativo"
+                        aria-label="Abrir el manual"
                     >
                         <div
                             className="absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500"
@@ -281,11 +303,11 @@ export const SettingsDrawer: React.FC<Props> = ({
                                 <BookOpen size={24} strokeWidth={2.5} />
                             </div>
                             <div className="flex-1 text-left">
-                                <p className="text-base font-black uppercase tracking-wide mb-1" style={{ color: theme.text }}>
-                                    Manual Operativo
+                                <p className="text-base font-extrabold mb-1" style={{ color: theme.text }}>
+                                    Manual
                                 </p>
-                                <p className="text-[10px] font-mono uppercase" style={{ color: theme.sub }}>
-                                    Reglas · Roles · Guías completas
+                                <p className="text-xs" style={{ color: theme.sub }}>
+                                    Reglas, roles y guías completas
                                 </p>
                             </div>
                             <ChevronRight

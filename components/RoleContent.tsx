@@ -61,11 +61,11 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             return (
                 <div className="flex-1 flex flex-col items-center justify-center text-center select-none py-10 gap-4">
                     <div className="relative flex items-center justify-center mb-2">
-                        <div className="absolute w-28 h-28 rounded-full blur-xl animate-pulse" style={{ backgroundColor: `${color}30` }} />
+                        <div className="absolute w-28 h-28 rounded-full blur-xl" style={{ backgroundColor: `${color}30` }} />
                         <div className="absolute w-24 h-24 rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]" style={{ borderColor: `${color}50` }} />
                         <Fingerprint size={48} className="relative z-10" style={{ color }} />
                     </div>
-                    <h3 className="text-xl font-black uppercase tracking-widest text-center animate-pulse" style={{ color: theme.text }}>
+                    <h3 className="text-xl font-black uppercase tracking-widest text-center" style={{ color: theme.text }}>
                         Suelta la tarjeta
                     </h3>
                 </div>
@@ -105,12 +105,12 @@ export const RoleContent: React.FC<RoleContentProps> = ({
         return (
             <div className="flex-1 flex flex-col items-center justify-center text-center select-none py-10 gap-4">
                 <div className="relative flex items-center justify-center mb-2">
-                    <div className={`absolute w-28 h-28 ${bgGlowClass} rounded-full blur-xl animate-pulse`} />
+                    <div className={`absolute w-28 h-28 ${bgGlowClass} rounded-full blur-xl`} />
                     <div className={`absolute w-24 h-24 rounded-full border ${borderGlowClass} border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]`} />
                     <div className={`absolute w-16 h-16 ${auraClass} rounded-full blur-md mix-blend-screen`} />
                     <Icon size={48} className={`${colorClass} relative z-10 ${dropShadowStyle} animate-[bounce_2s_infinite]`} />
                 </div>
-                <h3 className={`text-xl font-black ${colorClass} uppercase tracking-widest text-center animate-pulse`}>
+                <h3 className={`text-xl font-black ${colorClass} uppercase tracking-widest text-center`}>
                     Suelta la tarjeta
                 </h3>
             </div>
@@ -124,11 +124,11 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             {player.isImp && player.oracleChosen && (
                 <div className="absolute -top-2 -right-4 z-30 animate-in slide-in-from-top fade-in duration-500 delay-300">
                     <div
-                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-xl border ${discreetMode ? '' : 'border-violet-500/50 shadow-[0_0_15px_rgba(139,92,246,0.4)] animate-pulse'}`}
+                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border ${discreetMode ? '' : 'border-violet-500/50 shadow-[0_0_15px_rgba(139,92,246,0.4)]'}`}
                         style={{ backgroundColor: discreetMode ? theme.cardBg : 'rgba(139, 92, 246, 0.15)', borderColor: discreetMode ? theme.border : undefined }}
                     >
                         <Eye size={12} className={discreetMode ? '' : 'text-violet-300'} style={{ color: theme.text }} />
-                        <span className={`text-[8px] font-black uppercase tracking-wider ''`} style={{ color: theme.text }}>
+                        <span className={`text-[11px] font-black uppercase tracking-wider ''`} style={{ color: theme.text }}>
                             FILTRADO
                         </span>
                     </div>
@@ -149,18 +149,18 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-40 w-full animate-in slide-in-from-top duration-700">
                     <div className="flex flex-col items-center">
                         <div 
-                            className="flex items-center gap-2 px-4 py-2 rounded-full backdrop-blur-md shadow-lg border-b-2"
+                            className="flex items-center gap-2 px-4 py-2 rounded-full shadow-lg border-b-2"
                             style={{
                                 backgroundColor: discreetMode ? theme.cardBg : 'rgba(255, 215, 0, 0.2)',
                                 borderColor: discreetMode ? theme.border : '#FFD700',
                                 boxShadow: discreetMode ? 'none' : '0 0 20px rgba(255, 215, 0, 0.3)'
                             }}
                         >
-                            <Crown size={16} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} className={discreetMode ? '' : 'animate-bounce'} />
+                            <Crown size={16} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} className={discreetMode ? '' : ''} />
                             <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }}>
                                 ALCALDE
                             </span>
-                            <Crown size={16} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} className={discreetMode ? '' : 'animate-bounce'} />
+                            <Crown size={16} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} className={discreetMode ? '' : ''} />
                         </div>
                     </div>
                 </div>
@@ -170,32 +170,32 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             <div className="flex-none flex flex-col items-center justify-center gap-2 w-full pt-6">
                 {discreetMode ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 rounded-full blur-xl animate-pulse" style={{ backgroundColor: `${color}30` }} />
+                        <div className="absolute w-28 h-28 rounded-full blur-xl" style={{ backgroundColor: `${color}30` }} />
                         <div className="absolute w-24 h-24 rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]" style={{ borderColor: `${color}50` }} />
                         <Fingerprint size={48} className="relative z-10" style={{ color }} />
                     </div>
                 ) : player.isImp ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 bg-red-600/30 rounded-full blur-xl animate-pulse" />
+                        <div className="absolute w-28 h-28 bg-red-600/30 rounded-full blur-xl" />
                         <div className="absolute w-24 h-24 rounded-full border border-red-500/30 border-dashed opacity-60" />
                         <div className="absolute w-16 h-16 bg-red-500/20 rounded-full blur-md mix-blend-screen" />
                         <Skull size={48} className="text-red-500 relative z-10 drop-shadow-[0_0_10px_rgba(220,38,38,0.8)] animate-impostor-shake" />
                     </div>
                 ) : player.isOracle ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 bg-violet-600/30 rounded-full blur-xl animate-pulse" />
+                        <div className="absolute w-28 h-28 bg-violet-600/30 rounded-full blur-xl" />
                         <div className="absolute w-24 h-24 rounded-full border border-violet-500/30 border-dashed opacity-60 animate-[spin_10s_linear_infinite]" />
                         <Eye size={48} className="text-violet-400 relative z-10 drop-shadow-[0_0_15px_rgba(139,92,246,0.8)]" />
                     </div>
                 ) : player.isAlcalde ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 bg-yellow-600/30 rounded-full blur-xl animate-pulse" />
+                        <div className="absolute w-28 h-28 bg-yellow-600/30 rounded-full blur-xl" />
                         <div className="absolute w-24 h-24 rounded-full border border-yellow-500/30 border-dashed opacity-60 animate-[spin_12s_linear_infinite]" />
                         <Gavel size={48} className="relative z-10 drop-shadow-[0_0_15px_rgba(255,215,0,0.8)]" style={{ color: '#FFD700' }} />
                     </div>
                 ) : (
                             <div className="relative flex items-center justify-center mb-1">
-                                <div className={`absolute w-28 h-28 ${player.isGlitchy ? 'bg-red-600/30' : 'bg-green-600/30'} rounded-full blur-xl animate-pulse`} />
+                                <div className={`absolute w-28 h-28 ${player.isGlitchy ? 'bg-red-600/30' : 'bg-green-600/30'} rounded-full blur-xl`} />
                                 <div className={`absolute w-24 h-24 rounded-full border ${player.isGlitchy ? 'border-red-500/30' : 'border-green-500/30'} border-dashed opacity-60 ${player.isGlitchy ? '' : 'animate-[spin_12s_linear_infinite_reverse]'}`} />
                                 <div className={`absolute w-16 h-16 ${player.isGlitchy ? 'bg-red-500/20' : 'bg-green-500/20'} rounded-full blur-md mix-blend-screen`} />
                                 <Shield size={48} className={`${player.isGlitchy ? 'text-red-500 animate-impostor-shake' : 'text-green-500'} relative z-10 drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]`} />
@@ -241,8 +241,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
 
                 {/* Mensaje especial para el Alcalde */}
                 {player.isAlcalde && (
-                    <p className="text-[10px] font-bold text-center uppercase tracking-wider" style={{ color: discreetMode ? theme.sub : alertTextColor(theme.text, 'warning') }}>
-                        Tu voto cuenta doble en caso de empate
+                    <p className="text-xs font-semibold text-center leading-snug max-w-[260px]" style={{ color: discreetMode ? theme.sub : alertTextColor(theme.text, 'warning') }}>
+                        Si la mesa empata al votar en persona, tu voto desempata: cuenta doble solo en ese empate. La app no vota ni adjudica.
                     </p>
                 )}
 
@@ -296,20 +296,31 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                     CATEGORÍA: {player.isImp ? '—' : categoryDisplayName(player.category)}
                 </p>
 
-                <div className={`w-2/3 h-px my-2 ${discreetMode ? 'bg-white/20' : (player.isImp ? 'bg-red-500/50 animate-pulse' : (player.isOracle ? 'bg-violet-500/50' : 'bg-white/20'))}`} />
+                <div className={`w-2/3 h-px my-2 ${discreetMode ? '' : (player.isImp ? 'bg-red-500/50' : (player.isOracle ? 'bg-violet-500/50' : ''))}`}
+                    style={discreetMode || (!player.isImp && !player.isOracle) ? { backgroundColor: theme.border } : undefined} />
             </div>
 
             {/* MIDDLE SECTION: Word */}
             <div className="flex-1 flex flex-col items-center justify-center w-full px-4 overflow-visible my-auto mb-8 relative">
                 {player.isOracle && !isOracleSelectionMade && !isTransmitting ? (
                     <div className="w-full flex flex-col gap-2 animate-in fade-in zoom-in duration-300">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-center mb-1" style={{ color: theme.text }}>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-center mb-1" style={{ color: theme.text }}>
                             Elige la pista del Impostor
                         </p>
                         <div className="bg-black/20 p-2 rounded mb-2 border border-white/10">
                             <p className="text-[10px] text-center text-white/50 mb-1">PALABRA CIVIL</p>
                             <p className="text-xl font-black text-center text-white break-words">{player.realWord}</p>
                         </div>
+                        {(!oracleOptions || oracleOptions.length === 0) && (
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); onOracleOptionSelect?.('Sin pista en esta categoría'); }}
+                                className="border py-3 rounded active:scale-95 transition-all text-sm font-bold cursor-pointer"
+                                style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
+                            >
+                                Continuar sin pista
+                            </button>
+                        )}
                         <div className="grid gap-2 relative z-50">
                             {oracleOptions?.map((opt, i) => (
                                 <button
@@ -328,7 +339,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 ) : isTransmitting ? (
                     <div className="flex flex-col items-center gap-2">
                         <div className="w-12 h-12 border-4 border-t-transparent rounded-full animate-spin" style={{ borderColor: discreetMode ? theme.border : '#8b5cf6', borderTopColor: 'transparent' }} />
-                        <p className="text-xs font-black tracking-widest animate-pulse" style={{ color: theme.text }}>TRANSMITIENDO...</p>
+                        <p className="text-xs font-bold" style={{ color: theme.text }}>Un momento…</p>
                     </div>
                 ) : (
                     <>
@@ -336,8 +347,11 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                             style={{ 
                                 fontSize: getFontSize(player.word),
                                 lineHeight: '1.15',
+                                // En discreto la palabra va sólida en color de
+                                // texto: el degradado a color de jugador caía
+                                // bajo AA en temas claros.
                                 background: discreetMode
-                                    ? `linear-gradient(180deg, ${theme.text} 0%, ${color} 100%)`
+                                    ? theme.text
                                     : (player.isImp
                                         ? 'linear-gradient(180deg, #ffffff 0%, #ff3333 40%, #500000 100%)'
                                         : (player.isOracle
@@ -366,15 +380,31 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         </p>
 
                         {player.isImp && player.oracleChosen && (
-                             <p className={`mt-2 text-[9px] font-bold uppercase tracking-widest text-center ''`} style={{ color: theme.sub }}>
+                             <p className="mt-2 text-[11px] font-bold uppercase tracking-widest text-center" style={{ color: theme.sub }}>
                                  Pista elegida por el Oráculo
                              </p>
                         )}
 
+                        {/* Filtración Sifón/Prisma dentro de la carta: solo
+                            existe montada mientras la carta está visible y
+                            no cambia la silueta externa al soltar. */}
+                        {!player.isImp && ((player.leakedSifonHints?.length ?? 0) > 0 || (player.leakedPrismaHints?.length ?? 0) > 0) && (
+                            <div
+                                className="mt-3 w-full border rounded-xl p-3 text-center"
+                                style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+                            >
+                                <p className="text-xs leading-relaxed" style={{ color: theme.text }}>
+                                    {(player.leakedSifonHints?.length ?? 0) > 0
+                                        ? <>Filtración: uno de los impostores tiene estas pistas: <strong>{player.leakedSifonHints!.join(' • ')}</strong></>
+                                        : <>Filtración: el impostor tiene estas pistas: <strong>{player.leakedPrismaHints!.join(' • ')}</strong></>}
+                                </p>
+                            </div>
+                        )}
+
                         {player.isImp && player.nexusPartners && player.nexusPartners.length > 0 && (
-                            <div className={`mt-3 w-full bg-black/60 border ${discreetMode ? 'border-white/30' : (player.isImp ? 'border-red-500/60' : 'border-green-500/60')} rounded-xl p-2.5 backdrop-blur-md animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : `shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`}`}>
+                            <div className={`mt-3 w-full bg-black/60 border ${discreetMode ? 'border-white/30' : (player.isImp ? 'border-red-500/60' : 'border-green-500/60')} rounded-xl p-2.5 animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : `shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`}`}>
                                 <div className={`flex items-center gap-2 mb-1.5 border-b ${discreetMode ? 'border-white/20' : (player.isImp ? 'border-red-500/30' : 'border-green-500/30')} pb-1.5`}>
-                                    <Network size={14} className={`${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')} animate-pulse`} />
+                                    <Network size={14} className={`${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')}`} />
                                     <span className={`text-xs font-black ${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')} uppercase tracking-widest ${discreetMode ? '' : `drop-shadow-[0_0_6px_${player.isImp ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)'}]`}`}>
                                         {player.nexusPartners.length === 1 ? (player.isImp ? 'El otro impostor es' : 'El otro infiltrado civil es') : (player.isImp ? 'Los otros impostores son' : 'Los otros infiltrados son')}
                                     </span>
@@ -390,10 +420,10 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         )}
 
                         {player.isImp && player.oracleTriggered && (
-                            <div className={`mt-4 flex items-center gap-2 border px-3 py-2 rounded ${discreetMode ? '' : 'bg-amber-500/10 border-amber-500/30 animate-pulse'}`}
+                            <div className={`mt-4 flex items-center gap-2 border px-3 py-2 rounded ${discreetMode ? '' : 'bg-amber-500/10 border-amber-500/30'}`}
                                 style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                                 <AlertCircle size={14} className="shrink-0" style={{ color: discreetMode ? theme.text : '#f59e0b' }} />
-                                <p className="text-[9px] font-bold leading-tight uppercase" style={{ color: discreetMode ? theme.text : '#f59e0b' }}>PISTA FILTRADA POR EL ORÁCULO</p>
+                                <p className="text-[11px] font-bold leading-tight uppercase" style={{ color: discreetMode ? theme.text : '#f59e0b' }}>PISTA FILTRADA POR EL ORÁCULO</p>
                             </div>
                         )}
 
@@ -401,22 +431,22 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                             <div className={`mt-2 flex items-center gap-2 border px-3 py-1 rounded ${discreetMode ? '' : 'bg-violet-500/10 border-violet-500/30'}`}
                                 style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                                 <Check size={12} style={{ color: readableAccent(theme) }} />
-                                <p className="text-[9px] font-bold uppercase" style={{ color: theme.text }}>Destino Manipulado</p>
+                                <p className="text-[11px] font-bold uppercase" style={{ color: theme.text }}>Destino Manipulado</p>
                             </div>
                         )}
 
                         {player.isWitness && (
-                          <div className={`mt-6 w-full border rounded-xl p-4 backdrop-blur-md animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : 'bg-purple-900/20 border-purple-500/30'}`}
+                          <div className={`mt-6 w-full border rounded-xl p-4 animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : 'bg-purple-900/20 border-purple-500/30'}`}
                             style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                             <div className={`flex items-center gap-2 mb-2 border-b pb-2 ${discreetMode ? '' : 'border-purple-500/20'}`} style={discreetMode ? { borderColor: theme.border } : undefined}>
-                              <Eye size={14} className={discreetMode ? '' : 'text-purple-400 animate-pulse'} style={{ color: theme.text }} />
+                              <Eye size={14} className={discreetMode ? '' : 'text-purple-400'} style={{ color: theme.text }} />
                               <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: theme.text }}>
                                 INFORMACIÓN PRIVILEGIADA
                               </span>
                             </div>
                             
                             <div className="text-center">
-                              <p className="text-[9px] uppercase tracking-wide mb-2" style={{ color: theme.sub }}>
+                              <p className="text-[11px] uppercase tracking-wide mb-2" style={{ color: theme.sub }}>
                                 Has transferido tu rol.
                               </p>
                               <span className={`text-base font-black px-4 py-2 rounded-lg shadow-md inline-block uppercase tracking-wider ${discreetMode ? '' : 'text-white bg-purple-600/80'}`}
@@ -425,7 +455,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                               </span>
                             </div>
                             
-                            <p className="text-[8px] text-center mt-3 leading-relaxed" style={{ color: theme.sub }}>
+                            <p className="text-[11px] text-center mt-3 leading-relaxed" style={{ color: theme.sub }}>
                               Alguien más ha asumido la carga. No sabes quién es.
                             </p>
                           </div>

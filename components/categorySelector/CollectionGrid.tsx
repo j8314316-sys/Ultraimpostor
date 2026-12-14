@@ -62,16 +62,16 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                         style={{
                             backgroundColor: active ? `${theme.accent}15` : theme.cardBg,
                             borderColor: active ? theme.accent : theme.border,
-                            backdropFilter: 'blur(12px)'
                         }}
                     >
                         <div className="relative z-10 flex flex-col h-full">
                             <div className="flex justify-between items-start mb-3">
                                 <div
-                                    className={`p-2 rounded-xl border transition-colors ${active ? 'bg-white/10' : 'bg-black/20'}`}
+                                    className="p-2 rounded-xl border transition-colors"
                                     style={{
                                         color: active ? readableAccent(theme) : theme.text,
-                                        borderColor: active ? `${theme.accent}40` : 'transparent'
+                                        backgroundColor: active ? `${theme.accent}15` : theme.cardBg,
+                                        borderColor: active ? `${theme.accent}40` : theme.border
                                     }}
                                 >
                                     <IconComponent size={18} />
@@ -87,10 +87,10 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                             </div>
 
                             <div className="flex-1 space-y-1.5">
-                                <span className="text-sm font-black tracking-tight leading-tight block" style={{ color: theme.text }}>
+                                <span className="text-sm font-extrabold tracking-tight leading-tight block break-words" style={{ color: theme.text }}>
                                     {col.name}
                                 </span>
-                                <p style={{ color: theme.sub }} className="text-[10px] leading-snug line-clamp-2">
+                                <p style={{ color: theme.sub }} className="text-xs leading-snug line-clamp-2">
                                     {col.description}
                                 </p>
                             </div>
@@ -105,11 +105,11 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                                 </div>
                             )}
 
-                            <div className="mt-4 pt-3 border-t border-white/5 flex flex-col gap-1">
-                                <p style={{ color: readableAccent(theme) }} className="text-[8px] font-black uppercase tracking-widest opacity-60 italic break-words">
+                            <div className="mt-4 pt-3 border-t flex flex-col gap-1" style={{ borderColor: theme.border }}>
+                                <p style={{ color: readableAccent(theme) }} className="text-xs font-bold italic break-words">
                                     {col.vibe}
                                 </p>
-                                <span style={{ color: theme.sub }} className="text-[8px] font-mono uppercase">
+                                <span style={{ color: theme.sub }} className="text-[11px]">
                                     {col.categories.length} temas · {wordCount} palabras
                                 </span>
                             </div>

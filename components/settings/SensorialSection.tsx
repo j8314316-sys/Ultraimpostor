@@ -25,8 +25,8 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
         <SectionHeader
             icon={<Cpu size={16} />}
-            title="Experiencia Sensorial"
-            subtitle="Audio, efectos y feedback"
+            title="Sonido y efectos"
+            subtitle="Audio, efectos y respuesta táctil"
             theme={theme}
         />
 
@@ -76,7 +76,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
             <div className="space-y-0">
                 <SettingRow
                     icon={<Layers size={16} />}
-                    title="Animación de Barajado"
+                    title="Animación de barajado"
                     subtitle="Solo visual: el orden de paso es siempre el del menú principal"
                     action={
                         <PremiumToggle

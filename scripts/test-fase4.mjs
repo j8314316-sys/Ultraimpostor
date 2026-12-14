@@ -70,9 +70,11 @@ const setupView = read('components/views/SetupView.tsx');
 check('Memoria muestra pista de Oráculo/Vanguardia/Sifón/Prisma',
     memoryCard.includes('Pista del Oráculo') && memoryCard.includes('Tus pistas:')
     && !setupView.includes('Incompatible con Memoria'));
-check('filtración de Memoria se lee tras memorizar, con pausa',
-    revealing.includes('postMemoryViewTime') && revealing.includes('hasPostMemoryInfo')
-    && revealing.includes('renunciaAcceptedCurrent'));
+check('filtración dentro de la carta, sin pausa post-Memoria que delate',
+    !revealing.includes('postMemoryViewTime')
+    && revealing.includes('cardVisible && protocolExplanation')
+    && memoryCard.includes('Filtración: un impostor tiene')
+    && roleContent.includes('Filtración: uno de los impostores tiene estas pistas'));
 const app = read('App.tsx');
 check('salir sin revelar no destapa desbloqueos ni última ronda',
     app.includes('lastDecryptedRoundId') && app.includes('nightSummaryExcludeRoundId')
@@ -99,7 +101,8 @@ check('ajustes/manual/desbloqueos accesibles sin IDs duplicados ni anidados',
     && settingsDrawer.includes('tabs.panelProps(')
     && manualSection.includes('hidden={!isOpen}') && manualSection.includes('aria-controls=')
     && !manualSection.includes('<h3')
-    && manualView.includes('bottom-[calc(2rem+env(safe-area-inset-bottom))]')
+    // Bloque C: fuera la pill flotante; anterior/siguiente en flujo.
+    && manualView.includes('Anterior sección') && !manualView.includes('FLOATING NAVIGATION PILL')
     && unlockNotification.includes("currentIndex < unlocks.length - 1 ? 'Siguiente' : 'Cerrar'")
     && !unlockNotification.includes('onClick={handleNext}\n        >'));
 const settingsComponents = read('components/settings/SettingsComponents.tsx');
@@ -160,7 +163,7 @@ check('consulta de rol tras puerta y diálogos alcanzables',
     && debugConsole.includes('Simulación uniforme de juguete'));
 check('modo discreto: badges y pie de Memoria neutros',
     roleContent.includes('discreetMode={discreetMode}')
-    && memoryCard.includes('MEMORIZA LAS PALABRAS')
+    && memoryCard.includes('memoriza las palabras')
     && !memoryCard.includes('MEMORIZA PARA DISIMULAR')
     && memoryCard.includes('min-h-[44px] flex items-center justify-center border'));
 

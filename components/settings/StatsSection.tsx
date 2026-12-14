@@ -98,25 +98,25 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both">
-            <SectionHeader icon={<BarChart3 size={16} />} title="Estadísticas Infinitum" subtitle="Resumen del historial de juego" theme={theme} />
+            <SectionHeader icon={<BarChart3 size={16} />} title="Estadísticas" subtitle="Resumen del historial de juego" theme={theme} />
 
             <ContentCard theme={theme}>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl border col-span-2 flex justify-between items-center" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
-                        <span className="text-[10px] font-mono uppercase" style={{ color: theme.sub }}>Rondas jugadas</span>
+                        <span className="text-[10px] " style={{ color: theme.sub }}>Rondas jugadas</span>
                         <span className="text-xl font-black" style={{ color: theme.text }}>{stats.totalRounds}</span>
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <div className="flex items-center gap-1 opacity-70">
                             <Skull size={10} style={{ color: readableAccent(theme) }} />
-                            <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Más veces impostor</span>
+                            <span className="text-[11px] " style={{ color: theme.sub }}>Más veces impostor</span>
                         </div>
                         {stats.mostImpostor ? (
                             <>
                                 <span className="text-xs font-bold break-words" style={{ color: theme.text }}>
                                     {displayName(stats.mostImpostor.uid)}
                                 </span>
-                                <span className="text-[9px] font-mono" style={{ color: theme.sub }}>
+                                <span className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                     {`${stats.mostImpostorTimes} veces · ${Math.round(stats.mostImpostor.metrics.impostorRatio * 100)} % de ${stats.mostImpostor.metrics.totalSessions} rondas`}
                                 </span>
                             </>
@@ -129,14 +129,14 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
                         <div className="flex items-center gap-1 opacity-70">
                             <Trophy size={10} style={{ color: readableAccent(theme) }} />
-                            <span className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>Mayor racha sin ser impostor</span>
+                            <span className="text-[11px] " style={{ color: theme.sub }}>Mayor racha sin ser impostor</span>
                         </div>
                         {stats.longestCivilStreak ? (
                             <>
                                 <span className="text-xs font-bold break-words" style={{ color: theme.text }}>
                                     {displayName(stats.longestCivilStreak.uid)}
                                 </span>
-                                <span className="text-[9px] font-mono" style={{ color: theme.sub }}>
+                                <span className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                     {`${stats.longestCivilStreakRecord} rondas seguidas (récord)`}
                                 </span>
                             </>
@@ -152,7 +152,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             {/* Leaderboard Section */}
             {leaderboard.length === 0 && (
                 <>
-                    <SectionHeader icon={<Medal size={16} />} title="Clasificación de Agentes" subtitle="XP total acumulado" theme={theme} />
+                    <SectionHeader icon={<Medal size={16} />} title="Progresión acumulada" subtitle="XP por jugar · sin ganadores de partida" theme={theme} />
                     <ContentCard theme={theme}>
                         <p className="text-xs leading-snug" style={{ color: theme.sub }}>
                             Todavía no hay agentes con progresión. En cuanto se reparta la primera ronda, aparecerán aquí.
@@ -162,7 +162,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             )}
             {leaderboard.length > 0 && (
                 <>
-                    <SectionHeader icon={<Medal size={16} />} title="Clasificación de Agentes" subtitle="XP total acumulado" theme={theme} />
+                    <SectionHeader icon={<Medal size={16} />} title="Progresión acumulada" subtitle="XP por jugar · sin ganadores de partida" theme={theme} />
                     <ContentCard theme={theme}>
                         <div className="space-y-2">
                             {leaderboard.map((prog, idx) => (
@@ -191,7 +191,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                             <span className="text-xs font-bold block break-words" style={{ color: theme.text }}>
                                                 {displayName(prog.uid)}
                                             </span>
-                                            <span className="text-[9px] font-mono block" style={{ color: theme.sub }}>
+                                            <span className="text-[11px] font-mono block" style={{ color: theme.sub }}>
                                                 XP: {prog.totalXpAllTime.toLocaleString()}
                                             </span>
                                         </div>

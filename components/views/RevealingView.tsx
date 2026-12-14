@@ -9,8 +9,8 @@ import { realHints } from '../../utils/lexicon/wordSelection';
 import { getNextSifonCandidate } from '../../utils/protocols/sifon';
 import { PrismaDecisionView } from '../PrismaDecisionView';
 
-import { PLAYER_COLORS } from '../../constants';
-import { Smartphone, ArrowRight, AlertTriangle, Sparkles } from 'lucide-react';
+import { playerColor } from '../../constants';
+import { Smartphone, EyeOff } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
 import { ProtocolExplanationCard } from '../Onboarding';
 import { readableOn, alertTextColor, readableAccent } from '../../utils/color';
@@ -76,10 +76,19 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const [isRenunciaTransitioning, setIsRenunciaTransitioning] = useState(false);
     const [showRenunciaSelection, setShowRenunciaSelection] = useState(false);
     const [confirmAbandon, setConfirmAbandon] = useState(false);
-    // Tras memorizar, si hay filtración o explicación pendiente se
-    // pausa antes de pasar el móvil: antes esos textos competían con
-    // las palabras durante la cuenta atrás y luego se avanzaba solo.
-    const [postMemoryViewTime, setPostMemoryViewTime] = useState<number | null>(null);
+    // Carta realmente visible ahora mismo (manteniendo / deslizada /
+    // memorizando). La explicación de protocolo solo se monta en ese
+    // estado: al soltar u ocultar se desmonta, no queda visible con
+    // la carta tapada como pasaba con hasSeenCurrentCard.
+    const [cardVisible, setCardVisible] = useState(false);
+    // Ocultar una decisión a la puerta neutra sin perder la selección:
+    // la decisión se desmonta (secreto fuera del DOM) y la selección
+    // vive aquí hasta reabrir.
+    const [decisionHidden, setDecisionHidden] = useState(false);
+    const [savedArchitectSel, setSavedArchitectSel] = useState<number | null>(null);
+    const [savedRenunciaSel, setSavedRenunciaSel] = useState<RenunciaDecision | null>(null);
+    const [savedSifonSel, setSavedSifonSel] = useState<SifonDecision | null>(null);
+    const [savedPrismaSel, setSavedPrismaSel] = useState<PrismaDecision | null>(null);
     // Puerta neutra también antes del primer jugador (antes solo
     // entre jugadores vía transitionName en App): al montar el
     // revelado se muestra «Pasa el móvil a X» y se entra tocando.
@@ -117,9 +126,15 @@ export const RevealingView: React.FC<Props> = React.memo(({
         setShowPrismaSelection(false);
         setIsRenunciaTransitioning(false);
         setShowRenunciaSelection(false);
-        setPostMemoryViewTime(null);
+        setCardVisible(false);
+        setDecisionHidden(false);
+        setSavedArchitectSel(null);
+        setSavedRenunciaSel(null);
+        setSavedSifonSel(null);
+        setSavedPrismaSel(null);
     }, [gameState.currentPlayerIndex]);
     const isParty = gameState.settings.partyMode;
+    const discreetMode = gameState.settings.discreetRevealMode ?? true;
     const isMemoryMode = gameState.settings.memoryModeConfig?.enabled;
     const currentPlayer = gameState.gameData[gameState.currentPlayerIndex];
     const isLastPlayer = gameState.currentPlayerIndex === gameState.gameData.length - 1;
@@ -143,17 +158,11 @@ export const RevealingView: React.FC<Props> = React.memo(({
         gameState.sifonData.decision === 'pending' &&
         currentPlayer.id === gameState.sifonData.activePlayerId;
 
-    // Badge de filtración para civiles que recibieron las pistas del sifonador
-    const hasSifonLeak = !currentPlayer.isImp && (currentPlayer.leakedSifonHints?.length ?? 0) > 0;
-
     // --- PRISMA LOGIC ---
     const prismaPending =
         !!gameState.prismaData &&
         gameState.prismaData.decision === 'pending' &&
         currentPlayer.id === gameState.prismaData.activePlayerId;
-
-    const hasPrismaLeak = !currentPlayer.isImp && (currentPlayer.leakedPrismaHints?.length ?? 0) > 0;
-    const isPrismaLiteLeak = hasPrismaLeak && gameState.prismaData?.isLite;
 
     // --- ARCHITECT LOGIC ---
     const isArchitectCard = gameState.isArchitectRound &&
@@ -188,29 +197,22 @@ export const RevealingView: React.FC<Props> = React.memo(({
             .find(id => shouldExplainProtocol(onboarding, id))
         : undefined;
 
-    const hasPostMemoryInfo = hasSifonLeak || hasPrismaLeak || !!unseenProtocolForPlayer;
-    // Renuncia aceptada con Memoria: el candidato decidió ANTES de
-    // ver su carta (hasSeenInitialRole nace true), así que nunca
-    // memorizó nada: debe ver su MemoryRevealCard normal, como
-    // cualquier impostor. Antes se le saltaba con un «ya
-    // memorizaste tu carta» falso.
-    const renunciaAcceptedCurrent = false;
+    // Memoria: la filtración se lee dentro de la propia carta
+    // (badge en MemoryRevealCard) mientras las palabras están
+    // visibles; ya no hay pausa posterior que delate a quien la
+    // recibió por tardar más en pasar el móvil. La explicación de
+    // primera vez en Memoria se difiere a una ronda sin Memoria
+    // (en decisiones sigue saliendo en su pantalla).
     const handleMemorized = (time: number) => {
-        if (isRenunciaPhase1) {
-            handleNext(time);
-        } else if (hasPostMemoryInfo) {
-            setHasSeenCurrentCard(true);
-            setPostMemoryViewTime(time);
-        } else {
-            handleNext(time);
-        }
+        setCardVisible(false);
+        handleNext(time);
     };
 
     const auraExplosion = isExiting && (
         <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none">
             <div
                 style={{ backgroundColor: currentPlayerColor, animation: 'aura-expand 0.6s ease-out forwards' }}
-                className="w-64 h-64 rounded-full blur-3xl opacity-80"
+                className="w-64 h-64 rounded-full opacity-40"
             />
         </div>
     );
@@ -222,19 +224,23 @@ export const RevealingView: React.FC<Props> = React.memo(({
             memoryConfig={gameState.settings.memoryModeConfig}
             theme={theme}
             onMemorized={handleMemorized}
-            onRevealStart={() => { /* filtración/explicación: después de memorizar */ }}
+            onRevealStart={() => setCardVisible(true)}
+            onAbandonRound={onAbandonRound}
+            seed={gameState.pendingRound?.id}
             partyAlcoholFree={gameState.settings.partyAlcoholFree}
-            discreetMode={gameState.settings.discreetRevealMode ?? true}
+            discreetMode={discreetMode}
         />
     ) : (gameState.settings.revealMethod === 'swipe' && !isArchitectCard && !isSifonCard && !isPrismaCard && !isRenunciaCard) ? (
         <SwipeRevealCard
             player={currentPlayer}
             theme={theme}
             color={currentPlayerColor}
-            onRevealComplete={(time) => handleNext(time)}
-            onRevealStart={() => setHasSeenCurrentCard(true)}
+            onRevealComplete={(time) => { setCardVisible(false); handleNext(time); }}
+            onRevealStart={() => { setHasSeenCurrentCard(true); setCardVisible(true); }}
+            onRevealHide={() => setCardVisible(false)}
             settings={gameState.settings}
             isParty={isParty}
+            isLastPlayer={isLastPlayer}
             partyIntensity={gameState.partyState.intensity}
             isRenunciaPending={isRenunciaPhase1}
             onOracleConfirm={onOracleConfirm}
@@ -244,8 +250,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             theme={theme}
             color={currentPlayerColor}
-            onRevealStart={() => {}}
+            onRevealStart={() => setCardVisible(true)}
             onRevealEnd={() => {
+                setCardVisible(false);
                 if (isArchitectCard) {
                     setIsArchitectTransitioning(true);
                     later(() => {
@@ -286,7 +293,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             isRenunciaPending={!!(isRenunciaPhase1 || isRenunciaPhase2)}
             onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
             impostorEffectsEnabled={gameState.settings.impostorEffects}
-            discreetMode={gameState.settings.discreetRevealMode ?? true}
+            discreetMode={discreetMode}
             hapticEnabled={gameState.settings.hapticFeedback}
             revealSpeed={gameState.settings.holdRevealSpeed}
             isArchitectLoading={isArchitectTransitioning || isSifonTransitioning || isPrismaTransitioning || isRenunciaTransitioning}
@@ -301,6 +308,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     const renunciaBack = (
         <RenunciaDecisionView
+            discreetMode={discreetMode}
+            initialSelected={savedRenunciaSel}
+            onSelectionChange={setSavedRenunciaSel}
             candidatePlayer={currentPlayer}
             otherPlayers={gameState.gameData.filter(p => p.id !== currentPlayer.id)}
             theme={theme}
@@ -320,6 +330,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     const architectSelection = architectOptions ? (
         <ArchitectCuration
+            discreetMode={discreetMode}
+            initialSelected={savedArchitectSel}
+            onSelectionChange={setSavedArchitectSel}
             architect={currentPlayer}
             currentOptions={architectOptions}
             onRegenerate={onArchitectRegenerate}
@@ -344,6 +357,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     const sifonSelection = sifonPending ? (
         <SifonDecisionView
+            discreetMode={discreetMode}
+            initialSelected={savedSifonSel}
+            onSelectionChange={setSavedSifonSel}
             player={currentPlayer}
             theme={theme}
             impostorCount={impostorCount}
@@ -355,6 +371,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     const prismaSelection = prismaPending ? (
         <PrismaDecisionView
+            discreetMode={discreetMode}
+            initialSelected={savedPrismaSel}
+            onSelectionChange={setSavedPrismaSel}
             player={currentPlayer}
             theme={theme}
             isLite={gameState.prismaData?.isLite}
@@ -363,8 +382,93 @@ export const RevealingView: React.FC<Props> = React.memo(({
         />
     ) : null;
 
+    const cardChip = (
+        <span
+            className="ev-chip ev-nums border"
+            style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
+        >
+            {`Carta ${gameState.currentPlayerIndex + 1} de ${gameState.gameData.length}`}
+        </span>
+    );
+
+    // Puerta neutra idéntica para pase, primera carta y «Ocultar»
+    // una decisión: nombre público y nada que señale qué hay detrás.
+    const neutralGate = (name: string, onConfirm: () => void, withRef = false) => (
+        <div className="w-full aspect-[3/4] max-h-[calc(100dvh-10rem)] flex flex-col items-center justify-center relative animate-in zoom-in-95 duration-500">
+            <div
+                className="ev-dialog absolute inset-0 border"
+                style={{ background: theme.cardBg, borderColor: theme.border }}
+            />
+            <div className="relative z-10 flex flex-col items-center gap-10 w-full px-8">
+                <Smartphone
+                    size={100}
+                    strokeWidth={1}
+                    style={{ color: readableAccent(theme) }}
+                    className="transform -rotate-6"
+                />
+                <div className="text-center w-full space-y-4">
+                    <div className="space-y-2">
+                        <p style={{ color: theme.sub }} className="ev-eyebrow">
+                            Pasa el móvil a
+                        </p>
+                        <h2
+                            className="font-extrabold tracking-tight leading-tight break-words max-w-full"
+                            style={{ color: theme.text, fontFamily: theme.font, fontSize: 'clamp(1.75rem, 10vw, 2.5rem)' }}
+                        >
+                            {name}
+                        </h2>
+                    </div>
+                    <button
+                        ref={withRef ? gateButtonRef : undefined}
+                        type="button"
+                        onClick={onConfirm}
+                        className="ev-btn ev-btn-primary min-h-[52px] px-7 text-base max-w-full break-words"
+                        style={{ borderRadius: 999, backgroundColor: theme.accent, color: readableOn(theme.accent) }}
+                    >
+                        Soy {name}, ver mi carta
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+
+    // Decisión con chip, «Ocultar» a puerta neutra (selección
+    // conservada en este componente, secreto desmontado) y la
+    // explicación de primera vez en su pantalla privada.
+    const decisionScreen = (selection: React.ReactNode) => decisionHidden
+        ? neutralGate(currentPlayer.name, () => setDecisionHidden(false))
+        : (
+            <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400 flex flex-col">
+                <div className="flex items-center justify-between gap-3 px-1 pb-2">
+                    {cardChip}
+                    <button
+                        type="button"
+                        onClick={() => setDecisionHidden(true)}
+                        className="ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs"
+                        style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
+                    >
+                        <EyeOff size={14} aria-hidden="true" /> Ocultar
+                    </button>
+                </div>
+                {protocolExplanation}
+                {selection}
+            </div>
+        );
+
+    const transitioningCard = (active: boolean) => (
+        <div
+            className="w-full transition-opacity duration-150 ease-out"
+            style={{ opacity: active ? 0 : 1 }}
+        >
+            {standardCard}
+        </div>
+    );
+
+    const architectEmpty = gameState.phase === 'architect'
+        && currentPlayer.isArchitect && !architectOptions;
+
     return (
-        <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] relative z-10 overflow-y-auto">
+        <div className="flex flex-col h-full items-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] relative z-10 overflow-y-auto">
             {auraExplosion}
 
             {/* PartyNotification vive solo en App (una instancia): aquí
@@ -372,305 +476,73 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
             <div
                 key={gameState.currentPlayerIndex + (transitionName || '')}
-                className={`w-full max-w-sm flex flex-col items-center ${isExiting ? 'card-exit' : 'card-enter'}`}
+                className={`w-full max-w-sm flex-1 flex flex-col items-center justify-center ${isExiting ? 'card-exit' : 'card-enter'}`}
             >
                 {(transitionName || firstGateOpen) ? (
-                    <div className="w-full aspect-[3/4] flex flex-col items-center justify-center relative animate-in zoom-in-95 duration-500">
-                        <div
-                            className="absolute inset-0 rounded-[3rem] border border-white/10 backdrop-blur-xl"
-                            style={{
-                                boxShadow: `0 20px 50px -10px ${theme.accent}20`,
-                                background: theme.cardBg
-                            }}
-                        />
-                        <div className="relative z-10 flex flex-col items-center gap-10 w-full px-8">
-                            <div className="relative flex items-center justify-center">
-                                <div className="absolute inset-0 bg-white/10 blur-[60px] rounded-full" />
-                                <div className="relative z-10">
-                                    <Smartphone
-                                        size={100}
-                                        strokeWidth={1}
-                                        style={{ color: readableAccent(theme), filter: `drop-shadow(0 0 15px ${theme.accent}40)` }}
-                                        className="transform -rotate-6 transition-transform duration-700"
-                                    />
-                                </div>
-                                <div className="absolute -right-8 top-1/2 -translate-y-1/2 z-20 animate-pass-arrow">
-                                    <div
-                                        className="p-3 rounded-full border border-white/20 shadow-lg backdrop-blur-md"
-                                        style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
-                                    >
-                                        <ArrowRight size={24} style={{ color: theme.text }} strokeWidth={3} />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="text-center w-full space-y-4">
-                                <div className="space-y-2">
-                                    <p style={{ color: theme.text }} className="text-xs font-bold uppercase tracking-widest">
-                                        PASA EL TELÉFONO A
-                                    </p>
-                                    <h2
-                                        className="text-4xl font-black uppercase tracking-tight leading-none break-words"
-                                        style={{ color: theme.text, fontFamily: theme.font, textShadow: `0 0 40px ${theme.accent}30` }}
-                                    >
-                                        {transitionName ?? currentPlayer.name}
-                                    </h2>
-                                </div>
-                                <button
-                                    ref={gateButtonRef}
-                                    type="button"
-                                    onClick={() => {
-                                        if (transitionName) onTransitionConfirm?.();
-                                        else setFirstGateOpen(false);
-                                    }}
-                                    className="px-6 py-3 min-h-[44px] rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
-                                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
-                                >
-                                    Soy {transitionName ?? currentPlayer.name}, ver mi carta
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                ) : renunciaAcceptedCurrent ? (
-                    <div className="w-full flex flex-col items-center gap-4 py-10 text-center">
-                        <p className="text-sm font-bold uppercase tracking-widest" style={{ color: theme.text }}>
-                            Ya memorizaste tu carta
+                    neutralGate(transitionName ?? currentPlayer.name, () => {
+                        if (transitionName) onTransitionConfirm?.();
+                        else setFirstGateOpen(false);
+                    }, true)
+                ) : architectEmpty ? (
+                    <div className="w-full flex flex-col items-center gap-3 py-10 text-center">
+                        <p className="ev-section-title" style={{ color: theme.text }}>
+                            No se pudo preparar esta carta
                         </p>
                         <p className="text-sm max-w-xs leading-relaxed" style={{ color: theme.sub }}>
-                            Tu decisión queda registrada. Pasa el móvil cuando quieras.
+                            Algo falló al repartir. Abandona la ronda y vuelve a empezar desde la sala.
                         </p>
-                        {protocolExplanation}
-                        <button
-                            type="button"
-                            onClick={() => handleNext(gameState.settings.memoryModeConfig.displayTime * 1000)}
-                            className="min-h-[44px] px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
-                            style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
-                        >
-                            Continuar
-                        </button>
                     </div>
                 ) : isArchitectCard && architectSelection ? (
-                    showArchitectSelection ? (
-                        <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
-                            {protocolExplanation}
-                            {architectSelection}
-                        </div>
-                    ) : (
-                        <div
-                            className="w-full transition-all duration-150 ease-out"
-                            style={{
-                                opacity: isArchitectTransitioning ? 0 : 1,
-                                transform: isArchitectTransitioning ? 'scale(0.98)' : 'scale(1)',
-                                filter: isArchitectTransitioning ? 'blur(2px)' : 'none'
-                            }}
-                        >
-                            {standardCard}
-                        </div>
-                    )
+                    showArchitectSelection
+                        ? decisionScreen(architectSelection)
+                        : transitioningCard(isArchitectTransitioning)
                 ) : isSifonCard && sifonSelection ? (
-                    showSifonSelection ? (
-                        <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
-                            {protocolExplanation}
-                            {sifonSelection}
-                        </div>
-                    ) : (
-                        <div
-                            className="w-full transition-all duration-150 ease-out"
-                            style={{
-                                opacity: isSifonTransitioning ? 0 : 1,
-                                transform: isSifonTransitioning ? 'scale(0.98)' : 'scale(1)',
-                                filter: isSifonTransitioning ? 'blur(2px)' : 'none'
-                            }}
-                        >
-                            {standardCard}
-                        </div>
-                    )
+                    showSifonSelection
+                        ? decisionScreen(sifonSelection)
+                        : transitioningCard(isSifonTransitioning)
                 ) : isPrismaCard && prismaSelection ? (
-                    showPrismaSelection ? (
-                        <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
-                            {protocolExplanation}
-                            {prismaSelection}
-                        </div>
-                    ) : (
-                        <div
-                            className="w-full transition-all duration-150 ease-out"
-                            style={{
-                                opacity: isPrismaTransitioning ? 0 : 1,
-                                transform: isPrismaTransitioning ? 'scale(0.98)' : 'scale(1)',
-                                filter: isPrismaTransitioning ? 'blur(2px)' : 'none'
-                            }}
-                        >
-                            {standardCard}
-                        </div>
-                    )
+                    showPrismaSelection
+                        ? decisionScreen(prismaSelection)
+                        : transitioningCard(isPrismaTransitioning)
                 ) : isRenunciaCard && renunciaBack ? (
-                    showRenunciaSelection ? (
-                        <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400">
-                            {protocolExplanation}
-                            {renunciaBack}
-                        </div>
-                    ) : (
-                        <div
-                            className="w-full transition-all duration-150 ease-out"
-                            style={{
-                                opacity: isRenunciaTransitioning ? 0 : 1,
-                                transform: isRenunciaTransitioning ? 'scale(0.98)' : 'scale(1)',
-                                filter: isRenunciaTransitioning ? 'blur(2px)' : 'none'
-                            }}
-                        >
-                            {standardCard}
-                        </div>
-                    )
+                    showRenunciaSelection
+                        ? decisionScreen(renunciaBack)
+                        : transitioningCard(isRenunciaTransitioning)
                 ) : (
-                    // Tarjeta estándar + badge de filtración si el civil recibió las pistas del sifonador
+                    // Carta estándar. La filtración se lee dentro de la
+                    // carta (RoleContent/Memoria); la explicación solo
+                    // se monta con la carta realmente visible y se
+                    // desmonta al soltar u ocultar.
                     <div className="relative w-full">
                         {standardCard}
-                        {hasSeenCurrentCard && protocolExplanation}
-                        {hasSeenCurrentCard && hasSifonLeak && (
-                            <div
-                                className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500"
-                                style={{
-                                    backgroundColor: theme.cardBg,
-                                    border: '1px solid rgba(6,182,212,0.3)',
-                                    boxShadow: '0 0 20px rgba(6,182,212,0.15)'
-                                }}
-                            >
-                                <AlertTriangle size={16} style={{ color: readableAccent(theme), flexShrink: 0, marginTop: 2 }} />
-                                <div>
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: readableAccent(theme) }}>
-                                        🚨 Filtración Interceptada
-                                    </p>
-                                    <p className="text-[10px] leading-relaxed" style={{ color: theme.text }}>
-                                        Uno de los impostores tiene estas pistas:{' '}
-                                        <span className="font-bold" style={{ color: readableAccent(theme) }}>
-                                            {currentPlayer.leakedSifonHints!.join(' • ')}
-                                        </span>
-                                    </p>
-                                </div>
-                            </div>
-                        )}
-                        {hasSeenCurrentCard && hasPrismaLeak && !isPrismaLiteLeak && (
-                            <div
-                                className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden relative"
-                                style={{
-                                    backgroundColor: theme.cardBg,
-                                    border: '1px solid rgba(6,182,212,0.3)',
-                                    boxShadow: '0 0 25px rgba(6,182,212,0.2)'
-                                }}
-                            >
-                                <div 
-                                    className="absolute inset-0 opacity-5 pointer-events-none"
-                                    style={{
-                                        background: 'linear-gradient(90deg, rgba(239,68,68,1) 0%, rgba(245,158,11,1) 17%, rgba(16,185,129,1) 33%, rgba(6,182,212,1) 50%, rgba(59,130,246,1) 67%, rgba(139,92,246,1) 83%, rgba(236,72,153,1) 100%)',
-                                        backgroundSize: '200% 100%',
-                                    }}
-                                />
-                                <Sparkles size={16} style={{ color: readableAccent(theme), flexShrink: 0, marginTop: 2 }} className="relative z-10" />
-                                <div className="relative z-10">
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: readableAccent(theme) }}>
-                                        🌈 Resplandor del Prisma
-                                    </p>
-                                    <p className="text-[10px] leading-relaxed" style={{ color: theme.text }}>
-                                        La luz refractada revela {currentPlayer.leakedPrismaHints!.length > 1 ? 'dos palabras clave' : 'una palabra clave'} del Infiltrado:{' '}
-                                        <span className="font-extrabold tracking-wide" style={{ color: readableAccent(theme) }}>
-                                            {currentPlayer.leakedPrismaHints!.join(' • ')}
-                                        </span>
-                                    </p>
-                                </div>
-                            </div>
-                        )}
-                        {hasSeenCurrentCard && isPrismaLiteLeak && (
-                            <div
-                                className="mt-3 mx-auto w-full max-w-xs rounded-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 overflow-hidden relative"
-                                style={{
-                                    backgroundColor: theme.cardBg,
-                                    border: '1px solid rgba(6,182,212,0.3)',
-                                    boxShadow: '0 0 25px rgba(6,182,212,0.2)'
-                                }}
-                            >
-                                <div 
-                                    className="absolute inset-0 opacity-5 pointer-events-none"
-                                    style={{
-                                        background: 'linear-gradient(90deg, rgba(239,68,68,1) 0%, rgba(245,158,11,1) 17%, rgba(16,185,129,1) 33%, rgba(6,182,212,1) 50%, rgba(59,130,246,1) 67%, rgba(139,92,246,1) 83%, rgba(236,72,153,1) 100%)',
-                                        backgroundSize: '200% 100%',
-                                    }}
-                                />
-                                <Sparkles size={16} style={{ color: readableAccent(theme), flexShrink: 0, marginTop: 2 }} className="relative z-10" />
-                                <div className="relative z-10">
-                                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5" style={{ color: readableAccent(theme) }}>
-                                        🌈 Resplandor del Prisma
-                                    </p>
-                                    <p className="text-[10px] leading-relaxed" style={{ color: theme.text }}>
-                                        El impostor tiene las pistas:{' '}
-                                        <span className="font-extrabold tracking-wide" style={{ color: readableAccent(theme) }}>
-                                            {currentPlayer.leakedPrismaHints!.join(' y ')}
-                                        </span>
-                                    </p>
-                                </div>
-                            </div>
-                        )}
-                        {postMemoryViewTime !== null && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    const time = postMemoryViewTime;
-                                    setPostMemoryViewTime(null);
-                                    handleNext(time);
-                                }}
-                                className="mt-4 mx-auto flex min-h-[44px] items-center px-6 py-3 rounded-full font-black uppercase tracking-widest text-sm active:scale-95 transition-transform"
-                                style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
-                            >
-                                Continuar
-                            </button>
-                        )}
+                        {cardVisible && protocolExplanation}
                     </div>
                 )}
             </div>
 
-            {!transitionName && 
-             (!isArchitectCard || !showArchitectSelection) && 
-             (!isSifonCard || !showSifonSelection) && 
-             (!isPrismaCard || !showPrismaSelection) && 
+            {!transitionName && !decisionHidden &&
+             (!isArchitectCard || !showArchitectSelection) &&
+             (!isSifonCard || !showSifonSelection) &&
+             (!isPrismaCard || !showPrismaSelection) &&
              (!isRenunciaCard || !showRenunciaSelection) && (
-                <div className="mt-auto mb-6 flex flex-col items-center gap-2.5 shrink-0">
-                    <span
-                        className="text-[9px] font-mono tracking-[0.3em] uppercase px-2.5 py-1 rounded-full border"
-                        style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
-                    >
-                        {gameState.currentPlayerIndex + 1}/{gameState.gameData.length}
-                    </span>
-                    <div className="flex items-center gap-2">
-                        {gameState.gameData.map((_, i) => {
+                <div className="mt-4 flex flex-col items-center gap-2.5 shrink-0">
+                    {cardChip}
+                    <div aria-hidden="true" className="flex items-center justify-center gap-1.5 max-w-[calc(100vw-3rem)] flex-wrap">
+                        {gameState.gameData.map((player, i) => {
                             const isActive = i === gameState.currentPlayerIndex;
-                            const isPast = i < gameState.currentPlayerIndex;
-                            const playerColor = PLAYER_COLORS[i % PLAYER_COLORS.length];
                             return (
-                                <div key={i} className="relative flex items-center justify-center">
-                                    {isActive && (
-                                        <>
-                                            <div className="absolute w-8 h-8 rounded-full blur-md opacity-40"
-                                                style={{ backgroundColor: playerColor, animation: 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite' }} />
-                                            <div className="absolute w-6 h-6 rounded-full blur-sm opacity-60 animate-pulse"
-                                                style={{ backgroundColor: playerColor }} />
-                                            <div className="absolute w-5 h-5 rounded-full opacity-20 animate-pulse"
-                                                style={{ backgroundColor: playerColor, animationDelay: '0.5s' }} />
-                                        </>
-                                    )}
-                                    <div
-                                        className={`relative rounded-full transition-all duration-700 ease-out ${isActive ? 'w-3.5 h-3.5 scale-100' : 'w-2 h-2'}`}
-                                        style={{
-                                            backgroundColor: isActive || isPast ? playerColor : 'rgba(255, 255, 255, 0.1)',
-                                            boxShadow: isActive
-                                                ? `0 0 20px ${playerColor}, 0 0 10px ${playerColor}, 0 0 5px ${playerColor}, inset 0 0 5px rgba(255, 255, 255, 0.5)`
-                                                : isPast ? `0 0 8px ${playerColor}50` : 'none',
-                                            opacity: isActive || isPast ? 1 : 0.25
-                                        }}
-                                    >
-                                        {isActive && (
-                                            <div className="absolute inset-0 rounded-full"
-                                                style={{ background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.6) 0%, transparent 60%)', animation: 'pulse 2s ease-in-out infinite' }} />
-                                        )}
-                                    </div>
-                                </div>
+                                <div
+                                    key={player.id}
+                                    className={`rounded-full ${isActive ? 'w-3.5 h-3.5' : 'w-2 h-2'}`}
+                                    style={{
+                                        // Pasado/futuro neutros de tema; solo
+                                        // el activo lleva su color de jugador.
+                                        backgroundColor: isActive
+                                            ? playerColor(player, i)
+                                            : theme.border,
+                                        opacity: isActive ? 1 : 0.55,
+                                    }}
+                                />
                             );
                         })}
                     </div>
@@ -679,6 +551,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
             {onAbandonRound && (
                 <button
+                    type="button"
                     onClick={() => {
                         if (confirmAbandon) onAbandonRound();
                         else {
@@ -686,7 +559,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             later(() => setConfirmAbandon(false), 10000);
                         }
                     }}
-                    className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-3 z-20 min-h-[44px] max-w-[calc(100vw-1.5rem)] px-4 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest text-center break-words transition-transform active:scale-95"
+                    className="ev-btn ev-btn-ghost mt-4 shrink-0 min-h-[44px] max-w-full px-4 border text-xs break-words"
                     style={{ color: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border }}
                 >
                     {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
@@ -697,28 +570,18 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 .card-enter { animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
                 .card-exit { animation: slideOutLeft 0.3s cubic-bezier(0.7, 0, 0.84, 0) forwards; }
                 @keyframes slideInRight {
-                    from { opacity: 0; transform: translateX(100px) scale(0.95) rotate(2deg); filter: blur(4px); }
-                    to { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); filter: blur(0); }
+                    from { opacity: 0; transform: translateX(100px) scale(0.95) rotate(2deg); }
+                    to { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
                 }
                 @keyframes slideOutLeft {
-                    from { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); filter: blur(0); }
-                    to { opacity: 0; transform: translateX(-100px) scale(0.95) rotate(-2deg); filter: blur(4px); }
+                    from { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
+                    to { opacity: 0; transform: translateX(-100px) scale(0.95) rotate(-2deg); }
                 }
                 @keyframes aura-expand {
                     0% { transform: scale(0.5); opacity: 0; }
                     30% { opacity: 0.6; }
                     100% { transform: scale(20); opacity: 0; }
                 }
-                @keyframes pass-arrow {
-                    0%, 100% { transform: translate(0, -50%); }
-                    50% { transform: translate(10px, -50%); }
-                }
-                .animate-pass-arrow { animation: pass-arrow 1.5s ease-in-out infinite; }
-                @keyframes scanline {
-                    0% { transform: translateY(-100%); }
-                    100% { transform: translateY(100%); }
-                }
-                .animate-scanline { animation: scanline 2s linear infinite; }
             `}</style>
         </div>
     );

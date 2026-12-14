@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { GameState, ThemeConfig, ThemeName, SettingsPreset, UserCategory } from '../../types';
-import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronDown, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw } from 'lucide-react';
+import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronUp, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw, BookOpen } from 'lucide-react';
 import { GameModeWithTabs, GameModeItem } from '../GameModeWithTabs';
 const CategorySelector = lazy(() => import('../CategorySelector').then(m => ({ default: m.CategorySelector })));
 const SettingsDrawer = lazy(() => import('../SettingsDrawer').then(m => ({ default: m.SettingsDrawer })));
@@ -9,6 +9,7 @@ import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
 import { getPlayerColor, getPlayerInitials } from '../../utils/playerHelpers';
 import { getVault } from '../../utils/core/vault';
 import { GAME_LIMITS } from '../../constants';
+import { CANONICAL_CATEGORY_MANIFEST } from '../../categoryManifest';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { fireConfetti } from '../../utils/effects';
 import { PlayerBank } from '../PlayerBank';
@@ -179,14 +180,13 @@ export const SetupView: React.FC<Props> = ({
     const [showActivationProgress, setShowActivationProgress] = useState(false);
     const tapTimeoutRef = useRef<number | null>(null);
 
+    // Puntos de velo estáticos: la animación infinita de cabecera
+    // era calor y distracción sin informar de nada.
     const particles = useMemo(() =>
-        Array.from({ length: 20 }, (_, i) => ({
+        Array.from({ length: 12 }, (_, i) => ({
             id: i,
             left: `${Math.random() * 100}%`,
             top: `${Math.random() * 100}%`,
-            duration: `${3 + Math.random() * 4}s`,
-            delay: `${Math.random() * 2}s`,
-            direction: Math.random() > 0.5 ? 'normal' : 'alternate' as 'normal' | 'alternate'
         }))
     , []);
 
@@ -226,7 +226,7 @@ export const SetupView: React.FC<Props> = ({
 
     const playerCount = gameState.players.length;
     const isUnderMin = playerCount < MIN_PLAYERS;
-    const isOverMax = playerCount > MAX_PLAYERS;
+    const isOverMax = playerCount >= MAX_PLAYERS;
     const isRecommended = playerCount >= RECOMMENDED_PLAYERS.min && playerCount <= RECOMMENDED_PLAYERS.max;
 
     const validatePlayerName = useCallback((name: string): { valid: boolean; error?: string } => {
@@ -239,20 +239,6 @@ export const SetupView: React.FC<Props> = ({
         return { valid: true };
     }, [gameState.players]);
 
-    const playerVaults = useMemo(() =>
-        Object.fromEntries(
-            gameState.players.map(p => {
-                const key = statsKeyForName(p.name);
-                const vault = getVault(key, gameState.history.playerStats);
-                return [p.id, vault.metrics.totalSessions > 0 ? {
-                    games: vault.metrics.totalSessions,
-                    impostorTimes: Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions),
-                    civilStreak: vault.metrics.civilStreak,
-                } : null];
-            })
-        )
-    , [gameState.players, gameState.history.playerStats]);
-
     useEffect(() => {
         const trimmed = newPlayerName.trim();
         if (trimmed.length >= 1) {
@@ -263,7 +249,11 @@ export const SetupView: React.FC<Props> = ({
             setAutocompleteIndex(-1);
             setShowAutocomplete(matches.length > 0);
             const validation = validatePlayerName(newPlayerName);
-            setValidationError(validation.valid ? null : validation.error || null);
+            setValidationError(
+                validation.valid || trimmed.length < 2
+                    ? null
+                    : validation.error || null
+            );
         } else {
             setShowAutocomplete(false);
             setValidationError(null);
@@ -465,14 +455,14 @@ export const SetupView: React.FC<Props> = ({
         const sifonEligible = hintMode && impostorCount >= 2;
         return [
         { id: 'hint',       name: 'Pistas',     description: 'El impostor recibe una pista.',    icon: <ScanEye size={20} />,     isActive: hintMode },
-        { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional (en torno al 10 %; más en fiesta tardía): sustituye Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma, Vanguardia y Nexus; quedan Fiesta, Memoria y Pistas.',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
+        { id: 'troll',      name: 'Troll',      description: 'Ronda torcida ocasional: sustituye a los demás protocolos; quedan Fiesta, Memoria y Pistas.',     icon: <Ghost size={20} />,       isActive: gameState.settings.trollMode },
         { id: 'party',      name: 'Fiesta',     description: gameState.settings.partyAlcoholFree ? 'Roles sociales y retos sin alcohol. Solo si la mesa quiere.' : 'Roles sociales y retos de bebida opcionales. Solo si la mesa quiere.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
         { id: 'memory',     name: 'Memoria',    description: 'La palabra aparece y desaparece; el impostor solo ve distractores.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
         { id: 'architect',  name: 'Arquitecto', description: 'Un civil puede elegir la palabra entre dos opciones.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
-        { id: 'magistrado', name: 'Magistrado', description: 'Alcalde civil anunciado en público en torno al 85 % de las rondas elegibles; desempata si hay empate.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) || playerCount - impostorCount < 3, disabledReason: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) ? `Requiere ≥${gameState.settings.magistradoMinPlayers ?? 6} jugadores.` : (playerCount - impostorCount < 3 ? 'Requiere al menos 3 civiles.' : undefined) },
-        { id: 'renuncia',   name: 'Renuncia',   description: 'En algunas rondas, un impostor puede aceptar, rechazar o transferir su rol (sin repetir impostor de la ronda anterior).',        icon: <UserMinus size={20} />,   isActive: gameState.settings.renunciaMode, isDisabled: !renunciaEligible, disabledReason: renunciaEligible ? undefined : 'Requiere ≥5 jugadores y ≥2 impostores.' },
-        { id: 'sifon',      name: 'Sifón',      description: 'En algunas rondas: dos pistas a costa de sus aliados, con filtración a civiles que revelan después.',        icon: <Pipette size={20} />,     isActive: gameState.settings.useSifonMode, isDisabled: !sifonEligible, disabledReason: sifonEligible ? undefined : (!hintMode ? 'Requiere el modo Pistas.' : 'Requiere ≥2 impostores.') },
-        { id: 'prisma',     name: 'Prisma',     description: 'En algunas rondas, el impostor solitario elige: dos pistas filtradas a civiles posteriores o ninguna.',         icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaMode, isDisabled: impostorCount !== 1 || !hintMode, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : (!hintMode ? 'Requiere el modo Pistas.' : undefined) },
+        { id: 'magistrado', name: 'Magistrado', description: 'Alcalde civil anunciado en público en ~85 % de las rondas elegibles; desempata empates.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) || playerCount - impostorCount < 3, disabledReason: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) ? `Requiere ≥${gameState.settings.magistradoMinPlayers ?? 6} jugadores.` : (playerCount - impostorCount < 3 ? 'Requiere al menos 3 civiles.' : undefined) },
+        { id: 'renuncia',   name: 'Renuncia',   description: 'En algunas rondas, un impostor puede aceptar, rechazar o pasar su rol a otro.',        icon: <UserMinus size={20} />,   isActive: gameState.settings.renunciaMode, isDisabled: !renunciaEligible, disabledReason: renunciaEligible ? undefined : 'Requiere ≥5 jugadores y ≥2 impostores.' },
+        { id: 'sifon',      name: 'Sifón',      description: 'En algunas rondas: dos pistas a costa de sus aliados, filtradas a civiles posteriores.',        icon: <Pipette size={20} />,     isActive: gameState.settings.useSifonMode, isDisabled: !sifonEligible, disabledReason: sifonEligible ? undefined : (!hintMode ? 'Requiere el modo Pistas.' : 'Requiere ≥2 impostores.') },
+        { id: 'prisma',     name: 'Prisma',     description: 'En algunas rondas, el impostor solitario elige dos pistas filtradas o ninguna.',         icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaMode, isDisabled: impostorCount !== 1 || !hintMode, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : (!hintMode ? 'Requiere el modo Pistas.' : undefined) },
         { id: 'prismaLite', name: 'Prisma Lite',description: 'Como Prisma, pero la filtración llega a un solo civil posterior.',    icon: <Sparkles size={20} />,    isActive: gameState.settings.usePrismaLiteMode, isDisabled: impostorCount !== 1 || !hintMode, disabledReason: impostorCount !== 1 ? 'Solo con exactamente 1 impostor.' : (!hintMode ? 'Requiere el modo Pistas.' : undefined) },
         { id: 'nexus',      name: 'Nexus',      description: impostorCount < 2 ? 'Inerte con 1 impostor: requiere ≥2.' : 'Los impostores se conocen entre sí.', icon: <Network size={20} />, isActive: gameState.settings.nexusMode },
         { id: 'oracle',     name: 'Oráculo',    description: 'En muchas rondas, un civil elige en secreto la pista que recibirá el impostor.',        icon: <Eye size={20} />,         isActive: gameState.settings.oracleMode, isDisabled: !hintMode, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : undefined },
@@ -602,20 +592,69 @@ export const SetupView: React.FC<Props> = ({
     ) : null;
 
     // Mejora 5: etiqueta del contador de impostores con clave para transición
-    const impostorLabel = gameState.impostorCount === 1 ? 'Clásico' : 'Caos múltiple';
+    const impostorLabel = gameState.impostorCount === 1 ? 'Clásico' : 'Varios impostores';
+
+    // Resumen de un vistazo antes de Empezar: quién juega, cuántos
+    // impostores, qué modos y qué categorías entran en el reparto.
+    const activeModeNames = modes.filter(m => m.isActive && !m.isDisabled).map(m => m.name);
+    const modesSummary = activeModeNames.length === 0
+        ? 'Sin protocolos'
+        : activeModeNames.length <= 4
+            ? activeModeNames.join(', ')
+            : `${activeModeNames.slice(0, 4).join(', ')} +${activeModeNames.length - 4}`;
+    const totalCategories = CANONICAL_CATEGORY_MANIFEST.length + (userCategories?.length ?? 0);
+    const selectedCategoryCount = gameState.settings.selectedCategories.length;
+    const categoriesSummary = selectedCategoryCount === 0 || selectedCategoryCount >= totalCategories
+        ? 'Todas las categorías'
+        : `${selectedCategoryCount} de ${totalCategories} categorías`;
+    const tableSummary = `${playerCount} jugador${playerCount === 1 ? '' : 'es'} · ${gameState.impostorCount} impostor${gameState.impostorCount === 1 ? '' : 'es'} · ${modesSummary} · ${categoriesSummary}`;
+    const tableSummaryBlock = isValidToStart ? (
+        <p
+            role="status"
+            className="pointer-events-none mb-2 mx-auto w-fit max-w-full px-3.5 py-1.5 rounded-full border text-xs font-bold text-center"
+            style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
+        >
+            {tableSummary}
+        </p>
+    ) : null;
+
+    // Sala compacta: con mesa grande (o texto grande) las tarjetas
+    // bajan un escalón para ver el orden de paso de un vistazo.
+    const compactTabbedRoom = playerCount > 10;
+    const compactPlainRoom = playerCount > 12 || gameState.settings.largeText;
+    const maxImpostors = Math.max(1, Math.min(GAME_LIMITS.MAX_IMPOSTORS, playerCount - 1));
 
     if (gameState.partyState.isHydrationLocked) {
         return (
             <div ref={hydrationDialogRef} className="fixed inset-0 z-[100] bg-[#020617] flex flex-col items-center p-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-500" role="alertdialog" aria-modal="true" aria-labelledby="hydration-title" aria-describedby="hydration-desc">
               <div className="my-auto flex flex-col items-center w-full">
-                <div className="w-48 h-48 bg-blue-500/10 rounded-full flex items-center justify-center mb-8 relative shrink-0">
-                    <div className="absolute inset-0 bg-blue-500/20 rounded-full animate-ping opacity-20" />
-                    <Droplets size={80} className="text-blue-400 drop-shadow-[0_0_20px_rgba(96,165,250,0.5)] animate-bounce" />
+                <div className="w-32 h-32 bg-blue-500/10 rounded-full flex items-center justify-center mb-8 relative shrink-0">
+                    <div className="absolute inset-0 bg-blue-500/20 rounded-full opacity-20" />
+                    <Droplets size={56} className="text-blue-400 drop-shadow-[0_0_20px_rgba(96,165,250,0.5)]" />
                 </div>
-                <h2 id="hydration-title" className="text-3xl font-black text-blue-400 uppercase text-center mb-4 tracking-tighter">Protocolo Hidratación</h2>
-                <p id="hydration-desc" className="text-blue-200/80 text-center text-sm font-bold uppercase tracking-widest max-w-xs mb-12 leading-relaxed">
-                    ¡ALTO! Los procesadores biológicos están sobrecalentados. Todo el grupo debe beber un vaso de agua antes de la siguiente fase de infiltración.
+                <h2 id="hydration-title" className="text-3xl font-extrabold text-blue-300 text-center mb-3">Pausa de agua</h2>
+                <p id="hydration-desc" className="text-blue-100 text-center text-base max-w-xs mb-6 leading-relaxed">
+                    Cada 5 rondas Fiesta toca pausa. Quince segundos de respiro
+                    para la mesa; beber agua es cosa de cada uno.
                 </p>
+                <div
+                    role="progressbar"
+                    aria-label="Tiempo de pausa de agua"
+                    aria-valuemin={0}
+                    aria-valuemax={15}
+                    aria-valuenow={Math.max(0, 15 - hydrationTimer)}
+                    aria-valuetext={hydrationTimer > 0 ? `Quedan ${hydrationTimer} segundos` : 'Pausa cumplida'}
+                    className="w-full max-w-xs h-2 rounded-full overflow-hidden mb-8"
+                    style={{ backgroundColor: 'rgba(147,197,253,0.25)' }}
+                >
+                    <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                            width: `${Math.min(100, Math.max(0, ((15 - hydrationTimer) / 15) * 100))}%`,
+                            backgroundColor: '#60a5fa',
+                        }}
+                    />
+                </div>
                 <div className="sr-only" role="status" aria-live="polite">
                     {hydrationTimer <= 0 ? 'Pausa cumplida. Ya podéis continuar.' : ''}
                 </div>
@@ -623,11 +662,11 @@ export const SetupView: React.FC<Props> = ({
                     ref={hydrationButtonRef}
                     onClick={onHydrationUnlock}
                     disabled={hydrationTimer > 0}
-                    aria-label={hydrationTimer > 0 ? `Espera ${hydrationTimer} segundos de pausa de hidratación` : 'Sistemas refrigerados, continuar'}
+                    aria-label={hydrationTimer > 0 ? `Quedan ${hydrationTimer} segundos de pausa de agua` : 'Continuar'}
                     style={{ backgroundColor: hydrationTimer > 0 ? '#1e293b' : '#2563eb', color: hydrationTimer > 0 ? '#cbd5e1' : 'white' }}
-                    className="w-full max-w-xs py-4 rounded-xl font-black uppercase tracking-widest text-sm shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="ev-btn ev-btn-primary w-full max-w-xs min-h-[56px] text-base"
                 >
-                    {hydrationTimer > 0 ? <><Lock size={16} /> Espera {hydrationTimer}s</> : <><Check size={20} strokeWidth={3} /> Sistemas Refrigerados</>}
+                    {hydrationTimer > 0 ? <><Lock size={16} /> Quedan {hydrationTimer} s</> : <><Check size={20} strokeWidth={3} /> A seguir</>}
                 </button>
               </div>
             </div>
@@ -638,7 +677,7 @@ export const SetupView: React.FC<Props> = ({
         return (
             <div className={`flex flex-col h-full relative z-10 animate-in fade-in duration-500 overflow-x-hidden ${isPixelating ? 'animate-dissolve' : ''}`}>
                 {gameState.debugState.isEnabled && (
-                    <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50 animate-pulse" />
+                    <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
                 )}
 
                 <div id="main-scroll-container" tabIndex={0} role="region" aria-label="Pantalla principal" data-scroll-region className="flex-1 overflow-y-auto overflow-x-hidden px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(12rem+env(safe-area-inset-bottom))] no-scrollbar">
@@ -646,20 +685,17 @@ export const SetupView: React.FC<Props> = ({
                         <div {...setupTabs.panelProps('players')} className="space-y-6 pt-4 px-1 animate-in fade-in duration-300">
                             {/* Header */}
                             <div>
-                                <h3 className="text-2xl font-black italic tracking-tighter" style={{ color: theme.text }}>
-                                    SALA DE JUGADORES
+                                <h3 className="ev-section-title" style={{ color: theme.text }}>
+                                    Sala de jugadores
                                 </h3>
-                                <p className="text-[10px] font-mono uppercase tracking-widest" style={{ color: theme.sub }}>
-                                    Gestión del escuadrón y roles
+                                <p className="text-xs mt-0.5" style={{ color: theme.sub }}>
+                                    El móvil pasará en este orden
                                 </p>
                             </div>
 
-                            {experiencePresetsBlock}
-                            {nightSummaryButton}
-
                             {/* Impostores Count selector */}
                             <div 
-                                className="p-5 border backdrop-blur-2xl relative overflow-hidden"
+                                className="ev-card p-5 border relative overflow-hidden"
                                 style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
                             >
                                 <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
@@ -667,7 +703,7 @@ export const SetupView: React.FC<Props> = ({
                                 <div className="flex items-center justify-between mb-4 relative z-10">
                                     <div className="flex items-center gap-2">
                                         <ShieldCheck size={16} style={{ color: readableAccent(theme) }} />
-                                        <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Fuerza Infiltrada</h3>
+                                        <h3 className="ev-eyebrow" style={{ color: theme.sub }}>Impostores</h3>
                                     </div>
                                     <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-white/5" style={{ color: readableAccent(theme) }}>
                                         {impostorLabel}
@@ -679,23 +715,23 @@ export const SetupView: React.FC<Props> = ({
                                         <p className="text-base font-black uppercase tracking-wide" style={{ color: theme.text }}>
                                             {gameState.impostorCount === 1 ? '1 Impostor' : `${gameState.impostorCount} Impostores`}
                                         </p>
-                                        <p className="text-[9px] font-mono" style={{ color: theme.sub }}>
-                                            Designación automática de roles
+                                        <p className="text-[11px] font-mono" style={{ color: theme.sub }}>
+                                            El reparto es secreto
                                         </p>
                                     </div>
                                     
                                     <div className="flex items-center gap-1 bg-black/25 rounded-xl p-1 border border-white/5">
                                         <button
-                                            type="button" aria-label="Un impostor menos" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
-                                            className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
+                                            type="button" aria-label="Un impostor menos" disabled={gameState.impostorCount <= 1} onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
+                                            className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                                             style={{ color: theme.text }}
                                         >-</button>
                                         <div role="status" aria-label={`${gameState.impostorCount} impostor${gameState.impostorCount === 1 ? '' : 'es'}`} className="w-8 text-center font-black text-sm" style={{ color: theme.text }}>
                                             {gameState.impostorCount}
                                         </div>
                                         <button
-                                            type="button" aria-label="Un impostor más" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
-                                            className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
+                                            type="button" aria-label="Un impostor más" disabled={gameState.impostorCount >= maxImpostors} onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
+                                            className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                                             style={{ color: theme.text }}
                                         >+</button>
                                     </div>
@@ -704,13 +740,13 @@ export const SetupView: React.FC<Props> = ({
 
                             {/* Add Player Input */}
                             <div 
-                                className="p-5 border backdrop-blur-2xl relative overflow-visible"
+                                className="ev-card p-5 border relative overflow-visible"
                                 style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
                             >
                                 <div className="flex items-center justify-between mb-4 relative z-10">
                                     <div className="flex items-center gap-2">
                                         <Database size={16} style={{ color: readableAccent(theme) }} />
-                                        <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Reclutamiento</h3>
+                                        <h3 className="ev-eyebrow" style={{ color: theme.sub }}>Jugadores</h3>
                                     </div>
                                     <div className="flex items-center gap-2">
                                     {rotateOrderButton}
@@ -739,11 +775,12 @@ export const SetupView: React.FC<Props> = ({
                                             <div className="relative shrink-0" onKeyDown={e => { if (e.key === 'Escape' && showSaveInBank) { e.stopPropagation(); setShowSaveInBank(false); } }}>
                                                 <button
                                                     onClick={() => setShowSaveInBank(s => !s)}
-                                                    className="w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 border border-white/5"
+                                                    className="h-11 px-3 rounded-xl flex items-center gap-1.5 transition-all duration-200 hover:scale-105 active:scale-95 border border-white/5"
                                                     style={{ backgroundColor: showSaveInBank ? theme.accent : `${theme.accent}15`, color: showSaveInBank ? readableOn(theme.accent) : readableAccent(theme) }}
                                                     title="Banco de jugadores" aria-label="Banco de jugadores" aria-expanded={showSaveInBank}
                                                 >
                                                     <Database size={18} />
+                                                    <span className="text-xs font-extrabold">Banco</span>
                                                 </button>
                                                 {showSaveInBank && (
                                                     <div className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200" style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, minWidth: '160px' }}>
@@ -761,8 +798,8 @@ export const SetupView: React.FC<Props> = ({
                                             </div>
                                             <label htmlFor="player-name-input-tabbed" className="sr-only">Nombre del jugador</label>
                                             <input id="player-name-input-tabbed" role="combobox" aria-expanded={showAutocomplete && autocompleteResults.length > 0} aria-controls="player-name-listbox-tabbed" aria-activedescendant={autocompleteIndex >= 0 ? `player-name-option-tabbed-${autocompleteIndex}` : undefined} aria-autocomplete="list" aria-invalid={!!validationError} aria-describedby={validationError ? 'player-name-error-tabbed' : undefined} value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={handlePlayerNameKeyDown} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} maxLength={20} enterKeyHint="done" autoCapitalize="words" className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-80 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
-                                            {newPlayerName.length > 0 && ( <span className="self-center text-[9px] font-mono shrink-0" style={{ color: theme.sub }}>{newPlayerName.length}/20</span> )}
-                                            <button onClick={e => handleAddPlayer(e.detail === 0)} aria-label="Añadir jugador" disabled={playerCount >= MAX_PLAYERS || !!validationError || !newPlayerName.trim()} className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg" style={{ backgroundColor: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim() ? theme.border : theme.accent, color: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim() ? theme.sub : readableOn(theme.accent) }} >
+                                            {newPlayerName.length > 0 && ( <span className="self-center text-[11px] font-mono shrink-0" style={{ color: theme.sub }}>{newPlayerName.length}/20</span> )}
+                                            <button onClick={e => handleAddPlayer(e.detail === 0)} aria-label="Añadir jugador" disabled={playerCount >= MAX_PLAYERS || !!validationError || newPlayerName.trim().length < 2} className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg" style={{ backgroundColor: playerCount >= MAX_PLAYERS || validationError || newPlayerName.trim().length < 2 ? theme.border : theme.accent, color: playerCount >= MAX_PLAYERS || validationError || newPlayerName.trim().length < 2 ? theme.sub : readableOn(theme.accent) }} >
                                                 <Check size={20} strokeWidth={3} />
                                             </button>
                                         </div>
@@ -782,10 +819,10 @@ export const SetupView: React.FC<Props> = ({
                                         </div>
                                     )}
                                     {showAutocomplete && autocompleteResults.length > 0 && (
-                                        <div id="player-name-listbox-tabbed" role="listbox" aria-label="Jugadores de tu banco" className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 backdrop-blur-2xl animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
+                                        <div id="player-name-listbox-tabbed" role="listbox" aria-label="Jugadores de tu banco" className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: theme.cardBg, borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
                                             <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                                 <Database size={10} style={{ color: readableAccent(theme) }} />
-                                                <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>Desde tu banco</span>
+                                                <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>Desde tu banco</span>
                                             </div>
                                             {autocompleteResults.map((name, idx) => {
                                                 const key = statsKeyForName(name);
@@ -794,7 +831,7 @@ export const SetupView: React.FC<Props> = ({
                                                     <button key={idx} id={`player-name-option-tabbed-${idx}`} role="option" aria-selected={autocompleteIndex === idx} tabIndex={-1} onMouseEnter={() => setAutocompleteIndex(idx)} onClick={e => handleAddFromAutocomplete(name, e.detail === 0)} className="w-full px-4 py-3 text-left hover:bg-white/10 transition-colors flex items-center justify-between border-b last:border-b-0" style={{ borderColor: withAlpha(theme.border, '30'), backgroundColor: autocompleteIndex === idx ? `${theme.accent}20` : undefined }}>
                                                         <span className="text-xs font-bold truncate min-w-0" style={{ color: theme.text }}>{name}</span>
                                                         {vault.metrics.totalSessions > 0 && (
-                                                            <span className="text-[8px] font-mono shrink-0 ml-2" style={{ color: theme.sub }}>{vault.metrics.totalSessions} part.</span>
+                                                            <span className="text-[11px] font-mono shrink-0 ml-2" style={{ color: theme.sub }}>{vault.metrics.totalSessions} part.</span>
                                                         )}
                                                     </button>
                                                 );
@@ -804,7 +841,7 @@ export const SetupView: React.FC<Props> = ({
                                 </div>
 
                                 <div className="mb-2 relative z-10">
-                                    <div className="relative h-2 rounded-full overflow-hidden bg-black/20 backdrop-blur-sm">
+                                    <div className="relative h-2 rounded-full overflow-hidden bg-black/20">
                                         <div className="absolute inset-y-0 left-0 transition-all duration-500 ease-out" style={{ width: `${Math.min((playerCount / MAX_PLAYERS) * 100, 100)}%`, background: isUnderMin ? 'linear-gradient(90deg, #ef4444, #dc2626)' : isRecommended ? `linear-gradient(90deg, ${theme.accent}, ${theme.accent}CC)` : 'linear-gradient(90deg, #f59e0b, #d97706)' }} />
                                     </div>
                                     <div className="flex items-center justify-between mt-2">
@@ -812,7 +849,7 @@ export const SetupView: React.FC<Props> = ({
                                             {isUnderMin && <AlertTriangle size={10} />}
                                             {isRecommended && <Check size={10} />}
                                             <span>
-                                                {isUnderMin ? (MIN_PLAYERS - playerCount === 1 ? 'Falta 1 agente' : `Faltan ${MIN_PLAYERS - playerCount} agentes`) : isRecommended ? 'Escuadrón ideal' : isOverMax ? 'Límite alcanzado' : 'Puedes añadir más'}
+                                                {isUnderMin ? (MIN_PLAYERS - playerCount === 1 ? 'Falta 1 jugador' : `Faltan ${MIN_PLAYERS - playerCount} jugadores`) : isRecommended ? 'Listo para repartir' : isOverMax ? 'Sala completa' : 'Puedes añadir más'}
                                             </span>
                                         </p>
                                         <span className="text-xs font-black tabular-nums px-2 py-0.5 rounded-full" style={{ backgroundColor: isRecommended ? `${theme.accent}20` : 'rgba(0,0,0,0.2)', color: isUnderMin ? alertTextColor(theme.text, 'error') : isRecommended ? readableAccent(theme) : theme.text }}>
@@ -822,8 +859,10 @@ export const SetupView: React.FC<Props> = ({
                                 </div>
                             </div>
 
-                            {/* Extended Player Grid */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {/* Extended Player Grid: con más de 10 en la
+                                mesa, tarjeta compacta a 2 columnas para
+                                ver el orden de paso de un vistazo. */}
+                            <div className={`grid ${compactTabbedRoom ? 'grid-cols-2 gap-2.5' : 'grid-cols-1 sm:grid-cols-2 gap-4'}`}>
                                 {gameState.players.map((p, idx) => {
                                     const key = statsKeyForName(p.name);
                                     const vault = getVault(key, gameState.history.playerStats);
@@ -832,16 +871,16 @@ export const SetupView: React.FC<Props> = ({
                                     const initials = getPlayerInitials(p.name);
                                     
                                     return (
-                                        <div 
+                                        <div
                                             key={p.id}
-                                            className="p-5 rounded-[24px] border relative overflow-hidden transition-all duration-300 hover:scale-[1.01] animate-in slide-in-from-bottom-3 duration-300"
+                                            className={`ev-card border relative overflow-hidden transition-all duration-300 animate-in slide-in-from-bottom-3 duration-300 ${compactTabbedRoom ? 'p-3 flex flex-col' : 'p-5 hover:scale-[1.01]'}`}
                                             style={{
                                                 backgroundColor: withAlpha(theme.cardBg, 'F5'),
                                                 borderColor: `${avatarColor.bg}40`,
                                                 boxShadow: `0 10px 30px -10px ${avatarColor.bg}15`
                                             }}
                                         >
-                                            <div className="absolute top-4 right-4 flex gap-1.5 z-10">
+                                            <div className={compactTabbedRoom ? 'order-4 mt-2 flex justify-end gap-1.5' : 'absolute top-4 right-4 flex gap-1.5 z-10'}>
                                                 {isEditingPlayers ? (
                                                     <>
                                                         <button
@@ -885,9 +924,9 @@ export const SetupView: React.FC<Props> = ({
                                                 )}
                                             </div>
                                             
-                                            <div className="flex items-center gap-4 mb-4">
-                                                <div 
-                                                    className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-lg shadow-inner"
+                                            <div className={`flex items-center ${compactTabbedRoom ? 'order-1 gap-2.5 mb-2' : 'gap-4 mb-4'}`}>
+                                                <div
+                                                    className={`${compactTabbedRoom ? 'w-11 h-11 rounded-xl text-sm shrink-0' : 'w-14 h-14 rounded-2xl text-lg'} flex items-center justify-center font-black shadow-inner`}
                                                     style={{
                                                         color: avatarColor.text,
                                                         backgroundColor: avatarColor.bg,
@@ -896,7 +935,7 @@ export const SetupView: React.FC<Props> = ({
                                                 >
                                                     {initials}
                                                 </div>
-                                                <div className="min-w-0 pr-28">
+                                                <div className={`min-w-0 ${compactTabbedRoom ? 'flex-1' : 'pr-28'}`}>
                                                     <h4 className="text-base font-black tracking-wide truncate" title={p.name} style={{ color: theme.text }}>
                                                         {p.name}
                                                     </h4>
@@ -915,28 +954,28 @@ export const SetupView: React.FC<Props> = ({
                                                 </div>
                                             </div>
                                             
-                                            <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-white/5 text-center">
-                                                <div className="bg-black/25 rounded-xl py-2 px-1">
+                                            <div className={`grid grid-cols-3 border-t border-white/5 text-center ${compactTabbedRoom ? 'order-2 gap-1.5 pt-2' : 'gap-2.5 pt-3'}`}>
+                                                <div className={`bg-black/25 rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`}>
                                                     <p className="text-xs font-black" style={{ color: theme.text }}>
                                                         {vault.metrics.totalSessions}
                                                     </p>
-                                                    <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>
+                                                    <p className="text-[11px] font-mono uppercase" style={{ color: theme.sub }}>
                                                         Rondas
                                                     </p>
                                                 </div>
-                                                <div className="bg-black/25 rounded-xl py-2 px-1">
+                                                <div className={`bg-black/25 rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`}>
                                                     <p className="text-xs font-black" style={{ color: theme.text }}>
                                                         {vault.metrics.totalSessions - Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions)}
                                                     </p>
-                                                    <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>
+                                                    <p className="text-[11px] font-mono uppercase" style={{ color: theme.sub }}>
                                                         Civil
                                                     </p>
                                                 </div>
-                                                <div className="bg-black/25 rounded-xl py-2 px-1">
+                                                <div className={`bg-black/25 rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`}>
                                                     <p className="text-xs font-black" style={{ color: theme.text }}>
                                                         {Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions)}
                                                     </p>
-                                                    <p className="text-[8px] font-mono uppercase" style={{ color: theme.sub }}>
+                                                    <p className="text-[11px] font-mono uppercase" style={{ color: theme.sub }}>
                                                         Impostor
                                                     </p>
                                                 </div>
@@ -944,7 +983,7 @@ export const SetupView: React.FC<Props> = ({
                                             
                                             {vault.metrics.civilStreak > 0 && (
                                                 <div 
-                                                    className="mt-3 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-[9px] font-bold uppercase tracking-wider bg-green-500/10 border border-green-500/20"
+                                                    className={`${compactTabbedRoom ? 'order-3 mt-2' : 'mt-3'} flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-green-500/10 border border-green-500/20`}
                                                     style={{ color: alertTextColor(theme.text, 'success') }}
                                                 >
                                                     <Shield size={10} />
@@ -957,28 +996,55 @@ export const SetupView: React.FC<Props> = ({
                                 
                                 {gameState.players.length === 0 && (
                                     <div
-                                        className="col-span-1 sm:col-span-2 py-12 text-center space-y-3 rounded-3xl border-2 border-dashed animate-in fade-in duration-300"
+                                        className={`${compactTabbedRoom ? 'col-span-2' : 'col-span-1 sm:col-span-2'} py-12 text-center space-y-3 rounded-3xl border-2 border-dashed animate-in fade-in duration-300`}
                                         style={{ borderColor: withAlpha(theme.border, '40') }}
                                     >
                                         <Users size={48} style={{ color: readableAccent(theme) }} className="opacity-20 mx-auto" />
                                         <p className="text-base font-black" style={{ color: theme.text }}>¿Quién juega hoy?</p>
                                         <p className="text-xs max-w-xs mx-auto" style={{ color: theme.sub }}>
-                                            Introduce nombres en el panel superior para iniciar la partida.
+                                            Añade nombres arriba para montar la mesa.
                                         </p>
                                     </div>
                                 )}
                             </div>
+
+                            {experiencePresetsBlock}
+                            {nightSummaryButton}
+                            {onOpenHowToPlay && (
+                                <div className="grid grid-cols-2 gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={onOpenHowToPlay}
+                                        className="ev-card ev-pressable p-4 border text-left min-h-[72px]"
+                                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border }}
+                                    >
+                                        <BookOpen size={18} style={{ color: readableAccent(theme) }} />
+                                        <span className="text-sm font-extrabold block mt-2" style={{ color: theme.text }}>Cómo se juega</span>
+                                        <span className="text-xs font-medium" style={{ color: theme.sub }}>Reglas y protocolos</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => { setActiveTab('progression'); vibrate(10); }}
+                                        className="ev-card ev-pressable p-4 border text-left min-h-[72px]"
+                                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border }}
+                                    >
+                                        <Trophy size={18} style={{ color: readableAccent(theme) }} />
+                                        <span className="text-sm font-extrabold block mt-2" style={{ color: theme.text }}>Progresión</span>
+                                        <span className="text-xs font-medium" style={{ color: theme.sub }}>XP por jugar, sin ganadores</span>
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
 
                     {activeTab === 'protocols' && (
                         <div {...setupTabs.panelProps('protocols')} className="space-y-6 pt-4 px-1 animate-in fade-in duration-300">
                             <div>
-                                <h3 className="text-2xl font-black italic tracking-tighter" style={{ color: theme.text }}>
-                                    PROTOCOLOS Y MODOS
+                                <h3 className="ev-section-title" style={{ color: theme.text }}>
+                                    Protocolos y modos
                                 </h3>
-                                <p className="text-[10px] font-mono uppercase tracking-widest" style={{ color: theme.sub }}>
-                                    Activa modificadores y modos especiales
+                                <p className="text-xs mt-0.5" style={{ color: theme.sub }}>
+                                    Activa solo lo que la mesa quiera
                                 </p>
                             </div>
 
@@ -996,8 +1062,8 @@ export const SetupView: React.FC<Props> = ({
                                     return (
                                         <div 
                                             key={mode.id}
-                                            className={`p-5 rounded-[24px] border relative overflow-hidden transition-all duration-300 ${
-                                                mode.isDisabled && !mode.isActive ? 'opacity-50' : 'hover:scale-[1.01]'
+                                            className={`ev-card p-5 border relative overflow-hidden transition-all duration-300 ${
+                                                mode.isDisabled && !mode.isActive ? '' : 'hover:scale-[1.01]'
                                             }`}
                                             style={{ 
                                                 backgroundColor: mode.isActive ? `${theme.accent}08` : withAlpha(theme.cardBg, 'F5'), 
@@ -1022,7 +1088,7 @@ export const SetupView: React.FC<Props> = ({
                                                                 {mode.name}
                                                             </h4>
                                                             {mode.isNew && (
-                                                                <span className="text-[8px] font-black uppercase bg-emerald-500 text-white px-1.5 py-0.5 rounded-md animate-pulse">
+                                                                <span className="text-[11px] font-black uppercase bg-emerald-500 text-white px-1.5 py-0.5 rounded-md">
                                                                     NUEVO
                                                                 </span>
                                                             )}
@@ -1039,17 +1105,22 @@ export const SetupView: React.FC<Props> = ({
                                                     aria-pressed={mode.isActive}
                                                     aria-label={`${mode.name}: ${mode.disabledReason ?? mode.description}`}
                                                     onClick={() => handleModeToggle(mode.id)}
-                                                    className="relative w-12 h-7 rounded-full transition-all duration-300 shadow-inner focus:outline-none shrink-0"
-                                                    style={{
-                                                        backgroundColor: mode.isActive ? theme.accent : 'rgba(255,255,255,0.1)',
-                                                        boxShadow: mode.isActive
-                                                            ? `inset 0 2px 4px rgba(0,0,0,0.3), 0 0 10px ${theme.accent}40`
-                                                            : 'inset 0 2px 4px rgba(0,0,0,0.3)'
-                                                    }}
+                                                    className="relative w-[52px] h-11 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                                                 >
+                                                    {/* Objetivo 52×44 con pista visual 48×28
+                                                        centrada: la regla global de 44px
+                                                        deformaba el interruptor de 28px. */}
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-7 rounded-full transition-colors duration-200 shadow-inner"
+                                                        style={{
+                                                            backgroundColor: mode.isActive ? theme.accent : withAlpha(theme.sub, '59'),
+                                                            border: `1px solid ${mode.isActive ? theme.accent : theme.sub}`,
+                                                        }}
+                                                    />
                                                     <div
-                                                        className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all duration-300 shadow-[0_2px_4px_rgba(0,0,0,0.2)] flex items-center justify-center ${
-                                                            mode.isActive ? 'left-6' : 'left-1'
+                                                        className={`absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-white rounded-full transition-all duration-200 shadow-[0_2px_4px_rgba(0,0,0,0.2)] flex items-center justify-center ${
+                                                            mode.isActive ? 'left-[26px]' : 'left-[6px]'
                                                         }`}
                                                     >
                                                         {mode.isActive && (
@@ -1062,7 +1133,7 @@ export const SetupView: React.FC<Props> = ({
                                             {/* Memory Mode inline controls */}
                                             {isMemory && mode.isActive && (
                                                 <div className="mt-4 pt-4 border-t border-white/5 space-y-3 animate-in slide-in-from-top-2 duration-300">
-                                                    <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
+                                                    <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
                                                         Dificultad de Retención
                                                     </p>
                                                     <div className="flex gap-1.5 p-1 rounded-xl bg-black/20 border border-white/5">
@@ -1085,7 +1156,7 @@ export const SetupView: React.FC<Props> = ({
                                                                             }
                                                                         });
                                                                     }}
-                                                                    className="flex-grow py-2 rounded-lg text-[9px] font-black uppercase transition-all"
+                                                                    className="flex-grow py-2 rounded-lg text-[11px] font-black uppercase transition-all"
                                                                     style={{
                                                                         backgroundColor: active ? `${theme.accent}25` : 'transparent',
                                                                         color: active ? readableAccent(theme) : theme.sub,
@@ -1096,7 +1167,7 @@ export const SetupView: React.FC<Props> = ({
                                                             );
                                                         })}
                                                     </div>
-                                                    <p className="text-[9px] font-mono" style={{ color: theme.sub }}>
+                                                    <p className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                                         {gameState.settings.memoryModeConfig.wordCount} palabras visibles durante {gameState.settings.memoryModeConfig.displayTime}s
                                                     </p>
                                                 </div>
@@ -1106,7 +1177,7 @@ export const SetupView: React.FC<Props> = ({
                                             {isMagistrado && (
                                                 <div className="mt-4 pt-4 border-t border-white/5 space-y-2 animate-in slide-in-from-top-2 duration-300">
                                                     <div className="flex items-center justify-between gap-3">
-                                                        <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
+                                                        <p className="text-[11px] font-black uppercase tracking-widest" style={{ color: theme.sub }}>
                                                             Jugadores mínimos
                                                         </p>
                                                         <div className="flex items-center gap-2">
@@ -1140,7 +1211,7 @@ export const SetupView: React.FC<Props> = ({
                                                             </button>
                                                         </div>
                                                     </div>
-                                                    <p className="text-[9px] font-mono" style={{ color: theme.sub }}>
+                                                    <p className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                                         Se puede activar con {gameState.settings.magistradoMinPlayers ?? 6} o más jugadores
                                                         (ahora hay {gameState.players.length} en la mesa).
                                                     </p>
@@ -1149,7 +1220,7 @@ export const SetupView: React.FC<Props> = ({
 
                                             {/* Additional guidelines based on restrictions */}
                                             {mode.isDisabled && (
-                                                <div className="mt-3 flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-[9px] font-bold uppercase tracking-wider bg-amber-500/10 border border-amber-500/20" style={{ color: alertTextColor(theme.text, 'warning') }}>
+                                                <div className="mt-3 flex items-center gap-1.5 py-1.5 px-3 rounded-xl text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 border border-amber-500/20" style={{ color: alertTextColor(theme.text, 'warning') }}>
                                                     <AlertTriangle size={10} />
                                                     {mode.disabledReason ?? (isMagistrado ? 'Requiere más jugadores' : isRenuncia || isSifon ? 'No elegible con esta configuración' : isPrisma ? 'Solo con exactamente 1 impostor' : 'Requiere el modo Pistas')}
                                                 </div>
@@ -1231,6 +1302,7 @@ export const SetupView: React.FC<Props> = ({
                         }}
                     >
                         <div className="max-w-md mx-auto relative group">
+                            {tableSummaryBlock}
                             {/* Sin resplandor blur: rectángulo en ligero (QA). */}
                             <button
                                 onClick={onStartGame}
@@ -1249,13 +1321,13 @@ export const SetupView: React.FC<Props> = ({
                                     />
                                 )}
                                 <div className="relative z-10 h-full flex items-center justify-center px-6">
-                                    <span className="font-black text-sm uppercase tracking-wider flex items-center gap-1.5" style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }}>
-                                        {isParty ? 'EL BOTELLÓN' : 'INICIAR MISIÓN'}
+                                    <span className="font-extrabold text-base flex items-center gap-1.5" style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }}>
+                                        {isParty ? 'El botellón' : 'Empezar'}
                                         <ChevronRight strokeWidth={4} size={16} />
                                     </span>
                                     {isValidToStart && (
                                         <div
-                                            className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase backdrop-blur-xl shrink-0 flex items-center gap-1.5"
+                                            className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase shrink-0 flex items-center gap-1.5"
                                             style={{ backgroundColor: readableOn(theme.accent), color: readableAccent(theme) }}
                                         >
                                             <span className="flex items-center gap-1">
@@ -1282,6 +1354,11 @@ export const SetupView: React.FC<Props> = ({
                                     )}
                                 </div>
                             </button>
+                            {!isValidToStart && (
+                                <p className="pointer-events-none mt-2 text-center text-xs font-bold" style={{ color: theme.text }}>
+                                    Añade {MIN_PLAYERS - playerCount === 1 ? '1 jugador más' : `${MIN_PLAYERS - playerCount} jugadores más`} para empezar
+                                </p>
+                            )}
                         </div>
                     </div>
                 )}
@@ -1294,10 +1371,10 @@ export const SetupView: React.FC<Props> = ({
                     <div
                         {...setupTabs.tabListProps}
                         aria-label="Secciones de la pantalla principal"
-                        className="max-w-md mx-auto rounded-full border flex items-center justify-around px-4 backdrop-blur-xl shadow-lg relative overflow-hidden transition-all duration-500"
+                        className="max-w-md mx-auto rounded-full border flex items-center justify-around px-4 shadow-lg relative overflow-hidden transition-all duration-500"
                         style={{
                             height: isCompactUI ? '48px' : '64px',
-                            backgroundColor: withAlpha(theme.cardBg, 'C0'),
+                            backgroundColor: theme.cardBg,
                             borderColor: theme.border,
                             boxShadow: '0 20px 40px -10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)'
                         }}
@@ -1322,15 +1399,14 @@ export const SetupView: React.FC<Props> = ({
                                     }}
                                     className="flex flex-col items-center justify-center flex-1 min-w-0 h-full rounded-xl transition-all relative"
                                     style={{
-                                        color: active ? readableAccent(theme) : theme.sub,
-                                        opacity: active ? 1 : 0.6
+                                        color: active ? readableAccent(theme) : theme.sub
                                     }}
                                 >
                                     <div className={`transition-all duration-500 ${active && !isCompactUI ? 'scale-110 -translate-y-0.5' : ''}`}>
                                         {tab.icon}
                                     </div>
                                     <span 
-                                        className="text-[8px] font-black uppercase mt-1 tracking-normal break-words w-full text-center px-0.5 transition-all duration-500"
+                                        className="text-[11px] font-black uppercase mt-1 tracking-normal break-words w-full text-center px-0.5 transition-all duration-500"
                                         style={{ 
                                             opacity: isCompactUI ? 0 : 1, 
                                             maxHeight: isCompactUI ? 0 : '32px',
@@ -1369,7 +1445,7 @@ export const SetupView: React.FC<Props> = ({
     return (
         <div className={`flex flex-col h-full relative z-10 animate-in fade-in duration-500 overflow-x-hidden ${isPixelating ? 'animate-dissolve' : ''}`}>
             {gameState.debugState.isEnabled && (
-                <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50 animate-pulse" />
+                <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
             )}
 
             <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/20 to-transparent z-20 pointer-events-none" />
@@ -1388,8 +1464,6 @@ export const SetupView: React.FC<Props> = ({
                                     left: p.left,
                                     top: p.top,
                                     backgroundColor: theme.accent,
-                                    animation: `float ${p.duration} ease-in-out infinite ${p.delay}`,
-                                    animationDirection: p.direction
                                 }}
                             />
                         ))}
@@ -1416,10 +1490,13 @@ export const SetupView: React.FC<Props> = ({
                         >
                             ENTREVELO
                         </h1>
+                        <p className="relative text-sm font-semibold text-center -mt-1" style={{ color: theme.sub }}>
+                            Todos saben la palabra. Menos uno.
+                        </p>
 
                         {/* Badge versión */}
                         <div
-                            className="absolute -bottom-1 right-3 px-2 py-0.5 rounded-full border text-[8px] font-mono"
+                            className="absolute -bottom-1 right-3 px-2 py-0.5 rounded-full border text-[11px] font-mono"
                             style={{ background: theme.bg, borderColor: theme.border, color: theme.sub, opacity: 0.35 }}
                         >
                             v12.5
@@ -1443,7 +1520,7 @@ export const SetupView: React.FC<Props> = ({
                                         {i < tapCount && (
                                             <div
                                                 className="absolute inset-0"
-                                                style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)', animation: 'shimmer 1s infinite' }}
+                                                style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)' }}
                                             />
                                         )}
                                     </div>
@@ -1455,15 +1532,15 @@ export const SetupView: React.FC<Props> = ({
                         {gameState.debugState.isEnabled && (
                             <div className="absolute -top-3 -right-3 animate-in zoom-in duration-300">
                                 <div
-                                    className="relative px-3 py-1.5 rounded-xl border-2 backdrop-blur-xl"
+                                    className="relative px-3 py-1.5 rounded-xl border-2"
                                     style={{ backgroundColor: withAlpha(theme.cardBg, 'F0'), borderColor: theme.accent, boxShadow: `0 0 20px ${theme.accent}60, inset 0 1px 0 rgba(255,255,255,0.2)` }}
                                 >
                                     <div
                                         className="absolute inset-0 rounded-xl opacity-50"
-                                        style={{ background: `linear-gradient(45deg, ${theme.accent}, transparent, ${theme.accent})`, backgroundSize: '200% 200%', animation: 'gradient-rotate 3s linear infinite', filter: 'blur(4px)' }}
+                                        style={{ background: `linear-gradient(45deg, ${theme.accent}, transparent, ${theme.accent})`, backgroundSize: '200% 200%' }}
                                     />
                                     <div className="relative z-10 flex items-center gap-1.5">
-                                        <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>CENTINELA</span>
+                                        <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>CENTINELA</span>
                                     </div>
                                 </div>
                             </div>
@@ -1478,13 +1555,13 @@ export const SetupView: React.FC<Props> = ({
                                 style={{ backgroundColor: theme.accent }}
                             />
                             <div
-                                className="relative px-4 py-1.5 rounded-full border backdrop-blur-xl"
+                                className="relative px-4 py-1.5 rounded-full border"
                                 style={{ backgroundColor: 'rgba(236,72,153,0.1)', borderColor: 'rgba(236,72,153,0.3)' }}
                             >
                                 <div className="flex items-center gap-2">
-                                    <Beer size={12} className="animate-bounce" style={{ color: alertTextColor(theme.text, 'party') }} />
+                                    <Beer size={12} className="" style={{ color: alertTextColor(theme.text, 'party') }} />
                                     <span className="text-xs font-black uppercase tracking-[0.3em]" style={{ color: alertTextColor(theme.text, 'party') }}>MODO FIESTA</span>
-                                    <Beer size={12} className="animate-bounce" style={{ color: alertTextColor(theme.text, 'party'), animationDelay: '0.2s' }} />
+                                    <Beer size={12} className="" style={{ color: alertTextColor(theme.text, 'party'), animationDelay: '0.2s' }} />
                                 </div>
                             </div>
                         </div>
@@ -1493,7 +1570,7 @@ export const SetupView: React.FC<Props> = ({
 
                 {/* ─── JUGADORES ───────────────────────────────────────── */}
                 <div
-                    className="p-5 border backdrop-blur-2xl relative overflow-visible"
+                    className="ev-card p-5 border relative overflow-visible"
                     style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
                 >
                     <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
@@ -1502,7 +1579,10 @@ export const SetupView: React.FC<Props> = ({
                     <div className="flex items-center justify-between mb-3 relative z-10">
                         <div className="flex items-center gap-2">
                             <Users size={16} style={{ color: readableAccent(theme) }} />
-                            <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Sala de Jugadores</h3>
+                            <div>
+                                <h3 className="ev-eyebrow" style={{ color: theme.sub }}>Sala de jugadores</h3>
+                                <p className="text-xs mt-0.5" style={{ color: theme.sub }}>El móvil pasará en este orden</p>
+                            </div>
                         </div>
                         {/* Mejora 8: label texto junto al icono lápiz */}
                         <div className="flex items-center gap-2">
@@ -1528,7 +1608,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {/* Progress bar — Mejora 10: milestones más visibles + labels */}
                     <div className="mb-4 relative z-10">
-                        <div className="relative h-2 rounded-full overflow-hidden bg-black/20 backdrop-blur-sm">
+                        <div className="relative h-2 rounded-full overflow-hidden bg-black/20">
                             <div
                                 className="absolute inset-y-0 left-0 transition-all duration-500 ease-out"
                                 style={{
@@ -1554,7 +1634,7 @@ export const SetupView: React.FC<Props> = ({
                             {[MIN_PLAYERS, RECOMMENDED_PLAYERS.min, RECOMMENDED_PLAYERS.max, MAX_PLAYERS].map((milestone, i) => (
                                 <span
                                     key={i}
-                                    className="absolute text-[8px] font-mono -translate-x-1/2"
+                                    className="absolute text-[11px] font-mono -translate-x-1/2"
                                     style={{ left: `${(milestone / MAX_PLAYERS) * 100}%`, color: theme.sub }}
                                 >
                                     {milestone}
@@ -1569,9 +1649,9 @@ export const SetupView: React.FC<Props> = ({
                                     {isUnderMin
                                         ? (MIN_PLAYERS - playerCount === 1 ? 'Falta 1 jugador' : `Faltan ${MIN_PLAYERS - playerCount} jugadores`)
                                         : isRecommended
-                                            ? 'Cantidad ideal'
+                                            ? 'Listo para repartir'
                                             : isOverMax
-                                                ? 'Límite alcanzado'
+                                                ? 'Sala completa'
                                                 : 'Puedes añadir más'}
                                 </span>
                             </p>
@@ -1587,51 +1667,9 @@ export const SetupView: React.FC<Props> = ({
                         </div>
                     </div>
 
-                    {/* Mejora 2: grid real con col-span-2 cuando el total es impar */}
-                    <div className="grid grid-cols-2 gap-3 mb-5 relative z-10">
-                        {gameState.players.map((p, idx) => {
-                            const isLastOdd = gameState.players.length % 2 !== 0 && idx === gameState.players.length - 1;
-                            return (
-                                <PlayerCardPremium
-                                    key={p.id}
-                                    player={p}
-                                    index={idx}
-                                    total={gameState.players.length}
-                                    theme={theme}
-                                    onRemove={handleRemovePlayerWithFocus}
-                                    onMove={handleMovePlayerWithFocus}
-                                    isEditing={isEditingPlayers}
-                                    stats={playerVaults[p.id]}
-                                    onCycleColor={onCyclePlayerColor}
-                                    className={`transition-all duration-500 ease-in-out ${
-                                        isEditingPlayers || isLastOdd ? 'col-span-2' : ''
-                                    }`}
-                                />
-                            );
-                        })}
-
-                        {/* Mejora 3: empty state más compacto y cálido */}
-                        {gameState.players.length === 0 && (
-                            <div
-                                className="col-span-2 py-8 text-center space-y-3 rounded-2xl border-2 border-dashed animate-in fade-in duration-300"
-                                style={{ borderColor: withAlpha(theme.border, '40') }}
-                            >
-                                <div className="flex flex-col items-center gap-2">
-                                    <Users size={36} style={{ color: readableAccent(theme) }} className="opacity-30" />
-                                    <p className="text-sm font-bold" style={{ color: theme.text }}>¿Quién juega hoy?</p>
-                                    <p className="text-xs" style={{ color: theme.sub }}>Añade al menos {MIN_PLAYERS} jugadores para empezar</p>
-                                    <ChevronDown
-                                        size={18}
-                                        style={{ color: readableAccent(theme) }}
-                                        className="opacity-60 animate-bounce mt-1"
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Mejora 4: INPUT rediseñado — Save colapsado, más espacio para escribir */}
-                    <div className="relative z-10">
+                    {/* Añadir sobre la rejilla, como en pestañas. z-20: el
+                        autocompletado se despliega sobre las tarjetas. */}
+                    <div className="relative z-20 mb-4">
                         <div
                             className="relative rounded-2xl overflow-visible mb-3"
                             style={{
@@ -1645,7 +1683,7 @@ export const SetupView: React.FC<Props> = ({
                                 <div className="relative shrink-0" onKeyDown={e => { if (e.key === 'Escape' && showSaveInBank) { e.stopPropagation(); setShowSaveInBank(false); } }}>
                                     <button
                                         onClick={() => setShowSaveInBank(s => !s)}
-                                        className="w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 border border-white/5"
+                                        className="h-11 px-3 rounded-xl flex items-center gap-1.5 transition-all duration-200 hover:scale-105 active:scale-95 border border-white/5"
                                         style={{
                                             backgroundColor: showSaveInBank ? theme.accent : `${theme.accent}15`,
                                             color: showSaveInBank ? readableOn(theme.accent) : readableAccent(theme)
@@ -1653,6 +1691,7 @@ export const SetupView: React.FC<Props> = ({
                                         title="Banco de jugadores" aria-label="Banco de jugadores" aria-expanded={showSaveInBank}
                                     >
                                         <Database size={18} />
+                                        <span className="text-xs font-extrabold">Banco</span>
                                     </button>
                                     {/* Panel expandido */}
                                     {showSaveInBank && (
@@ -1718,7 +1757,7 @@ export const SetupView: React.FC<Props> = ({
                                 />
 
                                 {newPlayerName.length > 0 && (
-                                    <span className="self-center text-[9px] font-mono shrink-0" style={{ color: theme.sub }}>
+                                    <span className="self-center text-[11px] font-mono shrink-0" style={{ color: theme.sub }}>
                                         {newPlayerName.length}/20
                                     </span>
                                 )}
@@ -1726,13 +1765,13 @@ export const SetupView: React.FC<Props> = ({
                                 <button
                                     onClick={e => handleAddPlayer(e.detail === 0)}
                                     aria-label="Añadir jugador"
-                                    disabled={playerCount >= MAX_PLAYERS || !!validationError || !newPlayerName.trim()}
+                                    disabled={playerCount >= MAX_PLAYERS || !!validationError || newPlayerName.trim().length < 2}
                                     className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg"
                                     style={{
-                                        backgroundColor: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim()
+                                        backgroundColor: playerCount >= MAX_PLAYERS || validationError || newPlayerName.trim().length < 2
                                             ? theme.border
                                             : theme.accent,
-                                        color: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim()
+                                        color: playerCount >= MAX_PLAYERS || validationError || newPlayerName.trim().length < 2
                                             ? theme.sub
                                             : readableOn(theme.accent)
                                     }}
@@ -1752,17 +1791,26 @@ export const SetupView: React.FC<Props> = ({
                             </div>
                         )}
 
+                        {playerCount >= MAX_PLAYERS && !validationError && (
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl mb-3 animate-in slide-in-from-top-2 fade-in duration-200" style={{ backgroundColor: `${theme.accent}15`, border: `1px solid ${theme.accent}30` }}>
+                                <Check size={12} style={{ color: readableAccent(theme) }} className="shrink-0" />
+                                <p className="text-[10px] font-bold flex-1" style={{ color: readableAccent(theme) }}>
+                                    Sala completa ({playerCount}/{MAX_PLAYERS})
+                                </p>
+                            </div>
+                        )}
+
                         {showAutocomplete && autocompleteResults.length > 0 && (
                             <div
                                 id="player-name-listbox"
                                 role="listbox"
                                 aria-label="Jugadores de tu banco"
-                                className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 backdrop-blur-2xl animate-in slide-in-from-top-4 fade-in duration-300"
-                                style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
+                                className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300"
+                                style={{ backgroundColor: theme.cardBg, borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
                             >
                                 <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                     <Database size={10} style={{ color: readableAccent(theme) }} />
-                                    <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>Desde tu banco</span>
+                                    <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>Desde tu banco</span>
                                 </div>
                                 {autocompleteResults.map((name, idx) => {
                                     const key = statsKeyForName(name);
@@ -1788,13 +1836,56 @@ export const SetupView: React.FC<Props> = ({
                                             <div className="flex-1">
                                                 <p className="font-bold text-sm" style={{ color: theme.text }}>{name}</p>
                                                 {vault.metrics.totalSessions > 0 && (
-                                                    <span className="text-[9px] font-mono" style={{ color: theme.sub }}>{vault.metrics.totalSessions} partidas</span>
+                                                    <span className="text-[11px] font-mono" style={{ color: theme.sub }}>{vault.metrics.totalSessions} partidas</span>
                                                 )}
                                             </div>
                                             <ChevronRight size={16} style={{ color: theme.sub }} className="opacity-0 group-hover:opacity-100 transition-opacity" />
                                         </button>
                                     );
                                 })}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Rejilla de la sala: col-span-2 solo si el total es impar;
+                        en edición los controles bajan de fila dentro de la tarjeta. */}
+                    <div className={`grid grid-cols-2 relative z-10 ${compactPlainRoom ? 'gap-2' : 'gap-3'}`}>
+                        {gameState.players.map((p, idx) => {
+                            const isLastOdd = gameState.players.length % 2 !== 0 && idx === gameState.players.length - 1;
+                            return (
+                                <PlayerCardPremium
+                                    key={p.id}
+                                    player={p}
+                                    index={idx}
+                                    total={gameState.players.length}
+                                    onRemove={handleRemovePlayerWithFocus}
+                                    onMove={handleMovePlayerWithFocus}
+                                    isEditing={isEditingPlayers}
+                                    compact={compactPlainRoom}
+                                    onCycleColor={onCyclePlayerColor}
+                                    className={`transition-all duration-500 ease-in-out ${
+                                        isLastOdd ? 'col-span-2' : ''
+                                    }`}
+                                />
+                            );
+                        })}
+
+                        {/* Mejora 3: empty state más compacto y cálido */}
+                        {gameState.players.length === 0 && (
+                            <div
+                                className="col-span-2 py-8 text-center space-y-3 rounded-2xl border-2 border-dashed animate-in fade-in duration-300"
+                                style={{ borderColor: withAlpha(theme.border, '40') }}
+                            >
+                                <div className="flex flex-col items-center gap-2">
+                                    <Users size={36} style={{ color: readableAccent(theme) }} className="opacity-30" />
+                                    <p className="text-sm font-bold" style={{ color: theme.text }}>¿Quién juega hoy?</p>
+                                    <p className="text-xs" style={{ color: theme.sub }}>Añade al menos {MIN_PLAYERS} jugadores para empezar</p>
+                                    <ChevronUp
+                                        size={18}
+                                        style={{ color: readableAccent(theme) }}
+                                        className="opacity-60 mt-1"
+                                    />
+                                </div>
                             </div>
                         )}
                     </div>
@@ -1810,7 +1901,7 @@ export const SetupView: React.FC<Props> = ({
                                     <p className="text-xs font-black uppercase tracking-wider" style={{ color: theme.text }}>Impostores</p>
                                     <p
                                         key={impostorLabel}
-                                        className="text-[9px] font-bold animate-in fade-in duration-300"
+                                        className="text-[11px] font-bold animate-in fade-in duration-300"
                                         style={{ color: theme.sub }}
                                     >
                                         {impostorLabel}
@@ -1822,8 +1913,8 @@ export const SetupView: React.FC<Props> = ({
                                 style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.border}` }}
                             >
                                 <button
-                                    type="button" aria-label="Un impostor menos" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
-                                    className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
+                                    type="button" aria-label="Un impostor menos" disabled={gameState.impostorCount <= 1} onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
+                                    className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                                     style={{ color: theme.text }}
                                 >−</button>
                                 <div
@@ -1835,8 +1926,8 @@ export const SetupView: React.FC<Props> = ({
                                     {gameState.impostorCount}
                                 </div>
                                 <button
-                                    type="button" aria-label="Un impostor más" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
-                                    className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90"
+                                    type="button" aria-label="Un impostor más" disabled={gameState.impostorCount >= maxImpostors} onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount + 1, prev.players.length) }))}
+                                    className="w-11 h-11 rounded-lg flex items-center justify-center font-black text-lg transition-all duration-200 hover:bg-white/10 active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                                     style={{ color: theme.text }}
                                 >+</button>
                             </div>
@@ -1850,13 +1941,13 @@ export const SetupView: React.FC<Props> = ({
 
                 {/* ─── MODOS ───────────────────────────────────────────── */}
                 <div
-                    className="p-5 border backdrop-blur-2xl relative overflow-hidden"
+                    className="ev-card p-5 border relative overflow-hidden"
                     style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
                 >
                     <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
                     <div className="flex items-center gap-2 mb-4 relative z-10">
                         <Gamepad2 size={16} style={{ color: readableAccent(theme) }} />
-                        <h3 className="text-xs font-black uppercase tracking-[0.25em]" style={{ color: theme.sub }}>Protocolos de Misión</h3>
+                        <h3 className="ev-eyebrow" style={{ color: theme.sub }}>Protocolos y modos</h3>
                     </div>
                     <div className="relative z-10 space-y-3">
                         <GameModeWithTabs modes={modes} theme={theme} onModeToggle={handleModeToggle} />
@@ -1869,7 +1960,7 @@ export const SetupView: React.FC<Props> = ({
                 <div className="grid grid-cols-2 gap-3">
                     <button
                         onClick={onOpenCategories}
-                        className="relative p-4 rounded-[24px] border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
+                        className="relative ev-card ev-pressable p-4 border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
                         style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
@@ -1877,15 +1968,15 @@ export const SetupView: React.FC<Props> = ({
                                 <LayoutGrid size={18} style={{ color: readableAccent(theme) }} />
                             </div>
                             <div>
-                                <span className="text-xs font-black uppercase tracking-wider block" style={{ color: theme.text }}>Categorías</span>
-                                <span className="text-[9px] font-medium" style={{ color: theme.sub }}>Gestionar temas</span>
+                                <span className="text-sm font-extrabold block" style={{ color: theme.text }}>Categorías</span>
+                                <span className="text-xs font-medium" style={{ color: theme.sub }}>{categoriesSummary}</span>
                             </div>
                         </div>
                     </button>
 
                     <button
                         onClick={onOpenSettings}
-                        className="relative p-4 rounded-[24px] border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
+                        className="relative ev-card ev-pressable p-4 border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
                         style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
@@ -1893,29 +1984,42 @@ export const SetupView: React.FC<Props> = ({
                                 <Settings size={18} style={{ color: theme.sub }} />
                             </div>
                             <div>
-                                <span className="text-xs font-black uppercase tracking-wider block" style={{ color: theme.text }}>Ajustes</span>
-                                <span className="text-[9px] font-medium" style={{ color: theme.sub }}>Configuración y ayuda</span>
+                                <span className="text-sm font-extrabold block" style={{ color: theme.text }}>Ajustes</span>
+                                <span className="text-xs font-medium" style={{ color: theme.sub }}>Configuración y ayuda</span>
                             </div>
                         </div>
                     </button>
 
+                    {onOpenHowToPlay && (
+                        <button
+                            onClick={onOpenHowToPlay}
+                            className="relative ev-card ev-pressable p-4 border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
+                            style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
+                        >
+                            <div className="relative z-10 flex flex-col justify-between h-full">
+                                <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
+                                    <BookOpen size={18} style={{ color: readableAccent(theme) }} />
+                                </div>
+                                <div>
+                                    <span className="text-sm font-extrabold block" style={{ color: theme.text }}>Cómo se juega</span>
+                                    <span className="text-xs font-medium" style={{ color: theme.sub }}>Reglas y protocolos</span>
+                                </div>
+                            </div>
+                        </button>
+                    )}
+
                     <button
                         onClick={() => setShowProgressionModal(true)}
-                        className="col-span-2 relative p-4 rounded-[24px] border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]"
+                        className={`${onOpenHowToPlay ? '' : 'col-span-2'} relative ev-card ev-pressable p-4 border overflow-hidden group text-left transition-all duration-300 active:scale-95 hover:scale-[1.02]`}
                         style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
-                            <div className="flex items-center justify-between">
-                                <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
-                                    <Trophy size={18} style={{ color: readableAccent(theme) }} />
-                                </div>
-                                <span className="text-[9px] font-mono uppercase" style={{ color: theme.sub }}>
-                                    Clasificación y logros
-                                </span>
+                            <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
+                                <Trophy size={18} style={{ color: readableAccent(theme) }} />
                             </div>
                             <div>
-                                <span className="text-xs font-black uppercase tracking-wider block" style={{ color: theme.text }}>Progresión de Jugadores</span>
-                                <span className="text-[9px] font-medium" style={{ color: theme.sub }}>Ver clasificación de jugadores, estadísticas INFINITUM y perfiles de XP</span>
+                                <span className="text-sm font-extrabold block" style={{ color: theme.text }}>Progresión</span>
+                                <span className="text-xs font-medium" style={{ color: theme.sub }}>XP por jugar, sin ganadores</span>
                             </div>
                         </div>
                     </button>
@@ -1928,6 +2032,7 @@ export const SetupView: React.FC<Props> = ({
                 style={{ background: `linear-gradient(to top, ${withAlpha(theme.cardBg, 'F2')} 55%, transparent)` }}
             >
                 <div className="max-w-md mx-auto relative group">
+                    {tableSummaryBlock}
                     {/* QA: el resplandor desenfocado tras EMPEZAR se volvía un
                         rectángulo sólido en modo ligero (blur apagado) y
                         era blur continuo. Fuera; manda la sombra del botón. */}
@@ -1951,8 +2056,8 @@ export const SetupView: React.FC<Props> = ({
                         <div className="relative z-10 h-full flex items-center justify-center px-6">
                             {/* Texto + chevron: chevron no reserva espacio cuando invisible */}
                             <div className="flex items-center gap-2">
-                                <span className="font-black text-lg uppercase tracking-wider" style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }}>
-                                    {isParty ? 'EL BOTELLÓN' : 'EMPEZAR'}
+                                <span className="font-extrabold text-lg" style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }}>
+                                    {isParty ? 'El botellón' : 'Empezar'}
                                 </span>
                                 <span
                                     className="transition-all duration-300 overflow-hidden"
@@ -1967,7 +2072,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Badge — oculto en pantallas muy pequeñas */}
                             {isValidToStart && (
                                 <div
-                                    className="hidden min-[380px]:block absolute right-4 px-3 py-1 rounded-full text-[9px] font-black uppercase shrink-0"
+                                    className="hidden min-[380px]:block absolute right-4 px-3 py-1 rounded-full text-[11px] font-black uppercase shrink-0"
                                     style={{ backgroundColor: readableOn(theme.accent), color: readableAccent(theme) }}
                                 >
                                     {`${playerCount} jugadores`}
@@ -1975,6 +2080,11 @@ export const SetupView: React.FC<Props> = ({
                             )}
                         </div>
                     </button>
+                    {!isValidToStart && (
+                        <p className="pointer-events-none mt-2 text-center text-xs font-bold" style={{ color: theme.text }}>
+                            Añade {MIN_PLAYERS - playerCount === 1 ? '1 jugador más' : `${MIN_PLAYERS - playerCount} jugadores más`} para empezar
+                        </p>
+                    )}
                 </div>
             </div>
 
@@ -2004,7 +2114,7 @@ export const SetupView: React.FC<Props> = ({
                 >
                     {/* Header */}
                     <div
-                        className="flex items-center justify-between px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))] border-b backdrop-blur-xl shrink-0"
+                        className="flex items-center justify-between px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))] border-b shrink-0"
                         style={{
                             borderColor: theme.border,
                             backgroundColor: withAlpha(theme.cardBg, 'F5')

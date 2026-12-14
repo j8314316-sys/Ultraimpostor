@@ -32,16 +32,16 @@ export const VisualEngineSection: React.FC<{
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<Monitor size={16} />}
-                title="Motor Visual"
+                title="Temas visuales"
                 subtitle={`${totalThemes} temas disponibles`}
-                badge={isPremium ? 'PREMIUM' : undefined}
+                badge={isPremium ? 'Premium' : undefined}
                 theme={theme}
             />
 
             {/* Sticky tabs */}
             <div
-                className="sticky top-0 z-20 p-1.5 rounded-2xl border backdrop-blur-2xl shadow-lg mb-4"
-                style={{ backgroundColor: withAlpha(theme.bg, 'F0'), borderColor: withAlpha(theme.border, '50') }}
+                className="sticky z-20 p-1.5 rounded-2xl border shadow-lg mb-4"
+                style={{ top: 'var(--ev-settings-header-h, 0px)', backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: withAlpha(theme.border, '50') }}
             >
                 <div {...tabs.tabListProps} aria-label="Categorías de temas" className="grid grid-cols-3 gap-1.5">
                     {(Object.keys(THEME_CATEGORIES) as ThemeCategory[]).map(cat => (
@@ -51,16 +51,16 @@ export const VisualEngineSection: React.FC<{
                             {...tabs.tabProps(cat)}
                             aria-label={`Categoría de temas ${cat}`}
                             onClick={() => setActiveTab(cat)}
-                            className="min-w-0 min-h-[44px] py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider break-words transition-all duration-300 relative overflow-hidden"
+                            className="min-w-0 min-h-[48px] py-2.5 px-2 rounded-xl text-xs font-extrabold break-words transition-colors duration-200 relative overflow-hidden"
                             style={{
                                 backgroundColor: activeTab === cat ? `${theme.accent}20` : 'transparent',
                                 color: activeTab === cat ? readableAccent(theme) : theme.sub
                             }}
                         >
                             {activeTab === cat && (
-                                <div className="absolute inset-0 opacity-10 animate-pulse" style={{ backgroundColor: theme.accent }} />
+                                <div className="absolute inset-0 opacity-10" style={{ backgroundColor: theme.accent }} />
                             )}
-                            <span className="relative z-10">{cat}</span>
+                            <span className="relative z-10">{cat.charAt(0).toUpperCase() + cat.slice(1)}</span>
                             {activeTab === cat && (
                                 <div
                                     className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-t-full"
@@ -87,10 +87,10 @@ export const VisualEngineSection: React.FC<{
                                 className={`relative group h-24 rounded-2xl border overflow-hidden transition-all duration-500 ${
                                     isActive
                                         ? 'ring-2 ring-offset-2 ring-offset-black/50 scale-[1.02]'
-                                        : 'hover:scale-[0.98] opacity-80 hover:opacity-100'
+                                        : 'hover:scale-[0.98]'
                                 }`}
                                 style={{
-                                    backgroundColor: tConfig.bg,
+                                    background: tConfig.bg,
                                     borderColor: isActive ? tConfig.accent : 'rgba(255,255,255,0.1)',
                                     '--tw-ring-color': tConfig.accent
                                 } as React.CSSProperties}
@@ -101,13 +101,13 @@ export const VisualEngineSection: React.FC<{
                                 />
                                 {isActive && (
                                     <div
-                                        className="absolute top-2 right-2 w-2 h-2 rounded-full animate-pulse"
+                                        className="absolute top-2 right-2 w-2 h-2 rounded-full"
                                         style={{ backgroundColor: tConfig.accent, boxShadow: `0 0 10px ${tConfig.accent}` }}
                                     />
                                 )}
                                 <div className="absolute bottom-3 left-3 text-left">
                                     <p
-                                        className="text-xs font-black uppercase tracking-wider drop-shadow-sm"
+                                        className="text-xs font-extrabold drop-shadow-sm break-words"
                                         style={{ color: tConfig.text }}
                                     >
                                         {tConfig.name}

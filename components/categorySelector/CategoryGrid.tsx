@@ -74,7 +74,7 @@ export const CategoryGrid: React.FC<Props> = ({
                         className={`
                             group relative w-full rounded-xl border font-black text-center select-none
                             transition-all flex flex-col overflow-hidden
-                            ${isCompactMode ? 'h-16 text-[8px]' : 'text-[11px]'}
+                            ${isCompactMode ? 'h-16 text-[11px]' : 'text-[11px]'}
                         `}
                     >
                         <button
@@ -103,7 +103,7 @@ export const CategoryGrid: React.FC<Props> = ({
                             {/* Status Badges */}
                             <span aria-hidden="true" className="absolute top-1 right-1 flex flex-col gap-1 items-end pointer-events-none">
                                 {isFavorite && (
-                                    <Heart size={8} className="text-red-500 fill-red-500 animate-pulse" />
+                                    <Heart size={8} className="text-red-500 fill-red-500" />
                                 )}
                                 {isBlacklisted && (
                                     <span className="flex items-center gap-0.5 bg-red-500/20 px-1 rounded" style={{ color: '#fca5a5' }}>
@@ -112,7 +112,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                     </span>
                                 )}
                                 {!isBlacklisted && mostUsed.includes(cat) && (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" title="De las más jugadas" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500" title="De las más jugadas" />
                                 )}
                             </span>
 
@@ -125,7 +125,7 @@ export const CategoryGrid: React.FC<Props> = ({
                                 />
                             )}
 
-                            <span aria-hidden="true" className="uppercase tracking-tighter leading-tight line-clamp-2 px-1 z-10 pointer-events-none">
+                            <span aria-hidden="true" className="font-bold leading-tight line-clamp-2 px-1 z-10 pointer-events-none break-words">
                                 {displayName}
                             </span>
                         </button>
