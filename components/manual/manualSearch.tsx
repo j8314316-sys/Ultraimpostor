@@ -36,7 +36,7 @@ export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ te
         const end = indexMap[found + needle.length - 1] + 1;
         if (start > cursor) parts.push(text.slice(cursor, start));
         parts.push(
-            <mark key={`${start}-${end}`} className="bg-yellow-400/30 text-yellow-200 rounded px-0.5 font-bold">
+            <mark key={`${start}-${end}`} className="rounded px-0.5 font-bold" style={{ backgroundColor: '#fde047', color: '#713f12' }}>
                 {text.slice(start, end)}
             </mark>
         );

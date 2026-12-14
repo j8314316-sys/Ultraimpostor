@@ -117,12 +117,12 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     {displayName(stats.mostImpostor.uid)}
                                 </span>
                                 <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    {stats.mostImpostorTimes} veces · {Math.round(stats.mostImpostor.metrics.impostorRatio * 100)}% de {stats.mostImpostor.metrics.totalSessions} rondas
+                                    {`${stats.mostImpostorTimes} veces · ${Math.round(stats.mostImpostor.metrics.impostorRatio * 100)}% de ${stats.mostImpostor.metrics.totalSessions} rondas`}
                                 </span>
                             </>
                         ) : (
                             <span className="text-xs font-bold break-words" style={{ color: theme.sub }}>
-                                Aún sin datos (mín. {MIN_ROUNDS_FOR_RATIO} rondas por persona)
+                                {`Aún sin datos (mín. ${MIN_ROUNDS_FOR_RATIO} rondas por persona)`}
                             </span>
                         )}
                     </div>
@@ -137,12 +137,12 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     {displayName(stats.longestCivilStreak.uid)}
                                 </span>
                                 <span className="text-[9px] font-mono opacity-60" style={{ color: theme.sub }}>
-                                    {stats.longestCivilStreakRecord} rondas seguidas (récord)
+                                    {`${stats.longestCivilStreakRecord} rondas seguidas (récord)`}
                                 </span>
                             </>
                         ) : (
                             <span className="text-xs font-bold break-words" style={{ color: theme.sub }}>
-                                Aún sin datos (mín. {MIN_ROUNDS_FOR_RATIO} rondas por persona)
+                                {`Aún sin datos (mín. ${MIN_ROUNDS_FOR_RATIO} rondas por persona)`}
                             </span>
                         )}
                     </div>

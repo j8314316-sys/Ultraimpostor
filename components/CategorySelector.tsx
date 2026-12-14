@@ -208,9 +208,9 @@ export const CategorySelector: React.FC<Props> = ({
                 <div className="absolute top-0 right-0 z-50 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pointer-events-none">
                     <button
                         type="button" aria-label="Cerrar categorías"
-                        style={{ color: theme.text, backgroundColor: withAlpha(theme.bg, '80') }}
+                        style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
                         onClick={onClose}
-                        className="w-11 h-11 flex items-center justify-center hover:bg-white/10 rounded-full transition-transform active:scale-90 pointer-events-auto backdrop-blur-md border border-white/10 shadow-lg"
+                        className="w-11 h-11 flex items-center justify-center rounded-full transition-transform active:scale-90 pointer-events-auto border shadow-lg"
                     >
                         <X />
                     </button>
@@ -227,7 +227,7 @@ export const CategorySelector: React.FC<Props> = ({
                 }
             >
                 {/* Header */}
-                <div className={isInline ? "p-6 pt-2" : "p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]"}>
+                <div className={isInline ? "p-6 pt-2" : "p-6 pt-[calc(4.75rem+env(safe-area-inset-top))]"}>
                         <div className="flex flex-col mb-4">
                             <h2 style={{ color: theme.text }} className="text-2xl font-black italic tracking-tighter">
                                 Categorías
@@ -449,7 +449,7 @@ export const CategorySelector: React.FC<Props> = ({
                     </div>
 
                     {/* Main content */}
-                    <div className="px-6 pb-[calc(12rem+env(safe-area-inset-bottom))]">
+                    <div className="px-6 pb-[calc(13rem+env(safe-area-inset-bottom))]">
                         {viewMode === 'list' && !searchQuery && onUpsertUserCategory && onDeleteUserCategory &&
                             onImportUserCategories && onExportUserCategoriesText && (
                             <UserCategoriesPanel

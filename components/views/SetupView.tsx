@@ -603,7 +603,7 @@ export const SetupView: React.FC<Props> = ({
                                 </div>
 
                                 <div className="relative z-10 mb-4">
-                                    <div className="relative rounded-2xl overflow-visible backdrop-blur-xl mb-3" style={{ backgroundColor: withAlpha(theme.border, '80'), border: `2px solid ${validationError ? '#ef4444' : 'transparent'}`, boxShadow: validationError ? '0 0 0 4px rgba(239,68,68,0.1)' : 'inset 0 2px 4px rgba(0,0,0,0.1)' }}>
+                                    <div className="relative rounded-2xl overflow-visible mb-3" style={{ backgroundColor: theme.cardBg, border: `2px solid ${validationError ? '#ef4444' : theme.border}`, boxShadow: validationError ? '0 0 0 4px rgba(239,68,68,0.1)' : 'inset 0 2px 4px rgba(0,0,0,0.1)' }}>
                                         <div className="flex gap-2 p-2">
                                             <div className="relative shrink-0">
                                                 <button
@@ -629,7 +629,7 @@ export const SetupView: React.FC<Props> = ({
                                                 )}
                                             </div>
                                             <label htmlFor="player-name-input-tabbed" className="sr-only">Nombre del jugador</label>
-                                            <input id="player-name-input-tabbed" value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !validationError) handleAddPlayer(); }} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} maxLength={20} enterKeyHint="done" autoCapitalize="words" className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-60 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
+                                            <input id="player-name-input-tabbed" value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !validationError) handleAddPlayer(); }} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} maxLength={20} enterKeyHint="done" autoCapitalize="words" className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-80 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
                                             {newPlayerName.length > 0 && ( <span className="self-center text-[9px] font-mono opacity-30 shrink-0" style={{ color: theme.sub }}>{newPlayerName.length}/20</span> )}
                                             <button onClick={handleAddPlayer} aria-label="Añadir jugador" disabled={playerCount >= MAX_PLAYERS || !!validationError || !newPlayerName.trim()} className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg" style={{ backgroundColor: playerCount >= MAX_PLAYERS || validationError || !newPlayerName.trim() ? theme.border : theme.accent, color: '#ffffff' }} >
                                                 <Check size={20} strokeWidth={3} />
@@ -1097,12 +1097,7 @@ export const SetupView: React.FC<Props> = ({
                         }}
                     >
                         <div className="max-w-md mx-auto relative group">
-                            {isValidToStart && (
-                                <div
-                                    className="absolute inset-0 blur-3xl opacity-20"
-                                    style={{ backgroundColor: theme.accent, animation: 'pulse-glow 3s ease-in-out infinite' }}
-                                />
-                            )}
+                            {/* Sin resplandor blur: rectángulo en ligero (QA). */}
                             <button
                                 onClick={onStartGame}
                                 disabled={!isValidToStart}
@@ -1501,10 +1496,10 @@ export const SetupView: React.FC<Props> = ({
                     {/* Mejora 4: INPUT rediseñado — Save colapsado, más espacio para escribir */}
                     <div className="relative z-10">
                         <div
-                            className="relative rounded-2xl overflow-visible backdrop-blur-xl mb-3"
+                            className="relative rounded-2xl overflow-visible mb-3"
                             style={{
-                                backgroundColor: withAlpha(theme.border, '80'),
-                                border: `2px solid ${validationError ? '#ef4444' : 'transparent'}`,
+                                backgroundColor: theme.cardBg,
+                                border: `2px solid ${validationError ? '#ef4444' : theme.border}`,
                                 boxShadow: validationError ? '0 0 0 4px rgba(239,68,68,0.1)' : 'inset 0 2px 4px rgba(0,0,0,0.1)'
                             }}
                         >
@@ -1573,7 +1568,7 @@ export const SetupView: React.FC<Props> = ({
                                     maxLength={20}
                                     enterKeyHint="done"
                                     autoCapitalize="words"
-                                    className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-60 disabled:opacity-50"
+                                    className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-80 disabled:opacity-50"
                                     style={{ color: theme.text }}
                                     autoComplete="off"
                                 />
@@ -1668,8 +1663,8 @@ export const SetupView: React.FC<Props> = ({
                                 </div>
                             </div>
                             <div
-                                className="flex items-center gap-1 p-1 rounded-xl backdrop-blur-xl"
-                                style={{ backgroundColor: withAlpha(theme.border, '80'), border: `1px solid ${theme.border}` }}
+                                className="flex items-center gap-1 p-1 rounded-xl"
+                                style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.border}` }}
                             >
                                 <button
                                     type="button" aria-label="Un impostor menos" onClick={() => setGameState(prev => ({ ...prev, impostorCount: clampImpostorCount(prev.impostorCount - 1, prev.players.length) }))}
@@ -1771,14 +1766,14 @@ export const SetupView: React.FC<Props> = ({
             </div>
 
             {/* ─── BOTÓN START (Mejora 7) ──────────────────────────────── */}
-            <div className="fixed bottom-0 left-0 w-full p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] z-30 pointer-events-none">
+            <div
+                className="fixed bottom-0 left-0 w-full px-6 pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))] z-30 pointer-events-none"
+                style={{ background: `linear-gradient(to top, ${withAlpha(theme.cardBg, 'F2')} 55%, transparent)` }}
+            >
                 <div className="max-w-md mx-auto relative group">
-                    {isValidToStart && (
-                        <div
-                            className="absolute inset-0 blur-3xl opacity-30"
-                            style={{ backgroundColor: theme.accent, animation: 'pulse-glow 3s ease-in-out infinite' }}
-                        />
-                    )}
+                    {/* QA: el resplandor desenfocado tras EMPEZAR se volvía un
+                        rectángulo sólido en modo ligero (blur apagado) y
+                        era blur continuo. Fuera; manda la sombra del botón. */}
                     <button
                         onClick={onStartGame}
                         disabled={!isValidToStart}
@@ -1818,7 +1813,7 @@ export const SetupView: React.FC<Props> = ({
                                     className="hidden min-[380px]:block absolute right-4 px-3 py-1 rounded-full text-[9px] font-black uppercase shrink-0"
                                     style={{ backgroundColor: 'rgba(0,0,0,0.25)', color: 'white' }}
                                 >
-                                    {playerCount} jugadores
+                                    {`${playerCount} jugadores`}
                                 </div>
                             )}
                         </div>

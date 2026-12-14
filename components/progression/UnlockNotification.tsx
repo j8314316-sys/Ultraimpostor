@@ -3,6 +3,7 @@ import { ThemeConfig, ProgressionUnlockEvent, ProgressionEra } from '../../types
 import { X } from 'lucide-react';
 import { PrestigeSequence } from './PrestigeSequence';
 import { useDialogA11y } from '../../hooks/useDialog';
+import { readableOn } from '../../utils/color';
 
 interface Props {
     unlocks: ProgressionUnlockEvent[];
@@ -98,8 +99,6 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
         );
     }
 
-    const isPerfMode = typeof document !== 'undefined' && document.documentElement.getAttribute('data-perf') === 'low';
-    const blurValue = isPerfMode ? '4px' : (theme.blur ? `${parseInt(theme.blur)}px` : '20px');
 
     return (
         <div
@@ -108,11 +107,9 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
             aria-modal="true"
             aria-label={`Desbloqueo: ${current.name}`}
             className="fixed inset-0 z-[300] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
-            style={{
-                backgroundColor: 'rgba(0,0,0,0.75)',
-                backdropFilter: `blur(${blurValue})`,
-                WebkitBackdropFilter: `blur(${blurValue})`
-            }}
+            // QA: sin backdrop-blur (en ligero se apaga y el resumen
+            // se leía a través). Velo oscuro + panel sólido debajo.
+            style={{ backgroundColor: 'rgba(0,0,0,0.82)' }}
         >
             <button
                 onClick={(e) => { e.stopPropagation(); handleClose(); }}
@@ -124,10 +121,10 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
             </button>
 
             <div
-                className={`flex flex-col items-center gap-6 max-w-xs mx-4 transition-all duration-300 ${
+                className={`flex flex-col items-center gap-6 w-full max-w-xs mx-4 rounded-[2rem] border px-6 py-8 shadow-2xl transition-all duration-300 ${
                     isExiting ? 'opacity-0 scale-95 translate-y-4' : 'opacity-100 scale-100 translate-y-0'
                 }`}
-                style={{ animation: !isExiting ? 'fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1)' : 'none' }}
+                style={{ animation: !isExiting ? 'fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1)' : 'none', backgroundColor: '#0f172a', borderColor: `${tierColor}66` }}
             >
                 {/* Type label */}
                 <span
@@ -165,7 +162,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
                 {/* Description */}
                 {current.description && (
-                    <p className="text-sm text-center opacity-70 max-w-[250px]" style={{ color: '#cbd5e1' }}>
+                    <p className="text-sm text-center max-w-[250px]" style={{ color: '#e2e8f0' }}>
                         {current.description}
                     </p>
                 )}
@@ -198,7 +195,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                                 />
                             ))}
                         </div>
-                        <span className="text-[9px] font-mono opacity-40" style={{ color: '#cbd5e1' }}>
+                        <span className="text-[9px] font-mono" style={{ color: '#cbd5e1' }}>
                             {currentIndex + 1}/{unlocks.length}
                         </span>
                     </div>
@@ -208,7 +205,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
                     type="button"
                     onClick={handleNext}
                     className="mt-4 min-h-[44px] px-6 rounded-full border text-xs font-black uppercase tracking-widest transition-all active:scale-95"
-                    style={{ borderColor: `${tierColor}60`, color: tierColor, backgroundColor: `${tierColor}15` }}
+                    style={{ borderColor: tierColor, color: readableOn(tierColor), backgroundColor: tierColor }}
                 >
                     {currentIndex < unlocks.length - 1 ? 'Siguiente' : 'Cerrar'}
                 </button>

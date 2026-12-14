@@ -106,7 +106,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                 <SettingRow
                     icon={<Smartphone size={16} />}
                     title="Puerta de paso (pasar el móvil)"
-                    subtitle="Pantalla neutra «Pasa el móvil a…» antes de cada carta"
+                    subtitle="Pantalla neutra entre jugadores. La primera carta siempre pide confirmar quién tiene el móvil, aunque esté apagada"
                     action={
                         <PremiumToggle
                             active={gameState.settings.passPhoneMode}

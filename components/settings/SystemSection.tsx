@@ -59,9 +59,7 @@ export const MagistradoSection: React.FC<{
                             Jugadores mínimos
                         </p>
                         <p className="text-[10px] leading-snug opacity-70 break-words" style={{ color: theme.sub }}>
-                            El Magistrado se puede activar con {min} o más jugadores
-                            (ahora hay {players} en la mesa
-                            {players >= min ? ': ya se puede activar' : `: faltan ${min - players}`}).
+                            {`El Magistrado se puede activar con ${min} o más jugadores (ahora hay ${players} en la mesa${players >= min ? ': ya se puede activar' : `: faltan ${min - players}`}).`}
                             El protocolo se enciende en Protocolos; el desempate se
                             resuelve en la mesa, la app solo reparte el rol.
                         </p>

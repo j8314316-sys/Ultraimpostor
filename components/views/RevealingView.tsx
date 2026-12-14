@@ -372,7 +372,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             className="absolute inset-0 rounded-[3rem] border border-white/10 backdrop-blur-xl"
                             style={{
                                 boxShadow: `0 20px 50px -10px ${theme.accent}20`,
-                                background: `linear-gradient(135deg, ${theme.cardBg} 0%, rgba(0,0,0,0) 100%)`
+                                background: theme.cardBg
                             }}
                         />
                         <div className="relative z-10 flex flex-col items-center gap-10 w-full px-8">
@@ -624,8 +624,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
              (!isRenunciaCard || !showRenunciaSelection) && (
                 <div className="mt-auto mb-6 flex flex-col items-center gap-2.5 shrink-0">
                     <span
-                        className="text-[9px] font-mono tracking-[0.3em] uppercase"
-                        style={{ color: theme.sub }}
+                        className="text-[9px] font-mono tracking-[0.3em] uppercase px-2.5 py-1 rounded-full border"
+                        style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
                     >
                         {gameState.currentPlayerIndex + 1}/{gameState.gameData.length}
                     </span>
@@ -677,8 +677,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             later(() => setConfirmAbandon(false), 3000);
                         }
                     }}
-                    className="absolute bottom-[calc(0.25rem+env(safe-area-inset-bottom))] right-2 z-20 min-h-[44px] px-3 py-3 text-[10px] font-bold uppercase tracking-widest opacity-50 hover:opacity-90 transition-opacity"
-                    style={{ color: confirmAbandon ? '#f87171' : theme.sub }}
+                    className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] right-3 z-20 min-h-[44px] max-w-[calc(100vw-1.5rem)] px-4 py-3 rounded-full border text-[10px] font-black uppercase tracking-widest text-center break-words transition-transform active:scale-95"
+                    style={{ color: confirmAbandon ? '#f87171' : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? '#f87171' : theme.border }}
                 >
                     {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
                 </button>
