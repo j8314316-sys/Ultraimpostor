@@ -130,8 +130,17 @@ function App() {
     // una franja negra sobre la app. El manifest conserva su
     // theme_color para el splash de instalación.
     useEffect(() => {
+        // Barra integrada: theme-color = color del borde superior
+        // del tema (Android no permite transparencia real en PWA).
+        // html/body con el mismo color: sin franja negra en
+        // overscroll ni bajo la barra translúcida de iOS, y se
+        // guarda para aplicarlo antes del primer pintado.
+        const color = themeColorFromBg(theme.bg);
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', themeColorFromBg(theme.bg));
+        if (meta) meta.setAttribute('content', color);
+        document.documentElement.style.backgroundColor = color;
+        document.body.style.backgroundColor = color;
+        try { localStorage.setItem('impostor_theme_color_v1', color); } catch { /* sin persistencia */ }
     }, [theme.bg]);
 
     // Volumen siempre finito y entre 0 y 1, venga de donde venga

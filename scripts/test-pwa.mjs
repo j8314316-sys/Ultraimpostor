@@ -71,7 +71,9 @@ check('multi-pestaña: respaldos corruptos no avisan, clear() sí',
 // --- theme-color desde el fondo del tema ---
 check('theme-color: sólido, degradado y fallback',
     pwa.themeColorFromBg('#F8FAFC') === '#F8FAFC' &&
-    pwa.themeColorFromBg('linear-gradient(135deg, #FAFAFA 0%, #FFFFFF 100%)') === '#FAFAFA' &&
+    // Degradado diagonal: color arriba en el centro, no la esquina.
+    pwa.themeColorFromBg('linear-gradient(180deg, #000000 0%, #ffffff 100%)') === '#000000' &&
+    pwa.themeColorFromBg('linear-gradient(135deg, #000000 0%, #ffffff 100%)') === '#282828' &&
     pwa.themeColorFromBg('radial-gradient(circle, red, blue)') === '#000000' &&
     pwa.themeColorFromBg(undefined) === '#000000');
 
@@ -129,8 +131,14 @@ check('multi-pestaña: avisa sin recargar ni pisar estado',
     appTsx.includes('Otra pestaña de Entrevelo') &&
     !storageHandler.includes('location.reload') &&
     !storageHandler.includes('setGameState'));
-check('theme-color sigue al tema visible',
-    appTsx.includes('themeColorFromBg(theme.bg)'));
+check('theme-color sigue al tema visible y tiñe html/body',
+    appTsx.includes('themeColorFromBg(theme.bg)') &&
+    appTsx.includes('document.body.style.backgroundColor = color') &&
+    appTsx.includes("localStorage.setItem('impostor_theme_color_v1', color)"));
+check('barra integrada: viewport-fit cover, translúcida iOS y color guardado pre-pintado',
+    indexHtml.includes('viewport-fit=cover') &&
+    indexHtml.includes('apple-mobile-web-app-status-bar-style" content="black-translucent"') &&
+    indexHtml.includes("localStorage.getItem('impostor_theme_color_v1')"));
 
 // --- Red de seguridad y UI de instalación ---
 const indexTsx = read('index.tsx');

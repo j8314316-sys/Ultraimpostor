@@ -167,7 +167,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col items-center justify-center w-full h-full relative p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
+        <div className="flex flex-col items-center justify-center w-full relative px-2 py-2">
             
             {step === 'hold' && (
                 <div className="w-full max-w-sm flex flex-col items-center justify-center animate-in fade-in duration-500">
@@ -220,7 +220,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
             )}
 
             {step === 'reveal' && (
-                <div ref={wordsRef} tabIndex={-1} role="group" aria-label={`Palabras de ${player.name} durante ${memoryConfig.displayTime} segundos`} className="w-full max-w-sm flex flex-col h-full justify-between py-8 animate-in zoom-in-95 duration-300">
+                <div ref={wordsRef} tabIndex={-1} role="group" aria-label={`Palabras de ${player.name} durante ${memoryConfig.displayTime} segundos`} className="w-full max-w-sm flex flex-col justify-between py-4 animate-in zoom-in-95 duration-300">
                     <div className="sr-only" role="status" aria-live="polite">
                         Palabras visibles durante {memoryConfig.displayTime} segundos.
                     </div>
@@ -250,7 +250,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     </div>
 
                     {/* Word Grid */}
-                    <ul className="flex-1 flex flex-col justify-center gap-3 my-4" aria-label="Palabras a memorizar">
+                    <ul className="flex flex-col justify-center gap-3 my-4" aria-label="Palabras a memorizar">
                         {wordsToShow.map((word, index) => {
                             const isCorrect = index === correctIndex;
                             // Intensity determines visibility of highlight

@@ -120,7 +120,7 @@ export const OracleSelectionView: React.FC<Props> = ({
 
     if (!gateOpen) {
         return (
-            <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] relative z-10 animate-in fade-in duration-500 overflow-y-auto">
+            <div className="flex flex-col h-full items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] relative z-10 animate-in fade-in duration-500 overflow-y-auto overflow-x-hidden">
                 <Smartphone size={64} strokeWidth={1} style={{ color: readableAccent(theme) }} className="mb-8 -rotate-6" />
                 <p className="ev-eyebrow mb-3" style={{ color: theme.sub }}>
                     Pasa el móvil a
@@ -170,7 +170,7 @@ export const OracleSelectionView: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col h-full items-center p-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto relative z-10 animate-in fade-in duration-500">
+        <div className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in fade-in duration-500">
             <div className="w-full max-w-sm flex items-center justify-between gap-3">
                 <h1
                     ref={headingRef}

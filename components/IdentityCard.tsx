@@ -323,10 +323,10 @@ export const IdentityCard: React.FC<Props> = ({
             : `transform ${transitionDuration} cubic-bezier(0.175, 0.885, 0.32, 1.275)`;
 
     return (
-        <div className="flex flex-col items-center gap-8 w-full max-w-sm z-10 relative">
+        <div className="flex flex-col items-center gap-4 w-full max-w-sm z-10 relative">
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
-            <div className={`text-center transition-all duration-300 ease-out origin-center ${isHolding ? 'scale-90 opacity-80 -translate-y-2' : 'scale-100 opacity-100 translate-y-0'} mb-2 rounded-[2rem] border px-6 py-3 max-w-full`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
+            <div className={`text-center transition-all duration-300 ease-out origin-center ${isHolding ? 'scale-90 opacity-80 -translate-y-2' : 'scale-100 opacity-100 translate-y-0'} rounded-[2rem] border px-6 py-3 max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                 <p style={{ color: theme.sub }} className="ev-eyebrow mb-2">Tu carta</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
@@ -372,8 +372,8 @@ export const IdentityCard: React.FC<Props> = ({
                 </div>
             </div>
 
-            <div className="w-full aspect-[3/4] relative" style={{ animation: (!isHolding && !hasInteracted && !isDragging) ? 'breathe 4s ease-in-out infinite' : 'none', transition: 'transform 0.3s ease-out' }}>
-                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: '140%', height: '140%', top: '-20%', left: '-20%', filter: 'blur(60px)', background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: 'transform' }} />
+            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', animation: (!isHolding && !hasInteracted && !isDragging) ? 'breathe 4s ease-in-out infinite' : 'none', transition: 'transform 0.3s ease-out' }}>
+                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: '100%', height: '100%', top: 0, left: 0, filter: 'blur(60px)', background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: 'transform' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div
@@ -496,7 +496,7 @@ export const IdentityCard: React.FC<Props> = ({
                 {isHolding ? 'Carta revelada.' : ''}
             </div>
             {!hideNextAction && (
-            <div className="h-16 w-full flex items-center justify-center relative mt-4">
+            <div className="h-14 w-full flex items-center justify-center relative">
                 <button
                     ref={nextButtonRef}
                     onClick={() => { if (isButtonVisible) { vibrate(20); nextAction(totalViewTime.current); } }}

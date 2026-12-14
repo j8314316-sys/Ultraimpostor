@@ -195,11 +195,44 @@ export const isSharedStorageKey = (key: string | null): boolean => {
 
 /**
  * Color sólido para la meta theme-color (barra de estado) a partir
- * del `bg` del tema, que a menudo es un degradado: se toma el
- * primer hex. Sin hex válido, negro (el del manifest/splash).
+ * del `bg` del tema. Android/Brave no dejan dibujar bajo la barra
+ * en una PWA (sin edge-to-edge web): la mejor integración es que
+ * la barra lleve el color exacto del borde superior de la app.
+ * En degradados se interpola el color arriba en el centro para
+ * una pantalla tipo OnePlus 9 (412x915), no el primer hex, que
+ * en un degradado diagonal es la esquina. Sin hex, negro.
  */
 export const themeColorFromBg = (bg: string | undefined | null): string => {
     if (!bg) return '#000000';
-    const match = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/.exec(bg);
-    return match ? match[0] : '#000000';
+    const stops = [...bg.matchAll(/(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b(?:\s*(\d+(?:\.\d+)?)%)?/g)]
+        .map(m => ({ hex: m[1], at: m[2] ? Number(m[2]) / 100 : null }));
+    if (!stops.length) return '#000000';
+    if (!bg.includes('gradient') || stops.length === 1) return stops[0].hex;
+    stops.forEach((s, i) => { if (s.at === null) s.at = i / (stops.length - 1); });
+    let t: number;
+    const angle = /linear-gradient\(\s*(-?\d+(?:\.\d+)?)deg/.exec(bg);
+    if (angle) {
+        const rad = Number(angle[1]) * Math.PI / 180;
+        const dx = Math.sin(rad), dy = -Math.cos(rad);
+        const len = Math.abs(412 * dx) + Math.abs(915 * dy);
+        t = 0.5 + (-457.5 * dy) / len; // punto (centro, borde superior)
+    } else if (bg.includes('at top')) {
+        t = 0.3;
+    } else {
+        t = 0.75; // radial centrado: el borde superior va hacia el final
+    }
+    t = Math.min(1, Math.max(0, t));
+    const rgb = (hex: string) => {
+        const h = hex.length === 4 ? [...hex.slice(1)].map(c => c + c).join('') : hex.slice(1);
+        return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+    };
+    let a = stops[0], b = stops[stops.length - 1];
+    for (let i = 0; i < stops.length - 1; i++) {
+        if (t >= (stops[i].at ?? 0) && t <= (stops[i + 1].at ?? 1)) { a = stops[i]; b = stops[i + 1]; break; }
+    }
+    const span = (b.at ?? 1) - (a.at ?? 0);
+    const f = span > 0 ? (t - (a.at ?? 0)) / span : 0;
+    const [ra, ga, ba] = rgb(a.hex), [rb, gb, bb] = rgb(b.hex);
+    const mix = (x: number, y: number) => Math.round(x + (y - x) * f).toString(16).padStart(2, '0');
+    return `#${mix(ra, rb)}${mix(ga, gb)}${mix(ba, bb)}`;
 };
