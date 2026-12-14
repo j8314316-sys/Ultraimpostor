@@ -462,7 +462,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     // --- RENDER: PRE-REVEAL (DEBATE PHASE) ---
     if (!isDecrypted) {
         return (
-            <div className="flex flex-col h-full items-center relative z-10 animate-in fade-in duration-700 overflow-y-auto">
+            <div className="flex flex-col h-full items-center relative z-10 animate-in fade-in duration-700 overflow-y-auto overflow-x-hidden">
 
                 {/* RE-REVEAL MODAL — available during debate phase */}
                 {showReReveal && (
@@ -666,7 +666,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     // --- RENDER: RESULTS ---
     return (
         <div className="h-full flex flex-col">
-        <div className="flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Resultados de la ronda" data-scroll-region>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden" tabIndex={0} role="region" aria-label="Resultados de la ronda" data-scroll-region>
         <div className="flex flex-col min-h-full w-full items-center p-6 pb-6 animate-in slide-in-from-bottom duration-700 relative z-10 pt-[calc(1.5rem+env(safe-area-inset-top))]">
 
             {/* 1. HERO SECTION: THE WORD */}

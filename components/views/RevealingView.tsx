@@ -209,7 +209,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     };
 
     const auraExplosion = isExiting && (
-        <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none">
+        <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none overflow-hidden">
             <div
                 style={{ backgroundColor: currentPlayerColor, animation: 'aura-expand 0.6s ease-out forwards' }}
                 className="w-64 h-64 rounded-full opacity-40"
@@ -468,15 +468,20 @@ export const RevealingView: React.FC<Props> = React.memo(({
         && currentPlayer.isArchitect && !architectOptions;
 
     return (
-        <div className="flex flex-col h-full items-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] relative z-10 overflow-y-auto">
+        // Sin scroll de pantalla (bug OnePlus 9): la raíz no desplaza;
+        // solo la zona central admite scroll vertical de rescate
+        // (texto grande/nombres largos) y el pie —chip, puntos y
+        // Abandonar— queda siempre visible dentro de la safe-area.
+        <div className="flex flex-col h-full max-h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] relative z-10 overflow-hidden">
             {auraExplosion}
 
             {/* PartyNotification vive solo en App (una instancia): aquí
                 duplicaba el prompt y el TTS durante el revelado. */}
 
+            <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden flex flex-col">
             <div
                 key={gameState.currentPlayerIndex + (transitionName || '')}
-                className={`w-full max-w-sm flex-1 flex flex-col items-center justify-center ${isExiting ? 'card-exit' : 'card-enter'}`}
+                className={`w-full max-w-sm m-auto flex flex-col items-center justify-center py-1 ${isExiting ? 'card-exit' : 'card-enter'}`}
             >
                 {(transitionName || firstGateOpen) ? (
                     neutralGate(transitionName ?? currentPlayer.name, () => {
@@ -519,15 +524,16 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     </div>
                 )}
             </div>
+            </div>
 
             {!transitionName && !decisionHidden &&
              (!isArchitectCard || !showArchitectSelection) &&
              (!isSifonCard || !showSifonSelection) &&
              (!isPrismaCard || !showPrismaSelection) &&
              (!isRenunciaCard || !showRenunciaSelection) && (
-                <div className="mt-4 flex flex-col items-center gap-2.5 shrink-0">
+                <div className="mt-3 flex items-center justify-center gap-3 shrink-0 max-w-full">
                     {cardChip}
-                    <div aria-hidden="true" className="flex items-center justify-center gap-1.5 max-w-[calc(100vw-3rem)] flex-wrap">
+                    <div aria-hidden="true" className="flex items-center justify-center gap-1.5 max-w-full flex-wrap">
                         {gameState.gameData.map((player, i) => {
                             const isActive = i === gameState.currentPlayerIndex;
                             return (
@@ -559,7 +565,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             later(() => setConfirmAbandon(false), 10000);
                         }
                     }}
-                    className="ev-btn ev-btn-ghost mt-4 shrink-0 min-h-[44px] max-w-full px-4 border text-xs break-words"
+                    className="ev-btn ev-btn-ghost mt-3 shrink-0 min-h-[44px] max-w-full px-4 border text-xs break-words"
                     style={{ color: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border }}
                 >
                     {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
@@ -570,12 +576,12 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 .card-enter { animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
                 .card-exit { animation: slideOutLeft 0.3s cubic-bezier(0.7, 0, 0.84, 0) forwards; }
                 @keyframes slideInRight {
-                    from { opacity: 0; transform: translateX(100px) scale(0.95) rotate(2deg); }
+                    from { opacity: 0; transform: translateX(28px) scale(0.98) rotate(1deg); }
                     to { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
                 }
                 @keyframes slideOutLeft {
                     from { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
-                    to { opacity: 0; transform: translateX(-100px) scale(0.95) rotate(-2deg); }
+                    to { opacity: 0; transform: translateX(-28px) scale(0.98) rotate(-1deg); }
                 }
                 @keyframes aura-expand {
                     0% { transform: scale(0.5); opacity: 0; }

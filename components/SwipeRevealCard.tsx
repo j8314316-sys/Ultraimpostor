@@ -379,8 +379,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     transform: 'translateZ(0)',
                     // Carta acotada por el alto real (OnePlus 9, 100dvh):
                     // cabecera compacta + chip/puntos/abandonar fuera.
-                    width: 'min(340px, 100%, calc((100dvh - 16rem) * 0.75))',
-                    maxHeight: 'calc(100dvh - 16rem)',
+                    width: 'min(340px, 100%, calc((100dvh - 19rem) * 0.75))',
+                    maxHeight: 'calc(100dvh - 19rem)',
                 }}
             >
                 <div
@@ -718,7 +718,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                 <button
                     type="button"
                     onClick={() => handleComplete()}
-                    className="ev-btn ev-btn-ghost mt-6 border text-sm"
+                    className="ev-btn ev-btn-ghost mt-4 border text-sm"
                     style={{ borderColor: theme.border, color: theme.sub }}
                 >
                     Mostrar sin deslizar

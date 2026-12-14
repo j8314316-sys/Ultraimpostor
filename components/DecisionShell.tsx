@@ -45,7 +45,7 @@ export const DecisionShell: React.FC<ShellProps> = ({
 }) => {
     const headingRef = useInitialFocus<HTMLHeadingElement>();
     return (
-        <div className="flex flex-col h-full items-center p-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto relative z-10 animate-in slide-in-from-bottom-4 duration-500">
+        <div className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in slide-in-from-bottom-4 duration-500">
             <h3
                 ref={headingRef}
                 tabIndex={-1}

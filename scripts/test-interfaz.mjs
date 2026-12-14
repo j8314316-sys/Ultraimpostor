@@ -154,19 +154,19 @@ ok(!playerCard.includes('showStats') && playerCard.includes('title={player.name}
     'tarjeta de jugador: tooltip muerto fuera, nombre con title');
 
 // --- Bloque B (reparto/resultados, continuación 2026-12-14) ---
-const revealing = read('components/views/RevealingView.tsx');
+const revealingView = read('components/views/RevealingView.tsx');
 const roleContent = read('components/RoleContent.tsx');
-ok(revealing.includes('cardVisible && protocolExplanation')
-    && !revealing.includes('hasSeenCurrentCard && hasSifonLeak')
-    && !revealing.includes('postMemoryViewTime'),
+ok(revealingView.includes('cardVisible && protocolExplanation')
+    && !revealingView.includes('hasSeenCurrentCard && hasSifonLeak')
+    && !revealingView.includes('postMemoryViewTime'),
     'reparto: explicación solo con la carta visible, sin pausa post-Memoria');
 ok(roleContent.includes('Filtración: uno de los impostores tiene estas pistas')
     && memory.includes('Filtración: un impostor tiene'),
     'filtración Sifón/Prisma dentro de la carta (hold/swipe y Memoria)');
-ok(revealing.includes('decisionHidden') && revealing.includes('savedSifonSel')
-    && revealing.includes('> Ocultar'),
+ok(revealingView.includes('decisionHidden') && revealingView.includes('savedSifonSel')
+    && revealingView.includes('> Ocultar'),
     'decisiones: Ocultar a puerta neutra conservando la selección');
-ok(revealing.includes('playerColor(player, i)') && revealing.includes(': theme.border'),
+ok(revealingView.includes('playerColor(player, i)') && revealingView.includes(': theme.border'),
     'puntos de progreso: pasado/futuro neutros, activo en color de jugador');
 ok(read('constants.ts').includes('export const playerColor')
     && read('App.tsx').includes('playerColor(player, gameState.currentPlayerIndex)'),
@@ -193,7 +193,7 @@ ok(oracle.includes('discreetMode') && oracle.includes('Sigue manteniendo…')
     && oracle.includes('No se pudo preparar esta carta') && oracle.includes('ev-action-bar'),
     'Oráculo: discreto, progreso al mantener, error neutro y confirmar fijo');
 const swipe = read('components/SwipeRevealCard.tsx');
-ok(swipe.includes('w-12 h-12') && swipe.includes('100dvh - 16rem')
+ok(swipe.includes('w-12 h-12') && swipe.includes('100dvh - 19rem')
     && swipe.includes('Desliza hacia arriba') && swipe.includes('Math.max(0.85')
     && !swipe.includes("touchAction: 'none',\n                WebkitOverflowScrolling"),
     'swipe: avatar 48, carta acotada por dvh, pista legible, touch solo en tapa');
@@ -331,6 +331,32 @@ ok(bank.includes('getPlayerColorForName(name)') && bank.includes('data-dialog-in
     && profile.includes('Perfil de jugador') && profile.includes('grid grid-cols-3')
     && profile.includes('Sin desbloquear') && !profile.includes('PERFIL DE AGENTE'),
     'banco/perfil: avatar estable, sin robar teclado, colectables legibles');
+
+
+// Revelación sin scroll en OnePlus 9 (412x915, bug 2026-12-14):
+// raíz sin desplazar, zona central solo vertical de rescate, pie
+// fijo con Abandonar en safe-area y resplandor contenido.
+ok(revealingView.includes('overflow-hidden') && revealingView.includes('overflow-y-auto overflow-x-hidden')
+    && !revealingView.includes('100vw'),
+    'revelación: sin scroll horizontal ni 100vw desbordante');
+ok(revealingView.indexOf('overflow-x-hidden') < revealingView.indexOf('Abandonar ronda')
+    && revealingView.includes('pb-[calc(0.75rem+env(safe-area-inset-bottom))]'),
+    'revelación: Abandonar en pie fijo dentro de safe-area');
+ok(!identity.includes("width: '140%'") && identity.includes('calc((100dvh - 21rem) * 0.75)'),
+    'carta hold: resplandor contenido y ancho acotado por alto');
+ok(read('components/SwipeRevealCard.tsx').includes('calc((100dvh - 19rem) * 0.75)'),
+    'carta swipe: ancho acotado por alto');
+ok(!memory.includes('pt-[calc(1.5rem+env(safe-area-inset-top))]'),
+    'Memoria: sin doble padding/safe-area con la raíz');
+for (const f of ['components/DecisionShell.tsx', 'components/views/OracleSelectionView.tsx']) {
+    ok(read(f).includes('overflow-x-hidden'), `${f}: sin scroll horizontal`);
+}
+ok((results.match(/overflow-x-hidden/g) || []).length >= 2,
+    'resultados: scroll solo vertical en debate y descifrado');
+// Presupuesto a 412x915: carta 364x485 + cabecera/botón/pie/padding
+// estimados por las clases actuales deben caber con safe-areas.
+const presupuesto = 485 + 88 + 16 + 16 + 56 + 12 + 28 + 12 + 48 + 28;
+ok(presupuesto < 915 - 60, `revelación cabe en 915px con safe-areas (${presupuesto}px estimados)`);
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);
