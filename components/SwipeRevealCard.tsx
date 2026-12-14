@@ -362,17 +362,22 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     transform: 'translateZ(0)',
                     // Carta acotada por el alto real (OnePlus 9, 100dvh):
                     // cabecera compacta + chip/puntos/abandonar fuera.
-                    width: 'min(340px, 100%, calc((100dvh - 19rem) * 0.75))',
+                    // Aire lateral de 20px por lado: la sombra se
+                    // desvanece ahí y no se corta en el borde del
+                    // contenedor sin scroll.
+                    width: 'min(324px, calc(100% - 2.5rem), calc((100dvh - 19rem) * 0.75))',
                     maxHeight: 'calc(100dvh - 19rem)',
                 }}
             >
+                {/* Marco con 24px de aire: antes recortaba la sombra
+                    de la carta interior a 6px del borde. */}
                 <div
                     className="absolute overflow-hidden"
                     style={{
-                        top: '-6px',
-                        left: '-6px',
-                        width: 'calc(100% + 12px)',
-                        height: 'calc(100% + 12px)',
+                        top: '-24px',
+                        left: '-24px',
+                        width: 'calc(100% + 48px)',
+                        height: 'calc(100% + 48px)',
                         borderRadius: theme.radius,
                         zIndex: 1,
                         transform: 'translateZ(0)'
@@ -383,11 +388,13 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         className="absolute overflow-hidden border-[3px]"
                         style={{
                             borderRadius: theme.radius,
-                            inset: 0,
+                            inset: '24px',
                             backgroundColor: theme.cardBg,
                             borderColor: isRevealed ? color : withAlpha(theme.border, '80'),
-                            // Sombra fija: animarla en el gesto cuesta GPU.
-                            boxShadow: isRevealed ? `0 0 60px ${color}40` : `0 0 24px ${color}26`,
+                            // Sombra fija con spread negativo: animarla
+                            // en el gesto cuesta GPU y sin spread se
+                            // cortaba contra el borde del contenedor.
+                            boxShadow: isRevealed ? `0 0 40px -10px ${color}40` : `0 0 22px -6px ${color}26`,
                             transform: 'translate3d(0, 0, 0) scale3d(0.96, 0.96, 1)',
                             transition: isDragging ? 'none' : 'transform 300ms ease',
                             zIndex: 5,
@@ -514,7 +521,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             borderRadius: theme.radius,
                             backgroundColor: theme.cardBg,
                             borderColor: theme.accent,
-                            boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
+                            boxShadow: '0 18px 40px -12px rgba(0,0,0,0.4)',
                             transform: isRevealed
                                 ? 'translate3d(0, -150%, 0) rotate(12deg) scale3d(0.9, 0.9, 1)'
                                 : 'translate3d(0, 0, 0)',

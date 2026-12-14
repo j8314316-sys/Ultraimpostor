@@ -230,7 +230,12 @@ export const IdentityCard: React.FC<Props> = ({
         const deltaX = e.clientX - startPos.current.x;
         const deltaY = e.clientY - startPos.current.y;
         if (!isDragging && Math.hypot(deltaX, deltaY) > 5) setIsDragging(true);
-        dragPos.current = { x: deltaX * 0.4, y: deltaY * 0.4 };
+        // Arrastre acotado: la carta no debe pegarse a los bordes
+        // del contenedor sin scroll, donde la sombra se recortaría.
+        dragPos.current = {
+            x: Math.max(-14, Math.min(14, deltaX * 0.4)),
+            y: Math.max(-16, Math.min(32, deltaY * 0.4)),
+        };
         // Coalescido a un fotograma: el muestreo táctil a 120 Hz
         // puede superar el refresco y escribir estilo entre frames.
         if (dragRafRef.current === null) {
@@ -294,8 +299,11 @@ export const IdentityCard: React.FC<Props> = ({
     }, [isButtonVisible]);
     const isOracleLockedOpen = player.isOracle && !oracleSelectionMade && isHolding;
 
-    const idleShadowOuter = `0 0 25px ${color}40, 0 0 50px ${color}20`;
-    const revealShadowOuter = `0 0 40px ${roleColor}, 0 0 80px ${roleColor}60`;
+    // Spread negativo: la sombra se desvanece dentro del aire
+    // lateral (20px por lado) en vez de cortarse contra el borde
+    // del contenedor sin scroll (bug OnePlus 9, 2026-12-14).
+    const idleShadowOuter = `0 0 24px -6px ${color}40, 0 0 44px -14px ${color}20`;
+    const revealShadowOuter = `0 0 32px -6px ${roleColor}, 0 0 56px -14px ${roleColor}55`;
     const insetShadow = (isHolding || isArchitectLoading) ? `inset 0 0 40px ${roleColor}30` : `inset 0 0 30px ${color}10`;
 
     const premiumStyle: React.CSSProperties = isPremium ? {
@@ -331,7 +339,10 @@ export const IdentityCard: React.FC<Props> = ({
         <div className="flex flex-col items-center gap-4 w-full max-w-sm z-10 relative">
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
-            <div className={`text-center transition-all duration-300 ease-out origin-center ${isHolding ? 'scale-90 opacity-80 -translate-y-2' : 'scale-100 opacity-100 translate-y-0'} rounded-[2rem] border px-6 py-3 max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
+            {/* Al mantener, la carta se eleva 40px: el cartel sube
+                más que antes y va por encima (z-20) para no quedar
+                detrás de la carta ni de su sombra. */}
+            <div className={`relative z-20 text-center transition-transform duration-300 ease-out origin-center ${isHolding ? 'scale-95 -translate-y-6' : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 py-3 max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                 <p style={{ color: theme.sub }} className="ev-eyebrow mb-2">Tu carta</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
@@ -377,8 +388,11 @@ export const IdentityCard: React.FC<Props> = ({
                 </div>
             </div>
 
-            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
-                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: '100%', height: '100%', top: 0, left: 0, background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
+            {/* Aire lateral de 20px por lado dentro del contenedor
+                sin scroll: la sombra/resplandor se desvanecen ahí
+                en vez de cortarse en el borde de la carta. */}
+            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(calc(100% - 2.5rem), calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
+                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: 'calc(100% + 24px)', height: 'calc(100% + 24px)', top: -12, left: -12, background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div
