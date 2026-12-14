@@ -233,7 +233,7 @@ export const IdentityCard: React.FC<Props> = ({
         // Arrastre acotado: la carta no debe pegarse a los bordes
         // del contenedor sin scroll, donde la sombra se recortaría.
         dragPos.current = {
-            x: Math.max(-14, Math.min(14, deltaX * 0.4)),
+            x: Math.max(-4, Math.min(4, deltaX * 0.4)),
             y: Math.max(-16, Math.min(32, deltaY * 0.4)),
         };
         // Coalescido a un fotograma: el muestreo táctil a 120 Hz
@@ -299,11 +299,13 @@ export const IdentityCard: React.FC<Props> = ({
     }, [isButtonVisible]);
     const isOracleLockedOpen = player.isOracle && !oracleSelectionMade && isHolding;
 
-    // Spread negativo: la sombra se desvanece dentro del aire
-    // lateral (20px por lado) en vez de cortarse contra el borde
-    // del contenedor sin scroll (bug OnePlus 9, 2026-12-14).
-    const idleShadowOuter = `0 0 24px -6px ${color}40, 0 0 44px -14px ${color}20`;
-    const revealShadowOuter = `0 0 32px -6px ${roleColor}, 0 0 56px -14px ${roleColor}55`;
+    // Carta a tamaño completo (364px a 412px): quedan 24px por
+    // lado hasta el borde de pantalla. Spread negativo para que
+    // el alcance de la sombra (blur + spread <= 14px) muera dentro
+    // de ese margen, también con la carta elevada x1.03 al
+    // mantener, sin encoger la carta (petición de Jose tras PR #16).
+    const idleShadowOuter = `0 0 18px -7px ${color}40, 0 0 28px -17px ${color}20`;
+    const revealShadowOuter = `0 0 22px -8px ${roleColor}, 0 0 34px -20px ${roleColor}55`;
     const insetShadow = (isHolding || isArchitectLoading) ? `inset 0 0 40px ${roleColor}30` : `inset 0 0 30px ${color}10`;
 
     const premiumStyle: React.CSSProperties = isPremium ? {
@@ -388,11 +390,15 @@ export const IdentityCard: React.FC<Props> = ({
                 </div>
             </div>
 
-            {/* Aire lateral de 20px por lado dentro del contenedor
-                sin scroll: la sombra/resplandor se desvanecen ahí
-                en vez de cortarse en el borde de la carta. */}
-            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(calc(100% - 2.5rem), calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
-                <div ref={glowRef} aria-hidden="true" className="absolute rounded-full pointer-events-none" style={{ width: 'calc(100% + 24px)', height: 'calc(100% + 24px)', top: -12, left: -12, background: `radial-gradient(circle, ${activeColor}50 0%, transparent 60%)`, zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
+            {/* Tamaño de antes del PR #16: todo el ancho útil
+                (364px a 412px), acotado solo por el alto. */}
+            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
+                {/* Aura a todo ancho: se extiende hasta los bordes de
+                    pantalla (-24px por lado) pero la máscara horizontal
+                    la lleva a alfa 0 justo ahí y el degradado radial
+                    muere al 96%, así no hay línea de corte visible sin
+                    encoger la carta ni añadir blur. */}
+                <div ref={glowRef} aria-hidden="true" className="absolute pointer-events-none" style={{ width: 'calc(100% + 3rem)', height: 'calc(100% + 3rem)', top: -24, left: -24, background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${activeColor}50 0%, ${activeColor}30 55%, ${activeColor}12 82%, transparent 96%)`, WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)', maskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)', zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div

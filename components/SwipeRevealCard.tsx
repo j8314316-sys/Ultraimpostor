@@ -310,7 +310,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
     return (
         <div
-            className="w-full h-full flex flex-col items-center justify-center px-4 relative swipe-card-container"
+            className="w-full h-full flex flex-col items-center justify-center relative swipe-card-container"
             style={{
                 // touch-action: none solo en la tapa (clase touch-none):
                 // el resto de la pantalla puede hacer scroll.
@@ -360,24 +360,37 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                 style={{
                     isolation: 'isolate',
                     transform: 'translateZ(0)',
-                    // Carta acotada por el alto real (OnePlus 9, 100dvh):
-                    // cabecera compacta + chip/puntos/abandonar fuera.
-                    // Aire lateral de 20px por lado: la sombra se
-                    // desvanece ahí y no se corta en el borde del
-                    // contenedor sin scroll.
-                    width: 'min(324px, calc(100% - 2.5rem), calc((100dvh - 19rem) * 0.75))',
+                    // Tamaño de antes del PR #16, igual que hold:
+                    // todo el ancho útil (364px a 412px), acotado
+                    // solo por el alto real (OnePlus 9, 100dvh).
+                    width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))',
                     maxHeight: 'calc(100dvh - 19rem)',
                 }}
             >
-                {/* Marco con 24px de aire: antes recortaba la sombra
-                    de la carta interior a 6px del borde. */}
+                {/* Aura a todo ancho con máscara: alfa 0 en los bordes
+                    de pantalla, sin encoger la carta ni blur nuevo. */}
                 <div
-                    className="absolute overflow-hidden"
+                    aria-hidden="true"
+                    className="absolute pointer-events-none"
                     style={{
                         top: '-24px',
                         left: '-24px',
                         width: 'calc(100% + 48px)',
                         height: 'calc(100% + 48px)',
+                        background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${color}45 0%, ${color}28 55%, ${color}10 82%, transparent 96%)`,
+                        WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)',
+                        maskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)',
+                        opacity: 0.6,
+                        zIndex: 0,
+                    }}
+                />
+                {/* Marco sin recorte: la sombra de la carta interior se
+                    desvanece en el margen de 24px hasta pantalla; el
+                    contenido sigue recortado por la propia carta. */}
+                <div
+                    className="absolute"
+                    style={{
+                        inset: 0,
                         borderRadius: theme.radius,
                         zIndex: 1,
                         transform: 'translateZ(0)'
@@ -388,13 +401,13 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         className="absolute overflow-hidden border-[3px]"
                         style={{
                             borderRadius: theme.radius,
-                            inset: '24px',
+                            inset: 0,
                             backgroundColor: theme.cardBg,
                             borderColor: isRevealed ? color : withAlpha(theme.border, '80'),
-                            // Sombra fija con spread negativo: animarla
-                            // en el gesto cuesta GPU y sin spread se
-                            // cortaba contra el borde del contenedor.
-                            boxShadow: isRevealed ? `0 0 40px -10px ${color}40` : `0 0 22px -6px ${color}26`,
+                            // Sombra fija con spread negativo y alcance
+                            // <=16px: muere dentro del margen de 24px
+                            // hasta pantalla sin encoger la carta.
+                            boxShadow: isRevealed ? `0 0 28px -12px ${color}40` : `0 0 20px -8px ${color}26`,
                             transform: 'translate3d(0, 0, 0) scale3d(0.96, 0.96, 1)',
                             transition: isDragging ? 'none' : 'transform 300ms ease',
                             zIndex: 5,
@@ -521,7 +534,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             borderRadius: theme.radius,
                             backgroundColor: theme.cardBg,
                             borderColor: theme.accent,
-                            boxShadow: '0 18px 40px -12px rgba(0,0,0,0.4)',
+                            boxShadow: '0 16px 32px -16px rgba(0,0,0,0.4)',
                             transform: isRevealed
                                 ? 'translate3d(0, -150%, 0) rotate(12deg) scale3d(0.9, 0.9, 1)'
                                 : 'translate3d(0, 0, 0)',
