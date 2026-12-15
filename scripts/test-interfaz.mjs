@@ -424,7 +424,7 @@ ok(identity.includes('reviewMode ? -16 : -40') && identity.includes('compact={re
 // resumen opaca (cardBg es cristal translúcido; al hacer scroll se
 // mezclaba con el contenido), nombres sin truncar, versión sin
 // pisar el lema y sin pastilla redundante en Empezar.
-ok(setup.includes('backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.border, color: theme.text, boxShadow')
+ok(setup.includes('backgroundColor: cardSurface(theme, 1), borderColor: theme.border, color: theme.text, boxShadow')
     && !setup.includes('backgroundColor: theme.cardBg, borderColor: theme.accent'),
     'principal: pastilla resumen y autocompletado opacos sobre el scroll');
 const anchoNombre = (412 - 16 - 40 - 12) / 2 - 16 - 24 - 6 - 36;
@@ -497,6 +497,71 @@ ok(!/ev-exit[^{]*\{[^}]*infinite/.test(css)
     && css.includes('prefers-reduced-motion: reduce')
     && css.includes('[data-perf="low"] .animate-in'),
     'animaciones: ligero y movimiento reducido apagan el sistema');
+
+// Temas (auditoria en vivo 2026-12-15): titulo que no se convierte
+// en bloque solido al cambiar de tema, lema/version legibles sobre
+// el fondo, pie y barra de pestanas opacos, marcas de la barra de
+// jugadores dentro de la tarjeta y miniaturas distinguibles.
+ok(setup.includes('key={themeName}') && setup.includes('transition-transform duration-300 hover:scale-105')
+    && setup.includes('inkOnBackground(theme, theme.text, 3)'),
+    'temas: titulo ENTREVELO se repinta al cambiar de tema, sin transition-all');
+ok(setup.includes('color: inkOnBackground(theme, theme.sub)')
+    && setup.includes("backgroundColor: cardSurface(theme, 'E6')")
+    && !setup.includes('opacity: 0.35'),
+    'temas: lema con tinta sobre fondo y version opaca legible');
+ok(setup.includes('cardSurface(theme, 1)} 82%, transparent')
+    && setup.includes("backgroundColor: cardSurface(theme, 'F2')"),
+    'temas: pie Empezar y barra de pestanas opacos sobre el scroll');
+ok(setup.includes("milestone === MAX_PLAYERS") && setup.includes("translateX(-100%)")
+    && setup.includes("translateX(2px)"),
+    'temas: marcas 3/4 separadas y 20 sin salirse de la tarjeta');
+const visualEngine = read('components/settings/VisualEngineSection.tsx');
+ok(visualEngine.includes('cardSurface(tConfig') && visualEngine.includes('inkOnBackground(tConfig, tConfig.text)'),
+    'temas: miniaturas con tarjeta/acento/tinta distinguibles');
+ok(playerCard.includes('border: `1px solid ${avatarColor.text}59`'),
+    'temas: tarjeta de jugador con borde de separacion sin tenirse');
+
+// Logros (auditoria en vivo 2026-12-15): perfil opaco, sin iconos
+// placeholder, medallas agrupadas con desbloqueadas primero y
+// progreso, trofeos por serie, filtro claro y scroll que resetea.
+const logrosProfile = read('components/progression/PlayerProfileView.tsx');
+ok(logrosProfile.includes("backgroundColor: '#0a0a0c'") && !logrosProfile.includes('rgba(0,0,0,0.96)'),
+    'logros: perfil opaco, sin texto fantasma de detras');
+ok(!read('utils/progression/xpCurves.ts').includes("icon: '⬜'")
+    && logrosProfile.includes("rank.icon === '⬜' ? '🌱'"),
+    'logros: sin placeholder ⬜ en rangos (tambien perfiles guardados)');
+ok(logrosProfile.includes('MEDAL_BLOCK_LABELS') && logrosProfile.includes('medalGroups')
+    && logrosProfile.includes('tierRank[a.tier] - tierRank[b.tier]')
+    && logrosProfile.includes('role="progressbar"'),
+    'logros: medallas por bloque, desbloqueadas primero, con progreso');
+ok(logrosProfile.includes('trophyGroups') && logrosProfile.includes('Sin desbloquear · +'),
+    'logros: trofeos agrupados por serie y estado claro');
+ok(logrosProfile.includes('Todas (${medalStats.unlocked}/${MEDALS.length})')
+    && logrosProfile.includes("scrollRef.current?.scrollTo({ top: 0 })"),
+    'logros: filtro Todas claro y scroll resetea al cambiar de pestana');
+ok(logrosProfile.includes('Aún por descubrir'),
+    'logros: objetos con leyenda de candado');
+
+// Ajustes (auditoria en vivo 2026-12-15): cabecera opaca, scroll
+// que resetea al cambiar de pestana, orden de Sistema con
+// Restablecer ultimo y Manual dentro, interruptores distinguibles.
+ok(drawer.includes('backgroundColor: cardSurface(theme, 1), borderColor: theme.border')
+    && !drawer.includes('backgroundColor: theme.bg'),
+    'ajustes: cabecera fija opaca, sin contenido fantasma al hacer scroll');
+ok(drawer.includes("scrollRef.current?.scrollTo({ top: 0 })")
+    && drawer.includes('[activeTab, searching, isInline]'),
+    'ajustes: scroll resetea al cambiar de pestana o buscar');
+const idxManual = drawer.indexOf('aria-label="Abrir el manual"');
+const idxStats = drawer.indexOf('<StatsSectionM');
+const idxSystem = drawer.indexOf('<SystemSectionM');
+ok(idxManual > 0 && idxManual < idxStats && idxStats < idxSystem,
+    'ajustes: Manual en Sistema y Restablecer (Sistema y datos) lo ultimo');
+ok(settingsComponents.includes("withAlpha(theme.sub, '8C')")
+    && settingsComponents.includes("disabled ? withAlpha(theme.sub, '66')"),
+    'ajustes: interruptor apagado y deshabilitado distinguibles');
+const revealMethod = read('components/settings/RevealMethodSection.tsx');
+ok(revealMethod.includes('backgroundColor: theme.accent, color: readableOn(theme.accent)'),
+    'ajustes: insignia Nuevo solida y legible');
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

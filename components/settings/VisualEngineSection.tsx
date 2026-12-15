@@ -4,7 +4,7 @@ import { ThemeConfig, ThemeName } from '../../types';
 import { THEMES } from '../../constants';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { withAlpha, readableAccent } from '../../utils/color';
+import { withAlpha, readableAccent, cardSurface, inkOnBackground } from '../../utils/color';
 import { useTabList } from '../../hooks/useTabList';
 
 export const VisualEngineSection: React.FC<{
@@ -41,7 +41,7 @@ export const VisualEngineSection: React.FC<{
             {/* Sticky tabs */}
             <div
                 className="sticky z-20 p-1.5 rounded-2xl border shadow-lg mb-4"
-                style={{ top: 'var(--ev-settings-header-h, 0px)', backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: withAlpha(theme.border, '50') }}
+                style={{ top: 'var(--ev-settings-header-h, 0px)', backgroundColor: cardSurface(theme, 'F5'), borderColor: withAlpha(theme.border, '50') }}
             >
                 <div {...tabs.tabListProps} aria-label="Categorías de temas" className="grid grid-cols-3 gap-1.5">
                     {(Object.keys(THEME_CATEGORIES) as ThemeCategory[]).map(cat => (
@@ -51,7 +51,7 @@ export const VisualEngineSection: React.FC<{
                             {...tabs.tabProps(cat)}
                             aria-label={`Categoría de temas ${cat}`}
                             onClick={() => setActiveTab(cat)}
-                            className="min-w-0 min-h-[48px] py-2.5 px-2 rounded-xl text-xs font-extrabold break-words transition-colors duration-200 relative overflow-hidden"
+                            className="min-w-0 min-h-[48px] py-2.5 px-2 rounded-xl text-xs font-extrabold break-words leading-tight text-center flex items-center justify-center transition-colors duration-200 relative overflow-hidden"
                             style={{
                                 backgroundColor: activeTab === cat ? `${theme.accent}20` : 'transparent',
                                 color: activeTab === cat ? readableAccent(theme) : theme.sub
@@ -95,26 +95,37 @@ export const VisualEngineSection: React.FC<{
                                     '--tw-ring-color': tConfig.accent
                                 } as React.CSSProperties}
                             >
+                                {/* Miniatura con tarjeta, acento y tinta del
+                                    tema: los 8 temas oscuros eran rectángulos
+                                    negros indistinguibles (auditoría en vivo). */}
                                 <div
-                                    className="absolute inset-0 opacity-30 group-hover:opacity-50 transition-opacity"
-                                    style={{ background: `linear-gradient(135deg, ${tConfig.cardBg} 0%, transparent 100%)` }}
-                                />
+                                    className="absolute left-3 right-3 top-3 rounded-lg border p-2"
+                                    style={{
+                                        backgroundColor: cardSurface(tConfig, 'E6'),
+                                        borderColor: tConfig.border,
+                                    }}
+                                    aria-hidden="true"
+                                >
+                                    <div className="h-1.5 w-3/5 rounded-full" style={{ backgroundColor: tConfig.accent }} />
+                                    <div className="h-1.5 w-4/5 rounded-full mt-1.5 opacity-70" style={{ backgroundColor: tConfig.text }} />
+                                    <div className="h-1.5 w-2/5 rounded-full mt-1.5 opacity-50" style={{ backgroundColor: tConfig.sub }} />
+                                </div>
                                 {isActive && (
                                     <div
-                                        className="absolute top-2 right-2 w-2 h-2 rounded-full"
+                                        className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full border border-black/30"
                                         style={{ backgroundColor: tConfig.accent, boxShadow: `0 0 10px ${tConfig.accent}` }}
                                     />
                                 )}
-                                <div className="absolute bottom-3 left-3 text-left">
+                                <div className="absolute bottom-2.5 left-3 right-3 text-left flex items-center justify-between gap-2">
                                     <p
-                                        className="text-xs font-extrabold drop-shadow-sm break-words"
-                                        style={{ color: tConfig.text }}
+                                        className="text-xs font-extrabold break-words leading-tight"
+                                        style={{ color: inkOnBackground(tConfig, tConfig.text) }}
                                     >
                                         {tConfig.name}
                                     </p>
-                                    <div className="flex gap-1 mt-1.5">
-                                        <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: tConfig.accent }} />
-                                        <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: tConfig.sub }} />
+                                    <div className="flex gap-1 shrink-0" aria-hidden="true">
+                                        <div className="w-2.5 h-2.5 rounded-full border border-black/20" style={{ backgroundColor: tConfig.accent }} />
+                                        <div className="w-2.5 h-2.5 rounded-full border border-black/20" style={{ backgroundColor: tConfig.sub }} />
                                     </div>
                                 </div>
                             </button>

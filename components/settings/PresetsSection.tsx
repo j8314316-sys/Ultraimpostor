@@ -3,7 +3,7 @@ import { ThemeConfig, SettingsPreset, GameState } from '../../types';
 import { Save, Download, Trash2, Check } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS, normalizeSearchText } from './settingsUtils';
-import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
+import { readableOn, withAlpha, alertTextColor, readableAccent, cardSurface } from '../../utils/color';
 import { useInlineAlertDialog } from '../../hooks/useDialog';
 
 interface PresetsSectionProps {
@@ -140,7 +140,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                             disabled={atCap}
                             className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border text-sm font-medium focus:outline-none focus:ring-2 disabled:opacity-50"
                             style={{
-                                backgroundColor: withAlpha(theme.cardBg, '80'),
+                                backgroundColor: cardSurface(theme, '80'),
                                 borderColor: withAlpha(theme.border, '40'),
                                 color: theme.text,
                                 '--tw-ring-color': `${theme.accent}50`,
@@ -156,7 +156,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                             <Save size={14} /> Guardar
                         </button>
                     </div>
-                    <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                    <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                         {presets.length}/{MAX_PROFILES} perfiles.
                         {atCap && ' Has llegado al máximo: borra un perfil para guardar otro.'}
                     </p>
@@ -185,7 +185,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                     <li key={line}>{line}</li>
                                 ))}
                             </ul>
-                            <p id={loadDescId} className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                            <p id={loadDescId} className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                                 Sustituye tu configuración actual. Los jugadores y el historial no se tocan.
                             </p>
                             <div className="flex gap-2">
@@ -256,7 +256,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => { onDelete(preset.id); setConfirmDeleteId(null); }}
-                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-[10px] font-extrabold"
+                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-[11px] font-extrabold"
                                                         style={{ color: alertTextColor(theme.text, 'error') }}
                                                         aria-label={`Confirmar borrado del perfil ${preset.name}`}
                                                     >
@@ -265,7 +265,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => setConfirmDeleteId(null)}
-                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-black/20 text-[10px] font-extrabold"
+                                                        className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-black/20 text-[11px] font-extrabold"
                                                         style={{ color: theme.sub }}
                                                         aria-label="Cancelar borrado"
                                                     >

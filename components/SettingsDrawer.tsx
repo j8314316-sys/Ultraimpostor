@@ -15,7 +15,7 @@ import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
 import { MagistradoSection, SystemSection } from './settings/SystemSection';
 import { PartySection } from './settings/PartySection';
-import { withAlpha, readableAccent } from '../utils/color';
+import { withAlpha, readableAccent, cardSurface } from '../utils/color';
 import { useTabList } from '../hooks/useTabList';
 
 interface Props {
@@ -89,6 +89,16 @@ export const SettingsDrawer: React.FC<Props> = ({
         return () => observer.disconnect();
     }, [searching, isInline, isOpen]);
 
+    const scrollRef = useRef<HTMLDivElement>(null);
+    // Cambiar de pestaña (o buscar) entra por arriba: antes Cartas/
+    // Sistema abrían a mitad de lista con el encabezado cortado.
+    useEffect(() => {
+        scrollRef.current?.scrollTo({ top: 0 });
+        if (isInline) {
+            document.getElementById('main-scroll-container')?.scrollTo({ top: 0 });
+        }
+    }, [activeTab, searching, isInline]);
+
     // Al cerrar, la búsqueda se limpia: reabrir no debe seguir filtrando.
     useEffect(() => {
         if (!isOpen) setSearchQuery('');
@@ -122,6 +132,7 @@ export const SettingsDrawer: React.FC<Props> = ({
             )}
 
             <div
+                ref={scrollRef}
                 tabIndex={isInline ? undefined : 0}
                 role={isInline ? undefined : 'region'}
                 aria-label={isInline ? undefined : 'Ajustes'}
@@ -136,7 +147,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                 <div
                     ref={headerRef}
                     className={`sticky top-0 z-30 pb-3 border-b ${isInline ? '-mx-4 px-4 pt-3' : '-mx-4 px-4 sm:-mx-6 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))]'}`}
-                    style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
+                    style={{ backgroundColor: cardSurface(theme, 1), borderColor: theme.border }}
                 >
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -156,7 +167,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                                 type="button"
                                 onClick={onClose}
                                 className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full flex items-center justify-center transition-all active:scale-90 border"
-                                style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
+                                style={{ backgroundColor: cardSurface(theme, 'D9'), borderColor: theme.border, color: theme.text }}
                                 aria-label="Cerrar ajustes"
                             >
                                 <X size={20} strokeWidth={2.5} />
@@ -179,7 +190,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full min-h-[48px] pl-10 pr-12 py-3 rounded-2xl border text-sm font-medium transition-all focus:outline-none focus:ring-2"
                             style={{
-                                backgroundColor: theme.bg,
+                                backgroundColor: `${theme.accent}14`,
                                 borderColor: withAlpha(theme.border, '40'),
                                 color: theme.text,
                                 '--tw-ring-color': `${theme.accent}50`
@@ -267,38 +278,8 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                 {(searching || activeTab === 'Sistema') && (
                     <div {...(searching ? {} : tabs.panelProps('Sistema'))} className="space-y-6">
-                        <PerformanceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <PresetsSectionM presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={deferredSearchQuery} />
-                        <SystemSectionM gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={deferredSearchQuery} />
-                    </div>
-                )}
-
-                {searching && !searchHasResults && (
-                    <div
-                        role="status"
-                        className="p-6 rounded-3xl border text-center space-y-3"
-                        style={{ backgroundColor: withAlpha(theme.cardBg, '80'), borderColor: withAlpha(theme.border, '40') }}
-                    >
-                        <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
-                            Sin resultados para «{searchQuery.trim()}»
-                        </p>
-                        <p className="text-xs leading-relaxed" style={{ color: theme.sub }}>
-                            Prueba con «tema», «vibración», «perfiles» o «movimiento».
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => setSearchQuery('')}
-                            className="ev-btn ev-btn-ghost min-h-[48px] px-5 border text-sm"
-                            style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
-                        >
-                            Limpiar búsqueda
-                        </button>
-                    </div>
-                )}
-
-                {/* Manual button - Always show at the bottom if not searching */}
-                {!searching && (
+                        {/* Manual: ayuda frecuente, dentro de Sistema; ya no es pie de las 4 pestañas. */}
+                        {!searching && (
                     <button
                         onClick={onOpenHowToPlay}
                         className="w-full relative overflow-hidden p-6 rounded-3xl border transition-all duration-300 active:scale-[0.98] group"
@@ -335,7 +316,38 @@ export const SettingsDrawer: React.FC<Props> = ({
                             />
                         </div>
                     </button>
+                        )}
+                        <PerformanceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <PresetsSectionM presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={deferredSearchQuery} />
+                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={deferredSearchQuery} />
+                        {/* Sistema y datos al final: Restablecer es lo ultimo de la pestana. */}
+                        <SystemSectionM gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                    </div>
                 )}
+
+                {searching && !searchHasResults && (
+                    <div
+                        role="status"
+                        className="p-6 rounded-3xl border text-center space-y-3"
+                        style={{ backgroundColor: cardSurface(theme, '80'), borderColor: withAlpha(theme.border, '40') }}
+                    >
+                        <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
+                            Sin resultados para «{searchQuery.trim()}»
+                        </p>
+                        <p className="text-xs leading-relaxed" style={{ color: theme.sub }}>
+                            Prueba con «tema», «vibración», «perfiles» o «movimiento».
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="ev-btn ev-btn-ghost min-h-[48px] px-5 border text-sm"
+                            style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
+                        >
+                            Limpiar búsqueda
+                        </button>
+                    </div>
+                )}
+
             </div>
             <style>{`
                 .no-scrollbar::-webkit-scrollbar { display: none; }

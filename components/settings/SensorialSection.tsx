@@ -52,7 +52,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                             </div>
                             <div>
                                 <span className="text-sm font-bold block" style={{ color: theme.text }}>Sonido y ambiente</span>
-                                <span className="text-[10px] font-mono" style={{ color: theme.sub }}>
+                                <span className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                     Ambiente generado y efectos neutros · {Math.round(volume * 100)} %
                                 </span>
                             </div>

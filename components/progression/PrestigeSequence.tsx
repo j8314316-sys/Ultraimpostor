@@ -11,7 +11,7 @@ interface Props {
 }
 
 const ERA_MESSAGES: Record<ProgressionEra, { title: string; subtitle: string; icon: string; color: string }> = {
-    base: { title: 'ERA BASE', subtitle: 'Inicio del camino', icon: '⬜', color: '#9ca3af' },
+    base: { title: 'ERA BASE', subtitle: 'Inicio del camino', icon: '🛡️', color: '#9ca3af' },
     prestidigitacion: {
         title: 'PRESTIDIGITACIÓN',
         subtitle: 'El ilusionismo comienza. Tu nivel se reinicia. Tu legado permanece.',

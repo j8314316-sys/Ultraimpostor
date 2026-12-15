@@ -56,7 +56,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                             <Gauge size={14} style={{ color: readableAccent(theme) }} aria-hidden="true" />
                             Intensidad de la noche
                         </span>
-                        <p className="text-[10px] leading-relaxed mb-3" style={{ color: theme.sub }}>
+                        <p className="text-[11px] leading-relaxed mb-3" style={{ color: theme.sub }}>
                             Automática sube con las rondas Fiesta de la sesión (Aperitivo → Hora punta →
                             After hours) y solo sugiere Resaca de madrugada si la sesión ya va larga.
                             En manual manda tu elección, sea la hora que sea.
@@ -76,7 +76,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                             <MessageSquare size={14} style={{ color: readableAccent(theme) }} aria-hidden="true" />
                             Frecuencia de mensajes
                         </span>
-                        <p className="text-[10px] leading-relaxed mb-3" style={{ color: theme.sub }}>
+                        <p className="text-[11px] leading-relaxed mb-3" style={{ color: theme.sub }}>
                             Mensajes periódicos mientras estáis en la pantalla principal.
                             «Sin» apaga solo los periódicos; el brindis de cierre sigue saliendo.
                         </p>

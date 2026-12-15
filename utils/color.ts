@@ -3,7 +3,7 @@
  *
  * Los temas definen cardBg/border como rgba() y bg a veces como
  * degradado, así que el viejo truco de pegar un sufijo hex
- * (withAlpha(theme.cardBg, 'F5')) producía colores inválidos que el navegador
+ * (`${cardBg}F5`) producía colores inválidos que el navegador
  * descartaba en silencio: paneles sin fondo y bordes invisibles.
  * withAlpha sustituye el alfa de forma válida para hex y rgb/rgba;
  * ante un degradado u otro valor no parseable devuelve el valor tal
@@ -59,6 +59,33 @@ export const withAlpha = (color: string, alpha: number | string): string => {
     return `rgba(${parsed.r}, ${parsed.g}, ${parsed.b}, ${Number(a.toFixed(3))})`;
 };
 
+/**
+ * Superficie de tarjeta OPACA (o con el alfa pedido) que conserva el
+ * aspecto del cristal: compone cardBg sobre la primera parada del
+ * fondo en vez de subir el alfa del tinte. Subirlo era el defecto de
+ * Aura/Deep Space: su cardBg es blanco al 3–5 % (cristal sobre negro)
+ * y withAlpha(cardBg, 'F5') lo convertía en blanco sólido con la
+ * tinta blanca del tema encima (blanco sobre blanco en principal y
+ * ajustes, auditoría en vivo 2026-12-15). La composición es el color
+ * efectivo que test-contrast ya valida (text/sub ≥4,5:1 sobre cada
+ * parada), así que cualquier parada sirve; la primera es la de la
+ * zona superior, donde viven cabeceras y pastillas.
+ */
+export const cardSurface = (
+    theme: { cardBg: string; bg: string },
+    alpha: number | string = 1
+): string => {
+    const card = parseColor(theme.cardBg);
+    const stopHex = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || [])[0];
+    const stop = stopHex ? parseColor(stopHex) : null;
+    if (!card || !stop) return withAlpha(theme.cardBg, alpha);
+    const mix = (fg: number, bg: number) => Math.round(fg * card.a + bg * (1 - card.a));
+    const a = typeof alpha === 'string'
+        ? clamp01(parseInt(alpha, 16) / 255)
+        : clamp01(alpha);
+    return `rgba(${mix(card.r, stop.r)}, ${mix(card.g, stop.g)}, ${mix(card.b, stop.b)}, ${Number(a.toFixed(3))})`;
+};
+
 const luminance = (r: number, g: number, b: number): number => {
     const channel = (v: number) => {
         const s = v / 255;
@@ -87,6 +114,41 @@ export const readableOn = (background: string): '#000000' | '#ffffff' =>
     contrastRatio('#000000', background) >= contrastRatio('#ffffff', background)
         ? '#000000'
         : '#ffffff';
+
+/**
+ * Tinta legible directamente sobre el FONDO del tema (cabecera de la
+ * principal: título, lema), no sobre tarjeta. text/sub cumplen AA
+ * sobre la tarjeta, pero Jardín de Cristal tiene tinta oscura sobre
+ * tarjetas claras y un fondo que arranca en verde oscuro: el lema
+ * caía a 1,05:1. Se ajusta el color hacia blanco o negro (según la
+ * primera parada del fondo, la zona de la cabecera) hasta el ratio
+ * pedido; si ya lo cumple, se devuelve intacto.
+ */
+export const inkOnBackground = (
+    theme: { bg: string },
+    color: string,
+    minRatio = 4.5
+): string => {
+    const ink = parseColor(color);
+    const stopHex = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || [])[0];
+    const stop = stopHex ? parseColor(stopHex) : null;
+    if (!ink || !stop) return color;
+    const ratioVsStop = (c: { r: number; g: number; b: number }) => {
+        const [hi, lo] = [luminance(c.r, c.g, c.b), luminance(stop.r, stop.g, stop.b)]
+            .sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+    if (ratioVsStop(ink) >= minRatio) return color;
+    const target = luminance(stop.r, stop.g, stop.b) < 0.18 ? 255 : 0;
+    let { r, g, b } = ink;
+    for (let i = 0; i < 40; i++) {
+        r += (target - r) * 0.14;
+        g += (target - g) * 0.14;
+        b += (target - b) * 0.14;
+        if (ratioVsStop({ r, g, b }) >= minRatio) break;
+    }
+    return `#${[r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+};
 
 /**
  * Texto de aviso (error/ámbar/éxito/Fiesta) legible en cualquier

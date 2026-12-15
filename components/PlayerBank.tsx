@@ -7,7 +7,7 @@ import { normalizePlayerName } from '../utils/identity';
 import { useDialogA11y, useInitialFocus } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { matchesSearchText } from '../utils/searchText';
-import { withAlpha, alertTextColor, readableAccent } from '../utils/color';
+import { alertTextColor, readableAccent, cardSurface } from '../utils/color';
 import { GAME_LIMITS } from '../constants';
 
 interface Props {
@@ -81,7 +81,7 @@ export const PlayerBank: React.FC<Props> = ({
             >
                 {/* Header */}
                 <div className="flex items-center justify-between p-5 border-b shrink-0"
-                    style={{ borderColor: theme.border, backgroundColor: withAlpha(theme.cardBg, 'F0') }}>
+                    style={{ borderColor: theme.border, backgroundColor: cardSurface(theme, 'F0') }}>
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-xl bg-white/5 border border-white/10">
                             <Database size={20} style={{ color: readableAccent(theme) }} />

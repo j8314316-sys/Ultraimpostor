@@ -11,13 +11,14 @@ interface Props {
 export const ProgressionBadge: React.FC<Props> = memo(({ progression, theme, compact = false }) => {
     const { progress } = xpToNextLevel(progression.xp, progression.era);
     const rank = progression.rank;
+    const rankIcon = rank.icon === '⬜' ? '🌱' : rank.icon;
     const isSupremo = progression.era === 'supremo';
 
     if (compact) {
         return (
             <div className="flex items-center gap-1.5">
                 <span className="text-[11px] font-black" style={{ color: rank.color }}>
-                    {rank.icon}
+                    {rankIcon}
                 </span>
                 <span className="text-[11px] font-mono tabular-nums" style={{ color: theme.sub }}>
                     {isSupremo ? '∞' : `Nv.${progression.level}`}
@@ -35,7 +36,7 @@ export const ProgressionBadge: React.FC<Props> = memo(({ progression, theme, com
             }}
         >
             <span className="text-sm" style={{ filter: rank.glow ? `drop-shadow(0 0 6px ${rank.color})` : 'none' }}>
-                {rank.icon}
+                {rankIcon}
             </span>
             <div className="flex flex-col min-w-0">
                 <span

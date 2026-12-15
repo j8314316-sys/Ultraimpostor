@@ -50,7 +50,7 @@ export function createNewProgression(uid: string): PlayerProgression {
         level: 1,
         era: 'base',
         prestigeCount: 0,
-        rank: { title: '⬜ RECLUTA SIN NOMBRE', subtitle: 'Era Base · Nivel 1', era: 'Era Base', color: '#9ca3af', icon: '⬜' },
+        rank: { title: '🌱 RECLUTA SIN NOMBRE', subtitle: 'Era Base · Nivel 1', era: 'Era Base', color: '#9ca3af', icon: '🌱' },
         medals: {},
         trophies: [],
         collectibles: [],

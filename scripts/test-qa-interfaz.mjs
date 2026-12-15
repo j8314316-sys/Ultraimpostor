@@ -53,7 +53,7 @@ ok(!unlock.includes('backdropFilter'), 'desbloqueo sin backdrop-blur');
 // 3. Interruptor apagado distinguible.
 const toggle = read('components/settings/SettingsComponents.tsx');
 ok(!toggle.includes("'rgba(255,255,255,0.1)'"), 'toggle y volumen apagados no son blanco sobre blanco');
-ok(toggle.includes("withAlpha(theme.sub, '59')"), 'toggle apagado con pista teñida y borde');
+ok(toggle.includes("withAlpha(theme.sub, '8C')"), 'toggle apagado con pista teñida y borde');
 
 // 4. X de cierre sólida en ajustes y categorías.
 for (const [file, label] of [['components/SettingsDrawer.tsx', 'ajustes'], ['components/CategorySelector.tsx', 'categorías']]) {

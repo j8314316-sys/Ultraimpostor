@@ -7,7 +7,7 @@ import {
 } from '../utils/experiencePresets';
 import { Sparkles, Undo2, Check, SlidersHorizontal } from 'lucide-react';
 import { vibrate } from '../utils/haptics';
-import { withAlpha, readableAccent } from '../utils/color';
+import { readableAccent, cardSurface } from '../utils/color';
 
 interface Props {
     theme: ThemeConfig;
@@ -48,7 +48,7 @@ export const ExperiencePresets: React.FC<Props> = memo(({
         <div
             className="ev-card p-5 border relative overflow-hidden"
             style={{
-                backgroundColor: withAlpha(theme.cardBg, 'F5'),
+                backgroundColor: cardSurface(theme, 'F5'),
                 borderColor: theme.border,
                 borderRadius: '24px',
                 boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',

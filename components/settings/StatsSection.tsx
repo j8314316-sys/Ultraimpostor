@@ -8,6 +8,7 @@ import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
 import { withAlpha, readableAccent } from '../../utils/color';
+import { getVault } from '../../utils/core/vault';
 
 interface StatsSectionProps {
     gameState: GameState;
@@ -103,7 +104,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             <ContentCard theme={theme}>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl border col-span-2 flex justify-between items-center" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
-                        <span className="text-[10px] " style={{ color: theme.sub }}>Rondas jugadas</span>
+                        <span className="text-[11px] " style={{ color: theme.sub }}>Rondas jugadas</span>
                         <span className="text-xl font-black" style={{ color: theme.text }}>{stats.totalRounds}</span>
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
@@ -181,7 +182,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                         <div
                                             className="w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0"
                                             style={{
-                                                backgroundColor: idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? '#cd7f32' : 'rgba(255,255,255,0.05)',
+                                                backgroundColor: idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? '#cd7f32' : withAlpha(theme.sub, '40'),
                                                 color: idx <= 2 ? '#000' : theme.text
                                             }}
                                         >
@@ -213,6 +214,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                 <PlayerProfileView
                     playerName={displayName(profilePlayer)}
                     progression={ownValue(progressions, profilePlayer) || createNewProgression(profilePlayer)}
+                    vault={getVault(profilePlayer, gameState.history.playerStats)}
                     theme={theme}
                     onClose={() => setProfilePlayer(null)}
                 />

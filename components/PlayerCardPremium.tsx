@@ -36,6 +36,11 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
         } ${isEditing ? 'pr-1' : ''}`}
         style={{
           backgroundColor: avatarColor.bg,
+          // Borde de separación: el color de jugador no se tiñe con
+          // el tema (identidad en mesa), pero en temas donde se funde
+          // (rojo en 007/Crimson, saturados sobre pasteles) el filo
+          // en la tinta legible del propio color lo despega del fondo.
+          border: `1px solid ${avatarColor.text}59`,
           boxShadow: `0 4px 12px -6px ${avatarColor.bg}80`,
           animationDelay: `${index * 50}ms`
         }}
