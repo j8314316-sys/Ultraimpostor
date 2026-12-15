@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ThemeConfig, UserCategory, CategoryData } from '../types';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
 import { readableOn, alertTextColor, readableAccent } from '../utils/color';
+import { useInlineAlertDialog } from '../hooks/useDialog';
+import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
 import {
     Plus, Pencil, Trash2, Download, Upload, Copy, Check, X, AlertTriangle, FolderHeart,
 } from 'lucide-react';
@@ -57,12 +59,21 @@ export const UserCategoriesPanel: React.FC<Props> = ({
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(false);
     const [confirmingCancel, setConfirmingCancel] = useState(false);
+    // Confirmación de descarte: foco en la opción segura y Escape
+    // cancela solo el panel (antes no movía el foco y el primer
+    // botón era el destructivo).
+    const cancelAlert = useInlineAlertDialog(
+        confirmingCancel, () => setConfirmingCancel(false)
+    );
     // Foto del formulario al abrirlo: cancelar con cambios pide
     // confirmación en vez de perderlos en silencio.
     const initialDraftRef = useRef('');
     const errorsRef = useRef<HTMLUListElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const deleteConfirmTimeoutRef = useRef<number | null>(null);
+    useEffect(() => () => {
+        if (deleteConfirmTimeoutRef.current) clearTimeout(deleteConfirmTimeoutRef.current);
+    }, []);
 
     const resetForm = () => {
         setEditingId(null);
@@ -158,13 +169,17 @@ export const UserCategoriesPanel: React.FC<Props> = ({
     };
 
     const handleExportDownload = () => {
-        const blob = new Blob([onExportText()], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'entrevelo-categorias-propias.json';
-        a.click();
-        URL.revokeObjectURL(url);
+        try {
+            const blob = new Blob([onExportText()], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'entrevelo-categorias-propias.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        } catch {
+            setNotice('No se pudo descargar; usa «Copiar» y pega el texto donde quieras guardarlo.');
+        }
     };
 
     const handleExportCopy = async () => {
@@ -197,7 +212,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             lines.push(`⚠ ${error.name ? `«${error.name}»` : `Entrada ${error.index + 1}`}: ${error.message}`);
         }
         lines.push(...importWarnings.map(w => `· ${w}`));
-        setNotice(lines.length > 0 ? lines.join('\n') : 'Nada que importar.');
+        // Tope de líneas: una importación al límite puede generar
+        // miles de avisos y volcarlos enteros congelaba el panel.
+        const MAX_NOTICE_LINES = 30;
+        const shown = lines.slice(0, MAX_NOTICE_LINES);
+        if (lines.length > MAX_NOTICE_LINES) {
+            shown.push(`… y ${lines.length - MAX_NOTICE_LINES} avisos más.`);
+        }
+        setNotice(shown.length > 0 ? shown.join('\n') : 'Nada que importar.');
         setImportText('');
         setShowImport(false);
         } finally {
@@ -319,7 +341,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                         onClick={() => {
                                             if (deleteConfirmTimeoutRef.current) clearTimeout(deleteConfirmTimeoutRef.current);
                                             setDeleteConfirmId(category.id);
-                                            deleteConfirmTimeoutRef.current = window.setTimeout(() => setDeleteConfirmId(null), 10000);
+                                            deleteConfirmTimeoutRef.current = window.setTimeout(() => setDeleteConfirmId(null), CONFIRM_WINDOW_MS);
                                         }}
                                         disabled={showForm}
                                         aria-label={showForm ? `Borrar ${category.name}: cierra el formulario primero` : `Borrar ${category.name}`}
@@ -544,6 +566,9 @@ export const UserCategoriesPanel: React.FC<Props> = ({
 
                     {confirmingCancel && (
                         <div
+                            ref={cancelAlert.panelRef}
+                            onKeyDown={cancelAlert.onKeyDown}
+                            data-inline-alert
                             role="alertdialog"
                             aria-label="Descartar los cambios del formulario"
                             className="rounded-2xl border p-3 space-y-3"
@@ -555,14 +580,15 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                             <div className="flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={resetForm}
+                                    onClick={() => cancelAlert.close(resetForm)}
                                     className="ev-btn flex-1 min-h-[48px] text-sm bg-red-600 text-white"
                                 >
                                     Descartar
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setConfirmingCancel(false)}
+                                    data-alert-cancel
+                                    onClick={() => cancelAlert.close(() => setConfirmingCancel(false))}
                                     className="ev-btn ev-btn-ghost flex-1 min-h-[48px] border text-sm"
                                     style={{ borderColor: theme.border, color: theme.text }}
                                 >

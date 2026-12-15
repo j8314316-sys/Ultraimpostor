@@ -13,8 +13,8 @@ import { importTs } from './ts-loader.mjs';
 
 const budget = await importTs('utils/performanceBudget.ts');
 const {
-    adaptiveStep, initialAdaptiveState,
-    BACKGROUND_MAX_DPR, BACKGROUND_FPS, BACKGROUND_FPS_LOW,
+    adaptiveStep, adaptivePauseMs, initialAdaptiveState,
+    BACKGROUND_MAX_DPR, BACKGROUND_FPS,
     BACKGROUND_MAX_PARTICLES, BACKGROUND_MAX_PARTICLES_LOW,
     ADAPTIVE_MIN_LOW_MS,
 } = budget;
@@ -27,9 +27,8 @@ const check = (name, cond, detail = '') => {
 
 console.log('\n== PRESUPUESTO DE RENDIMIENTO ==');
 check('DPR del fondo ≤ 1', BACKGROUND_MAX_DPR <= 1, `${BACKGROUND_MAX_DPR}`);
-check('FPS fondo normal ≤ 24 y ligero ≤ 12',
-    BACKGROUND_FPS <= 24 && BACKGROUND_FPS_LOW <= 12,
-    `${BACKGROUND_FPS}/${BACKGROUND_FPS_LOW}`);
+check('FPS fondo normal ≤ 24 (en ligero no anima)',
+    BACKGROUND_FPS <= 24, `${BACKGROUND_FPS}`);
 check('partículas acotadas (normal/ligero)',
     BACKGROUND_MAX_PARTICLES <= 60 && BACKGROUND_MAX_PARTICLES_LOW <= 20,
     `${BACKGROUND_MAX_PARTICLES}/${BACKGROUND_MAX_PARTICLES_LOW}`);
@@ -122,8 +121,13 @@ check('data-idle pausa bucles sin tocar entradas ni ligero',
 const bg = fs.readFileSync(new URL('../components/Background.tsx', import.meta.url), 'utf8');
 check('Background usa el presupuesto (DPR/FPS/partículas)',
     bg.includes('BACKGROUND_MAX_DPR') &&
-    bg.includes('BACKGROUND_FPS_LOW') &&
+    bg.includes('BACKGROUND_FPS') &&
     bg.includes('BACKGROUND_MAX_PARTICLES_LOW'));
+check('en ligero el canvas es un fotograma estático, sin bucle',
+    bg.includes('prefersReducedMotion() || liveRef.current.performanceMode') &&
+    !bg.includes('BACKGROUND_FPS_LOW'));
+check('aura sin willChange permanente en los blobs',
+    !bg.includes("willChange: 'transform'"));
 check('Background sin filter blur CSS sobre el canvas',
     !/filter:\s*theme\.blur/.test(bg));
 check('activar ligero reinicia el canvas (performanceMode en deps)',
@@ -132,6 +136,11 @@ check('canvas se para en reposo (data-idle) y reanuda al tocar',
     bg.includes("attributeFilter: ['data-idle']") &&
     /if \(stopped \|\| idle\) return;/.test(bg) &&
     bg.includes('idleObserver.disconnect()'));
+check('pausa adaptativa: backoff sano y espera en ligero',
+    adaptivePauseMs(initialAdaptiveState(), 0, 0) === 6000 &&
+    adaptivePauseMs(initialAdaptiveState(), 4, 0) === 60000 &&
+    adaptivePauseMs({ low: true, slowWindows: 0, fastWindows: 0, lowSince: 0 }, 0, 0) === 30000 &&
+    adaptivePauseMs({ low: true, slowWindows: 0, fastWindows: 0, lowSince: 0 }, 0, 120000) === 15000);
 const adaptive = fs.readFileSync(new URL('../hooks/useAdaptivePerformance.ts', import.meta.url), 'utf8');
 check('adaptativo no mide en reposo (lectura falsa de sano)',
     adaptive.includes("document.documentElement.dataset.idle === 'true'"));
@@ -150,7 +159,12 @@ check('wake lock se suelta al limpiar y se re-pide al volver',
     wakeLock.includes("navigator.wakeLock.request('screen')") &&
     wakeLock.includes('current.release()') &&
     wakeLock.includes("document.addEventListener('visibilitychange', onVisibility)") &&
-    wakeLock.includes('if (cancelled)'));
+    wakeLock.includes('if (cancelled || sentinel)'));
+// Sin guarda de petición en vuelo, un bloqueo/desbloqueo rápido
+// dejaba un sentinel huérfano con la pantalla encendida en reposo.
+check('wake lock sin petición duplicada en vuelo (sin huérfanos)',
+    wakeLock.includes('let requesting = false') &&
+    wakeLock.includes('sentinel || requesting'));
 
 const audio = fs.readFileSync(new URL('../utils/audio.ts', import.meta.url), 'utf8');
 const audioHook = fs.readFileSync(new URL('../hooks/useAudioSystem.ts', import.meta.url), 'utf8');
@@ -159,6 +173,27 @@ check('audio ambiental para en reposo y no arranca en data-idle',
     audio.includes("document.documentElement.dataset.idle === 'true'") &&
     audioHook.includes("attributeFilter: ['data-idle']") &&
     audioHook.includes('idleObserver.disconnect()'));
+check('AudioContext se suspende en reposo tras el fundido, cancelable',
+    audio.includes('idleSuspendEpoch') &&
+    audio.includes('epoch !== idleSuspendEpoch') &&
+    audio.includes("document.documentElement.dataset.idle !== 'true'"));
+// Un efecto que vence con el móvil bloqueado no se encola: sonaría
+// caducado al desbloquear. Y el estado 'interrupted' de iOS también
+// se reanuda; un contexto cerrado se recrea.
+check('efecto de sonido oculto se descarta, no suena al volver',
+    audio.includes("if (typeof document !== 'undefined' && document.hidden) return;") &&
+    audio.includes('performance.now() - startedAt < 400'));
+check('audio reanuda interrupted y recrea contexto cerrado',
+    audio.includes("!== 'running' && document.visibilityState === 'visible'") &&
+    audio.includes("=== 'closed'"));
+// El efecto del impostor en curso se cancela al ocultar: la
+// sacudida/partículas congeladas se reanudaban al desbloquear en
+// manos de la siguiente persona aunque la carta ya estuviera tapada.
+const effects = fs.readFileSync(new URL('../utils/effects.ts', import.meta.url), 'utf8');
+check('efecto en curso se cancela en segundo plano (confetti y shake)',
+    effects.includes('loadedConfetti?.reset()') &&
+    effects.includes("window.addEventListener('pagehide', cancelEffects)") &&
+    effects.includes('window.clearTimeout(shakeTimeout)'));
 const dialog = fs.readFileSync(new URL('../hooks/useDialog.ts', import.meta.url), 'utf8');
 check('Escape solo cierra el diálogo superior de la pila',
     dialog.includes('const dialogStack') &&
@@ -325,10 +360,56 @@ check('impostor-shake finita y apagada en modo ligero',
     const memory = read('components/MemoryRevealCard.tsx');
     check('fluidez: Memoria cancela el hold si el sistema se queda el gesto',
         memory.includes('onPointerCancel={handleHoldEnd}'));
+    const results = read('components/views/ResultsView.tsx');
+    check('reposo: reloj ambiental sin tick en segundo plano',
+        results.includes('const onVisibility = () => {') &&
+        results.includes('if (document.hidden) stopTicking();'));
     const indexTsx = read('index.tsx');
     check('fluidez: registro SW en reposo, captura de instalación inmediata',
         indexTsx.includes('captureInstallPrompt();') &&
         indexTsx.includes('requestIdleCallback(() => registerEntreveloPwa()'));
+}
+
+// --- Noche 2026-12-14: reposo y segundo plano completos ---
+{
+    // data-idle pausa TODOS los bucles con nombre que apaga el
+    // modo ligero (float/shimmer/spin-slow de la carta swipe en
+    // espera faltaban), sin pausar el spinner de carga.
+    const idle = css.slice(css.indexOf('[data-idle="true"]'),
+        css.indexOf('}', css.indexOf('[data-idle="true"]')));
+    check('reposo: data-idle pausa float/shimmer/shimmer-sweep/spin-slow',
+        ['.animate-float', '.animate-shimmer', '.animate-shimmer-sweep',
+            '.animate-spin-slow'].every(cls => idle.includes(cls)));
+    check('reposo: data-idle no pausa el spinner (animate-spin a secas)',
+        !/\.animate-spin(?![-\w])/.test(idle));
+    // Fiesta en segundo plano: ni mensaje, ni vibración, ni
+    // consulta de batería; la cadencia se reinicia al volver.
+    const partyHook = read('hooks/usePartyPrompts.ts');
+    check('segundo plano: Fiesta no dispara ni vibra oculta',
+        (partyHook.match(/if \(document\.hidden\)/g) || []).length >= 3 &&
+        partyHook.includes('lastPeriodicRef.current = Date.now();\n                return;'));
+    const debug = read('components/DebugConsole.tsx');
+    check('segundo plano: debug no se re-renderiza oculto',
+        debug.includes('if (!document.hidden) setRefreshTick'));
+    check('segundo plano: hidratación sin tick oculto (deadline manda)',
+        app.includes('Oculta no se re-renderiza App 4 veces/s'));
+    check('segundo plano: voz Fiesta se corta al ocultar',
+        read('components/PartyNotification.tsx')
+            .includes('if (document.hidden) window.speechSynthesis?.cancel();'));
+    check('segundo plano: vibración central y confetti no disparan ocultos',
+        read('utils/haptics.ts').includes('pattern !== 0') &&
+        read('utils/haptics.ts').includes('document.hidden') &&
+        read('utils/effects.ts').includes('document.hidden'));
+    check('shake de effects definido en index.css (no en index.html)',
+        css.includes('@keyframes shake') &&
+        read('utils/effects.ts').includes("'shake 0.5s ease-in-out'"));
+    // Disolución muerta retirada: marcaba SetupView desmontada y
+    // sus keyframes (y otros 12 sin uso) vivían en index.html.
+    const indexHtml = read('index.html');
+    check('sin disolución muerta ni keyframes en index.html',
+        !app.includes('isPixelating') &&
+        !read('components/views/SetupView.tsx').includes('animate-dissolve') &&
+        !indexHtml.includes('@keyframes'));
 }
 
 console.log(failures === 0 ? '\nRendimiento OK.' : `\n${failures} comprobación(es) FALLO.`);

@@ -75,19 +75,19 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
         id: 'sifon',
         name: 'Sifón',
         short: 'Un impostor puede quedarse dos pistas a costa de los suyos.',
-        detail: 'Si te toca decidir: sifonar te da dos pistas, deja sin ninguna a tus compañeros impostores que aún no han revelado y filtra esas pistas a los civiles que revelen después de ti; el silencio te deja sin pistas y no cambia nada más; la integridad conserva tu pista (pasa el dilema al siguiente impostor elegible si queda alguno; si no, cooperáis).',
+        detail: 'Si te toca decidir: sifonar te da dos pistas, deja sin ninguna a tus compañeros impostores que aún no han revelado y filtra esas pistas a los civiles que revelen después de ti, salvo al primero de ellos; el silencio te deja sin pistas y no cambia nada más; la integridad conserva tu pista (pasa el dilema al siguiente impostor elegible si queda alguno; si no, cooperáis).',
     },
     prisma: {
         id: 'prisma',
         name: 'Prisma',
         short: 'El impostor solitario elige: dos pistas filtradas o ninguna.',
-        detail: 'Sobrecarga: recibes dos pistas, pero se filtran a todos los civiles que revelen después de ti. Eclipse: juegas sin pistas, sin filtración y sin testigo. Tú decides en tu carta, en secreto.',
+        detail: 'Sobrecarga: recibes dos pistas, pero se filtran a los civiles que revelen después de ti, salvo al inmediato. Eclipse: juegas sin pistas, sin filtración y sin testigo. Tú decides en tu carta, en secreto.',
     },
     prismaLite: {
         id: 'prismaLite',
         name: 'Prisma Lite',
         short: 'Como Prisma, pero la filtración llega a un solo civil.',
-        detail: 'Sobrecarga: recibes dos pistas, filtradas a un solo civil de los que revelen después de ti. Eclipse: juegas sin pistas, sin filtración y sin testigo. Tú decides en tu carta, en secreto.',
+        detail: 'Sobrecarga: recibes dos pistas, filtradas a un solo civil de los que revelen después de ti, nunca al inmediato. Eclipse: juegas sin pistas, sin filtración y sin testigo. Tú decides en tu carta, en secreto.',
     },
     nexus: {
         id: 'nexus',

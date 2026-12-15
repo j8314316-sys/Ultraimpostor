@@ -18,12 +18,50 @@ import { captureInstallPrompt } from './utils/pwaSupport';
  * volver a setup, como siempre. Comprobar no recarga nada.
  */
 let pendingUpdate: (() => Promise<void>) | null = null;
-let currentPhase = 'setup';
+// Fase desconocida hasta el primer evento real: asumir 'setup' era
+// inseguro si la mesa empezaba la ronda antes de registrar el SW
+// (registro diferido a reposo) y el cambio a 'revealing' se perdía.
+let currentPhase: string | null = null;
 let applyTimer: number | null = null;
+let phaseWatchRegistered = false;
+
+/**
+ * Escucha la fase desde el arranque (index.tsx la llama antes de
+ * pintar): el registro del SW sigue diferido a reposo, pero ningún
+ * cambio de fase se pierde por el camino. Idempotente.
+ */
+export function watchEntreveloPhase() {
+  if (phaseWatchRegistered || typeof window === 'undefined') return;
+  phaseWatchRegistered = true;
+  window.addEventListener('entrevelo:phase', (event) => {
+    const phase = (event as CustomEvent<string>).detail;
+    if (typeof phase === 'string') currentPhase = phase;
+    scheduleApplyPendingUpdate();
+  });
+}
+
+/**
+ * En setup tampoco se recarga sobre un borrador: diálogo abierto
+ * (ronda restaurada, editor de categoría, importación pegada…) o
+ * campo con foco. Se reintenta hasta que la sala esté libre.
+ */
+function updateWouldInterrupt(): boolean {
+  try {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
+        active.tagName === 'SELECT' || active.isContentEditable)) return true;
+    return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+      .some(el => el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0);
+  } catch { return false; }
+}
 
 function applyPendingUpdate() {
   applyTimer = null;
   if (!pendingUpdate || currentPhase !== 'setup') return;
+  if (updateWouldInterrupt()) {
+    scheduleApplyPendingUpdate(5000);
+    return;
+  }
   const update = pendingUpdate;
   pendingUpdate = null;
   void update();
@@ -36,9 +74,9 @@ function applyPendingUpdate() {
  * se descubre estando ya en setup). Si la fase cambia antes de que
  * salte el temporizador, applyPendingUpdate lo cancela de hecho.
  */
-function scheduleApplyPendingUpdate() {
+function scheduleApplyPendingUpdate(delayMs = 1500) {
   if (!pendingUpdate || currentPhase !== 'setup' || applyTimer !== null) return;
-  applyTimer = window.setTimeout(applyPendingUpdate, 1500);
+  applyTimer = window.setTimeout(applyPendingUpdate, delayMs);
 }
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -82,11 +120,7 @@ export function registerEntreveloPwa() {
   captureInstallPrompt();
   if (!('serviceWorker' in navigator)) return;
 
-  window.addEventListener('entrevelo:phase', (event) => {
-    const phase = (event as CustomEvent<string>).detail;
-    if (typeof phase === 'string') currentPhase = phase;
-    scheduleApplyPendingUpdate();
-  });
+  watchEntreveloPhase();
 
   const updateSW = registerSW({
     immediate: true,

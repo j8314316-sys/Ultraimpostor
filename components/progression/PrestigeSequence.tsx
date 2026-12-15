@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ThemeConfig, ProgressionEra } from '../../types';
-import { useDialogA11y } from '../../hooks/useDialog';
+import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 
 interface Props {
     playerName: string;
@@ -49,6 +49,12 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
         reducedMotion ? 'reveal' : 'flash'
     );
 
+    // El foco inicial va al título; al completarse la secuencia
+    // pasa a «Continuar» (autoFocus no reenfoca al cambiar la fase).
+    const continueRef = useInitialFocus<HTMLButtonElement>(
+        phase === 'done' ? 'done' : null
+    );
+
     useEffect(() => {
         // Movimiento reducido: sin destello a pantalla completa y
         // se puede continuar enseguida.
@@ -78,18 +84,28 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
                     className="text-7xl"
                     style={{
                         filter: `drop-shadow(0 0 40px ${msg.color})`,
-                        animation: reducedMotion ? 'none' : 'float 3s ease-in-out infinite',
-                        willChange: 'transform'
+                        // La flotación es de la entrada: en la fase
+                        // final (esperando «Continuar») se para, sin
+                        // capa willChange permanente ni trabajo en
+                        // reposo.
+                        animation: reducedMotion || phase === 'done'
+                            ? 'none' : 'float 3s ease-in-out infinite',
+                        willChange: reducedMotion || phase === 'done'
+                            ? 'auto' : 'transform'
                     }}
                 >
                     {msg.icon}
                 </div>
 
                 <div className="text-center space-y-2">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.4em] opacity-50" style={{ color: msg.color }}>
+                    {/* Sin opacity-50: el nombre a 10 px caía a
+                        2,0–3,6:1 sobre negro según la era; a color
+                        pleno es 5,3:1 o más en las cuatro. */}
+                    <p className="text-[10px] font-mono uppercase tracking-[0.4em]" style={{ color: msg.color }}>
                         {playerName}
                     </p>
                     <h1
+                        tabIndex={-1} data-dialog-initial
                         className="text-3xl font-black uppercase tracking-widest"
                         style={{
                             color: msg.color,
@@ -114,8 +130,8 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
 
                 {phase !== 'flash' && (
                     <button
+                        ref={continueRef}
                         type="button"
-                        autoFocus={phase === 'done'}
                         onClick={(e) => { e.stopPropagation(); onComplete(); }}
                         className="ev-btn ev-btn-ghost mt-8 min-h-[52px] px-7 border text-base"
                         style={{ color: '#fff', borderColor: `${msg.color}80` }}

@@ -16,7 +16,8 @@
  *   es caos de protocolos y categorías, y quien quiera castigos los
  *   activa a mano en Protocolos.
  */
-import { ExperienceConfigSnapshot, GameState } from '../types';
+import { ExperienceConfigSnapshot, GameState, MemoryTimeMultiplier } from '../types';
+import { sanitizeMemoryTimeMultiplier } from './memoryTime';
 
 export type ExperiencePresetId = 'primera-vez' | 'clasico' | 'fiesta' | 'paranoia';
 
@@ -145,6 +146,12 @@ export interface PresetContext {
     magistradoMinPlayers: number;
     /** IDs de categorías propias (Fiesta las incluye). */
     userCategoryIds?: string[];
+    /**
+     * Tiempo extra de Memoria que tenga la mesa: es preferencia de
+     * accesibilidad, no parte del preset; aplicarlo no la resetea
+     * (mismo trato que `magistradoMinPlayers`).
+     */
+    memoryTimeMultiplier?: MemoryTimeMultiplier;
 }
 
 /**
@@ -180,6 +187,7 @@ export const buildPresetSnapshot = (
             displayTime: 10,
             wordCount: 5,
             highlightIntensity: 0.5,
+            timeMultiplier: sanitizeMemoryTimeMultiplier(context.memoryTimeMultiplier),
         },
         categoryRepetitionAvoidance: 'medium',
         rareCategoryBoost: false,
@@ -344,7 +352,16 @@ const snapshotsEqual = (
 ): boolean => {
     const keys = Object.keys(b) as Array<keyof ExperienceConfigSnapshot>;
     return keys.every(key =>
-        (key === 'playerCount' && a.playerCount === undefined) ||
+        // Campo que el snapshot no gobierna (undefined): el saneado
+        // de persistencia lo materializa como clave undefined y sin
+        // este salto el preset se marcaba «Personalizado» al
+        // instante de aplicarlo/recargarlo.
+        b[key] === undefined ||
+        // playerCount es metadato de la mesa al aplicar, no un
+        // ajuste: añadir/quitar un jugador sin tocar nada marcaba
+        // «Personalizado» (contra el texto de la UI) y, al aplicar
+        // otro preset, destruía el respaldo de deshacer.
+        key === 'playerCount' ||
         JSON.stringify(a[key]) === JSON.stringify(b[key]));
 };
 

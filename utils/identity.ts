@@ -25,6 +25,29 @@ export const stripTextControls = (text: string): string =>
     text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
 
 /**
+ * Recorta a `max` grafemas sin partir emoji ni dejar surrogates
+ * solitarios: `slice` corta por unidades UTF-16 y un nombre con
+ * emoji al borde quedaba con medio carácter (� en la puerta).
+ */
+export const truncateText = (text: string, max: number): string => {
+    if (max <= 0) return '';
+    const Segmenter = (Intl as unknown as {
+        Segmenter?: new (locale: string, options: { granularity: string }) => {
+            segment: (input: string) => Iterable<{ segment: string }>;
+        };
+    }).Segmenter;
+    if (Segmenter) {
+        const parts: string[] = [];
+        for (const part of new Segmenter('es', { granularity: 'grapheme' }).segment(text)) {
+            if (parts.length >= max) break;
+            parts.push(part.segment);
+        }
+        return parts.join('');
+    }
+    return Array.from(text).slice(0, max).join('');
+};
+
+/**
  * Escribe una clave propia en un registro aunque la clave sea
  * «__proto__»: la asignación normal cambiaría el prototipo del objeto
  * y la entrada se perdería (un jugador llamado así perdía sus
@@ -119,23 +142,32 @@ export const sanitizePlayers = <T extends NamedPlayer>(players: unknown): T[] =>
         if (!raw || typeof raw !== 'object') continue;
         const entry = raw as T;
         if (typeof entry.name !== 'string' || !entry.name.trim()) continue;
-        const nameKey = normalizePlayerName(entry.name);
+        // Truncar ANTES de deduplicar: dos nombres que solo difieren
+        // tras el carácter 40 quedaban idénticos en la puerta y
+        // compartían clave de estadísticas.
+        const name = truncateText(stripTextControls(entry.name).trim(), 40);
+        if (!name) continue;
+        const nameKey = normalizePlayerName(name);
         if (seenNames.has(nameKey)) continue;
         seenNames.add(nameKey);
-        let id = typeof entry.id === 'string' && entry.id ? entry.id : createPlayerId();
+        // ID gigante (importación/corrupción): se regenera como el
+        // repetido; conservarlo inflaba el almacén en cada guardado.
+        let id = typeof entry.id === 'string' && entry.id && entry.id.length <= 128
+            ? entry.id : createPlayerId();
         if (seenIds.has(id)) id = createPlayerId();
         seenIds.add(id);
         // Campos conocidos saneados: un avatarIdx negativo o un
         // profileId no-string de datos corruptos/importados no debe
         // llegar a la UI. El resto de campos los sanea quien conoce
         // el tipo concreto (p. ej. sanitizeInProgressRound).
-        const clean = { ...entry, id, name: stripTextControls(entry.name).trim().slice(0, 40) } as unknown as Record<string, unknown>;
+        const clean = { ...entry, id, name } as unknown as Record<string, unknown>;
         if (typeof clean.avatarIdx === 'number' && Number.isFinite(clean.avatarIdx)) {
             clean.avatarIdx = Math.min(11, Math.max(0, Math.round(clean.avatarIdx)));
         } else {
             delete clean.avatarIdx;
         }
-        if (typeof clean.profileId !== 'string' || !clean.profileId) delete clean.profileId;
+        if (typeof clean.profileId !== 'string' || !clean.profileId ||
+            clean.profileId.length > 128) delete clean.profileId;
         result.push(clean as T);
         if (result.length >= 20) break;
     }

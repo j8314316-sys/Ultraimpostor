@@ -69,8 +69,8 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
 
                 <SettingRow
                     icon={<BellOff size={16} />}
-                    title="Silenciar avisos de nivel"
-                    subtitle="Oculta los avisos flotantes de subida de nivel y desbloqueos de medallas y objetos"
+                    title="Silenciar avisos de progresión"
+                    subtitle="Oculta nivel, medallas, trofeos, objetos y prestigio al repartir. La progresión se sigue guardando."
                     action={
                         <PremiumToggle
                             active={!!gameState.settings.disableUnlockPopups}

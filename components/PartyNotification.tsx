@@ -15,6 +15,10 @@ interface Props {
     /** Ampliar a altavoz (solo en momentos seguros, no en revelado). */
     onExpand?: () => void;
     alcoholFree?: boolean;
+    /** Caducidad pausada por foco/hover (barra sincronizada). */
+    paused?: boolean;
+    onPause?: () => void;
+    onResume?: () => void;
 }
 
 /**
@@ -28,6 +32,7 @@ interface Props {
  */
 export const PartyNotification: React.FC<Props> = ({
     prompt, theme, soundEnabled = false, onDismiss, speaker = false, onExpand, alcoholFree = false,
+    paused = false, onPause, onResume,
 }) => {
     const dialogRef = useDialogA11y(speaker && !!prompt, () => onDismiss?.());
     // Aviso no modal: si el foco estaba en sus botones al descartar
@@ -65,7 +70,16 @@ export const PartyNotification: React.FC<Props> = ({
         const spanishVoice = voices.find(v => v.lang.includes('es-ES') || v.lang.includes('es'));
         if (spanishVoice) utterance.voice = spanishVoice;
         window.speechSynthesis.speak(utterance);
-        return () => window.speechSynthesis?.cancel();
+        // Si la app pasa a segundo plano a mitad de frase, la voz
+        // se corta: no debe seguir hablando desde el bolsillo.
+        const onVisibility = () => {
+            if (document.hidden) window.speechSynthesis?.cancel();
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.speechSynthesis?.cancel();
+        };
     }, [prompt, soundEnabled]);
 
     if (!prompt) return null;
@@ -104,8 +118,7 @@ export const PartyNotification: React.FC<Props> = ({
                         </span>
                     </div>
                     <p
-                        role="status"
-                        aria-live="polite"
+                        tabIndex={-1} data-dialog-initial
                         className="font-black leading-tight break-words"
                         style={{ color: theme.text, fontSize: 'clamp(1.75rem, 7vw, 3.5rem)' }}
                     >
@@ -132,6 +145,12 @@ export const PartyNotification: React.FC<Props> = ({
     return (
         <div
             ref={containerRef}
+            onMouseEnter={onPause}
+            onMouseLeave={onResume}
+            onFocus={onPause}
+            onBlur={e => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onResume?.();
+            }}
             className="w-full max-w-sm relative my-4 z-50 pointer-events-auto animate-in fade-in slide-in-from-top-2 duration-300"
         >
             <div
@@ -158,8 +177,12 @@ export const PartyNotification: React.FC<Props> = ({
                         aria-hidden="true"
                     >
                         <div
+                            key={prompt}
                             className="h-full party-countdown"
-                            style={{ backgroundColor: theme.accent }}
+                            style={{
+                                backgroundColor: theme.accent,
+                                animationPlayState: paused ? 'paused' : 'running',
+                            }}
                         />
                     </div>
                 </div>

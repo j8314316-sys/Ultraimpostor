@@ -18,7 +18,7 @@ const { getProgression, createNewProgression } =
     await importTs('utils/progression/storage.ts');
 const persistence = await importTs('utils/persistence.ts');
 const categories = await importTs('categories.ts');
-const { buildHistoryCsv } = await importTs('utils/historyExport.ts');
+const { buildHistoryCsv, historyWithoutRound } = await importTs('utils/historyExport.ts');
 const { validateUserCategory } = await importTs('utils/userCategories.ts');
 
 let failures = 0;
@@ -118,15 +118,54 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         csv.includes(new Date(1700000000000).toISOString()));
 }
 
+// --- Exportación sin la ronda sin descifrar: derivados podados ---
+{
+    const vault = (roleSequence, partners = []) => ({
+        metrics: {}, categoryDNA: { animales: { timesAsImpostor: 1, lastTimeAsImpostor: 999, affinityScore: 1 } },
+        sequenceAnalytics: { roleSequence, lastImpostorPartners: partners, averageWaitTime: 0 },
+    });
+    const history = {
+        roundCounter: 2, lastWords: ['Perro', 'Pizza'], lastCategories: ['animales', 'comida'],
+        globalWordUsage: { 'animales|Perro': 1, 'comida|Pizza': 2 },
+        categoryExhaustion: { animales: { usedWords: ['Perro', 'Gato'], totalWords: 10, lastReset: 0, cycleCount: 0 } },
+        playerStats: { ana: vault([true, false], ['luis']), luis: vault([false, true]), bea: vault([false]) },
+        pastImpostorIds: ['ana', 'bea'],
+        matchLogs: [
+            { id: 'r2', round: 2, word: 'Perro', category: 'Animales', categoryId: 'animales',
+              impostors: ['Ana'], civilians: ['Luis'], isTroll: false, timestamp: 2 },
+            { id: 'r1', round: 1, word: 'Pizza', category: 'Comida', categoryId: 'comida',
+              impostors: ['Bea'], civilians: ['Ana', 'Luis'], isTroll: false, timestamp: 1 },
+        ],
+        nightRounds: [{ id: 'r2', word: 'Perro' }, { id: 'r1', word: 'Pizza' }],
+    };
+    const exported = historyWithoutRound(history, 'r2');
+    const serialized = JSON.stringify(exported);
+    check('exportar sin descifrar: ni palabra ni derivados de la ronda',
+        !serialized.includes('Perro') &&
+        exported.matchLogs.length === 1 && exported.nightRounds.length === 1 &&
+        exported.lastWords[0] === 'Pizza' &&
+        exported.pastImpostorIds.join() === 'bea' &&
+        exported.playerStats.ana.sequenceAnalytics.roleSequence.join() === 'false' &&
+        exported.playerStats.ana.sequenceAnalytics.lastImpostorPartners.length === 0 &&
+        exported.playerStats.ana.categoryDNA.animales.timesAsImpostor === 0 &&
+        exported.playerStats.luis.sequenceAnalytics.roleSequence.join() === 'true' &&
+        exported.playerStats.bea.sequenceAnalytics.roleSequence.join() === 'false');
+    check('exportar sin descifrar: el historial real no se toca',
+        history.lastWords[0] === 'Perro' && history.pastImpostorIds[0] === 'ana' &&
+        history.playerStats.ana.sequenceAnalytics.roleSequence.length === 2);
+    check('sin ronda que excluir: historial intacto',
+        historyWithoutRound(history, null).matchLogs.length === 2);
+}
+
 // --- Guardas estáticas del bloque ---
 {
     const app = read('App.tsx');
     const debug = read('components/DebugConsole.tsx');
     check('debug excluye la ronda sin descifrar (telemetría y exportaciones)',
         app.includes('excludeRoundId={nightSummaryExcludeRoundId}') &&
-        app.includes('log.id !== nightSummaryExcludeRoundId') &&
+        app.includes('historyWithoutRound(') &&
         debug.includes('log.id !== excludeRoundId') &&
-        debug.includes('record.id !== excludeRoundId') &&
+        debug.includes('historyWithoutRound(gameState.history, excludeRoundId)') &&
         debug.includes('buildHistoryCsv(data.matchLogs)'));
     check('importación debug con tope de tamaño en archivo y en App',
         debug.includes('file.size > 5_000_000') &&
@@ -137,6 +176,16 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         system.includes('text.length > 512_000') &&
         system.includes('Math.min(120, Math.max(1, m.displayTime))') &&
         !system.includes('settings.memoryModeConfig = memory'));
+    // En modo ligero «Siempre» la copia incluye el snapshot de
+    // sub-ajustes originales y al importar se restaura validado;
+    // un reemplazo completo no pisa el snapshot existente si se
+    // sigue en «Siempre» (los campos ya vienen aligerados).
+    const gameStateHook = read('hooks/useGameState.ts');
+    check('ajustes: snapshot ligero viaja en la copia y no se pisa al importar',
+        system.includes('perfSnapshot ? { perfSnapshot }') &&
+        system.includes('sanitizePerfSnapshot(envelope.perfSnapshot)') &&
+        system.includes('savePerfSnapshot(parsed.perfSnapshot)') &&
+        gameStateHook.includes('const keepExisting = nextPreference'));
     const setup = read('components/views/SetupView.tsx');
     check('selector de foco con CSS.escape',
         setup.includes('CSS.escape(playerId)'));
@@ -149,6 +198,152 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
     check('sin dependencias de red/analítica en package.json',
         !Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
             .some(name => /analytics|gtag|sentry|firebase|supabase/i.test(name)));
+}
+
+// --- Secreto en segundo plano (noche 2026-12-14) ---
+// Las tres cartas se tapan/pausan si la app pasa a segundo plano;
+// ninguna debe quedar revelada en la miniatura de recientes.
+{
+    const hook = read('hooks/useAutoHide.ts');
+    check('auto-ocultado escucha visibilitychange, pagehide y blur',
+        hook.includes("addEventListener('visibilitychange'") &&
+        hook.includes("addEventListener('pagehide'") &&
+        hook.includes("addEventListener('blur'") &&
+        hook.includes('document.hidden'));
+    const swipe = read('components/SwipeRevealCard.tsx');
+    check('carta swipe se tapa en segundo plano sin avanzar',
+        swipe.includes('useAutoHideOnBackground(') &&
+        swipe.includes('(isRevealed || isDragging) && !isExiting && !isTransmitting'));
+    const identity = read('components/IdentityCard.tsx');
+    check('carta hold se tapa en segundo plano (Oráculo y teclado incluidos)',
+        identity.includes('useAutoHideOnBackground(isHolding, coverOnBackground)') &&
+        identity.includes('onRevealHide?.()'));
+    const memory = read('components/MemoryRevealCard.tsx');
+    check('memoria se pausa y oculta palabras en segundo plano',
+        memory.includes('useAutoHideOnBackground(step === \'reveal\' || isHolding') &&
+        memory.includes('{paused ? (') &&
+        memory.includes('remainingMsRef'));
+    const revealing = read('components/views/RevealingView.tsx');
+    check('decisiones de protocolo vuelven a la puerta en segundo plano',
+        revealing.includes('useAutoHideOnBackground(') &&
+        revealing.includes('() => setDecisionHidden(true)'));
+    const oracle = read('components/views/OracleSelectionView.tsx');
+    check('fase previa del Oráculo cierra su puerta en segundo plano',
+        oracle.includes('useAutoHideOnBackground(gateOpen || isHoldingGate') &&
+        oracle.includes('setGateOpen(false)'));
+}
+
+// --- Topes del historial importado/cargado (noche 2026-12-14) ---
+{
+    const playerStats = {};
+    for (let i = 0; i < 20000; i++) {
+        playerStats['jugador' + i] = { metrics: { totalSessions: i } };
+    }
+    const h = persistence.sanitizeHistory({ playerStats });
+    const keys = Object.keys(h.playerStats);
+    check('playerStats acotado a 500 vaults al sanear',
+        keys.length === persistence.MAX_PLAYER_STATS &&
+        h.playerStats.jugador19999?.metrics.totalSessions === 19999 &&
+        !('jugador0' in h.playerStats),
+        `${keys.length} vaults`);
+    check('poda de cuota recorta playerStats (250/100) y no en nivel 1',
+        Object.keys(persistence.pruneHistoryForQuota(h, 1).playerStats).length === 500 &&
+        Object.keys(persistence.pruneHistoryForQuota(h, 2).playerStats).length === 250 &&
+        Object.keys(persistence.pruneHistoryForQuota(h, 3).playerStats).length === 100);
+    const longKey = persistence.sanitizeHistory({
+        playerStats: { ['n'.repeat(5000)]: { metrics: { totalSessions: 3 } } },
+    });
+    check('clave de vault truncada a 80 grafemas',
+        Object.keys(longKey.playerStats).every(k => [...k].length <= 80));
+}
+{
+    const log = {
+        id: 'r'.repeat(500), timestamp: 1, round: 7, category: 'Animales',
+        word: 'p'.repeat(5000), impostors: ['i'.repeat(500)], civilians: ['Luis'],
+        isTroll: false, trollScenario: 'inventado', paranoiaLevel: 10,
+        breakProtocol: null, architect: null, protocols: ['nexus'],
+        winner: 'civilians', relleno: 'x'.repeat(40000),
+        renunciaDecision: 'accept', oracleHint: 'pista legítima',
+        sifonVictims: ['Ana'], prismaExposureCount: 99,
+        telemetry: [{ playerId: 'p1', playerName: 'n'.repeat(5000), baseWeight: 2,
+            paranoiaAdjustment: 0, synergyPenalty: 0, finalWeight: 2,
+            probabilityPercent: 50, extra: 'y'.repeat(5000) }],
+    };
+    const [clean] = persistence.sanitizeHistory({ matchLogs: [log] }).matchLogs;
+    check('matchLog con lista blanca: extras y winner fuera, legítimos dentro',
+        !('relleno' in clean) && !('winner' in clean) &&
+        clean.renunciaDecision === 'accept' &&
+        clean.oracleHint === 'pista legítima' &&
+        clean.sifonVictims?.[0] === 'Ana' && clean.protocols[0] === 'nexus');
+    check('matchLog: cadenas y rangos acotados, enum inventado a null',
+        [...clean.id].length === 128 && [...clean.word].length === 120 &&
+        [...clean.impostors[0]].length === 80 &&
+        clean.trollScenario === null && clean.prismaExposureCount === 20 &&
+        !('extra' in clean.telemetry[0]) &&
+        [...clean.telemetry[0].playerName].length === 80);
+    const night = persistence.sanitizeHistory({
+        nightRounds: [
+            { id: 'a'.repeat(200) + '1', word: 'w'.repeat(500), impostors: ['Ana'] },
+            { id: 'a'.repeat(200) + '2', word: 'Casa', impostors: ['Luis'] },
+        ],
+        globalWordUsage: { ['k'.repeat(500)]: 5, 'animales|Perro': 3 },
+        lastWords: ['w'.repeat(500)],
+    });
+    check('nightRounds acotado y sin duplicados tras truncar el id',
+        night.nightRounds.length === 1 &&
+        [...night.nightRounds[0].word].length === 120);
+    check('globalWordUsage descarta claves imposibles y conserva las reales',
+        night.globalWordUsage['animales|Perro'] === 3 &&
+        Object.keys(night.globalWordUsage).length === 1 &&
+        [...night.lastWords[0]].length === 120);
+}
+
+{
+    // Exhaustión inflada sin catálogo cargado: el manifiesto acota.
+    const fake = Array.from({ length: 800 }, (_, i) => 'falsa-' + i);
+    const h = persistence.sanitizeHistory({
+        categoryExhaustion: { animales: { usedWords: fake, totalWords: 99999 } },
+    });
+    check('categoryExhaustion acotada a las civs reales sin catálogo cargado',
+        h.categoryExhaustion.animales.usedWords.length <= 102 &&
+        h.categoryExhaustion.animales.totalWords === 102,
+        `${h.categoryExhaustion.animales.usedWords.length} usadas`);
+    const inflated = { categoryExhaustion: { animales: { usedWords: fake, totalWords: 102 } } };
+    check('poda de cuota recorta la exhaustión (200 en nivel 2, fuera en 3)',
+        persistence.pruneHistoryForQuota(inflated, 2)
+            .categoryExhaustion.animales.usedWords.length === 200 &&
+        Object.keys(persistence.pruneHistoryForQuota(inflated, 3)
+            .categoryExhaustion).length === 0);
+}
+
+{
+    // IDs/cadenas gigantes: regenerados o acotados, no re-guardados.
+    const giant = 'x'.repeat(500000);
+    const [player] = identity.sanitizePlayers([
+        { id: giant, profileId: giant, name: 'Ana' },
+    ]);
+    const [profile] = persistence.sanitizeProfiles([
+        { profileId: giant, name: 'Ana', statsKey: 'ana' },
+    ]);
+    const [preset] = persistence.sanitizeCategoryPresets([
+        { id: giant, name: 'Mesa', categories: [] },
+    ]);
+    check('IDs gigantes regenerados en jugador, perfil y preset',
+        player.id.length <= 128 && !player.profileId &&
+        profile.profileId.length <= 128 && preset.id.length <= 128);
+    const progs = persistence.sanitizeProgressions({
+        ana: {
+            supremoTitle: giant,
+            xpLog: [{ round: 1, amount: 5, reason: giant, timestamp: 1 }],
+            appliedRoundIds: [giant],
+            counters: { protocolsSeenDistinct: [giant] },
+        },
+    }, createNewProgression);
+    const ana = Object.values(progs)[0];
+    check('progresión: título, motivo e IDs acotados al sanear',
+        ana.supremoTitle.length <= 80 && ana.xpLog[0].reason.length <= 120 &&
+        ana.appliedRoundIds.every(id => id.length <= 128) &&
+        ana.counters.protocolsSeenDistinct.every(id => id.length <= 40));
 }
 
 if (failures > 0) {

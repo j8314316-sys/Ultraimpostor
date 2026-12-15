@@ -141,6 +141,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                             <h2
+                                tabIndex={-1} data-dialog-initial
                                 style={{ color: theme.text }}
                                 className="text-2xl font-extrabold tracking-tight break-words"
                             >

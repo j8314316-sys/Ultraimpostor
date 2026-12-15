@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+    adaptivePauseMs,
     adaptiveStep,
     initialAdaptiveState,
     type AdaptiveState,
@@ -77,7 +78,7 @@ export function useAdaptivePerformance(enabled: boolean): boolean {
                 // en ligero vuelve al ritmo corto.
                 stableWindows = !next.low && median <= baseline * 1.5
                     ? stableWindows + 1 : 0;
-                const pause = Math.min(60000, 6000 * 2 ** Math.min(4, stableWindows));
+                const pause = adaptivePauseMs(next, stableWindows, now);
                 timer = window.setTimeout(measureWindow, pause);
             };
             raf = requestAnimationFrame(tick);

@@ -16,8 +16,10 @@ import { useDialogA11y } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { readableOn, withAlpha, readableAccent } from '../utils/color';
 import { MAX_PRESETS } from '../utils/persistence';
+import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
 import { Heart } from 'lucide-react';
 import { useTabList } from '../hooks/useTabList';
+import { shuffleArray } from '../utils/utils/helpers';
 
 interface Props {
     isOpen: boolean;
@@ -193,7 +195,10 @@ export const CategorySelector: React.FC<Props> = ({
 
     const handleRandomSelection = useCallback((count = 15) => {
         // Aleatorio sobre todo el catálogo, incluidas las propias.
-        const shuffled = [...CATEGORY_IDS].sort(() => Math.random() - 0.5);
+        // Fisher-Yates: ordenar con comparador aleatorio sesga la
+        // selección (la primera categoría entraba ~43% frente al
+        // ~29% uniforme al elegir 15 de 52; medido 2026-12-14).
+        const shuffled = shuffleArray(CATEGORY_IDS);
         setSelectionUndo({ prev: selectedCategories, label: `Sorpréndeme: ${count} categorías al azar.` });
         applySelection(shuffled.slice(0, count));
     }, [selectedCategories, applySelection, userCategories]);
@@ -283,7 +288,7 @@ export const CategorySelector: React.FC<Props> = ({
                 {/* Header */}
                 <div className={isInline ? "px-4 sm:px-6 pt-2" : "px-4 sm:px-6 pt-[calc(4.75rem+env(safe-area-inset-top))]"}>
                         <div className="flex flex-col mb-4">
-                            <h2 style={{ color: theme.text }} className="text-2xl font-black italic tracking-tighter">
+                            <h2 tabIndex={-1} data-dialog-initial style={{ color: theme.text }} className="text-2xl font-black italic tracking-tighter">
                                 Categorías
                             </h2>
                             <div className="flex items-center gap-3 mt-2">
@@ -371,7 +376,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                             window.clearTimeout(deleteConfirmTimeoutRef.current);
                                                         }
                                                         deleteConfirmTimeoutRef.current = window.setTimeout(
-                                                            () => setDeleteConfirmId(null), 10000);
+                                                            () => setDeleteConfirmId(null), CONFIRM_WINDOW_MS);
                                                     }}
                                                     className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center opacity-70 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
                                                 >

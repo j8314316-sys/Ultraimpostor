@@ -550,6 +550,156 @@ for (const [label, raw] of [
         useProg.includes('attempt >= 3'));
 }
 
+// --- Descarte al sanear propias: se detecta para respaldar y avisar ---
+{
+    const valid = [{ id: 'custom:familia', name: 'Familia', pairs: [{ civ: 'Abuela', imp: 'Tía', hints: ['Familia'] }] }];
+    const kept = userCats.sanitizeUserCategories(valid, ['Animales']);
+    check('propias válidas: el saneado no descarta nada',
+        eq(userCats.countDroppedUserCategoryData(valid, kept), { categories: 0, pairs: 0 }));
+    const colliding = [...valid, { id: 'custom:animales', name: 'Animales', pairs: [{ civ: 'Gato', imp: 'Perro', hints: ['Mascota'] }] }];
+    const afterCollision = userCats.sanitizeUserCategories(colliding, ['Animales']);
+    check('propia que ahora colisiona con el catálogo: descarte detectado',
+        afterCollision.length === 1 &&
+        userCats.countDroppedUserCategoryData(colliding, afterCollision).categories === 1);
+    const badPair = [{ id: 'custom:x', name: 'Xis', pairs: [
+        { civ: 'Gato', imp: 'Perro', hints: ['Mascota'] }, { civ: 'Luna', imp: 'Sol', hints: ['Luna'] }] }];
+    const afterBadPair = userCats.sanitizeUserCategories(badPair, []);
+    check('par que ya no valida: descarte de pares detectado',
+        userCats.countDroppedUserCategoryData(badPair, afterBadPair).pairs >= 1);
+    check('crudo no-lista: sin descarte que respaldar (lo cubre carga no fiable)',
+        eq(userCats.countDroppedUserCategoryData({ no: 'lista' }, []), { categories: 0, pairs: 0 }));
+    const useGame = readFileSync(new URL('../hooks/useGameState.ts', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+    check('cableado: descarte al cargar respalda el crudo y avisa una vez',
+        useGame.includes('backupCorruptValue(localStorage, USER_CATEGORIES_STORAGE_KEY, raw)') &&
+        useGame.includes('userCategoriesDroppedOnLoad') &&
+        app.includes('USER_CATEGORIES_DROPPED_WARNING'));
+}
+
+// --- Corruptos sin respaldo: no se pisan y se avisa una vez --------
+// Si el respaldo del corrupto falla (cuota), el original se quedaba
+// en su clave pero el guardado de montaje con defaults lo destruía
+// en silencio; y con respaldo bueno nadie avisaba de que ese
+// almacén había empezado de cero.
+{
+    const quotaStorage = (init) => {
+        const store = mkStorage(init);
+        const realSet = store.setItem;
+        store.setItem = (k, v) => {
+            if (k.includes('.corrupt-')) throw new Error('QuotaExceededError');
+            realSet(k, v);
+        };
+        return store;
+    };
+    const store = quotaStorage({ impostor_game_history_v2: '{roto' });
+    const loaded = persistence.loadVersioned('impostor_game_history_v2', store);
+    check('corrupto sin respaldo: la carga lo marca',
+        loaded.recoveredFromCorrupt === true && loaded.corruptBackupFailed === true &&
+        store.getItem('impostor_game_history_v2') === '{roto');
+    const blocked = persistence.saveVersioned('impostor_game_history_v2',
+        { roundCounter: 0 }, { storage: store });
+    check('corrupto sin respaldo: el guardado de montaje no pisa el original',
+        blocked.ok === false && blocked.blockedCorrupt === true &&
+        store.getItem('impostor_game_history_v2') === '{roto');
+    // Borrado explícito del original: el bloqueo se levanta solo.
+    store.removeItem('impostor_game_history_v2');
+    const after = persistence.saveVersioned('impostor_game_history_v2',
+        { roundCounter: 0 }, { storage: store });
+    check('corrupto sin respaldo: retirado el original, se vuelve a guardar',
+        after.ok === true &&
+        JSON.parse(store.getItem('impostor_game_history_v2')).data.roundCounter === 0);
+
+    // Con respaldo bueno y versión futura: entran en el aviso único.
+    const backed = mkStorage({ impostor_settings_persist_v1: '{roto' });
+    persistence.loadVersioned('impostor_settings_persist_v1', backed);
+    const futureStore = mkStorage({
+        impostor_session_state_v1: JSON.stringify({ schemaVersion: 3, data: {} }),
+    });
+    persistence.loadVersioned('impostor_session_state_v1', futureStore);
+    const unbacked = quotaStorage({ impostor_progression_v1: '{roto' });
+    persistence.loadVersioned('impostor_progression_v1', unbacked);
+    const message = persistence.corruptLoadWarningMessage() || '';
+    check('aviso de ilegibles: respaldado, sin respaldo y futuro nombrados',
+        message.includes('los ajustes') && message.includes('respaldado') &&
+        message.includes('la progresión') && message.includes('no se guardará en esta sesión') &&
+        message.includes('la mesa') && message.includes('versión más nueva'));
+    check('aviso de ilegibles: las propias respaldadas no se duplican',
+        !message.includes('tus categorías propias'));
+
+    // Forma imposible pero parseable: mismo trato que corrupto.
+    const shapeStore = quotaStorage({ impostor_game_history_v2: envelope(42) });
+    const shapeLoaded = persistence.loadVersioned(
+        'impostor_game_history_v2', shapeStore, 'object');
+    const shapeBlocked = persistence.saveVersioned('impostor_game_history_v2',
+        { roundCounter: 0 }, { storage: shapeStore });
+    check('forma imposible sin respaldo: bloquea y conserva el original',
+        shapeLoaded.recoveredFromCorrupt === true &&
+        shapeLoaded.corruptBackupFailed === true &&
+        shapeBlocked.blockedCorrupt === true &&
+        shapeStore.getItem('impostor_game_history_v2') === envelope(42));
+    const legacyShape = mkStorage({ impostor_settings_presets: '{"no":"lista"}' });
+    const legacyLoaded = persistence.loadVersioned(
+        'impostor_settings_presets', legacyShape, 'array');
+    check('forma imposible legada: se respalda como corrupto',
+        legacyLoaded.recoveredFromCorrupt === true &&
+        legacyLoaded.corruptBackupFailed === false &&
+        [...legacyShape._map.keys()].some(k =>
+            k.startsWith('impostor_settings_presets.corrupt-')));
+    const validShape = mkStorage({
+        impostor_game_history_v2: envelope({ roundCounter: 3 }),
+        impostor_player_profiles_v1: envelope([]),
+        impostor_onboarding_v1: envelope(null),
+    });
+    check('formas válidas (y data null): cargan sin marca de corrupto',
+        persistence.loadVersioned('impostor_game_history_v2', validShape, 'object')
+            .data.roundCounter === 3 &&
+        eq(persistence.loadVersioned('impostor_player_profiles_v1', validShape, 'array').data, []) &&
+        persistence.loadVersioned('impostor_onboarding_v1', validShape, 'object')
+            .recoveredFromCorrupt === false);
+
+    const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+    const useGameSrc = readFileSync(new URL('../hooks/useGameState.ts', import.meta.url), 'utf8');
+    const progSrc = readFileSync(new URL('../utils/progression/storage.ts', import.meta.url), 'utf8');
+    check('cableado: las 11 cargas de la app declaran su forma esperada',
+        (useGameSrc.match(/loadVersioned<unknown>\([^)]*, undefined, '(object|array)'\)/g) || []).length === 10 &&
+        progSrc.includes("loadVersioned<unknown>(STORAGE_KEY, undefined, 'object')"));
+    check('cableado: App avisa una vez de los almacenes ilegibles al montar',
+        app.includes('corruptLoadWarningMessage()') &&
+        app.includes("scheduleToast('corrupt'") &&
+        app.includes("key: 'corrupt' as ToastKey"));
+
+    // Fuzz con semilla: cargar/guardar nunca lanza, nunca pisa un
+    // corrupto sin respaldo ni un almacén de versión futura.
+    let seed = 20261215;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const raws = ['{roto', '42', '"texto"', 'true', 'null', '[]', '{}', '[1,2]',
+        '{"schemaVersion":2,"data":42}', '{"schemaVersion":2,"data":[]}',
+        '{"schemaVersion":2,"data":{}}', '{"schemaVersion":3,"data":{}}',
+        '{"schemaVersion":2}', '{"a":1}', '', '{"schemaVersion":"2","data":{"x":1}}'];
+    const fuzzKeys = ['impostor_game_history_v2', 'impostor_settings_persist_v1',
+        'impostor_player_profiles_v1', 'impostor_progression_v1'];
+    let violations = 0;
+    for (let i = 0; i < 1500; i++) {
+        const key = fuzzKeys[Math.floor(rnd() * fuzzKeys.length)];
+        const raw = raws[Math.floor(rnd() * raws.length)];
+        const shape = rnd() < 0.5 ? 'object' : 'array';
+        const store = rnd() < 0.5
+            ? quotaStorage({ [key]: raw })
+            : mkStorage({ [key]: raw });
+        try {
+            const loaded = persistence.loadVersioned(key, store, shape);
+            const before = store.getItem(key);
+            const saved = persistence.saveVersioned(key,
+                shape === 'array' ? [] : { nuevo: 1 }, { storage: store });
+            if (saved.blockedCorrupt && store.getItem(key) !== before) violations++;
+            if (loaded.corruptBackupFailed && before === raw && saved.ok) violations++;
+            if (loaded.futureVersion && store.getItem(key) !== raw) violations++;
+        } catch { violations++; }
+    }
+    check('fuzz cargar/guardar (1.500 casos): sin excepciones ni pisadas',
+        violations === 0);
+}
+
 if (failures > 0) {
     console.error(`\nMigración: ${failures} de ${checks} comprobaciones rotas.`);
     process.exit(1);

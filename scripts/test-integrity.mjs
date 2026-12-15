@@ -89,6 +89,30 @@ console.log('\n== RONDA TRANSACCIONAL ==');
         again.history.roundCounter === 8 &&
         again.history.matchLogs.length === 1 &&
         Object.values(again.history.playerStats).every(v => v.metrics.totalSessions === 1));
+
+    // Tope de vaults al confirmar: la mesa actual nunca se poda y
+    // sobreviven los de más sesiones (noche 2026-12-14).
+    const bigHistory = persistence.emptyHistory();
+    bigHistory.roundCounter = 7;
+    for (let i = 0; i < 600; i++) {
+        bigHistory.playerStats['viejo' + i] = {
+            uid: 'viejo' + i,
+            metrics: { totalSessions: i, impostorRatio: 0, civilStreak: 0,
+                totalImpostorWins: 0, quarantineRounds: 0, timesAsAlcalde: 0,
+                prismaActiveCount: 0, prismaOverloadCount: 0, prismaEclipseCount: 0 },
+            categoryDNA: {},
+            sequenceAnalytics: { lastImpostorPartners: [], roleSequence: [], averageWaitTime: 0 },
+        };
+    }
+    const bigResult = gameLogic.generateGameData(baseConfig(bigHistory));
+    const bigConfirmed = transaction.confirmRound(bigHistory, bigResult.pendingRound, {
+        gameData: bigResult.players,
+    });
+    check('confirmar acota playerStats a 500 conservando la mesa',
+        Object.keys(bigConfirmed.history.playerStats).length === 500 &&
+        players.every(p => p.name.toLowerCase() in bigConfirmed.history.playerStats) &&
+        'viejo599' in bigConfirmed.history.playerStats &&
+        !('viejo0' in bigConfirmed.history.playerStats));
 }
 
 console.log('\n== ARQUITECTO ==');
@@ -318,6 +342,14 @@ console.log('\n== PERSISTENCIA VERSIONADA ==');
     });
     check('cuota al guardar: poda progresiva y reintento con éxito',
         saved.ok && saved.pruned && quota.getItem('impostor_game_history_v2') !== null);
+    check('aviso de cuota: texto por almacén y desenlace real',
+        persistence.storageWarningMessage('impostor_game_history_v2',
+            { pruned: true, saved: true }).includes('reducido el historial') &&
+        persistence.storageWarningMessage('impostor_user_categories_v1',
+            { pruned: false, saved: false })
+            .includes('no se ha podido guardar tus categorías propias') &&
+        persistence.storageWarningMessage('clave_desconocida',
+            { pruned: false, saved: false }).includes('algunos datos'));
 }
 
 console.log('\n== PROGRESIÓN ÍNTEGRA ==');
@@ -448,6 +480,99 @@ console.log('\n== RESTAURACIÓN ANTI-SPOILER Y PERFILES ==');
     confirmedSnapshot.pendingRound.confirmed = true;
     check('una ronda confirmada no se resucita',
         persistence.sanitizeInProgressRound(confirmedSnapshot) === null);
+
+    // Coherencia interna de la ronda restaurada (noche 2026-12-14):
+    // derivar de isImp/gameData y normalizar la fase a los datos.
+    const civil = r.players.find(p => !p.isImp);
+    const impostor = r.players.find(p => p.isImp);
+    const oracleSnapshot = clone(snapshot);
+    oracleSnapshot.phase = 'oracle';
+    oracleSnapshot.currentPlayerIndex = 3;
+    oracleSnapshot.oracleSetup = {
+        oraclePlayerId: civil.id, availableHints: [],
+        civilWord: r.pendingRound.wordPair.civ,
+    };
+    const oracleRestored = persistence.sanitizeInProgressRound(oracleSnapshot);
+    check('Oráculo con 0 pistas se restaura en su fase (sin pantalla en blanco)',
+        !!oracleRestored && oracleRestored.phase === 'oracle' &&
+        oracleRestored.oracleSetup.availableHints.length === 0 &&
+        oracleRestored.currentPlayerIndex === 0 &&
+        persistence.resumePromptFor(oracleRestored).nextPlayerName === civil.name);
+    const oracleNoSetup = clone(snapshot);
+    oracleNoSetup.phase = 'oracle';
+    oracleNoSetup.currentPlayerIndex = 2;
+    delete oracleNoSetup.oracleSetup;
+    const oracleDegraded = persistence.sanitizeInProgressRound(oracleNoSetup);
+    check('fase Oráculo sin setup degrada a revelado desde el primero',
+        !!oracleDegraded && oracleDegraded.phase === 'revealing' &&
+        oracleDegraded.currentPlayerIndex === 0);
+    const oracleImpostor = clone(oracleSnapshot);
+    oracleImpostor.oracleSetup.oraclePlayerId = impostor.id;
+    const oracleImpostorRestored = persistence.sanitizeInProgressRound(oracleImpostor);
+    check('Oráculo impostor es corrupción: setup fuera y fase degradada',
+        !!oracleImpostorRestored && !oracleImpostorRestored.oracleSetup &&
+        oracleImpostorRestored.phase === 'revealing');
+    const architectNoOptions = clone(snapshot);
+    architectNoOptions.phase = 'architect';
+    architectNoOptions.isArchitectRound = true;
+    architectNoOptions.gameData[1].isArchitect = true;
+    architectNoOptions.currentPlayerIndex = 1;
+    architectNoOptions.pendingRound.architectOptions = null;
+    const architectDegraded = persistence.sanitizeInProgressRound(architectNoOptions);
+    check('Arquitecto sin opciones degrada a revelado con la palabra provisional',
+        !!architectDegraded && architectDegraded.phase === 'revealing' &&
+        architectDegraded.currentPlayerIndex === 0 &&
+        !architectDegraded.isArchitectRound &&
+        architectDegraded.gameData.every(p => !p.isArchitect));
+    const architectOk = clone(architectNoOptions);
+    architectOk.currentPlayerIndex = 0;
+    architectOk.pendingRound.architectOptions = [
+        { categoryName: r.pendingRound.categoryId, wordPair: r.pendingRound.wordPair },
+        { categoryName: r.pendingRound.categoryId, wordPair: r.pendingRound.wordPair },
+    ];
+    const architectRestored = persistence.sanitizeInProgressRound(architectOk);
+    check('Arquitecto con opciones restaura su fase y su índice',
+        !!architectRestored && architectRestored.phase === 'architect' &&
+        architectRestored.currentPlayerIndex === 1 &&
+        architectRestored.isArchitectRound === true);
+    const roleMismatch = clone(snapshot);
+    roleMismatch.gameData[0].role = roleMismatch.gameData[0].isImp ? 'Civil' : 'Impostor';
+    const roleRestored = persistence.sanitizeInProgressRound(roleMismatch);
+    check('role se deriva de isImp al restaurar',
+        !!roleRestored && roleRestored.gameData.every(p =>
+            p.role === (p.isImp ? 'Impostor' : 'Civil')));
+    const otherTable = clone(snapshot);
+    otherTable.players = [...players].reverse();
+    const tableRestored = persistence.sanitizeInProgressRound(otherTable);
+    check('players de otra mesa se derivan de gameData en orden de paso',
+        !!tableRestored && tableRestored.players.every((p, i) =>
+            p.id === tableRestored.gameData[i].id));
+    const noImpostor = clone(snapshot);
+    noImpostor.gameData.forEach(p => { p.isImp = false; });
+    check('ronda normal sin impostor no se resucita',
+        persistence.sanitizeInProgressRound(noImpostor) === null);
+    const fakeTroll = clone(snapshot);
+    fakeTroll.isTrollEvent = true;
+    fakeTroll.trollScenario = 'espejo_total';
+    check('espejo_total sin todos impostores no se resucita',
+        persistence.sanitizeInProgressRound(fakeTroll) === null);
+    const realTroll = clone(snapshot);
+    realTroll.isTrollEvent = true;
+    realTroll.trollScenario = 'falsa_alarma';
+    realTroll.gameData.forEach(p => { p.isImp = false; });
+    const trollRestored = persistence.sanitizeInProgressRound(realTroll);
+    check('falsa_alarma sin impostores sí se restaura como troll',
+        !!trollRestored && trollRestored.isTrollEvent === true &&
+        trollRestored.pendingRound.trollScenario === 'falsa_alarma');
+    const badStarter = clone(snapshot);
+    badStarter.startingPlayer = 'Fantasma';
+    badStarter.pendingRound.designatedStarterId = 'fantasma';
+    badStarter.pendingRound.designatedStarterName = 'Fantasma';
+    const starterRestored = persistence.sanitizeInProgressRound(badStarter);
+    check('quien empieza fantasma se normaliza a alguien de la mesa',
+        !!starterRestored &&
+        starterRestored.gameData.some(p => p.name === starterRestored.startingPlayer) &&
+        starterRestored.pendingRound.designatedStarterName === starterRestored.startingPlayer);
 
     const profiles = persistence.migrateProfiles(
         [], ['José', 'Ana'], ['jose', 'ana', 'berto'], players

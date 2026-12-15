@@ -203,7 +203,7 @@ const ModeCard: React.FC<{
                         {mode.name}
                     </span>
                     {mode.isNew && (
-                        <span className="text-[11px] font-bold bg-red-500 text-white px-1.5 py-0.5 rounded-full shrink-0">
+                        <span className="text-[11px] font-bold bg-red-700 text-white px-1.5 py-0.5 rounded-full shrink-0">
                             NUEVO
                         </span>
                     )}

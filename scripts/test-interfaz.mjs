@@ -156,10 +156,10 @@ ok(!playerCard.includes('showStats') && playerCard.includes('title={player.name}
 // --- Bloque B (reparto/resultados, continuación 2026-12-14) ---
 const revealingView = read('components/views/RevealingView.tsx');
 const roleContent = read('components/RoleContent.tsx');
-ok(revealingView.includes('cardVisible && protocolExplanation')
+ok(revealingView.includes('hasSeenCurrentCard && !explanationCovered')
     && !revealingView.includes('hasSeenCurrentCard && hasSifonLeak')
     && !revealingView.includes('postMemoryViewTime'),
-    'reparto: explicación solo con la carta visible, sin pausa post-Memoria');
+    'reparto: explicación tras ver la carta (alcanzable en hold), sin pausa post-Memoria');
 ok(roleContent.includes('Filtración: uno de los impostores tiene estas pistas')
     && memory.includes('Filtración: un impostor tiene'),
     'filtración Sifón/Prisma dentro de la carta (hold/swipe y Memoria)');

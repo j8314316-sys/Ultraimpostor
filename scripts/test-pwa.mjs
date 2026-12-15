@@ -63,7 +63,7 @@ check('multi-pestaña: datos de juego avisan',
 check('multi-pestaña: triviales y ajenas no avisan',
     ['impostor_theme_v1', 'impostor_volume_v1', 'impostor_active_mode_tab',
      'impostor_reduced_motion_v1', 'impostor_perf_snapshot_v1',
-     'impostor_session_id_v1', 'otra_app_clave'].every(k => !pwa.isSharedStorageKey(k)));
+     'impostor_session_id_v1', 'impostor_theme_color_v1', 'otra_app_clave'].every(k => !pwa.isSharedStorageKey(k)));
 check('multi-pestaña: respaldos corruptos no avisan, clear() sí',
     !pwa.isSharedStorageKey('impostor_game_history_v2.corrupt-123') &&
     pwa.isSharedStorageKey(null) === true);
@@ -86,6 +86,16 @@ check('actualización solo en setup y con espera (también al descubrirla)',
     pwaTs.includes("currentPhase !== 'setup'") &&
     pwaTs.includes('scheduleApplyPendingUpdate') &&
     !/onNeedRefresh\(\) \{\s*pendingUpdate = \(\) => updateSW\(true\);\s*applyPendingUpdate/.test(pwaTs));
+check('fase SW desconocida al arrancar y escucha inmediata (sin recarga en revelado)',
+    pwaTs.includes('let currentPhase: string | null = null') &&
+    !pwaTs.includes("let currentPhase = 'setup'") &&
+    read('index.tsx').indexOf('watchEntreveloPhase();') <
+        read('index.tsx').indexOf('root.render('));
+check('actualización no recarga sobre diálogo abierto ni campo con foco',
+    pwaTs.includes('updateWouldInterrupt') &&
+    pwaTs.includes('scheduleApplyPendingUpdate(5000)'));
+check('snapshot restaurado pendiente no se borra al montar en setup',
+    read('hooks/useGameState.ts').includes('!restoredRound &&'));
 check('descubrimiento de versiones: periódico + al volver a primer plano',
     pwaTs.includes('registration.update()') &&
     pwaTs.includes('visibilitychange') &&
@@ -147,6 +157,40 @@ check('ErrorBoundary envuelve la app, recarga solo a mano',
     indexTsx.includes('<ErrorBoundary>') &&
     boundary.includes('getDerivedStateFromError') &&
     boundary.includes('onClick={() => window.location.reload()}'));
+
+// --- Fronteras locales: un chunk opcional caído no tumba la ronda ---
+check('OptionalBoundary: desaparece o muestra fallback y desbloquea con onError',
+    boundary.includes('export class OptionalBoundary') &&
+    boundary.includes('this.props.onError?.()') &&
+    boundary.includes('return this.props.fallback ?? null') &&
+    boundary.includes('export function ChunkFallback') &&
+    boundary.includes('role="alert"'));
+const countBoundaries = src => (src.match(/<OptionalBoundary/g) || []).length;
+check('App: 9 superficies opcionales con frontera (fondo, barajado, Fiesta, Magistrado, debug, desbloqueos, 3 drawers)',
+    countBoundaries(appTsx) === 9 &&
+    ['label="fondo"', 'label="barajado"', 'label="aviso Fiesta"',
+     'label="anuncio Magistrado"', 'label="debug"', 'label="desbloqueos"',
+     'label="ajustes"', 'label="categorías"', 'label="manual"']
+        .every(label => appTsx.includes(label)));
+check('las vistas de partida no van en frontera local (caen en la raíz)',
+    !/label="(setup|revelado|resultados|oráculo|decisión)/.test(appTsx));
+check('barajado caído salta la animación y completa la ronda igual',
+    appTsx.includes('onError={handleShuffleError}') &&
+    appTsx.includes('shuffleFailedRef.current = true') &&
+    appTsx.includes('if (shuffleFailedRef.current) completeShuffle(result)'));
+check('Magistrado/Fiesta/desbloqueos caídos desbloquean su flujo',
+    appTsx.includes('onError={continueToResults}') &&
+    appTsx.includes('dismissPartyMessage(); }}') &&
+    appTsx.includes('onError={dismissUnlocks}'));
+check('drawers caídos avisan solo si están abiertos',
+    appTsx.includes('fallback={settingsOpen ? <ChunkFallback') &&
+    appTsx.includes('fallback={categoriesOpen ? <ChunkFallback') &&
+    appTsx.includes('fallback={howToPlayOpen ? <ChunkFallback'));
+const setupView = read('components/views/SetupView.tsx');
+check('SetupView: 5 fronteras (resumen de noche, 2 pestañas, estadísticas ×2) con aviso en línea',
+    countBoundaries(setupView) === 5 &&
+    setupView.includes('onError={() => setShowNightSummary(false)}') &&
+    setupView.includes('InlineChunkFallback'));
 const systemSection = read('components/settings/SystemSection.tsx');
 check('Ajustes → Sistema: los 4 estados de instalación',
     ['installed', 'prompt', 'ios-manual', 'browser-menu']

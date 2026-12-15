@@ -163,6 +163,10 @@ ok(read('components/PlayerBank.tsx').includes('Ningún perfil guardado coincide'
 ok(read('components/Onboarding.tsx').includes('Atrás') && read('components/Onboarding.tsx').includes('Saltar'),
     'onboarding con botones Atrás y Saltar');
 ok(!setup.includes('Espere {hydrationTimer}'), 'hidratación en tú («Espera»)');
+// Descargas con fallback a copiar, como la de ajustes.
+ok(read('components/UserCategoriesPanel.tsx')
+    .includes('No se pudo descargar; usa «Copiar»'),
+    'descarga de categorías propias con fallback a copiar');
 
 console.log(`\nQA interfaz: ${checked - failures}/${checked} OK`);
 if (failures > 0) process.exit(1);

@@ -115,10 +115,18 @@
 /* Reposo (data-idle tras 30 s sin interacción, ver App.tsx): pausa
    solo los bucles decorativos. Las entradas finitas no se tocan
    (pausarlas las congelaría en opacity 0 si aparecen en reposo,
-   p. ej. un desbloqueo) y el spinner sigue girando. */
+   p. ej. un desbloqueo) y el spinner sigue girando. La lista de
+   clases con nombre es la misma de bucles que apaga el modo
+   ligero: sin float/shimmer/spin-slow, la carta swipe en espera
+   (móvil sobre la mesa, wake lock activo) seguía animando
+   partículas, brillo y anillo pasados los 30 s. */
 [data-idle="true"]:not([data-perf="low"]) .animate-pulse,
 [data-idle="true"]:not([data-perf="low"]) .animate-ping,
 [data-idle="true"]:not([data-perf="low"]) .animate-bounce,
+[data-idle="true"]:not([data-perf="low"]) .animate-float,
+[data-idle="true"]:not([data-perf="low"]) .animate-shimmer,
+[data-idle="true"]:not([data-perf="low"]) .animate-shimmer-sweep,
+[data-idle="true"]:not([data-perf="low"]) .animate-spin-slow,
 [data-idle="true"]:not([data-perf="low"]) .aura-blob-pulse,
 [data-idle="true"]:not([data-perf="low"]) [style*="infinite"],
 [data-idle="true"]:not([data-perf="low"]) [class*="animate-["] {
@@ -206,6 +214,15 @@
   80% { transform: translateX(2px); }
 }
 .animate-impostor-shake { animation: entrevelo-impostor-shake 350ms ease-in-out 1; }
+/* Sacudida de pantalla completa al revelar impostor sin modo
+   discreto (utils/effects.ts la aplica a <body> por nombre).
+   Vivía en index.html entre keyframes muertos; aquí es visible
+   para la guarda de clases y la apagan ligero/movimiento reducido. */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
 .animate-flip-out { animation: entrevelo-flip-out 300ms ease-in both; }
 .animate-flip-in { animation: entrevelo-flip-in 300ms ease-out both; }
 /* ============================================================
@@ -349,6 +366,10 @@ html[data-text="large"] .text-\[11px\] {
 [data-contrast="high"] :focus-visible {
   outline-width: 3px;
 }
+
+/* Scroll sin barra visible (la región sigue desplazándose). */
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* Solo lector de pantalla (anuncios aria-live del revelado). */
 .sr-only {

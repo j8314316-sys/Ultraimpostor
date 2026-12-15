@@ -72,7 +72,7 @@ check('Memoria muestra pista de Oráculo/Vanguardia/Sifón/Prisma',
     && !setupView.includes('Incompatible con Memoria'));
 check('filtración dentro de la carta, sin pausa post-Memoria que delate',
     !revealing.includes('postMemoryViewTime')
-    && revealing.includes('cardVisible && protocolExplanation')
+    && revealing.includes('hasSeenCurrentCard && !explanationCovered')
     && memoryCard.includes('Filtración: un impostor tiene')
     && roleContent.includes('Filtración: uno de los impostores tiene estas pistas'));
 const app = read('App.tsx');

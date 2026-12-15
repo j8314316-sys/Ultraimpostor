@@ -1,7 +1,7 @@
 import { GamePlayer, CategoryData, PrismaData, PrismaDecision, InfinityVault, MatchLog } from '../../types';
 import { statsKeyForName } from '../identity';
 import { shouldApplyDecision } from './decisionGuard';
-import { realHints } from '../lexicon/wordSelection';
+import { pickHints } from '../lexicon/wordSelection';
 
 /**
  * PROTOCOLO PRISMA: El Dilema del Infiltrado Solitario
@@ -10,7 +10,11 @@ import { realHints } from '../lexicon/wordSelection';
  *
  * Dos sendas:
  *  - overload:  (SOBRECARGA) El impostor recibe 2 pistas. Las pistas se filtran
- *               a todos los civiles que revelen después de él (Resplandor del Prisma).
+ *               a los civiles que revelen después de él (Resplandor del Prisma),
+ *               nunca al civil inmediato: si el impostor revela el primero,
+ *               ese civil sabría que el único anterior es el impostor y la
+ *               promesa «sin saber quién eres» sería falsa. Si el inmediato
+ *               es el único civil posterior, no hay filtración esa ronda.
  *  - eclipse:   (ECLIPSE) El impostor juega sin ninguna pista (0 pistas).
  */
 
@@ -59,7 +63,7 @@ export const applyPrismaDecision = (
     }
 
     if (decision === 'overload') {
-        const hints = realHints(wordPair).slice(0, 2);
+        const hints = pickHints(wordPair, 2);
         const leaked = hints.length > 0 ? hints : ['Sin pista en esta categoría'];
 
         updatedPrismaData.leakedHints = leaked;
@@ -70,10 +74,10 @@ export const applyPrismaDecision = (
                 .map((p, idx) => ({ p, idx }))
                 .filter(({ p, idx }) => !p.isImp && idx > activeImpIndex);
             
-            // Capa 2 y 3: Exclude immediate next player if there are others available
-            if (civiliansAfter.length > 2) {
-                civiliansAfter = civiliansAfter.filter(({ idx }) => idx !== activeImpIndex + 1);
-            }
+            // El civil inmediato nunca es testigo: si el impostor es
+            // el primero en revelar, identificaría al único anterior.
+            // Sin alternativa (mesa mínima) no hay testigo esa ronda.
+            civiliansAfter = civiliansAfter.filter(({ idx }) => idx !== activeImpIndex + 1);
 
             if (civiliansAfter.length > 0) {
                 // Algoritmo ISD v2.0
@@ -135,8 +139,10 @@ export const applyPrismaDecision = (
                     if (index === targetCivilianIndex) {
                         return { ...p, leakedPrismaHints: leaked };
                     }
-                } else {
-                    // Civil revelando después del impostor: recibe filtración (Resplandor del Prisma)
+                } else if (index > activeImpIndex + 1) {
+                    // Civil posterior no inmediato: recibe filtración
+                    // (Resplandor del Prisma). El inmediato queda fuera
+                    // siempre; si es el único posterior, nadie la recibe.
                     return { ...p, leakedPrismaHints: leaked };
                 }
             }

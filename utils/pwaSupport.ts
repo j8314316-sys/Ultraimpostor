@@ -175,6 +175,7 @@ export const currentInstallAdvice = (state: InstallState): InstallAdvice => {
  */
 const TRIVIAL_SHARED_KEYS = new Set([
     'impostor_theme_v1',
+    'impostor_theme_color_v1',
     'impostor_volume_v1',
     'impostor_active_mode_tab',
     'impostor_reduced_motion_v1',

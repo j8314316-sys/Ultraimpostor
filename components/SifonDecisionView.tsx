@@ -42,8 +42,8 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
     const sifonDesc = noHints
         ? 'Esta categoría no tiene pistas, así que no hay nada que robar.'
         : isOnlyOneOtherImpostor
-            ? `Recibes ${hintPhrase} pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y lo recibido se filtrará a los civiles que revelen después de ti.`
-            : `Recibes ${hintPhrase} pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y lo recibido se filtrará a los civiles que revelen después de ti.`;
+            ? `Recibes ${hintPhrase} pero tu compañero impostor se quedará sin ninguna si aún no ha revelado y lo recibido se filtrará a los civiles que revelen después de ti, salvo al primero de ellos.`
+            : `Recibes ${hintPhrase} pero tus compañeros impostores que aún no hayan revelado se quedarán sin ninguna y lo recibido se filtrará a los civiles que revelen después de ti, salvo al primero de ellos.`;
 
     // Tras confirmar siempre vuelves a tu carta (también con
     // integridad, que pasa el dilema al siguiente impostor elegible).

@@ -11,10 +11,12 @@ import { useAdaptivePerformance } from './hooks/useAdaptivePerformance';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useDialogA11y } from './hooks/useDialog';
 import { LoadingSpinner } from './components/LoadingSpinner';
-import { resumePromptFor, sanitizeHistory, sanitizeSettings } from './utils/persistence';
+import { OptionalBoundary, ChunkFallback } from './components/ErrorBoundary';
+import { corruptLoadWarningMessage, resumePromptFor, sanitizeHistory, sanitizeSettings, storageWarningMessage } from './utils/persistence';
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayerList } from './utils/identity';
+import { historyWithoutRound } from './utils/historyExport';
 import { vibrate, setHapticsEnabled } from './utils/haptics';
 import { readableOn } from './utils/color';
 import { preloadCategoryCatalog } from './categories';
@@ -53,21 +55,46 @@ const preloadManualView = () =>
 
 const KONAMI_CODE = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];
 
+// Avisos efímeros de App: los importantes (cuota, categorías
+// propias, catálogo, multi-pestaña) informan de pérdida de
+// guardado o de conexión y no pueden caducar a los 6-12 s sin
+// dejar rastro: 30 s, pausa al enfocar/hover, cierre manual y
+// anuncio en una región viva persistente (montar el nodo
+// role=status ya con el texto se anuncia de forma irregular).
+// Un solo temporizador por aviso: re-disparar reinicia la cuenta
+// en vez de que el temporizador anterior oculte el aviso nuevo.
+type ToastKey = 'konami' | 'storage' | 'corrupt' | 'userCategories' | 'catalog' | 'multiTab';
+const TOAST_MS: Record<ToastKey, number> = {
+    konami: 4000, storage: 30000, corrupt: 30000, userCategories: 30000,
+    catalog: 30000, multiTab: 30000,
+};
+const USER_CATEGORIES_WARNING =
+    'No se pudieron cargar tus categorías propias. Para no perderlas, ajustes e historial no se guardarán en esta sesión.';
+const USER_CATEGORIES_DROPPED_WARNING =
+    'Parte de tus categorías propias ya no era válida y se ha retirado; el original quedó respaldado en este dispositivo.';
+const CATALOG_WARNING =
+    'No se pudieron cargar las categorías. Revisa la conexión y vuelve a intentarlo.';
+const MULTI_TAB_WARNING =
+    'Otra pestaña de Entrevelo está guardando datos. Para no pisaros, jugad en una sola pestaña.';
+const KONAMI_MESSAGE = '🎮 Código Konami activado. La mesa te ha visto. Eso es todo.';
+
 function App() {
     const {
         gameState, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
         architectOptions, architectRegenCount,
-        restoredRound, userCategories, userCategoriesUnreliable, onboarding, activeExperiencePreset, actions
+        restoredRound, userCategories, userCategoriesUnreliable, userCategoriesDroppedOnLoad, onboarding, activeExperiencePreset, actions
     } = useGameState();
     const gameStateRef = useRef(gameState);
     gameStateRef.current = gameState;
-    const [storageWarning, setStorageWarning] = useState(false);
+    const [storageWarning, setStorageWarning] = useState<string | null>(null);
     // Propias corruptas o de una versión futura: ajustes, presets,
     // conjuntos e historial no se guardan en esta sesión para no
     // podar en disco las referencias a esas categorías. Hay que
     // decirlo: si no, la mesa cree que todo se está guardando.
     const [userCategoriesWarning, setUserCategoriesWarning] =
-        useState(userCategoriesUnreliable);
+        useState<string | null>(userCategoriesUnreliable
+            ? USER_CATEGORIES_WARNING
+            : userCategoriesDroppedOnLoad ? USER_CATEGORIES_DROPPED_WARNING : null);
     const [catalogWarning, setCatalogWarning] = useState(false);
     const [multiTabWarning, setMultiTabWarning] = useState(false);
     const startingRef = useRef(false);
@@ -81,20 +108,101 @@ function App() {
         timeoutsRef.current = [];
     }, []);
 
-    useEffect(() => {
-        if (!userCategoriesWarning) return;
-        const timer = window.setTimeout(() => setUserCategoriesWarning(false), 12000);
-        return () => window.clearTimeout(timer);
-    }, [userCategoriesWarning]);
+    const [toastAnnouncement, setToastAnnouncement] = useState('');
+    const toastTimersRef = useRef<Partial<Record<ToastKey, {
+        id: number | null; deadline: number; remaining: number; expire: () => void;
+    }>>>({});
+    const announceToast = useCallback((message: string) => {
+        // Limpiar y reponer en el siguiente frame: si el mismo
+        // mensaje se repite, el lector lo vuelve a anunciar.
+        setToastAnnouncement('');
+        requestAnimationFrame(() => setToastAnnouncement(message));
+    }, []);
+    const scheduleToast = useCallback((key: ToastKey, expire: () => void) => {
+        const prev = toastTimersRef.current[key];
+        if (prev?.id !== null && prev?.id !== undefined) window.clearTimeout(prev.id);
+        const ms = TOAST_MS[key];
+        toastTimersRef.current[key] = {
+            id: window.setTimeout(expire, ms),
+            deadline: Date.now() + ms, remaining: ms, expire,
+        };
+    }, []);
+    const pauseToast = useCallback((key: ToastKey) => {
+        const entry = toastTimersRef.current[key];
+        if (!entry || entry.id === null) return;
+        entry.remaining = Math.max(0, entry.deadline - Date.now());
+        window.clearTimeout(entry.id);
+        entry.id = null;
+    }, []);
+    const resumeToast = useCallback((key: ToastKey) => {
+        const entry = toastTimersRef.current[key];
+        if (!entry || entry.id !== null) return;
+        entry.deadline = Date.now() + entry.remaining;
+        entry.id = window.setTimeout(entry.expire, entry.remaining);
+    }, []);
+    const closeToast = useCallback((key: ToastKey, hide: () => void) => {
+        const entry = toastTimersRef.current[key];
+        if (entry?.id !== null && entry?.id !== undefined) window.clearTimeout(entry.id);
+        delete toastTimersRef.current[key];
+        // Cerrar con teclado no debe perder el foco a <body>; con
+        // toque y el foco en otra parte, no se mueve nada.
+        const wasFocused = document.activeElement
+            ?.closest(`[data-toast="${key}"]`) !== null &&
+            document.activeElement !== document.body;
+        hide();
+        if (wasFocused) {
+            document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+        }
+    }, []);
+    useEffect(() => () => {
+        Object.values(toastTimersRef.current).forEach(entry => {
+            if (entry?.id !== null && entry?.id !== undefined) window.clearTimeout(entry.id);
+        });
+    }, []);
 
     useEffect(() => {
-        const onWarning = () => {
-            setStorageWarning(true);
-            later(() => setStorageWarning(false), 6000);
+        if (!userCategoriesWarning) return;
+        announceToast(userCategoriesWarning);
+        scheduleToast('userCategories', () => setUserCategoriesWarning(null));
+    }, [userCategoriesWarning, announceToast, scheduleToast]);
+
+    // Almacenes ilegibles al cargar (corruptos o de una versión
+    // futura): se arrancó con defaults y alguno no se guardará en
+    // esta sesión. Se lee al montar, cuando useGameState y
+    // progresión ya cargaron los suyos; antes se perdía en silencio.
+    const [corruptWarning, setCorruptWarning] = useState<string | null>(null);
+    useEffect(() => {
+        const message = corruptLoadWarningMessage();
+        if (message) setCorruptWarning(message);
+    }, []);
+    useEffect(() => {
+        if (!corruptWarning) return;
+        announceToast(corruptWarning);
+        scheduleToast('corrupt', () => setCorruptWarning(null));
+    }, [corruptWarning, announceToast, scheduleToast]);
+
+    const showCatalogWarning = useCallback(() => {
+        setCatalogWarning(true);
+        announceToast(CATALOG_WARNING);
+        scheduleToast('catalog', () => setCatalogWarning(false));
+    }, [announceToast, scheduleToast]);
+
+    useEffect(() => {
+        const onWarning = (event: Event) => {
+            const detail = (event as CustomEvent<{
+                key?: string; pruned?: boolean; saved?: boolean;
+            }>).detail;
+            const message = storageWarningMessage(detail?.key ?? '', {
+                pruned: !!detail?.pruned,
+                saved: !!detail?.saved,
+            });
+            setStorageWarning(message);
+            announceToast(message);
+            scheduleToast('storage', () => setStorageWarning(null));
         };
         window.addEventListener('entrevelo:storage-warning', onWarning);
         return () => window.removeEventListener('entrevelo:storage-warning', onWarning);
-    }, []);
+    }, [announceToast, scheduleToast]);
 
     // Multi-pestaña, política segura: si otra pestaña de Entrevelo
     // guarda datos de juego, se avisa y NO se toca nada (ni recargar
@@ -105,19 +213,15 @@ function App() {
     // guardados idénticos no escriben (saveVersioned), así que una
     // pestaña en reposo no genera avisos.
     useEffect(() => {
-        let hideTimer: number | null = null;
         const onStorage = (event: StorageEvent) => {
             if (!isSharedStorageKey(event.key)) return;
             setMultiTabWarning(true);
-            if (hideTimer !== null) window.clearTimeout(hideTimer);
-            hideTimer = window.setTimeout(() => setMultiTabWarning(false), 8000);
+            announceToast(MULTI_TAB_WARNING);
+            scheduleToast('multiTab', () => setMultiTabWarning(false));
         };
         window.addEventListener('storage', onStorage);
-        return () => {
-            window.removeEventListener('storage', onStorage);
-            if (hideTimer !== null) window.clearTimeout(hideTimer);
-        };
-    }, []);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [announceToast, scheduleToast]);
 
     const [themeName, setThemeName] = useState<ThemeName>(() => {
         try {
@@ -191,7 +295,6 @@ function App() {
     const [isShuffling, setIsShuffling] = useState(false);
 
     const [isExiting, setIsExiting] = useState(false);
-    const [isPixelating, setIsPixelating] = useState(false);
     // Puerta neutra entre jugadores: espera a que quien recibe el
     // móvil confirme con un toque. Vive en gameState para persistir
     // si hay recarga con el móvil ya de mano en mano.
@@ -229,7 +332,10 @@ function App() {
         if (gameState.settings.largeText) root.setAttribute('data-text', 'large');
         else root.removeAttribute('data-text');
     }, [performanceLow, gameState.settings.highContrast, gameState.settings.largeText]);
-    const { partyPrompt, triggerPartyMessage, dismissPartyMessage, holdPartyMessage } = usePartyPrompts(gameState);
+    const {
+        partyPrompt, partyPaused, triggerPartyMessage, dismissPartyMessage,
+        holdPartyMessage, pausePartyMessage, resumePartyMessage,
+    } = usePartyPrompts(gameState);
     // Altavoz expandido no sobrevive al mensaje ni al cambio de fase:
     // el siguiente aviso no debe salir a pantalla completa sin pedirlo.
     useEffect(() => {
@@ -336,11 +442,12 @@ function App() {
             void fireConfetti({ particleCount: performanceLow ? 50 : 200, spread: 160, origin: { y: 0.5 }, colors: ['#ff0000','#00ff00','#0000ff','#ffff00'] });
             vibrate([100,50,100,50,200]);
             setKonamiToast(true);
-            later(() => setKonamiToast(false), 4000);
+            announceToast(KONAMI_MESSAGE);
+            scheduleToast('konami', () => setKonamiToast(false));
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [konamiActivated, performanceLow, gameState.phase, later, setGameState]);
+    }, [konamiActivated, performanceLow, gameState.phase, announceToast, scheduleToast, setGameState]);
 
     useEffect(() => {
         try {
@@ -425,14 +532,25 @@ function App() {
         if (!gameState.partyState.isHydrationLocked) return;
         const deadline = Date.now() + 15000;
         setHydrationTimer(15);
+        let lastShown = 15;
         const tick = () => {
-            setHydrationTimer(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+            // Oculta no se re-renderiza App 4 veces/s: al volver, el
+            // deadline da el valor correcto en el siguiente tick. Y
+            // visible tampoco: el valor cambia 1 vez/s, no 4.
+            if (document.hidden) return;
+            const next = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            if (next !== lastShown) {
+                lastShown = next;
+                setHydrationTimer(next);
+            }
         };
         const interval = window.setInterval(tick, 250);
         return () => window.clearInterval(interval);
     }, [gameState.partyState.isHydrationLocked]);
 
     const [pendingGameResult, setPendingGameResult] = useState<{ hydrationTimer: number; startsRevealing: boolean } | null>(null);
+    const shuffleFailedRef = useRef(false);
+    const backToSetupTimerRef = useRef<number | null>(null);
     // Diálogo anti-spoiler de ronda restaurada: trampa de foco.
     // Escape no descarta la ronda (sería destructivo por accidente).
     const restoredDialogRef = useDialogA11y(
@@ -442,29 +560,34 @@ function App() {
 
     const handleStartGame = async () => {
         if (gameState.players.length < 3 || startingRef.current) return;
+        // Empezar cancela una salida a la sala aún en su espera de
+        // 400 ms: la ronda nueva no se abandona sola.
+        if (backToSetupTimerRef.current !== null) {
+            window.clearTimeout(backToSetupTimerRef.current);
+            backToSetupTimerRef.current = null;
+        }
         startingRef.current = true;
         playSoundEffect('confirm');
         try {
             if (gameState.settings.shuffleEnabled) {
+                shuffleFailedRef.current = false;
                 setIsShuffling(true);
                 const result = await actions.runGameGeneration();
                 if (result.catalogError) {
                     setIsShuffling(false);
-                    setCatalogWarning(true);
-                    later(() => setCatalogWarning(false), 6000);
+                    showCatalogWarning();
                     return;
                 }
-                setPendingGameResult(result);
+                if (shuffleFailedRef.current) completeShuffle(result);
+                else setPendingGameResult(result);
             } else {
                 const result = await actions.runGameGeneration();
                 if (result.catalogError) {
-                    setCatalogWarning(true);
-                    later(() => setCatalogWarning(false), 6000);
+                    showCatalogWarning();
                     return;
                 }
                 if (result.hydrationTimer > 0) setHydrationTimer(result.hydrationTimer);
                 setIsExiting(false);
-                setIsPixelating(false);
                 setPendingNextIndex(null);
                 if (gameState.settings.partyMode && result.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
             }
@@ -473,16 +596,25 @@ function App() {
         }
     };
 
-    const handleShuffleComplete = () => {
+    // Si el chunk de la animación de barajado cae, la ronda no se
+    // queda esperando a una animación que nunca terminará: se salta
+    // y se completa igual, llegue el fallo antes de generar la
+    // ronda (handleStartGame lo recoge) o después.
+    const completeShuffle = (result: { hydrationTimer: number; startsRevealing: boolean } | null) => {
         setIsShuffling(false);
-        if (pendingGameResult && pendingGameResult.hydrationTimer > 0) {
-            setHydrationTimer(pendingGameResult.hydrationTimer);
+        if (result && result.hydrationTimer > 0) {
+            setHydrationTimer(result.hydrationTimer);
         }
         setPendingGameResult(null);
         setIsExiting(false);
-        setIsPixelating(false);
         setPendingNextIndex(null);
-        if (gameState.settings.partyMode && pendingGameResult?.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
+        if (gameState.settings.partyMode && result?.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
+    };
+    const handleShuffleComplete = () => completeShuffle(pendingGameResult);
+    const handleShuffleError = () => {
+        shuffleFailedRef.current = true;
+        if (pendingGameResult) completeShuffle(pendingGameResult);
+        else setIsShuffling(false);
     };
 
     const handleNextPlayer = useCallback((viewTime: number) => {
@@ -558,15 +690,26 @@ function App() {
 
     const handleBackToSetup = () => {
         setPendingNextIndex(null);
-        setIsPixelating(true);
         vibrate(10);
-        later(() => {
+        // 400 ms de salida antes de montar setup: absorbe el doble
+        // toque que caería sobre un control de la sala. (La antigua
+        // «disolución» marcaba SetupView, desmontada en ese momento:
+        // nunca se vio; se retiró sin cambiar el tiempo.)
+        // Cancelable y con guarda de fase: si la mesa confirma salir
+        // y acto seguido pulsa «Nueva partida», este temporizador no
+        // debe abandonar la ronda recién creada.
+        const phaseAtSchedule = gameState.phase;
+        if (backToSetupTimerRef.current !== null) {
+            window.clearTimeout(backToSetupTimerRef.current);
+        }
+        backToSetupTimerRef.current = window.setTimeout(() => {
+            backToSetupTimerRef.current = null;
+            if (gameStateRef.current.phase !== phaseAtSchedule) return;
             startTransition(() => {
                 // Si la ronda no se confirmó, abandonarla no quema la
                 // palabra ni mueve contadores; si se confirmó, solo limpia.
                 actions.abandonRound();
             });
-            setIsPixelating(false);
         }, 400);
     };
 
@@ -577,7 +720,6 @@ function App() {
             handleBackToSetup();
             return;
         }
-        setIsPixelating(false);
         vibrate(10);
         handleStartGame();
     };
@@ -597,6 +739,7 @@ function App() {
             } as React.CSSProperties}
             className={`w-full h-full relative overflow-hidden transition-colors duration-700 ${(themeName === 'aura' || themeName === 'luminous') ? 'aura-mode' : ''}`}
         >
+            <OptionalBoundary label="fondo">
             <Suspense fallback={null}>
                 <Background
                     theme={theme}
@@ -607,7 +750,9 @@ function App() {
                     performanceMode={performanceLow}
                 />
             </Suspense>
+            </OptionalBoundary>
 
+            <OptionalBoundary label="barajado" onError={handleShuffleError}>
             <Suspense fallback={null}>
                 {isShuffling && (
                     <CardShuffle
@@ -617,6 +762,7 @@ function App() {
                     />
                 )}
             </Suspense>
+            </OptionalBoundary>
 
             {gameState.settings.partyMode && partyPrompt && (() => {
                 // Altavoz solo en momentos seguros: setup o resultados,
@@ -628,6 +774,10 @@ function App() {
                     <div className={speaker
                         ? 'contents'
                         : `absolute left-0 right-0 z-50 flex justify-center px-4 pointer-events-none ${gameState.phase === 'revealing' ? 'bottom-28' : 'top-20'}`}>
+                        <OptionalBoundary
+                            label="aviso Fiesta"
+                            onError={() => { setPartyExpanded(false); dismissPartyMessage(); }}
+                        >
                         <Suspense fallback={null}>
                             <PartyNotification
                                 prompt={partyPrompt.text}
@@ -635,30 +785,43 @@ function App() {
                                 soundEnabled={gameState.settings.partyVoiceEnabled && gameState.settings.soundEnabled}
                                 alcoholFree={gameState.settings.partyAlcoholFree}
                                 speaker={speaker}
+                                paused={partyPaused}
+                                onPause={pausePartyMessage}
+                                onResume={resumePartyMessage}
                                 onExpand={safeMoment && !speaker ? () => { holdPartyMessage(); setPartyExpanded(true); } : undefined}
                                 onDismiss={() => { setPartyExpanded(false); dismissPartyMessage(); }}
                             />
                         </Suspense>
+                        </OptionalBoundary>
                     </div>
                 );
             })()}
 
-            {showMagistradoAnnouncement && gameState.magistradoData && (
+            {showMagistradoAnnouncement && gameState.magistradoData && (() => {
+                const continueToResults = () => {
+                    setShowMagistradoAnnouncement(false);
+                    setGameState(prev => ({ ...prev, phase: 'results' }));
+                    if (gameState.settings.partyMode) later(() => triggerPartyMessage('results'), 500);
+                };
+                return (
+                <OptionalBoundary label="anuncio Magistrado" onError={continueToResults}>
                 <Suspense fallback={null}>
                     <MagistradoAnnouncement
                         alcaldeName={gameState.magistradoData.alcaldePlayerName}
                         theme={theme}
-                        onContinue={() => {
-                            setShowMagistradoAnnouncement(false);
-                            setGameState(prev => ({ ...prev, phase: 'results' }));
-                            if (gameState.settings.partyMode) later(() => triggerPartyMessage('results'), 500);
-                        }}
+                        onContinue={continueToResults}
                     />
                 </Suspense>
-            )}
+                </OptionalBoundary>
+                );
+            })()}
 
             {/* Debug solo en setup: nunca accesible durante revelado/debate. */}
             {gameState.debugState.isEnabled && gameState.phase === 'setup' && (
+                <OptionalBoundary
+                    label="debug"
+                    onError={() => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, isEnabled: false } }))}
+                >
                 <Suspense fallback={null}>
                     <DebugConsole
                         gameState={gameState}
@@ -687,13 +850,8 @@ function App() {
                             } = gameState;
                             // Y tampoco la ronda confirmada sin descifrar:
                             // su palabra/impostores no salen por el debug.
-                            exportableState.history = {
-                                ...exportableState.history,
-                                matchLogs: exportableState.history.matchLogs
-                                    .filter(log => log.id !== nightSummaryExcludeRoundId),
-                                nightRounds: (exportableState.history.nightRounds || [])
-                                    .filter(record => record.id !== nightSummaryExcludeRoundId),
-                            };
+                            exportableState.history = historyWithoutRound(
+                                exportableState.history, nightSummaryExcludeRoundId);
                             const state = JSON.stringify(exportableState, null, 2);
                             const blob = new Blob([state], { type: 'application/json' });
                             const url = URL.createObjectURL(blob);
@@ -754,9 +912,10 @@ function App() {
                         }}
                     />
                 </Suspense>
+                </OptionalBoundary>
             )}
 
-            <main className="h-full">
+            <main className="h-full" tabIndex={-1}>
             <Suspense fallback={<LoadingSpinner theme={theme} />}>
                 {gameState.phase === 'setup' && (
                     <SetupView
@@ -772,7 +931,6 @@ function App() {
                         onOpenSettings={openSettings}
                         onOpenCategories={openCategories}
                         theme={theme}
-                        isPixelating={isPixelating}
                         hydrationTimer={hydrationTimer}
                         onHydrationUnlock={handleHydrationUnlock}
                         onCyclePlayerColor={actions.cyclePlayerColor}
@@ -879,36 +1037,75 @@ function App() {
             </Suspense>
             </main>
 
-            {konamiToast && (
-                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
-                    style={{ backgroundColor: theme.cardBg, color: theme.text, border: `1px solid ${theme.accent}` }}>
-                    🎮 Código Konami activado. La mesa te ha visto. Eso es todo.
-                </div>
-            )}
-            {storageWarning && (
-                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
-                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
-                    Almacenamiento casi lleno: se ha podado el historial para seguir guardando.
-                </div>
-            )}
-            {userCategoriesWarning && (
-                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
-                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
-                    No se pudieron cargar tus categorías propias. Para no perderlas, ajustes e historial no se guardarán en esta sesión.
-                </div>
-            )}
-            {catalogWarning && (
-                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
-                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
-                    No se pudieron cargar las categorías. Revisa la conexión y vuelve a intentarlo.
-                </div>
-            )}
-            {multiTabWarning && (
-                <div role="status" className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] px-4 py-2 rounded-full text-[11px] font-bold shadow-xl text-center max-w-[calc(100vw-2rem)]"
-                    style={{ backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' }}>
-                    Otra pestaña de Entrevelo está guardando datos. Para no pisaros, jugad en una sola pestaña.
-                </div>
-            )}
+            {/* Región viva persistente: siempre montada, solo cambia
+                el texto. Los avisos visibles son presentación + cierre
+                (el texto va aria-hidden para no anunciar dos veces;
+                el botón de cierre lleva el mensaje en su etiqueta). */}
+            <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-live-region>
+                {toastAnnouncement}
+            </div>
+            <div className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[300] flex flex-col items-center gap-2 w-max max-w-[calc(100vw-2rem)] pointer-events-none">
+                {([
+                    konamiToast && {
+                        key: 'konami' as ToastKey, message: KONAMI_MESSAGE,
+                        hide: () => setKonamiToast(false),
+                        style: { backgroundColor: theme.cardBg, color: theme.text, border: `1px solid ${theme.accent}` },
+                    },
+                    storageWarning && {
+                        key: 'storage' as ToastKey, message: storageWarning,
+                        hide: () => setStorageWarning(null),
+                        style: { backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' },
+                    },
+                    corruptWarning && {
+                        key: 'corrupt' as ToastKey, message: corruptWarning,
+                        hide: () => setCorruptWarning(null),
+                        style: { backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' },
+                    },
+                    userCategoriesWarning && {
+                        key: 'userCategories' as ToastKey, message: userCategoriesWarning,
+                        hide: () => setUserCategoriesWarning(null),
+                        style: { backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' },
+                    },
+                    catalogWarning && {
+                        key: 'catalog' as ToastKey, message: CATALOG_WARNING,
+                        hide: () => setCatalogWarning(false),
+                        style: { backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' },
+                    },
+                    multiTabWarning && {
+                        key: 'multiTab' as ToastKey, message: MULTI_TAB_WARNING,
+                        hide: () => setMultiTabWarning(false),
+                        style: { backgroundColor: 'rgba(120,53,15,0.92)', color: '#fde68a' },
+                    },
+                ].filter(Boolean) as {
+                    key: ToastKey; message: string; hide: () => void;
+                    style: React.CSSProperties;
+                }[]).map(toast => (
+                    <div
+                        key={toast.key}
+                        data-toast={toast.key}
+                        onMouseEnter={() => pauseToast(toast.key)}
+                        onMouseLeave={() => resumeToast(toast.key)}
+                        onFocus={() => pauseToast(toast.key)}
+                        onBlur={e => {
+                            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                resumeToast(toast.key);
+                            }
+                        }}
+                        className="pointer-events-auto flex items-center gap-1 pl-4 pr-1.5 py-1.5 rounded-full text-[11px] font-bold shadow-xl text-center max-w-full"
+                        style={toast.style}
+                    >
+                        <span aria-hidden="true" className="min-w-0 break-words">{toast.message}</span>
+                        <button
+                            type="button"
+                            aria-label={`Cerrar aviso: ${toast.message}`}
+                            onClick={() => closeToast(toast.key, toast.hide)}
+                            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full active:scale-95 transition-transform"
+                        >
+                            <span aria-hidden="true" className="text-base leading-none">✕</span>
+                        </button>
+                    </div>
+                ))}
+            </div>
 
             {/* Ronda restaurada tras recarga: pantalla neutra anti-spoiler */}
             {restoredRound && gameState.phase === 'setup' && (
@@ -921,7 +1118,7 @@ function App() {
                         <p className="ev-eyebrow">
                             Ronda en curso recuperada{restoredRound.phase === 'revealing' ? ` · ${resumePromptFor(restoredRound).index + 1}/${resumePromptFor(restoredRound).total}` : ''}
                         </p>
-                        <h2 className="ev-section-title break-words">
+                        <h2 tabIndex={-1} data-dialog-initial className="ev-section-title break-words">
                             Pasa el móvil a {resumePromptFor(restoredRound).nextPlayerName}
                         </h2>
                         <p className="text-xs opacity-70">
@@ -930,8 +1127,7 @@ function App() {
                         <button
                             onClick={async () => {
                                 if (!await actions.resumeRestoredRound()) {
-                                    setCatalogWarning(true);
-                                    later(() => setCatalogWarning(false), 6000);
+                                    showCatalogWarning();
                                 }
                             }}
                             className="ev-btn ev-btn-primary w-full min-h-[52px] text-sm"
@@ -965,6 +1161,7 @@ function App() {
 
             {/* Progression Unlock Overlay */}
             {pendingUnlocks.length > 0 && unlocksVisible && (
+                <OptionalBoundary label="desbloqueos" onError={dismissUnlocks}>
                 <Suspense fallback={null}>
                     <UnlockNotification
                         unlocks={pendingUnlocks}
@@ -972,10 +1169,15 @@ function App() {
                         onDismiss={dismissUnlocks}
                     />
                 </Suspense>
+                </OptionalBoundary>
             )}
 
             <Suspense fallback={null}>
                 {settingsEverOpen && (
+                <OptionalBoundary
+                    label="ajustes"
+                    fallback={settingsOpen ? <ChunkFallback label="los ajustes" onClose={closeSettings} /> : null}
+                >
                 <SettingsDrawer
                     isOpen={settingsOpen}
                     onClose={closeSettings}
@@ -992,12 +1194,17 @@ function App() {
                     onLoadSettingsPreset={actions.loadSettingsPreset}
                     onDeleteSettingsPreset={actions.deleteSettingsPreset}
                 />
+                </OptionalBoundary>
                 )}
 
                 {/* En layout con pestañas el selector vive inline en setup;
                     montar también el modal duplicaba estado y su foto vieja
                     de conjuntos podía pisar los guardados en el inline. */}
                 {!gameState.settings.useTabbedLayout && categoriesEverOpen && (
+                <OptionalBoundary
+                    label="categorías"
+                    fallback={categoriesOpen ? <ChunkFallback label="las categorías" onClose={closeCategories} /> : null}
+                >
                 <CategorySelector
                     isOpen={categoriesOpen}
                     onClose={closeCategories}
@@ -1019,14 +1226,20 @@ function App() {
                     categoryPresets={categoryPresets}
                     onCategoryPresetsChange={setCategoryPresets}
                 />
+                </OptionalBoundary>
                 )}
 
                 {manualEverOpen && (
+                <OptionalBoundary
+                    label="manual"
+                    fallback={howToPlayOpen ? <ChunkFallback label="el manual" onClose={closeManual} /> : null}
+                >
                 <ManualView
                     isOpen={howToPlayOpen}
                     onClose={closeManual}
                     theme={theme}
                 />
+                </OptionalBoundary>
                 )}
             </Suspense>
         </div>

@@ -43,12 +43,21 @@ export const DecisionShell: React.FC<ShellProps> = ({
     extra,
     children,
 }) => {
-    const headingRef = useInitialFocus<HTMLHeadingElement>();
+    // Foco inicial en un contenedor neutro, nunca en el título: el
+    // título dice el rol («eres impostor…») y TalkBack lee en voz
+    // alta el elemento enfocado al abrirse la pantalla, sin gesto
+    // del dueño. El título queda como siguiente parada al deslizar,
+    // que ya es lectura deliberada.
+    const shellRef = useInitialFocus<HTMLDivElement>();
     return (
-        <div className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in slide-in-from-bottom-4 duration-500">
+        <div
+            ref={shellRef}
+            tabIndex={-1}
+            role="group"
+            aria-label={`Decisión privada de ${playerName}`}
+            className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in slide-in-from-bottom-4 duration-500"
+        >
             <h3
-                ref={headingRef}
-                tabIndex={-1}
                 className="w-full max-w-sm text-center text-lg font-extrabold leading-snug break-words"
                 style={{ color: theme.text }}
             >

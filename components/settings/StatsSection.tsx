@@ -107,7 +107,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                         <span className="text-xl font-black" style={{ color: theme.text }}>{stats.totalRounds}</span>
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
-                        <div className="flex items-center gap-1 opacity-70">
+                        <div className="flex items-center gap-1">
                             <Skull size={10} style={{ color: readableAccent(theme) }} />
                             <span className="text-[11px] " style={{ color: theme.sub }}>Más veces impostor</span>
                         </div>
@@ -127,7 +127,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                         )}
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
-                        <div className="flex items-center gap-1 opacity-70">
+                        <div className="flex items-center gap-1">
                             <Trophy size={10} style={{ color: readableAccent(theme) }} />
                             <span className="text-[11px] " style={{ color: theme.sub }}>Mayor racha sin ser impostor</span>
                         </div>

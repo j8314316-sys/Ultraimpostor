@@ -9,13 +9,16 @@ const { parseColor, withAlpha, readableOn, contrastRatio, alertTextColor, readab
 const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
 const { matchesSearch: matchesSettings, SECTION_KEYWORDS, searchNotices, hasSearchResults } = await importTs('components/settings/settingsUtils.ts');
 const { runVocalisProtocol } = await importTs('utils/protocols/vocalis.ts');
-const { sanitizePlayers } = await importTs('utils/identity.ts');
+const { sanitizePlayers, truncateText } = await importTs('utils/identity.ts');
 const { sanitizeInProgressRound } = await importTs('utils/persistence.ts');
 const { getPlayerInitials } = await importTs('utils/playerHelpers.ts');
 const { getTheme, THEMES } = await importTs('constants.ts');
 const { mergePendingUnlocks, MAX_PENDING_UNLOCKS } = await importTs('utils/progression/unlockQueue.ts');
-const { pruneProfiles, sanitizeProfiles } = await importTs('utils/persistence.ts');
+const { pruneProfiles, sanitizeProfiles, sanitizeSettingsPresets, sanitizeCategoryPresets } = await importTs('utils/persistence.ts');
 const { resolveCategoryIdsWithReport } = await importTs('utils/categoryId.ts');
+const { pickHints } = await importTs('utils/lexicon/wordSelection.ts');
+const { impostorHintLabel } = await importTs('utils/resultsLabels.ts');
+const { nightSummaryShareText } = await importTs('utils/nightSummary.ts');
 
 let failures = 0;
 const check = (name, cond) => {
@@ -234,6 +237,141 @@ check('getTheme rechaza nombres del prototipo',
         sameIds(manifest.TROPHY_IDS, TROPHIES) &&
         sameIds(manifest.COLLECTIBLE_IDS, COLLECTIBLES) &&
         sameIds(manifest.SET_IDS, SETS));
+}
+
+// Barajado uniforme (noche 2026-12-14): ordenar con comparador
+// aleatorio sesgaba «Sorpréndeme» y la vista previa de categoría.
+// Guarda doble: ningún sort aleatorio en el código y shuffleArray
+// reparte la inclusión de forma uniforme (RNG con semilla, sin
+// aleatoriedad real en el test).
+{
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+        e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
+    const biased = [...walk('components'), ...walk('hooks'), ...walk('utils')]
+        .filter(f => /\.tsx?$/.test(f))
+        .filter(f => /sort\(\s*\(\)\s*=>\s*Math\.random/.test(readFileSync(f, 'utf8')));
+    check('sin barajado sesgado sort(() => Math.random()) en el código',
+        biased.length === 0);
+
+    const { shuffleArray } = await importTs('utils/utils/helpers.ts');
+    const realRandom = Math.random;
+    let seed = 20261214;
+    Math.random = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+    };
+    try {
+        const n = 52, k = 15, trials = 20000;
+        const counts = new Array(n).fill(0);
+        const base = [...Array(n).keys()];
+        for (let t = 0; t < trials; t++) {
+            shuffleArray(base).slice(0, k).forEach(x => counts[x]++);
+        }
+        const expected = trials * k / n;
+        // ±6% relativo: el sesgo antiguo desviaba +50% la primera.
+        check('shuffleArray: inclusión uniforme al elegir 15 de 52',
+            counts.every(c => Math.abs(c - expected) < expected * 0.06) &&
+            shuffleArray(base).length === n &&
+            new Set(shuffleArray(base)).size === n);
+    } finally {
+        Math.random = realRandom;
+    }
+}
+
+// Truncado por grafemas y saneados que no parten identidad.
+{
+    const family = '👨‍👩‍👧‍👦';
+    check('truncateText: no parte emoji compuesto ni deja surrogates',
+        truncateText(`Ana${family}Luis`, 4) === `Ana${family}` &&
+        truncateText('a'.repeat(50), 40).length === 40 &&
+        truncateText('hola', 0) === '');
+    const longA = `${'A'.repeat(40)}-uno`;
+    const longB = `${'A'.repeat(40)}-dos`;
+    const deduped = sanitizePlayers([
+        { id: '1', name: longA }, { id: '2', name: longB }, { id: '3', name: 'Bea' }]);
+    check('sanitizePlayers: deduplica tras truncar a 40',
+        deduped.length === 2 && deduped[0].name === 'A'.repeat(40));
+    const emojiName = sanitizePlayers([{ id: '1', name: `${'B'.repeat(39)}${family}extra` }]);
+    check('sanitizePlayers: emoji al borde queda entero',
+        emojiName[0].name === `${'B'.repeat(39)}${family}`);
+    const presetDefaults = {
+        hintMode: false, trollMode: false, partyMode: false,
+        partyIntensity: 'auto', partyMessageFrequency: 'normal',
+        partyAlcoholFree: false, partyVoiceEnabled: false, partySpeakerMode: false,
+        architectMode: false, oracleMode: false, vanguardiaMode: false,
+        nexusMode: false, passPhoneMode: true, shuffleEnabled: false,
+        impostorEffects: true, revealMethod: 'hold', swipeSensitivity: 'medium',
+        holdRevealSpeed: 'medium', hapticFeedback: true, soundEnabled: true,
+        discreetRevealMode: true, selectedCategories: [], renunciaMode: false,
+        protocolMagistrado: false, magistradoMinPlayers: 6,
+        memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+        categoryRepetitionAvoidance: 'medium', rareCategoryBoost: false,
+        rotationMode: false, favoriteCategories: [], explorerMode: false,
+        allowReReveal: false, performanceMode: false, performancePreference: 'auto',
+        largeText: false, highContrast: false,
+        useSifonMode: false, usePrismaMode: false, usePrismaLiteMode: false,
+        useTabbedLayout: false, disableUnlockPopups: false,
+    };
+    const presets = sanitizeSettingsPresets([
+        { id: 'dup', name: 'Uno', settings: {} }, { id: 'dup', name: 'Dos', settings: {} }], presetDefaults);
+    const catPresets = sanitizeCategoryPresets([
+        { id: 'dup', name: 'Uno', categories: [] }, { id: 'dup', name: 'Dos', categories: [] }]);
+    check('presets con ID repetido: se regenera el segundo (borrar uno no borra ambos)',
+        presets.length === 2 && presets[0].id !== presets[1].id &&
+        catPresets.length === 2 && catPresets[0].id !== catPresets[1].id);
+    const profiles = sanitizeProfiles([
+        { profileId: 'dup', name: 'Jose', statsKey: '  JOSE  ', saved: true },
+        { profileId: 'dup', name: 'Bea', statsKey: 'bea', saved: true }]);
+    check('perfiles: statsKey normalizada y profileId repetido regenerado',
+        profiles.length === 2 && profiles[0].statsKey === 'jose' &&
+        profiles[0].profileId !== profiles[1].profileId);
+}
+
+// pickHints (Prisma/Sifón/Vanguardia): sin sesgo posicional, la
+// tercera pista del catálogo también sale; sin duplicados ni
+// placeholders.
+{
+    const pair = { civ: 'Perro', imp: 'Gato', hints: ['ladra', 'hueso', 'correa'] };
+    const seen = { ladra: 0, hueso: 0, correa: 0 };
+    let dup = false;
+    for (let i = 0; i < 3000; i++) {
+        const picked = pickHints(pair, 2);
+        if (picked.length !== 2 || new Set(picked).size !== 2) dup = true;
+        for (const h of picked) seen[h]++;
+    }
+    check('pickHints: 2 pistas únicas y la tercera también sale (~2/3)',
+        !dup && Object.values(seen).every(n => n > 1700 && n < 2300));
+    check('pickHints: placeholders y vacías fuera, degrada a lo que hay',
+        pickHints({ civ: 'X', imp: 'Y', hints: ['Sin Pista', '  '] }, 2).length === 0 &&
+        pickHints({ civ: 'X', imp: 'Y', hints: ['única'] }, 2).join() === 'única');
+}
+
+// Resultados veraces (noche 2026-12-14): marcadores sin pista y
+// Falsa Alarma sin impostor no se etiquetan como pista/impostor.
+check('etiqueta de pista clasifica fantasma, sifonado y pista real',
+    impostorHintLabel('MODO FANTASMA — SIN PISTAS') === 'Modo fantasma — sin pistas' &&
+    impostorHintLabel('Tu compañero impostor Ana te ha robado la pista')
+        === 'Tu compañero impostor Ana te ha robado la pista' &&
+    impostorHintLabel('PISTA: ladra') === 'Pista: ladra' &&
+    impostorHintLabel('ERES EL IMPOSTOR') === 'Impostor sin pista' &&
+    impostorHintLabel('') === 'Impostor sin pista');
+check('compartir resumen de Falsa Alarma dice «sin impostor», sin hueco',
+    nightSummaryShareText({
+        totalRounds: 1, shownRounds: 1, startedAt: null, endedAt: null,
+        categories: [], protocols: [], spoilersRevealed: true,
+        rounds: [{ id: 'r1', round: 1, timestamp: 0, categoryName: 'Animales',
+            isTroll: true, protocols: [], word: 'Perro', impostors: [] }],
+    }, { includeSpoilers: true }).includes('sin impostor'));
+{
+    const hits = (q) => Object.entries(SECTION_KEYWORDS)
+        .filter(([, kw]) => matchesSettings(q, kw)).map(([id]) => id);
+    check('ajustes: silenciar/notificaciones/háptica/impulso/prestigio encuentran su control',
+        hits('silenciar').includes('interfaz') &&
+        hits('notificaciones').includes('interfaz') &&
+        hits('háptica').includes('revelacion') &&
+        hits('impulso').includes('categorias') &&
+        hits('prestigio').includes('estadisticas'));
 }
 
 if (failures > 0) { console.log(`Puro: ${failures} FALLOS`); process.exit(1); }

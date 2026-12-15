@@ -36,8 +36,8 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
     // la filtración de tus pistas al revelar después de ti; saben que
     // el impostor tiene esas pistas, pero no quién es.
     const witnessText = isLite
-        ? 'un civil de los que revelen después de ti quedará como testigo: verá esas pistas y sabrá que las tienes, sin saber quién eres'
-        : 'los civiles que revelen después de ti quedarán como testigos: verán esas pistas y sabrán que las tienes, sin saber quién eres';
+        ? 'un civil de los que revelen después de ti —nunca el inmediato— quedará como testigo: verá esas pistas y sabrá que las tienes, sin saber quién eres'
+        : 'los civiles que revelen después de ti —salvo el inmediato— quedarán como testigos: verán esas pistas y sabrán que las tienes, sin saber quién eres';
 
     return (
         <DecisionShell

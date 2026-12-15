@@ -8,6 +8,7 @@ import { buildOracleOptions } from '../utils/oracleHints';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
 import { prefersReducedMotion } from '../hooks/useDialog';
+import { useAutoHideOnBackground } from '../hooks/useAutoHide';
 import { vibrate } from '../utils/haptics';
 import { withAlpha } from '../utils/color';
 
@@ -283,6 +284,15 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         viewStartTime.current = 0;
         applyDrag();
     };
+
+    // Segundo plano con la carta revelada (o a medio deslizar): se
+    // tapa sola, sin avanzar de jugador. Durante la transmisión del
+    // Oráculo o la salida ya no se toca: la elección está hecha y
+    // el flujo se completa al volver.
+    useAutoHideOnBackground(
+        (isRevealed || isDragging) && !isExiting && !isTransmitting,
+        handleHide
+    );
 
     const handleOracleOptionSelect = (hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;

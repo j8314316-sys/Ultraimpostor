@@ -28,6 +28,9 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let ambientNodes: { stop: () => void } | null = null;
 let gestureSeen = false;
+/** Token de la suspensión diferida en reposo: cualquier actividad
+ *  (despertar, gesto, efecto) lo invalida para no suspender a mitad. */
+let idleSuspendEpoch = 0;
 
 const clampVolume = (v: number) =>
     Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.15;
@@ -50,6 +53,14 @@ export function noteUserGesture(): void {
 function ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     try {
+        // Contexto cerrado (p. ej. tras una interrupción larga en
+        // iOS): se descarta y se recrea, o el sonido moría para
+        // toda la sesión.
+        if (ctx && (ctx.state as string) === 'closed') {
+            ctx = null;
+            master = null;
+            ambientNodes = null;
+        }
         if (!ctx) {
             const AC = window.AudioContext ||
                 (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -59,7 +70,11 @@ function ensureContext(): AudioContext | null {
             master.gain.value = config.volume;
             master.connect(ctx.destination);
         }
-        if (ctx.state === 'suspended' && document.visibilityState === 'visible') {
+        // 'interrupted' es el estado de iOS tras auriculares/Siri/
+        // alarma sin cambio de visibilidad: también hay que
+        // reanudarlo, o el ambiente quedaba mudo hasta ocultar y
+        // volver a mostrar la app.
+        if ((ctx.state as string) !== 'running' && document.visibilityState === 'visible') {
             void ctx.resume().catch(() => { /* autoplay: se reintentará en el próximo gesto */ });
         }
         return ctx;
@@ -140,12 +155,24 @@ export function handleAudioVisibility(visible: boolean): void {
     }
 }
 
-/** Reposo: para el ambiente; al despertar, reanuda si sigue activo. */
+/** Reposo: para el ambiente y suspende el contexto tras el fundido
+ *  (sin nodos seguía renderizando silencio con la pantalla olvidada);
+ *  al despertar, reanuda si sigue activo. */
 export function handleAudioIdle(idle: boolean): void {
     if (idle) {
         stopAmbient();
-    } else if (config.enabled && gestureSeen && ctx) {
-        void ctx.resume().then(() => startAmbient()).catch(() => { /* noop */ });
+        if (!ctx || typeof window === 'undefined') return;
+        const epoch = ++idleSuspendEpoch;
+        window.setTimeout(() => {
+            if (epoch !== idleSuspendEpoch || ambientNodes || !ctx) return;
+            if (document.documentElement.dataset.idle !== 'true') return;
+            void ctx.suspend().catch(() => { /* noop */ });
+        }, 1000);
+    } else {
+        idleSuspendEpoch++;
+        if (config.enabled && gestureSeen && ctx) {
+            void ctx.resume().then(() => startAmbient()).catch(() => { /* noop */ });
+        }
     }
 }
 
@@ -164,23 +191,47 @@ const EFFECT_NOTES: Record<SoundEffect, Array<{ freq: number; at: number; dur: n
 
 export function playSoundEffect(effect: SoundEffect): void {
     if (!config.enabled) return;
+    // Oculta no se programa nada: un temporizador que vence con el
+    // móvil bloqueado (p. ej. «pass» a los 600 ms de pulsar
+    // siguiente) dejaba las notas encoladas sobre el currentTime
+    // congelado y el beep sonaba caducado al desbloquear, ya en
+    // manos de otra persona. Tampoco cuenta como gesto.
+    if (typeof document !== 'undefined' && document.hidden) return;
+    idleSuspendEpoch++; // un efecto cancela la suspensión en reposo
     gestureSeen = true; // los efectos siempre nacen de un gesto
     const ac = ensureContext();
     if (!ac || !master) return;
-    const now = ac.currentTime;
-    for (const note of EFFECT_NOTES[effect]) {
-        const osc = ac.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.value = note.freq;
-        const gain = ac.createGain();
-        gain.gain.setValueAtTime(0, now + note.at);
-        gain.gain.linearRampToValueAtTime(0.16, now + note.at + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + note.at + note.dur);
-        osc.connect(gain);
-        gain.connect(master);
-        osc.start(now + note.at);
-        osc.stop(now + note.at + note.dur + 0.05);
+    const schedule = () => {
+        if (!master || (typeof document !== 'undefined' && document.hidden)) return;
+        const now = ac.currentTime;
+        for (const note of EFFECT_NOTES[effect]) {
+            const osc = ac.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = note.freq;
+            const gain = ac.createGain();
+            gain.gain.setValueAtTime(0, now + note.at);
+            gain.gain.linearRampToValueAtTime(0.16, now + note.at + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + note.at + note.dur);
+            osc.connect(gain);
+            gain.connect(master);
+            osc.start(now + note.at);
+            osc.stop(now + note.at + note.dur + 0.05);
+        }
+        // Si el ambiente estaba esperando un gesto, este vale.
+        startAmbient();
+    };
+    if ((ac.state as string) === 'running') {
+        schedule();
+    } else {
+        // Suspendido/interrumpido visible: programar ya encolaría
+        // las notas para cuando algo reanude el contexto (ráfaga
+        // caducada). Se espera a la reanudación y solo suena si
+        // sigue visible y casi al instante (primer gesto incluido).
+        const startedAt = performance.now();
+        void ac.resume()
+            .then(() => {
+                if (performance.now() - startedAt < 400) schedule();
+            })
+            .catch(() => { /* sin gesto válido: se descarta */ });
     }
-    // Si el ambiente estaba esperando un gesto, este vale.
-    startAmbient();
 }

@@ -30,6 +30,7 @@ const renunciaMod = await importTs('utils/protocols/renuncia.ts');
 const sifonMod = await importTs('utils/protocols/sifon.ts');
 const prismaMod = await importTs('utils/protocols/prisma.ts');
 const balance = await importTs('utils/core/balance.ts');
+const wordSel = await importTs('utils/lexicon/wordSelection.ts');
 const xpCalculator = await importTs('utils/progression/xpCalculator.ts');
 
 let failures = 0;
@@ -275,6 +276,247 @@ console.log('\n== SIMULACIÓN SEMBRADA: PARANOIA 8 JUGADORES ==');
     check('Prisma se ofrece en torno al 60 % de rondas elegibles',
         prisma / prismaElig > 0.45 && prisma / prismaElig < 0.75,
         `${prisma}/${prismaElig}`);
+}
+
+
+console.log('\n== FILTRACIÓN SIN IDENTIFICAR (decisión 1, 2026-12-15) ==');
+{
+    const pair = { civ: 'Perro', imp: 'Lobo', hints: ['h1', 'h2', 'h3'] };
+    const mk = (roles) => roles.map((isImp, i) => ({
+        id: `p${i}`, name: `Jugador${i}`, avatarIdx: i, role: isImp ? 'Impostor' : 'Civil',
+        word: isImp ? 'PISTA: h1' : 'Perro', realWord: 'Perro', isImp,
+        category: 'x', areScore: 0, impostorProbability: 0, viewTime: 0,
+    }));
+    const leakedIdx = (ps, key) => ps.map((p, i) => p[key]?.length ? i : -1).filter(i => i >= 0);
+
+    // Prisma completo, impostor primero: el inmediato (1) no recibe;
+    // los demás civiles posteriores sí.
+    let r = prismaMod.applyPrismaDecision('overload', mk([true, false, false, false]),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [] }, pair, {}, undefined, 0, [], 'p0');
+    check('Prisma: el civil inmediato nunca recibe la filtración',
+        JSON.stringify(leakedIdx(r.updatedGameData, 'leakedPrismaHints')) === '[2,3]',
+        `reciben=${leakedIdx(r.updatedGameData, 'leakedPrismaHints')}`);
+
+    // Prisma completo, único civil posterior = inmediato: sin filtración.
+    r = prismaMod.applyPrismaDecision('overload', mk([false, false, true, false]),
+        { activePlayerId: 'p2', decision: 'pending', leakedHints: [] }, pair, {}, undefined, 0, [], 'p2');
+    check('Prisma mesa mínima: sin alternativa no hay filtración',
+        leakedIdx(r.updatedGameData, 'leakedPrismaHints').length === 0);
+
+    // Prisma Lite mesa de 3, impostor primero: testigo es el tercero,
+    // nunca el inmediato (antes quedaba expuesto).
+    let liteOk = true;
+    for (let t = 0; t < 50; t++) {
+        seedRng(31000 + t);
+        r = prismaMod.applyPrismaDecision('overload', mk([true, false, false]),
+            { activePlayerId: 'p0', decision: 'pending', leakedHints: [], isLite: true },
+            pair, {}, undefined, 0, [], 'p0');
+        if (JSON.stringify(leakedIdx(r.updatedGameData, 'leakedPrismaHints')) !== '[2]') liteOk = false;
+    }
+    check('Prisma Lite mesa de 3: testigo nunca el inmediato', liteOk);
+
+    // Prisma Lite, único civil posterior = inmediato: sin testigo.
+    r = prismaMod.applyPrismaDecision('overload', mk([false, true, false]),
+        { activePlayerId: 'p1', decision: 'pending', leakedHints: [], isLite: true },
+        pair, {}, undefined, 0, [], 'p1');
+    check('Prisma Lite sin alternativa: sin testigo esa ronda',
+        leakedIdx(r.updatedGameData, 'leakedPrismaHints').length === 0 &&
+        !r.updatedPrismaData.witnessPlayerId);
+
+    // Sifón, sifonador primero: el primer civil posterior no recibe;
+    // el siguiente sí. El aliado queda sifonado igual.
+    let s = sifonMod.applySifonDecision('sifon', mk([true, false, false, true]),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] },
+        pair, 'p0');
+    check('Sifón: el primer civil tras el sifonador no recibe filtración',
+        JSON.stringify(leakedIdx(s.updatedGameData, 'leakedSifonHints')) === '[2]' &&
+        s.updatedGameData[3].isSiphoned === true,
+        `reciben=${leakedIdx(s.updatedGameData, 'leakedSifonHints')}`);
+
+    // Sifón, único civil posterior: sin filtración, aliado sifonado.
+    s = sifonMod.applySifonDecision('sifon', mk([true, false, true]),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] },
+        pair, 'p0');
+    check('Sifón sin alternativa: no se entrega filtración',
+        leakedIdx(s.updatedGameData, 'leakedSifonHints').length === 0 &&
+        s.updatedGameData[2].isSiphoned === true);
+}
+
+
+console.log('\n== ARQUITECTO: EXCLUSIÓN TEMPORAL (decisión 2, 2026-12-15) ==');
+{
+    const catId = Object.keys(categories.CATEGORIES_DATA)
+        .find(id => (categories.CATEGORIES_DATA[id]?.length ?? 0) >= 10);
+    const words = categories.CATEGORIES_DATA[catId].map(w => w.civ);
+    const history = persistence.emptyHistory();
+    history.architectCooldownWords = words.slice(0, -1);
+    const libre = words[words.length - 1];
+
+    let okSel = true;
+    for (let t = 0; t < 100; t++) {
+        seedRng(41000 + t);
+        const sel = wordSel.selectLexiconWord([catId], history, {});
+        if (sel.wordPair.civ !== libre) okSel = false;
+    }
+    check('selección normal: lo ofrecido y no elegido no sale la ronda siguiente', okSel);
+    check('puerta del Arquitecto: la exclusión cuenta en las palabras disponibles',
+        wordSel.architectAvailableWordCount([catId], history, libre) === 0);
+
+    // Con al menos 2 palabras libres, ninguna opción es de la exclusión
+    // (con 1 sola libre la segunda opción no tendría alternativa y la
+    // puerta del protocolo ya impediría que el Arquitecto saliera).
+    history.architectCooldownWords = words.slice(0, -3);
+    let okOpt = true;
+    for (let t = 0; t < 50; t++) {
+        seedRng(42000 + t);
+        const opts = wordSel.generateArchitectOptions([catId], history, []);
+        if (opts.some(o => history.architectCooldownWords.includes(o.wordPair.civ))) okOpt = false;
+    }
+    check('opciones del Arquitecto: tampoco reofrecen lo excluido si hay alternativa', okOpt);
+
+    // Confirmar una ronda con Arquitecto deja la exclusión puesta;
+    // confirmar la siguiente sin Arquitecto la caduca.
+    seedRng(43000);
+    const r = gameLogic.generateGameData({
+        players: players(6), impostorCount: 1, useHintMode: true,
+        useTrollMode: false, useArchitectMode: true, useOracleMode: false,
+        useVanguardiaMode: false, useNexusMode: false, useRenunciaMode: false,
+        useMagistradoMode: false, magistradoMinPlayers: 6, useSifonMode: false,
+        usePrismaMode: false, usePrismaLiteMode: false, selectedCats: [],
+        isPartyMode: false,
+        memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+        categorySettings: { repetitionAvoidance: 'medium', rareBoost: false, rotationMode: false, favorites: [], explorerMode: false },
+        history: persistence.emptyHistory(),
+        debugOverrides: { forceArchitect: true },
+    });
+    const offered = ['OfrecidaA', 'OfrecidaB', r.pendingRound.wordPair.civ];
+    const pending = { ...r.pendingRound, architectId: r.players.find(p => p.isArchitect)?.id ?? 'p0', architectOfferedWords: offered };
+    const conf = transaction.confirmRound(persistence.emptyHistory(), pending, { gameData: r.players });
+    check('al confirmar: exclusión = ofrecidas menos la elegida',
+        JSON.stringify(conf.history.architectCooldownWords) === '["OfrecidaA","OfrecidaB"]',
+        `cooldown=${conf.history.architectCooldownWords}`);
+    const pending2 = { ...pending, id: pending.id + '-2', roundNumber: pending.roundNumber + 1, architectId: undefined, architectOfferedWords: [] };
+    const conf2 = transaction.confirmRound(conf.history, pending2, { gameData: r.players });
+    check('una ronda después sin Arquitecto: la exclusión caduca',
+        conf2.history.architectCooldownWords.length === 0);
+}
+
+
+console.log('\n== PESO POR RACHA COMPRIMIDO (decisión 3, 2026-12-15) ==');
+{
+    const w = balance.streakWeight;
+    check('curva de racha: 1 en 0, monótona y con asíntota 2,5',
+        w(0) === 1 && w(1) > w(0) && w(4) > w(1) && w(15) > w(4) &&
+        w(15) < 2.2 && w(1000) < 2.5,
+        `s1=${w(1).toFixed(2)} s4=${w(4).toFixed(2)} s15=${w(15).toFixed(2)}`);
+
+    // Mesa de 6, 1 impostor, jugador con racha 15 y resto racha 0.
+    // Si no sale Oráculo, ¿cuánto delata? Simulación sembrada con la
+    // probabilidad de aparición real (min(0,85, 1-1/6)=0,833) y el
+    // peso real entre civiles.
+    const posterior = (weightFn) => {
+        seedRng(51000);
+        let notOracle = 0, impNotOracle = 0;
+        for (let t = 0; t < 60000; t++) {
+            const imp = Math.floor(rng() * 6);
+            let oracle = -1;
+            if (rng() < Math.min(0.85, Math.max(0.5, 1 - 1 / 6))) {
+                const civs = [0, 1, 2, 3, 4, 5].filter(i => i !== imp);
+                const weights = civs.map(i => weightFn(i === 0 ? 15 : 0));
+                let ticket = rng() * weights.reduce((a, b) => a + b, 0);
+                oracle = civs[civs.length - 1];
+                for (let k = 0; k < civs.length; k++) {
+                    ticket -= weights[k];
+                    if (ticket <= 0) { oracle = civs[k]; break; }
+                }
+            }
+            if (oracle !== 0) { notOracle++; if (imp === 0) impNotOracle++; }
+        }
+        return impNotOracle / notOracle;
+    };
+    const antes = posterior(s => Math.max(1, s));
+    const ahora = posterior(w);
+    check('ausencia de Oráculo con racha 15: delata mucho menos que antes',
+        ahora > 0.17 && ahora < 0.28 && ahora < antes - 0.08,
+        `antes=${(antes * 100).toFixed(1)}% ahora=${(ahora * 100).toFixed(1)}% (prior 16,7%)`);
+}
+
+
+console.log('\n== ROTACIÓN + ARQUITECTO (decisión 4, 2026-12-15) ==');
+{
+    const cats = Object.keys(categories.CATEGORIES_DATA)
+        .filter(id => (categories.CATEGORIES_DATA[id]?.length ?? 0) >= 10)
+        .slice(0, 3);
+    const history = persistence.emptyHistory();
+    history.rotationIndex = 0;
+    check('siguiente de rotación: la que toca tras la actual',
+        wordSel.nextRotationCategory(cats, history, []) === cats[1] &&
+        wordSel.nextRotationCategory(cats, { ...history, rotationIndex: 2 }, []) === cats[0] &&
+        wordSel.nextRotationCategory([], history, []) === null);
+    check('siguiente de rotación con favoritas: favoritas primero en el ciclo',
+        wordSel.nextRotationCategory(cats, history, [cats[2]]) === cats[0]);
+
+    // Las opciones del Arquitecto excluyendo la siguiente de rotación
+    // nunca la ofrecen si quedan otras categorías.
+    let ok = true;
+    for (let t = 0; t < 100; t++) {
+        seedRng(61000 + t);
+        const next = wordSel.nextRotationCategory(cats, history, []);
+        const opts = wordSel.generateArchitectOptions(cats, history, [], [next]);
+        if (opts.some(o => o.categoryName === next)) ok = false;
+    }
+    check('opciones del Arquitecto: nunca la categoría siguiente de rotación', ok);
+}
+
+
+console.log('\n== PISTA COMPARTIDA POR RONDA (decisión 5, 2026-12-15) ==');
+{
+    let rounds = 0, distinct = 0;
+    for (let t = 0; t < 200; t++) {
+        seedRng(71000 + t);
+        const r = gameLogic.generateGameData({
+            players: players(8), impostorCount: 3, useHintMode: true,
+            useTrollMode: false, useArchitectMode: false, useOracleMode: false,
+            useVanguardiaMode: false, useNexusMode: false, useRenunciaMode: false,
+            useMagistradoMode: false, magistradoMinPlayers: 6, useSifonMode: false,
+            usePrismaMode: false, usePrismaLiteMode: false, selectedCats: [],
+            isPartyMode: false,
+            memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+            categorySettings: { repetitionAvoidance: 'medium', rareBoost: false, rotationMode: false, favorites: [], explorerMode: false },
+            history: persistence.emptyHistory(),
+        });
+        if (r.isTrollEvent) continue;
+        rounds++;
+        const hints = new Set(r.players.filter(p => p.isImp).map(p => p.word));
+        if (hints.size !== 1) distinct++;
+    }
+    check('todos los impostores comparten la misma pista de la ronda',
+        rounds > 150 && distinct === 0, `${rounds} rondas, ${distinct} con pistas distintas`);
+
+    // Al reaplicar la palabra del Arquitecto, también compartida.
+    const pair = { civ: 'Perro', imp: 'Lobo', hints: ['h1', 'h2', 'h3'] };
+    const ps = [true, true, false].map((isImp, i) => ({
+        id: `p${i}`, name: `Jugador${i}`, avatarIdx: i, role: isImp ? 'Impostor' : 'Civil',
+        word: 'x', realWord: 'Perro', isImp, category: 'x', areScore: 0,
+        impostorProbability: 0, viewTime: 0,
+    }));
+    let okApply = true;
+    for (let t = 0; t < 50; t++) {
+        seedRng(72000 + t);
+        const out = transaction.applyWordToGameData(ps, 'x', pair, { hintMode: true });
+        if (out[0].word !== out[1].word) okApply = false;
+    }
+    check('Arquitecto reaplica la palabra con pista compartida', okApply);
+
+    // Sobrecarga/Sifón sortean entre las 3 pistas (pickHints): la
+    // tercera también sale (guarda explícita de la mitad ya hecha).
+    const seen = new Set();
+    for (let t = 0; t < 300; t++) {
+        seedRng(73000 + t);
+        wordSel.pickHints(pair, 2).forEach(h => seen.add(h));
+    }
+    check('pickHints sortea entre las 3 pistas del catálogo', seen.size === 3,
+        `vistas=${[...seen].join(',')}`);
 }
 
 console.log(failures === 0 ? '\nTodo OK.' : `\n${failures} comprobación(es) FALLO.`);

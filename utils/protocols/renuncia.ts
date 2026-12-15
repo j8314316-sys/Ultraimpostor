@@ -2,7 +2,7 @@ import { Player, InfinityVault, RenunciaData, RenunciaDecision, GamePlayer, Cate
 import { getVault } from '../core/vault';
 import { generateSmartHint } from '../lexicon/wordSelection';
 import { statsKeyForName } from '../identity';
-import { calculateRenunciaProbabilityValue } from '../core/balance';
+import { calculateRenunciaProbabilityValue, streakWeight } from '../core/balance';
 import { shouldApplyDecision } from './decisionGuard';
 
 interface RenunciaTelemetry {
@@ -117,9 +117,10 @@ const asCivilAfterRenuncia = (p: GamePlayer, extra: Partial<GamePlayer>): GamePl
 });
 
 /**
- * El receptor hereda la plaza: si la pista del candidato la había
- * elegido el Oráculo, hereda esa misma pista y sus marcas; si no,
- * recibe una pista estándar nueva. Nunca hereda Vanguardia (no es
+ * El receptor hereda la plaza: hereda la pista del candidato (la
+ * del Oráculo con sus marcas, o la estándar compartida de la ronda;
+ * si el candidato era Vanguardia sin Oráculo, la primera de sus dos).
+ * Nunca hereda Vanguardia (no es
  * quien empieza a hablar por ese protocolo): si el candidato era
  * Vanguardia con pista del Oráculo, su carta llevaba dos pistas
  * («PISTAS: oráculo | extra») y el receptor se queda solo con la
@@ -135,11 +136,11 @@ const asImpostorAfterRenuncia = (
     ...p,
     isImp: true,
     role: 'Impostor' as const,
-    word: candidate.oracleChosen
-        ? (candidate.isVanguardia && candidate.word.startsWith('PISTAS:')
-            ? `PISTA: ${candidate.word.replace(/^PISTAS:\s*/, '').split(' | ')[0]}`
-            : candidate.word)
-        : useHintMode ? `PISTA: ${generateSmartHint(wordPair)}` : 'ERES EL IMPOSTOR',
+    word: candidate.word.startsWith('PISTAS:')
+        ? `PISTA: ${candidate.word.replace(/^PISTAS:\s*/, '').split(' | ')[0]}`
+        : candidate.word.startsWith('PISTA:')
+            ? candidate.word
+            : useHintMode ? `PISTA: ${generateSmartHint(wordPair)}` : 'ERES EL IMPOSTOR',
     oracleChosen: !!candidate.oracleChosen,
     oracleTriggered: !!candidate.oracleTriggered,
     isVanguardia: false,
@@ -264,7 +265,7 @@ export const applyRenunciaDecision = (
             // las estadísticas de la mesa.
             const weighted = eligiblePlayers.map(p => ({
                 player: p,
-                weight: 1 + (getVault(statsKeyForName(p.name), stats)?.metrics.civilStreak || 0),
+                weight: streakWeight(getVault(statsKeyForName(p.name), stats)?.metrics.civilStreak || 0),
             }));
             const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
             let ticket = Math.random() * totalWeight;

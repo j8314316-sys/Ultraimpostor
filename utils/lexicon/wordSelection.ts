@@ -82,16 +82,44 @@ export const architectAvailableWordCount = (
     excludeCategories: string[] = []
 ): number => {
     const pool = architectPool(selectedCats, history, excludeCategories);
+    const cooldown = new Set(history?.architectCooldownWords || []);
     const available = new Set<string>();
     for (const cat of pool) {
         const used = new Set(history?.categoryExhaustion?.[cat]?.usedWords || []);
         for (const word of CATEGORIES_DATA[cat] || []) {
-            if (!used.has(word.civ) && word.civ !== excludeCiv) {
+            if (!used.has(word.civ) && word.civ !== excludeCiv && !cooldown.has(word.civ)) {
                 available.add(word.civ);
             }
         }
     }
     return available.size;
+};
+
+/**
+ * Categoría que la Rotación jugará la ronda siguiente, con el mismo
+ * pool que usa selectLexiconWord (blacklist aplicada, favoritas
+ * primero). El Arquitecto no debe ofrecerla: si la elige esta ronda,
+ * la Rotación la repetiría en la siguiente. Null sin selección
+ * manual (la Rotación no actúa) o sin categorías válidas.
+ */
+export const nextRotationCategory = (
+    selectedCats: string[],
+    history?: GameState['history'],
+    favorites: string[] = []
+): string | null => {
+    const valid = resolveCategoryIds(selectedCats, CATEGORY_ID_SET);
+    if (valid.length === 0) return null;
+    const blacklist = history?.temporaryBlacklist || {};
+    const notBlocked = valid.filter(cat => !blacklist[cat] || blacklist[cat] <= 0);
+    const workingPool = notBlocked.length > 0 ? notBlocked : valid;
+    const rotationPool = favorites.length > 0
+        ? [
+            ...workingPool.filter(cat => favorites.includes(cat)),
+            ...workingPool.filter(cat => !favorites.includes(cat)),
+        ]
+        : workingPool;
+    const nextIndex = (history?.rotationIndex || 0) + 1;
+    return rotationPool[nextIndex % rotationPool.length];
 };
 
 export const generateArchitectOptions = (
@@ -102,7 +130,12 @@ export const generateArchitectOptions = (
 ): [LexiconSelection, LexiconSelection] => {
     const pool = architectPool(selectedCats, history, excludeCategories);
 
-    const excluded = new Set(excludeWords);
+    // Exclusión temporal de una ronda: lo ofrecido y no elegido en
+    // la ronda anterior tampoco se ofrece en esta.
+    const excluded = new Set([
+        ...excludeWords,
+        ...(history?.architectCooldownWords || []),
+    ]);
     const usedInCategory = (cat: string): Set<string> =>
         new Set(history?.categoryExhaustion?.[cat]?.usedWords || []);
     const recentWords = new Set(history?.lastWords || []);
@@ -569,6 +602,13 @@ export const selectLexiconWord = (
     // Anti-repetición de últimas palabras también en selección normal
     // (antes solo la aplicaba el Arquitecto): se excluyen las civ de
     // lastWords si queda alternativa; si no, se relaja.
+    // Palabras que el Arquitecto vio y no eligió la ronda anterior:
+    // fuera esta ronda si la categoría ofrece alternativa (si es una
+    // categoría propia mínima y todas están en exclusión, se relaja
+    // antes que quedarse sin palabra).
+    const cooldownWords = new Set(history.architectCooldownWords || []);
+    const notCooldown = availableWords.filter(w => !cooldownWords.has(w.civ));
+    if (notCooldown.length > 0) availableWords = notCooldown;
     const recentWords = new Set(history.lastWords || []);
     const notRecent = availableWords.filter(w => !recentWords.has(w.civ));
     if (notRecent.length > 0) availableWords = notRecent;
@@ -621,8 +661,17 @@ export const generateSmartHint = (pair: CategoryData): string => {
     return 'Sin pista en esta categoría';
 };
 
+/**
+ * Hasta `count` pistas reales al azar, sin sesgo posicional del
+ * catálogo: la tercera pista también puede salir. Lo usan
+ * Vanguardia, Sobrecarga de Prisma y Sifón (estos dos últimos
+ * tomaban siempre las dos primeras, en orden de catálogo).
+ */
+export const pickHints = (pair: CategoryData, count: number): string[] =>
+    shuffleArray(realHints(pair)).slice(0, count);
+
 export const generateVanguardHints = (pair: CategoryData): string => {
-    const selected = shuffleArray(realHints(pair)).slice(0, 2);
+    const selected = pickHints(pair, 2);
     if (selected.length === 0) return 'PISTA: Sin pista en esta categoría';
     if (selected.length === 1) return `PISTA: ${selected[0]}`;
     return `PISTAS: ${selected[0]} | ${selected[1]}`;

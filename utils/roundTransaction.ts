@@ -49,6 +49,11 @@ export const HISTORY_CAPS = {
     confirmedRoundIds: 200,
     globalWordUsageEntries: 3000,
     usedTrollHints: 500,
+    // Ofrecidas al Arquitecto: 2 iniciales + 3 regeneraciones × 2 = 8.
+    architectCooldownWords: 16,
+    // Vaults INFINITUM: sin tope crecían con cada nombre nuevo para
+    // siempre; se conservan la mesa actual y los de más sesiones.
+    playerStats: 500,
 } as const;
 
 export interface FinalRoundState {
@@ -106,6 +111,9 @@ export const applyWordToGameData = (
     wordPair: CategoryData,
     options: { hintMode: boolean; memoryModeConfig?: MemoryModeConfig; oracleHint?: string }
 ): GamePlayer[] => {
+    // Pista compartida por ronda también al reaplicar la palabra del
+    // Arquitecto: todos los impostores no Vanguardia ven la misma.
+    const sharedImpostorHint = generateSmartHint(wordPair);
     const updated = gameData.map(p => {
         let word: string;
         if (!p.isImp) {
@@ -122,7 +130,7 @@ export const applyWordToGameData = (
         } else if (p.isVanguardia) {
             word = generateVanguardHints(wordPair);
         } else {
-            word = `PISTA: ${generateSmartHint(wordPair)}`;
+            word = `PISTA: ${sharedImpostorHint}`;
         }
         return { ...p, realWord: wordPair.civ, word, category: categoryId };
     });
@@ -265,7 +273,17 @@ const applyFinalPlayerStats = (
         }
         setOwnProperty(stats, key, vault);
     }
-    return stats;
+    const entries = Object.entries(stats);
+    if (entries.length <= HISTORY_CAPS.playerStats) return stats;
+    const tableKeys = new Set(final.gameData.map(p => statsKeyForName(p.name)));
+    entries.sort((a, b) =>
+        Number(tableKeys.has(b[0])) - Number(tableKeys.has(a[0])) ||
+        (b[1]?.metrics?.totalSessions || 0) - (a[1]?.metrics?.totalSessions || 0));
+    const capped: Record<string, InfinityVault> = {};
+    for (const [key, vault] of entries.slice(0, HISTORY_CAPS.playerStats)) {
+        setOwnProperty(capped, key, vault);
+    }
+    return capped;
 };
 
 const buildMatchLog = (
@@ -413,6 +431,14 @@ export const confirmRound = (
             ? 0
             : (history.consecutiveNormalRounds || 0) + 1,
         lastArchitectRound: pending.architectId ? pending.roundNumber : history.lastArchitectRound,
+        // Las palabras que el Arquitecto vio y no eligió quedan fuera
+        // de la siguiente ronda (solo esa: este campo se sustituye al
+        // confirmar la próxima). Sin Arquitecto, la exclusión caduca.
+        architectCooldownWords: pending.architectId
+            ? [...new Set((pending.architectOfferedWords || [])
+                .filter(w => w !== pending.wordPair.civ))]
+                .slice(0, HISTORY_CAPS.architectCooldownWords)
+            : [],
         lastStartingPlayers: [statsKeyForName(pending.designatedStarterName), ...history.lastStartingPlayers]
             .slice(0, HISTORY_CAPS.lastStartingPlayers),
         lastBartenders: pending.partyRoleIds?.bartender?.length
