@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { LoadingSpinner } from '../LoadingSpinner';
 import { GameState, ThemeConfig, ThemeName, SettingsPreset, UserCategory } from '../../types';
-import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronUp, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw, BookOpen } from 'lucide-react';
+import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronUp, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw, BookOpen, SlidersHorizontal } from 'lucide-react';
 import { GameModeWithTabs, GameModeItem } from '../GameModeWithTabs';
 import { OptionalBoundary } from '../ErrorBoundary';
 
@@ -28,7 +28,9 @@ import { fireConfetti } from '../../utils/effects';
 import { PlayerBank } from '../PlayerBank';
 import { PlayerCardPremium } from '../PlayerCardPremium';
 import { clampImpostorCount, findDuplicatePlayer, normalizePlayerName, statsKeyForName } from '../../utils/identity';
-import { ExperiencePresets } from '../ExperiencePresets';
+import { PresetsScreen } from '../PresetsScreen';
+import { experiencePresetById } from '../../utils/experiencePresets';
+import { PresetTableContext, recommendPreset } from '../../utils/presetAdvice';
 const NightSummary = lazy(() => import('../NightSummary').then(m => ({ default: m.NightSummary })));
 import { ProtocolExplanationCard } from '../Onboarding';
 import { ExperiencePresetId } from '../../utils/experiencePresets';
@@ -130,6 +132,7 @@ export const SetupView: React.FC<Props> = ({
         () => setShowProgressionModal(false)
     );
     const [showNightSummary, setShowNightSummary] = useState(false);
+    const [showPresets, setShowPresets] = useState(false);
     // Hidratación: alertdialog modal de verdad (trampa de foco).
     // Escape no lo salta: la pausa se cumple o se espera; al llegar
     // a 0 el botón recibe el foco y se anuncia que ya se puede.
@@ -549,15 +552,91 @@ export const SetupView: React.FC<Props> = ({
         ? activeProtocolIds(gameState.settings).filter(id => shouldExplainProtocol(onboarding, id))
         : [];
 
+    // Presets en pantalla aparte (2026-12-15): la principal solo
+    // enseña el acceso con el activo/recomendado de un vistazo; la
+    // recomendación según mesa e historial vive en presetAdvice y
+    // nunca se aplica sola.
+    const presetTable: PresetTableContext = (() => {
+        const sessions = gameState.players.map(p =>
+            getVault(statsKeyForName(p.name), gameState.history.playerStats)
+                .metrics.totalSessions);
+        return {
+            playerCount: gameState.players.length,
+            roundsPlayed: gameState.history.roundCounter,
+            nightRounds: nightRoundsCount,
+            newPlayerCount: sessions.filter(s => s === 0).length,
+            minSessions: sessions.length > 0 ? Math.min(...sessions) : 0,
+            partyModeOn: gameState.settings.partyMode,
+            partySessionRounds: gameState.partyState.sessionPartyRounds ?? 0,
+        };
+    })();
+    const presetRecommendation = recommendPreset(presetTable);
+    const activePresetName = activeExperiencePreset
+        && activeExperiencePreset !== 'personalizado'
+        ? experiencePresetById(activeExperiencePreset)?.name
+        : null;
+    const recommendedPresetName = presetRecommendation.presetId
+        ? experiencePresetById(presetRecommendation.presetId)?.name
+        : null;
     const experiencePresetsBlock = onApplyPreset && onUndoPreset ? (
-        <ExperiencePresets
-            theme={theme}
-            playerCount={gameState.players.length}
-            activePreset={activeExperiencePreset ?? null}
-            canUndo={!!canUndoPreset}
-            onApply={onApplyPreset}
-            onUndo={onUndoPreset}
-        />
+        <>
+            <button
+                type="button"
+                onClick={() => { setShowPresets(true); vibrate(10); }}
+                aria-haspopup="dialog"
+                className="ev-card ev-pressable w-full p-5 border text-left relative overflow-hidden"
+                style={{
+                    backgroundColor: cardSurface(theme, 'F5'),
+                    borderColor: theme.border,
+                    borderRadius: '24px',
+                    boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
+                }}
+            >
+                <span className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 min-w-0">
+                        <Sparkles size={16} style={{ color: readableAccent(theme) }} />
+                        <span className="text-[15px] font-extrabold" style={{ color: theme.text }}>
+                            ¿Cómo jugamos hoy?
+                        </span>
+                    </span>
+                    <span
+                        className="ev-chip shrink-0"
+                        style={{ backgroundColor: `${theme.accent}18`, color: readableAccent(theme) }}
+                    >
+                        {activePresetName
+                            ? <><Check size={10} strokeWidth={3} /> {activePresetName}</>
+                            : activeExperiencePreset === 'personalizado'
+                            ? <><SlidersHorizontal size={10} /> Personalizado</>
+                            : <><SlidersHorizontal size={10} /> Sin preset</>}
+                    </span>
+                </span>
+                <span className="ev-lead block mt-1.5" style={{ color: theme.sub }}>
+                    {recommendedPresetName && recommendedPresetName !== activePresetName
+                        ? `Presets según vuestra mesa e historial. Recomendado: ${recommendedPresetName}.`
+                        : 'Presets según vuestra mesa e historial, con lo que cambiaría cada uno.'}
+                </span>
+                <span
+                    className="flex items-center gap-1 mt-3 text-xs font-black"
+                    style={{ color: readableAccent(theme) }}
+                >
+                    Ver presets <ChevronRight size={14} strokeWidth={3} />
+                </span>
+            </button>
+            {showPresets && (
+                <PresetsScreen
+                    theme={theme}
+                    settings={gameState.settings}
+                    impostorCount={gameState.impostorCount}
+                    table={presetTable}
+                    userCategoryIds={(userCategories ?? []).map(c => c.id)}
+                    activePreset={activeExperiencePreset ?? null}
+                    canUndo={!!canUndoPreset}
+                    onApply={onApplyPreset}
+                    onUndo={onUndoPreset}
+                    onClose={() => setShowPresets(false)}
+                />
+            )}
+        </>
     ) : null;
 
     const nightSummaryButton = nightRoundsCount > 0 ? (

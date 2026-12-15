@@ -365,6 +365,33 @@ const snapshotsEqual = (
         JSON.stringify(a[key]) === JSON.stringify(b[key]));
 };
 
+/**
+ * Qué cambiaría aplicar un preset sobre la configuración actual,
+ * sin aplicarlo: la pantalla de presets lo enseña antes del toque.
+ * Es el mismo `describeChanges` que devuelve aplicar, así que lo
+ * prometido y lo aplicado no pueden divergir.
+ */
+export const presetChanges = (
+    settings: Settings,
+    impostorCount: number,
+    presetId: ExperiencePresetId,
+    context: PresetContext
+): string[] => describeChanges(
+    snapshotFromSettings(settings, impostorCount, context.playerCount),
+    buildPresetSnapshot(presetId, context)
+);
+
+/** ¿La configuración actual ya es exactamente la de este preset? */
+export const presetMatchesCurrent = (
+    settings: Settings,
+    impostorCount: number,
+    presetId: ExperiencePresetId,
+    context: PresetContext
+): boolean => snapshotsEqual(
+    snapshotFromSettings(settings, impostorCount, context.playerCount),
+    buildPresetSnapshot(presetId, context)
+);
+
 export interface ApplyPresetResult {
     settings: Settings;
     impostorCount: number;
