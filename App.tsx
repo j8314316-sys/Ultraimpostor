@@ -938,10 +938,11 @@ function App() {
                     />
                 )}
 
-                {/* Fase previa del Arquitecto: decide la palabra con la
-                    misma vista de carta; el revelado empieza después
-                    por el primer jugador de setup (key fuerza remontaje
-                    para que la puerta neutra vuelva a salir). */}
+                {/* Fases previas antiguas: solo aparecen en rondas
+                    restauradas de versiones anteriores. En el flujo
+                    actual Arquitecto (primer jugador) y Oráculo
+                    (previo al impostor con margen) deciden dentro de
+                    la carcasa de su carta, en su turno. */}
 
                 {gameState.phase === 'oracle' && gameState.oracleSetup && !isShuffling && (
                     <OracleSelectionView

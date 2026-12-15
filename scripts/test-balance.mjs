@@ -30,6 +30,7 @@ const renunciaMod = await importTs('utils/protocols/renuncia.ts');
 const sifonMod = await importTs('utils/protocols/sifon.ts');
 const prismaMod = await importTs('utils/protocols/prisma.ts');
 const balance = await importTs('utils/core/balance.ts');
+const architectMod = await importTs('utils/protocols/architect.ts');
 const wordSel = await importTs('utils/lexicon/wordSelection.ts');
 const xpCalculator = await importTs('utils/progression/xpCalculator.ts');
 
@@ -410,35 +411,9 @@ console.log('\n== PESO POR RACHA COMPRIMIDO (decisión 3, 2026-12-15) ==');
         w(15) < 2.2 && w(1000) < 2.5,
         `s1=${w(1).toFixed(2)} s4=${w(4).toFixed(2)} s15=${w(15).toFixed(2)}`);
 
-    // Mesa de 6, 1 impostor, jugador con racha 15 y resto racha 0.
-    // Si no sale Oráculo, ¿cuánto delata? Simulación sembrada con la
-    // probabilidad de aparición real (min(0,85, 1-1/6)=0,833) y el
-    // peso real entre civiles.
-    const posterior = (weightFn) => {
-        seedRng(51000);
-        let notOracle = 0, impNotOracle = 0;
-        for (let t = 0; t < 60000; t++) {
-            const imp = Math.floor(rng() * 6);
-            let oracle = -1;
-            if (rng() < Math.min(0.85, Math.max(0.5, 1 - 1 / 6))) {
-                const civs = [0, 1, 2, 3, 4, 5].filter(i => i !== imp);
-                const weights = civs.map(i => weightFn(i === 0 ? 15 : 0));
-                let ticket = rng() * weights.reduce((a, b) => a + b, 0);
-                oracle = civs[civs.length - 1];
-                for (let k = 0; k < civs.length; k++) {
-                    ticket -= weights[k];
-                    if (ticket <= 0) { oracle = civs[k]; break; }
-                }
-            }
-            if (oracle !== 0) { notOracle++; if (imp === 0) impNotOracle++; }
-        }
-        return impNotOracle / notOracle;
-    };
-    const antes = posterior(s => Math.max(1, s));
-    const ahora = posterior(w);
-    check('ausencia de Oráculo con racha 15: delata mucho menos que antes',
-        ahora > 0.17 && ahora < 0.28 && ahora < antes - 0.08,
-        `antes=${(antes * 100).toFixed(1)}% ahora=${(ahora * 100).toFixed(1)}% (prior 16,7%)`);
+    // La ausencia del Oráculo ya no se simula con el diseño antiguo
+    // (cualquier civil, fase previa nombrada): el diseño nuevo se
+    // mide en el bloque ARQUITECTO/ORÁCULO EN ORDEN de abajo.
 }
 
 
@@ -517,6 +492,129 @@ console.log('\n== PISTA COMPARTIDA POR RONDA (decisión 5, 2026-12-15) ==');
     }
     check('pickHints sortea entre las 3 pistas del catálogo', seen.size === 3,
         `vistas=${[...seen].join(',')}`);
+}
+
+
+console.log('\n== ARQUITECTO PRIMER JUGADOR Y ORÁCULO PREVIO CON MARGEN (Jose, 2026-12-15) ==');
+{
+    // Tope anti-fuga del Arquitecto: la ausencia sube el prior del
+    // primer jugador como máximo 4 puntos, en toda mesa.
+    let capOk = true;
+    for (let n = 3; n <= 12; n++) {
+        for (let k = 1; k <= Math.min(3, n - 1); k++) {
+            const q = balance.architectTriggerCap(n, k);
+            const post = balance.architectAbsencePosterior(n, k, q);
+            if (post > k / n + 0.0401 || q < 0 || q > 0.4) capOk = false;
+            const hist = persistence.emptyHistory();
+            hist.roundCounter = 20;
+            hist.lastArchitectRound = 0;
+            if (architectMod.architectTriggerProbability(hist, n, k) > q + 1e-9) capOk = false;
+            hist.lastArchitectRound = 20;
+            if (architectMod.architectTriggerProbability(hist, n, k) !== 0) capOk = false;
+        }
+    }
+    check('Arquitecto: ausencia ambigua (posterior del 1.º ≤ prior + 4 puntos) y enfriamiento',
+        capOk,
+        `mesa6 q=${balance.architectTriggerCap(6, 1).toFixed(3)} posterior=${(balance.architectAbsencePosterior(6, 1, balance.architectTriggerCap(6, 1)) * 100).toFixed(1)}% prior=16,7%`);
+
+    // Enumeración exacta del diseño del Oráculo (1 impostor, sin
+    // exclusiones, rachas iguales): frecuencia, posterior si se
+    // supiera el Oráculo y posterior si se supiera la ausencia.
+    const oracleExact = (n) => {
+        const joint = Array.from({ length: n }, () => Array(n).fill(0));
+        const absent = Array(n).fill(0);
+        for (let imp = 0; imp < n; imp++) {
+            const elig = [];
+            for (let o = 0; o < n; o++) {
+                if (imp - o >= balance.ORACLE_MIN_DISTANCE) elig.push(o);
+            }
+            if (!elig.length) { absent[imp] = 1; continue; }
+            const r = balance.oracleTriggerProbability(elig.length);
+            absent[imp] = 1 - r;
+            const tw = elig.reduce((s, o) => s + balance.oraclePositionWeight(o), 0);
+            for (const o of elig) joint[imp][o] = r * balance.oraclePositionWeight(o) / tw;
+        }
+        const freq = joint.flat().reduce((a, b) => a + b, 0) / n;
+        const absTot = absent.reduce((a, b) => a + b, 0) / n;
+        const absEarly = ((absent[0] + absent[1]) / n) / absTot;
+        let expMax = 0;
+        for (let o = 0; o < n; o++) {
+            const tot = joint.reduce((s, row) => s + row[o], 0) / n;
+            if (!tot) continue;
+            expMax += tot * Math.max(...joint.map(row => (row[o] / n) / tot));
+        }
+        return { freq, absEarly, expMax: expMax / freq };
+    };
+    const m6 = oracleExact(6);
+    const m8 = oracleExact(8);
+    check('Oráculo mesa de 6: frecuencia viva y fugas acotadas en el peor caso',
+        m6.freq > 0.33 && m6.freq < 0.46 && m6.expMax < 0.40 && m6.absEarly < 0.60,
+        `frecuencia=${(m6.freq * 100).toFixed(0)}% pos. más probable si se supiera=${(m6.expMax * 100).toFixed(0)}% P(imp en 2 primeras|ausencia)=${(m6.absEarly * 100).toFixed(0)}%`);
+    check('Oráculo mesa de 8: frecuencia viva y fugas acotadas en el peor caso',
+        m8.freq > 0.42 && m8.freq < 0.58 && m8.expMax < 0.28 && m8.absEarly < 0.52,
+        `frecuencia=${(m8.freq * 100).toFixed(0)}% pos. más probable si se supiera=${(m8.expMax * 100).toFixed(0)}% P(imp en 2 primeras|ausencia)=${(m8.absEarly * 100).toFixed(0)}%`);
+
+    // Generador real sembrado: invariantes y sesgo por posición.
+    const cfgFor = (n, k, extra = {}) => ({
+        players: players(n), impostorCount: k,
+        useHintMode: true, useTrollMode: false,
+        useArchitectMode: true, useOracleMode: true,
+        useVanguardiaMode: false, useNexusMode: k > 1,
+        useRenunciaMode: false, useMagistradoMode: false,
+        magistradoMinPlayers: 6, useSifonMode: false,
+        usePrismaMode: false, usePrismaLiteMode: false,
+        selectedCats: [], isPartyMode: false,
+        memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+        categorySettings: { repetitionAvoidance: 'medium', rareBoost: false, favorites: [], explorerMode: false },
+        history: persistence.emptyHistory(),
+        ...extra,
+    });
+    for (const [n, k] of [[4, 1], [6, 1], [6, 2], [8, 2], [10, 2]]) {
+        seedRng(77000 + n * 100 + k);
+        const rounds = 1500;
+        let arch = 0, archBad = 0, oracle = 0, oracleBad = 0;
+        let noArch = 0, noArchFirstImp = 0;
+        const impByPos = Array(n).fill(0);
+        for (let t = 0; t < rounds; t++) {
+            const r = gameLogic.generateGameData(cfgFor(n, k));
+            const archIdx = r.players.findIndex(p => p.isArchitect);
+            if (archIdx >= 0) {
+                arch++;
+                if (archIdx !== 0 || r.players[0].isImp || r.players[0].isAlcalde) archBad++;
+            } else {
+                noArch++;
+                if (r.players[0].isImp) noArchFirstImp++;
+            }
+            const oracleIdx = r.players.findIndex(p => p.isOracle);
+            const firstImp = r.players.findIndex(p => p.isImp);
+            if (oracleIdx >= 0) {
+                oracle++;
+                if (r.players[oracleIdx].isImp || firstImp - oracleIdx < 2 ||
+                    oracleIdx === archIdx) oracleBad++;
+            }
+            r.players.forEach((p, i) => { if (p.isImp) impByPos[i]++; });
+        }
+        const prior = k / n;
+        const absencePost = noArchFirstImp / noArch;
+        const posRates = impByPos.map(c => c / rounds);
+        const maxDev = Math.max(...posRates.map(rate => Math.abs(rate - prior)));
+        check(`mesa ${n}/${k}: Arquitecto solo 1.º civil, Oráculo con margen, sin sesgo de posición`,
+            archBad === 0 && oracleBad === 0 && arch > 0 && oracle > 0 &&
+            absencePost <= prior + 0.07 && maxDev < 0.045,
+            `arquitecto=${(arch / rounds * 100).toFixed(0)}% oráculo=${(oracle / rounds * 100).toFixed(0)}% P(1.º imp|sin Arq.)=${(absencePost * 100).toFixed(1)}% prior=${(prior * 100).toFixed(1)}% desv. máx. posición=${(maxDev * 100).toFixed(1)}pp`);
+    }
+
+    // Centinela: forzar Arquitecto no rompe la regla del primer jugador.
+    seedRng(88001);
+    const forcedImpFirst = gameLogic.generateGameData(cfgFor(6, 1, {
+        debugOverrides: { forceArchitect: true, forceImpostorIds: ['p0'] },
+    }));
+    const forcedCivilFirst = gameLogic.generateGameData(cfgFor(6, 1, {
+        debugOverrides: { forceArchitect: true, forceImpostorIds: ['p5'] },
+    }));
+    check('Centinela: Arquitecto forzado solo salta si el primer jugador es civil',
+        !forcedImpFirst.players.some(p => p.isArchitect) &&
+        forcedCivilFirst.players[0].isArchitect === true);
 }
 
 console.log(failures === 0 ? '\nTodo OK.' : `\n${failures} comprobación(es) FALLO.`);

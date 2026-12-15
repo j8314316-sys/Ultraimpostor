@@ -1029,22 +1029,21 @@ export const useGameState = () => {
 
             setGameState({
                 ...prev,
-                // Arquitecto y Oráculo deciden en fases previas (el móvil
-                // va a quien decide, con puerta que lo nombra, igual que
-                // siempre hizo el Oráculo); el revelado de cartas empieza
-                // después por el primer jugador de setup y sigue ese orden
-                // sin excepciones.
-                phase: result.isArchitectTriggered
-                    ? 'architect'
-                    : result.oracleSetup ? 'oracle' : 'revealing',
+                // Sin fases previas (propuesta de Jose, 2026-12-15):
+                // el Arquitecto es el primer jugador y el Oráculo va
+                // previo al primer impostor con margen, así que ambos
+                // deciden dentro de la carcasa de su carta en su turno
+                // natural. El revelado empieza por el primer jugador
+                // de setup y sigue ese orden sin excepciones. Las
+                // fases 'architect'/'oracle' solo quedan para rondas
+                // restauradas de versiones anteriores.
+                phase: 'revealing',
                 gameData: result.players,
                 isTrollEvent: result.isTrollEvent,
                 trollScenario: result.trollScenario,
                 isArchitectRound: result.isArchitectTriggered,
                 startingPlayer: result.designatedStarter,
-                currentPlayerIndex: result.isArchitectTriggered
-                    ? Math.max(0, result.players.findIndex(p => p.isArchitect))
-                    : 0,
+                currentPlayerIndex: 0,
                 pendingNextIndex: null,
                 // Forzados Centinela de un solo uso: se consumen al
                 // generar esta ronda y no quedan armados para la
@@ -1073,7 +1072,7 @@ export const useGameState = () => {
 
             return {
                 hydrationTimer: 0,
-                startsRevealing: !result.isArchitectTriggered && !result.oracleSetup,
+                startsRevealing: true,
             };
         } finally {
             generationInFlightRef.current = false;
@@ -1131,9 +1130,9 @@ export const useGameState = () => {
 
         let oracleSetup = prev.oracleSetup;
         if (oracleSetup) {
-            // También con 0 pistas en la palabra elegida: la fase
-            // previa se cierra sin pista y nadie elige en su carta
-            // opciones inventadas a mitad de revelado.
+            // Las candidatas del Oráculo se regeneran con la palabra
+            // elegida (también con 0 pistas: su carta se cerrará con
+            // «continuar sin pista», sin opciones inventadas).
             const hints = shuffleArray(realHints(selection.wordPair)).slice(0, 3);
             oracleSetup = { ...oracleSetup, availableHints: hints, civilWord: selection.wordPair.civ };
         }
@@ -1148,10 +1147,17 @@ export const useGameState = () => {
                 wordPair: selection.wordPair,
                 architectOptions: null,
             },
-            // Tras elegir palabra, el revelado empieza por el primer
-            // jugador de setup; el Arquitecto verá su carta en su turno.
-            phase: oracleSetup ? 'oracle' : 'revealing',
-            currentPlayerIndex: 0,
+            // En el flujo actual el Arquitecto es el primer jugador
+            // y confirma dentro de su carcasa: al desaparecer la
+            // decisión ve su carta en el mismo marco y avanza como
+            // cualquiera. En una ronda restaurada de la fase previa
+            // antigua, el revelado empieza por el primer jugador (y
+            // el Oráculo antiguo decide en su fase, como entonces).
+            phase: prev.phase === 'architect'
+                ? (oracleSetup ? 'oracle' : 'revealing')
+                : prev.phase,
+            currentPlayerIndex: prev.phase === 'architect'
+                ? 0 : prev.currentPlayerIndex,
             pendingNextIndex: null,
         });
     }, [claimDecision, setGameState]);

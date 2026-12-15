@@ -8,6 +8,7 @@ import { SifonDecisionView } from '../SifonDecisionView';
 import { realHints } from '../../utils/lexicon/wordSelection';
 import { getNextSifonCandidate } from '../../utils/protocols/sifon';
 import { PrismaDecisionView } from '../PrismaDecisionView';
+import { OracleDecisionView } from '../OracleDecisionView';
 
 import { playerColor } from '../../constants';
 import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
@@ -90,6 +91,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const [savedRenunciaSel, setSavedRenunciaSel] = useState<RenunciaDecision | null>(null);
     const [savedSifonSel, setSavedSifonSel] = useState<SifonDecision | null>(null);
     const [savedPrismaSel, setSavedPrismaSel] = useState<PrismaDecision | null>(null);
+    const [savedOracleSel, setSavedOracleSel] = useState<number | null>(null);
     // Puerta neutra también antes del primer jugador (antes solo
     // entre jugadores vía transitionName en App): al montar el
     // revelado se muestra «Pasa el móvil a X» y se entra tocando.
@@ -127,6 +129,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
         setSavedRenunciaSel(null);
         setSavedSifonSel(null);
         setSavedPrismaSel(null);
+        setSavedOracleSel(null);
         // La confirmación de abandono armada no pasa al siguiente
         // jugador: su temporizador se cancela al cambiar de índice
         // y sin este reset quedaría armada sin caducidad.
@@ -313,8 +316,37 @@ export const RevealingView: React.FC<Props> = React.memo(({
         />
     ) : null;
 
-    const decisionContent = architectSelection ?? sifonSelection
-        ?? prismaSelection ?? renunciaBack ?? undefined;
+    // Oráculo en Memoria: la decisión va dentro de la carcasa
+    // Memoria antes de memorizar (en hold/swipe vive en la propia
+    // carta). Pistas reales del reparto, regeneradas si el
+    // Arquitecto cambió la palabra en su turno.
+    const oracleMemoryPending = !!isMemoryMode &&
+        currentPlayer.isOracle && !currentPlayer.oracleHintChosen;
+    const oracleSelection = oracleMemoryPending ? (
+        <OracleDecisionView
+            discreetMode={discreetMode}
+            compact
+            onHide={hideDecision}
+            initialSelected={savedOracleSel}
+            onSelectionChange={setSavedOracleSel}
+            player={currentPlayer}
+            availableHints={gameState.oracleSetup?.oraclePlayerId === currentPlayer.id
+                ? gameState.oracleSetup.availableHints
+                : realHints(gameState.pendingRound?.wordPair ?? { civ: currentPlayer.realWord, imp: '' }).slice(0, 3)}
+            theme={theme}
+            onConfirm={onOracleConfirm}
+        />
+    ) : null;
+
+    const decisionContent = architectSelection ?? oracleSelection
+        ?? sifonSelection ?? prismaSelection ?? renunciaBack ?? undefined;
+
+    // Pistas reales para la carta hold/swipe del Oráculo: sin esto
+    // la carta inventaba candidatas (categoría, «Ruido»…) cuando la
+    // palabra tenía menos de 3 pistas reales.
+    const oracleHints = gameState.oracleSetup?.oraclePlayerId === currentPlayer.id
+        ? gameState.oracleSetup.availableHints
+        : undefined;
 
     // Al confirmarse la decisión deja de estar pendiente: la
     // carcasa pasa a mostrar el rol y el auto-ocultado se desarma.
@@ -383,6 +415,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             isLastPlayer={isLastPlayer}
             isRenunciaPending={isRenunciaPhase1}
             onOracleConfirm={onOracleConfirm}
+            oracleHints={oracleHints}
         />
     ) : (
         <IdentityCard
@@ -397,8 +430,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 setCardVisible(false);
                 if (!decisionContent
                     && (!currentPlayer.isOracle || currentPlayer.oracleHintChosen)) {
-                    // Oráculo que ya eligió en fase previa: al soltar
-                    // su carta normal queda vista y puede avanzar.
+                    // Oráculo que ya eligió en su carta: al soltar
+                    // queda vista y puede avanzar.
                     // Con decisión pendiente la carta aún no se ha
                     // visto: se abre la decisión dentro del marco.
                     setHasSeenCurrentCard(true);
@@ -411,6 +444,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             partyAlcoholFree={gameState.settings.partyAlcoholFree}
             isRenunciaPending={!!isRenunciaPhase1}
             onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
+            oracleHints={oracleHints}
             impostorEffectsEnabled={gameState.settings.impostorEffects}
             discreetMode={discreetMode}
             hapticEnabled={gameState.settings.hapticFeedback}

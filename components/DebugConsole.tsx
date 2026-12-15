@@ -471,7 +471,7 @@ const OverrideTab: React.FC<{
                 </h3>
                 <div className="space-y-2">
                     <ToggleButton
-                        label="🏛️ Arquitecto"
+                        label="🏛️ Arquitecto (solo si el 1.º es civil)"
                         active={gameState.debugState.forceArchitect}
                         onClick={() => onForceArchitect(!gameState.debugState.forceArchitect)}
                         theme={theme}

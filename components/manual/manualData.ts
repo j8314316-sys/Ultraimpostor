@@ -52,7 +52,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Gestos',
-        content: 'El móvil se pasa siempre en el orden de jugadores del menú principal, en todos los modos: ningún protocolo baraja ese orden (la animación de barajado es solo visual). Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nAntes de la primera carta siempre hay una pantalla neutra de entrega; si activáis «pasar el teléfono», también entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales; quien lo recibe confirma tocando «Soy X, ver mi carta» y la puerta no avanza sola. Única excepción al orden: si salen Arquitecto u Oráculo, antes del revelado el móvil va a quien debe decidir la palabra o la pista; después, el revelado empieza por el primer jugador de la lista y sigue ese orden. Las demás decisiones de protocolo aparecen dentro de la misma carta y con el mismo gesto que el resto, para que de fuera no se distinga quién decide.',
+        content: 'El móvil se pasa siempre en el orden de jugadores del menú principal, en todos los modos: ningún protocolo baraja ese orden (la animación de barajado es solo visual). Según el método de revelado que elijáis en ajustes, la carta se muestra manteniendo pulsado o deslizando. En la pantalla de cierre, revelar el resultado exige mantener pulsado unos instantes, para que nadie lo destape por accidente.\n\nAntes de la primera carta siempre hay una pantalla neutra de entrega; si activáis «pasar el teléfono», también entre carta y carta aparece una pantalla neutra con el nombre de quien sigue, para entregar el móvil sin miradas accidentales; quien lo recibe confirma tocando «Soy X, ver mi carta» y la puerta no avanza sola. Sin excepciones: todas las decisiones de protocolo aparecen dentro de la misma carta y con el mismo gesto que el resto, para que de fuera no se distinga quién decide. El Arquitecto, cuando sale, es siempre el primer jugador de la lista y elige la palabra en su turno; el Oráculo decide la pista en su turno, antes de que revele el primer impostor y con margen, sin que nadie le pase el móvil fuera de orden.',
         cards: [
           {
             type: 'warning',
@@ -137,11 +137,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Arquitecto',
-        content: 'Un civil que, antes del revelado, elige la palabra de la ronda entre dos opciones; después revela su carta en su turno, como todos. Nadie más sabe qué palabra descartó. Aunque el modo esté activo, el Arquitecto no aparece en todas las rondas: su aparición es probabilística.',
+        content: 'Solo puede serlo el primer jugador de la lista: en su turno, dentro de su carta, elige la palabra de la ronda entre dos opciones y después ve su carta como todos. Nadie más sabe qué palabra descartó. Aunque el modo esté activo no aparece en todas las rondas: su aparición es probabilística y, si el primer jugador resulta impostor, esa ronda no hay Arquitecto. Que no salga no demuestra nada: la mayoría de rondas sin Arquitecto son simplemente rondas en las que no tocó.',
       },
       {
         title: 'Oráculo',
-        content: 'Un civil que, antes del revelado, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia), además de la elegida recibe una extra. Después revela su carta en su turno, como todos.\n\nRequiere el modo Pistas. Su aparición es probabilística y puede caer en cualquier civil, sin depender del orden de la mesa: que no salga no dice nada de quién es impostor. La mesa verá que esa persona recibe el móvil antes del revelado y puede sospechar que es un civil especial; qué pista eligió no se anuncia.',
+        content: 'Un civil que, en su turno y dentro de su carta, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia), además de la elegida recibe una extra.\n\nRequiere el modo Pistas. Para que la pista llegue a tiempo, el Oráculo siempre va antes del primer impostor en el orden de revelado y con al menos un jugador de margen, nunca justo delante; su aparición es probabilística, así que si el impostor va de los primeros puede no haber Oráculo esa ronda, y que no salga no demuestra dónde va el impostor. Nadie anuncia quién es el Oráculo ni qué pista eligió; como mucho, la mesa puede fijarse en quién tardó más en su turno.',
       },
       {
         title: 'Magistrado (alcalde)',
@@ -196,11 +196,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Arquitecto',
-        content: 'Un civil elige la palabra entre dos opciones antes del revelado general. Aparición probabilística, no garantizada cada ronda.',
+        content: 'El primer jugador de la lista puede elegir la palabra entre dos opciones en su turno. Aparición probabilística, no garantizada cada ronda; si el primero es impostor, no hay Arquitecto.',
       },
       {
         title: 'Oráculo',
-        content: 'Un civil elige en secreto, entre las candidatas de la palabra, la pista que recibirán los impostores. Requiere Pistas; su aparición es probabilística y no depende del orden de revelado.',
+        content: 'Un civil elige en secreto, entre las candidatas de la palabra, la pista que recibirán los impostores. Requiere Pistas; va antes del primer impostor con margen y su aparición es probabilística.',
       },
       {
         title: 'Vanguardia',

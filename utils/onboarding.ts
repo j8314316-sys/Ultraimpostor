@@ -50,14 +50,14 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
     oracle: {
         id: 'oracle',
         name: 'Oráculo',
-        short: 'Un civil elige qué pista recibe el impostor.',
-        detail: 'Si eres el Oráculo, eliges entre las pistas candidatas de la palabra: una generosa ayuda a los impostores a disimular; una críptica los deja vendidos. Tu elección es secreta.',
+        short: 'Un civil previo al impostor elige qué pista recibe.',
+        detail: 'Si eres el Oráculo, eliges en tu turno entre las pistas candidatas de la palabra: una generosa ayuda a los impostores a disimular; una críptica los deja vendidos. Tu elección es secreta.',
     },
     architect: {
         id: 'architect',
         name: 'Arquitecto',
-        short: 'Un civil elige la palabra de la ronda entre dos opciones.',
-        detail: 'Si eres el Arquitecto, ves dos palabras y escoges una para toda la mesa. La descartada no se quema ni se anuncia.',
+        short: 'El primer jugador elige la palabra entre dos opciones.',
+        detail: 'Si eres el Arquitecto —siempre el primer jugador de la lista—, ves dos palabras en tu turno y escoges una para toda la mesa. La descartada no se quema ni se anuncia.',
     },
     magistrado: {
         id: 'magistrado',

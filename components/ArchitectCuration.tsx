@@ -43,7 +43,7 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
             onHide={onHide}
             playerName={architect.name}
             heading="eres civil y eliges la palabra de la ronda"
-            confirmLabel={selectedOption ? 'Confirmar y pasar el móvil' : 'Elige una palabra'}
+            confirmLabel={selectedOption ? 'Confirmar palabra' : 'Elige una palabra'}
             confirmDisabled={!selectedOption}
             onConfirm={() => selectedOption && onConfirm(selectedOption)}
             note={(
