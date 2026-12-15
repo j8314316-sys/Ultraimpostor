@@ -88,8 +88,13 @@ ok(results.includes('decryptNow') && results.includes('aria-expanded={isExpanded
 ok(read('components/views/SetupView.tsx').includes('hydrationDialogRef'),
     'hidratación: alertdialog con trampa de foco');
 const debug = read('components/DebugConsole.tsx');
-ok(debug.includes('shortcutsDialogRef') && debug.includes('simulatorDialogRef'),
-    'debug: atajos y simulador con trampa de foco');
+ok(debug.includes('shortcutsDialogRef'),
+    'debug: atajos con trampa de foco');
+ok(debug.includes('useTabList(') && debug.includes('tabList.tabProps(tab.id)') &&
+    debug.includes('tabList.panelProps(activeTab)') &&
+    debug.includes('aria-label="Consola Centinela de depuración"') &&
+    !debug.includes('transition-all'),
+    'debug: pestañas APG, región nombrada y sin transition-all');
 ok(read('components/manual/ManualView.tsx').includes('data-sidebar-close'),
     'manual: foco entra/sale del índice móvil');
 // Escape con el índice abierto cierra solo el índice: captura en
@@ -234,7 +239,7 @@ for (const [file, label, count] of [
     ['components/views/SetupView.tsx', 'progresión', 1],
     ['components/progression/UnlockNotification.tsx', 'desbloqueos', 1],
     ['components/PartyNotification.tsx', 'Fiesta altavoz (el mensaje)', 1],
-    ['components/DebugConsole.tsx', 'atajos y simulador de debug', 2],
+    ['components/DebugConsole.tsx', 'atajos de debug', 1],
     ['components/views/ResultsView.tsx', 'revisar una carta', 1],
     ['App.tsx', 'ronda restaurada', 1],
     ['components/Onboarding.tsx', 'onboarding', 1],

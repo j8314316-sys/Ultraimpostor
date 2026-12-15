@@ -118,9 +118,11 @@ check('412px: segmentado Fiesta, temas, volumen, resumen y onboarding sin desbor
     && nightSummary.includes('min-w-0 break-words')
     && onboarding.includes('my-auto'));
 const debugConsole = read('components/DebugConsole.tsx');
-check('debug veraz: God Mode sin efecto, estimación rotulada y tick real',
-    debugConsole.includes('Prototipo sin efecto')
-    && debugConsole.includes('Estimación burda para depurar')
+check('debug veraz: reparto forzado real, INFINITUM sin probabilidad inventada y tick real',
+    debugConsole.includes('Forzar impostores')
+    && !debugConsole.includes('Prototipo sin efecto')
+    && debugConsole.includes('telemetría guardada')
+    && !debugConsole.includes('Estimación burda')
     && debugConsole.includes('setRefreshTick')
     && !debugConsole.includes('alert(')
     && !debugConsole.includes('cursor-move')
@@ -160,7 +162,7 @@ const resultsView = read('components/views/ResultsView.tsx');
 check('consulta de rol tras puerta y diálogos alcanzables',
     resultsView.includes('gateConfirmedFor')
     && resultsView.includes('ver mi carta')
-    && debugConsole.includes('Simulación uniforme de juguete'));
+    && !debugConsole.includes('Simulación uniforme de juguete'));
 check('modo discreto: badges y pie de Memoria neutros',
     roleContent.includes('discreetMode={discreetMode}')
     && memoryCard.includes('memoriza las palabras')

@@ -422,6 +422,39 @@ console.log('\n== TEXTOS QUE NO MIENTEN (guardas estáticas) ==');
         !readme.includes('tercera oleada'));
 }
 
+// --- Centinela: impostores forzados (reparto de un solo uso) ---
+{
+    let ok = true;
+    for (let seed = 1; seed <= 30; seed++) {
+        seedRng(seed * 7919);
+        const r = gameLogic.generateGameData(cfg(6, persistence.emptyHistory(), {
+            impostorCount: 2,
+            debugOverrides: { forceImpostorIds: ['p3'] },
+        }));
+        const imps = r.players.filter(p => p.isImp);
+        if (imps.length !== 2 || !imps.some(p => p.id === 'p3')) ok = false;
+        if (r.players.some((p, i) => p.id !== `p${i}`)) ok = false;
+    }
+    check('centinela: el impostor forzado siempre entra y el resto se sortea', ok);
+
+    seedRng(4242);
+    const capped = gameLogic.generateGameData(cfg(6, persistence.emptyHistory(), {
+        impostorCount: 1,
+        debugOverrides: { forceImpostorIds: ['p1', 'p2', 'p2', 'fantasma'] },
+    }));
+    check('centinela: forzados acotados al nº de impostores, sin duplicados ni fantasmas',
+        capped.players.filter(p => p.isImp).length === 1 &&
+        capped.players.find(p => p.isImp).id === 'p1');
+
+    seedRng(99);
+    const troll = gameLogic.generateGameData(cfg(6, persistence.emptyHistory(), {
+        impostorCount: 1,
+        debugOverrides: { forceTroll: 'falsa_alarma', forceImpostorIds: ['p0'] },
+    }));
+    check('centinela: en ronda Troll manda el escenario, no el reparto forzado',
+        troll.isTrollEvent && troll.players.every(p => !p.isImp));
+}
+
 if (failures > 0) {
     console.log(`\nCombinaciones: ${failures} FALLOS`);
     process.exit(1);

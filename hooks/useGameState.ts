@@ -17,6 +17,7 @@ import { generateArchitectOptions, nextRotationCategory, realHints } from '../ut
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
+import { clearedDebugForces, hasArmedDebugForces } from '../utils/debugForces';
 import {
     CANONICAL_CATEGORIES_DATA,
     CANONICAL_CATEGORY_NAMES,
@@ -410,7 +411,8 @@ const INITIAL_STATE: GameState = {
         forceSifon: false,
         forcePrisma: false,
         forceBreakProtocol: null,
-        godModeAssignments: {},
+        forceImpostorIds: [],
+        roundWasForced: false,
     },
     partyState: { intensity: 'aperitivo', consecutiveHardcoreRounds: 0, isHydrationLocked: false, sessionPartyRounds: 0 },
     theme: 'luminous',
@@ -975,6 +977,7 @@ export const useGameState = () => {
                     forcePrisma: prev.debugState.forcePrisma,
                     forcePrismaLite: prev.debugState.forcePrismaLite,
                     forceBreakProtocol: prev.debugState.forceBreakProtocol,
+                    forceImpostorIds: prev.debugState.forceImpostorIds,
                 },
                 isPartyMode: prev.settings.partyMode,
                 // Ronda Fiesta de la sesión (la que se está generando),
@@ -1043,6 +1046,14 @@ export const useGameState = () => {
                     ? Math.max(0, result.players.findIndex(p => p.isArchitect))
                     : 0,
                 pendingNextIndex: null,
+                // Forzados Centinela de un solo uso: se consumen al
+                // generar esta ronda y no quedan armados para la
+                // siguiente partida real. roundWasForced deja constancia
+                // para la progresión aunque la consola esté cerrada.
+                debugState: {
+                    ...clearedDebugForces(prev.debugState),
+                    roundWasForced: hasArmedDebugForces(prev.debugState),
+                },
                 // El historial NO cambia al generar.
                 partyState: {
                     ...prev.partyState,

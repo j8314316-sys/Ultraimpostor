@@ -540,7 +540,14 @@ export interface GameState {
         forcePrisma?: boolean;
         forcePrismaLite?: boolean;
         forceBreakProtocol?: 'pandora' | 'mirror' | 'blind' | 'leteo' | null;
-        godModeAssignments?: Record<string, string>;
+        /** Impostores forzados para la siguiente ronda (ids, un solo uso). */
+        forceImpostorIds?: string[];
+        /**
+         * La ronda en curso se generó con forzados armados: la
+         * progresión la cuenta como debug aunque la consola se
+         * cerrara antes de empezar. Se recalcula en cada generación.
+         */
+        roundWasForced?: boolean;
         easterEggUnlocked?: boolean;
     };
     partyState: {

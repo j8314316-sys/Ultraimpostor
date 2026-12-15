@@ -163,7 +163,6 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
     const debug = read('components/DebugConsole.tsx');
     check('debug excluye la ronda sin descifrar (telemetría y exportaciones)',
         app.includes('excludeRoundId={nightSummaryExcludeRoundId}') &&
-        app.includes('historyWithoutRound(') &&
         debug.includes('log.id !== excludeRoundId') &&
         debug.includes('historyWithoutRound(gameState.history, excludeRoundId)') &&
         debug.includes('buildHistoryCsv(data.matchLogs)'));
@@ -344,6 +343,78 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         ana.supremoTitle.length <= 80 && ana.xpLog[0].reason.length <= 120 &&
         ana.appliedRoundIds.every(id => id.length <= 128) &&
         ana.counters.protocolsSeenDistinct.every(id => id.length <= 40));
+}
+
+// --- Centinela: forzados de un solo uso, siempre anunciados ---
+// Antes los forzados quedaban armados para siempre y al cerrar la
+// consola seguían afectando a partidas reales sin indicador, y la
+// progresión contaba esas rondas como «sin trampa».
+{
+    const { armedDebugForces, hasArmedDebugForces, clearedDebugForces } =
+        await importTs('utils/debugForces.ts');
+    const armed = {
+        isEnabled: false, forceTroll: 'espejo_total', forceArchitect: true,
+        forceRenuncia: false, forceSifon: true, forcePrisma: false,
+        forcePrismaLite: true, forceBreakProtocol: 'mirror',
+        forceImpostorIds: ['p1', 'p2'], roundWasForced: false,
+        easterEggUnlocked: true,
+    };
+    check('centinela: forzados armados se enumeran todos',
+        armedDebugForces(armed).join() ===
+            'troll:espejo_total,arquitecto,sifon,prisma-lite,ruptura:mirror,impostores:2' &&
+        hasArmedDebugForces(armed));
+    const cleared = clearedDebugForces(armed);
+    check('centinela: limpiar desarma todo sin tocar consola ni easter egg',
+        !hasArmedDebugForces(cleared) && cleared.forceImpostorIds.length === 0 &&
+        cleared.easterEggUnlocked === true && armed.forceTroll === 'espejo_total');
+    const hook = read('hooks/useGameState.ts');
+    check('centinela: los forzados se consumen al generar la ronda',
+        hook.includes('clearedDebugForces(prev.debugState)') &&
+        hook.includes('roundWasForced: hasArmedDebugForces(prev.debugState)'));
+    const setup = read('components/views/SetupView.tsx');
+    check('centinela: indicador visible con forzados armados y consola cerrada',
+        setup.includes('const centinelaVisible = gameState.debugState.isEnabled || armedForces.length > 0') &&
+        (setup.match(/centinelaVisible &&/g) || []).length >= 4);
+    const engine = read('utils/progression/engine.ts');
+    check('centinela: ronda forzada cuenta como debug en progresión',
+        engine.includes('gameState.debugState.isEnabled || !!gameState.debugState.roundWasForced'));
+    const app = read('App.tsx');
+    check('centinela: importar estado desarma también impostores forzados',
+        app.includes('clearedDebugForces(prev.debugState)'));
+}
+
+// --- Diagnóstico Centinela: copiable sin filtrar el secreto ---
+{
+    const { buildDebugDiagnostics } = await importTs('utils/debugDiagnostics.ts');
+    const state = {
+        phase: 'setup', theme: 'luminous', impostorCount: 1,
+        players: [{ id: 'p0', name: 'NombreSecretoAna' }, { id: 'p1', name: 'NombreSecretoLuis' }],
+        gameData: [{ name: 'NombreSecretoAna', word: 'PalabraSecreta', isImp: true }],
+        pendingRound: { wordPair: { civ: 'PalabraSecreta' } },
+        settings: {
+            hintMode: true, trollMode: false, partyMode: false, architectMode: false,
+            oracleMode: false, vanguardiaMode: false, nexusMode: true, renunciaMode: false,
+            protocolMagistrado: false, useSifonMode: false, usePrismaMode: true,
+            usePrismaLiteMode: false, memoryModeConfig: { enabled: false },
+            rotationMode: false, explorerMode: false, useTabbedLayout: false,
+            revealMethod: 'hold', discreetRevealMode: true,
+            performancePreference: 'auto', performanceMode: false, largeText: false,
+            selectedCategories: ['animales', 'comida'],
+        },
+        history: { roundCounter: 7, paranoiaLevel: 30, coolingDownRounds: 0, matchLogs: [{}] },
+        debugState: { isEnabled: true, forceTroll: null, forceArchitect: true, forceImpostorIds: ['p0'] },
+    };
+    const report = buildDebugDiagnostics(state, {
+        now: new Date('2026-12-15T12:00:00Z'), viewportWidth: 412, viewportHeight: 915,
+        devicePixelRatio: 2.625, userAgent: 'Brave Android',
+        storageSizes: { impostor_game_history_v2: 1234 },
+        serviceWorkerControlled: true, reducedMotion: false, online: true,
+    });
+    check('diagnóstico: sin palabra, impostores ni nombres; con entorno y forzados',
+        !report.includes('PalabraSecreta') &&
+        !report.includes('NombreSecreto') &&
+        report.includes('412x915') && report.includes('arquitecto') &&
+        report.includes('impostores:1') && report.includes('impostor_game_history_v2: 1234'));
 }
 
 if (failures > 0) {
