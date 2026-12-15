@@ -143,9 +143,12 @@ ok(setup.includes('trimmed.length < 2') && setup.includes('newPlayerName.trim().
 ok((setup.match(/>Banco<\/span>/g) || []).length === 2,
     'banco con etiqueta de texto en ambos layouts');
 
-const presets = read('components/ExperiencePresets.tsx');
-ok(presets.includes('Sin preset') && presets.includes("'--ev-ring': theme.accent"),
-    'presets: «Sin preset» y anillo activo en accent');
+const presets = read('components/PresetsScreen.tsx');
+ok(setup.includes('Sin preset') && presets.includes("'--ev-ring': theme.accent")
+    && presets.includes('role="dialog"') && presets.includes('Qué cambiaría')
+    && presets.includes('Recomendado') && setup.includes('Ver presets')
+    && setup.includes('<PresetsScreen'),
+    'presets: pantalla aparte con recomendación, diff previo y acceso desde la principal');
 ok(/\.ev-eyebrow \{[^}]*font-size: 0\.6875rem/.test(css)
     && /\.ev-chip \{[^}]*font-size: 0\.6875rem/.test(css),
     'ev-eyebrow/ev-chip en rem: crecen con texto grande');

@@ -12,6 +12,7 @@
 import { importTs } from './ts-loader.mjs';
 
 const presets = await importTs('utils/experiencePresets.ts');
+const presetAdvice = await importTs('utils/presetAdvice.ts');
 const userCats = await importTs('utils/userCategories.ts');
 const categories = await importTs('categories.ts');
 // Catálogo diferido: estos tests ejercen pares canónicos.
@@ -144,6 +145,73 @@ console.log('\n== PRESETS DE EXPERIENCIA ==');
         chainedAfterResize.settings, chainedAfterResize.impostorCount, 9);
     check('encadenar tras cambiar la mesa deshace a lo tuyo, no al preset anterior',
         undoneResize !== null && undoneResize.impostorCount === 3);
+}
+
+console.log('\n== PRESETS: RECOMENDACIÓN SEGÚN MESA E HISTORIAL ==');
+{
+    const table = (over) => ({
+        playerCount: 6, roundsPlayed: 0, nightRounds: 0, newPlayerCount: 0,
+        minSessions: 0, partyModeOn: false, partySessionRounds: 0, ...over,
+    });
+    const rec = (over) => presetAdvice.recommendPreset(table(over)).presetId;
+    check('recomendación: mesa incompleta no recomienda',
+        rec({ playerCount: 2 }) === null);
+    check('recomendación: mesa nueva o mayoría sin estrenar → Primera vez',
+        rec({}) === 'primera-vez' &&
+        rec({ roundsPlayed: 40, newPlayerCount: 3, minSessions: 0 }) === 'primera-vez');
+    check('recomendación: un jugador nuevo en mesa rodada → Clásico',
+        rec({ roundsPlayed: 40, newPlayerCount: 1, minSessions: 0 }) === 'clasico');
+    check('recomendación: Fiesta encendida o rondas Fiesta → Fiesta',
+        rec({ roundsPlayed: 10, minSessions: 3, partyModeOn: true }) === 'fiesta' &&
+        rec({ roundsPlayed: 10, minSessions: 3, partySessionRounds: 2 }) === 'fiesta');
+    check('recomendación: mesa veterana de 5+ → Paranoia; pequeña → Clásico',
+        rec({ roundsPlayed: 20, minSessions: 8 }) === 'paranoia' &&
+        rec({ playerCount: 4, roundsPlayed: 20, minSessions: 8 }) === 'clasico');
+    check('recomendación: noche larga sin veteranos → Fiesta; resto → Clásico',
+        rec({ roundsPlayed: 9, nightRounds: 5, minSessions: 2 }) === 'fiesta' &&
+        rec({ roundsPlayed: 6, nightRounds: 2, minSessions: 2 }) === 'clasico');
+    check('recomendación determinista con porqué en una línea',
+        JSON.stringify(presetAdvice.recommendPreset(table({ roundsPlayed: 12, minSessions: 4 }))) ===
+        JSON.stringify(presetAdvice.recommendPreset(table({ roundsPlayed: 12, minSessions: 4 }))) &&
+        presetAdvice.recommendPreset(table({ roundsPlayed: 12, minSessions: 4 })).reason.includes('12 rondas'));
+
+    // Disponibilidad/adaptación honesta según tamaño.
+    const ctxFor = (playerCount) => ({ playerCount, magistradoMinPlayers: 6 });
+    check('disponibilidad: con 2 jugadores ningún preset está disponible',
+        presets.EXPERIENCE_PRESETS.every(p =>
+            !presetAdvice.presetAvailability(p.id, ctxFor(2)).available));
+    check('adaptación: Clásico/Fiesta/Paranoia explican lo que no entra en mesa pequeña',
+        presetAdvice.presetAvailability('clasico', ctxFor(5)).notes.some(n => n.includes('desde 8')) &&
+        presetAdvice.presetAvailability('fiesta', ctxFor(5)).notes.some(n => n.includes('Magistrado no entra')) &&
+        presetAdvice.presetAvailability('paranoia', ctxFor(4)).notes.some(n => n.includes('Prisma')));
+    check('adaptación: mesa grande sin notas de recorte',
+        presetAdvice.presetAvailability('paranoia', ctxFor(8)).notes.length === 0 &&
+        presetAdvice.presetAvailability('clasico', ctxFor(8)).notes.length === 0);
+
+    // Lo prometido antes de aplicar es exactamente lo aplicado, y
+    // mirar la recomendación/diff no cambia la configuración.
+    let promisedEqualsApplied = true;
+    for (const preset of presets.EXPERIENCE_PRESETS) {
+        for (const playerCount of [3, 5, 8, 12]) {
+            const settings = defaultSettings();
+            const before = JSON.stringify(settings);
+            const promised = presets.presetChanges(settings, 2, preset.id, ctxFor(playerCount));
+            if (JSON.stringify(settings) !== before) promisedEqualsApplied = false;
+            const applied = presets.applyExperiencePreset(settings, 2, preset.id, ctxFor(playerCount));
+            if (JSON.stringify(promised) !== JSON.stringify(applied.changes)) {
+                promisedEqualsApplied = false;
+                console.log(`    ${preset.id} con ${playerCount}: prometido ${promised} ≠ aplicado ${applied.changes}`);
+            }
+            if (!presets.presetMatchesCurrent(applied.settings, applied.impostorCount, preset.id, ctxFor(playerCount))) {
+                promisedEqualsApplied = false;
+            }
+            if (presets.presetChanges(applied.settings, applied.impostorCount, preset.id, ctxFor(playerCount)).length !== 0) {
+                promisedEqualsApplied = false;
+            }
+        }
+    }
+    check('diff previo = cambios al aplicar; entrar a mirar no cambia nada; aplicado coincide',
+        promisedEqualsApplied);
 }
 
 console.log('\n== CATEGORÍAS PROPIAS ==');

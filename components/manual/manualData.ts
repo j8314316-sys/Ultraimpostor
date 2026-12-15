@@ -300,7 +300,7 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'Presets de experiencia',
-        content: 'Combinaciones de protocolos listas para un toque según el tipo de mesa. Al aplicar uno, la app ajusta los modos a lo que el reparto permite (por ejemplo, Renuncia solo con 2 o más impostores).',
+        content: 'Combinaciones de protocolos listas para un toque, en su propia pantalla desde «¿Cómo jugamos hoy?» en la principal. La app recomienda uno según vuestra mesa e historial (jugadores, rondas jugadas y si hay alguien nuevo), pero no aplica nada sola: cada preset enseña qué cambiaría respecto a tu configuración actual y, si la mesa es pequeña para su forma completa, qué entra y qué no. Al aplicar uno, los modos se ajustan a lo que el reparto permite (por ejemplo, Renuncia solo con 2 o más impostores) y puedes deshacer para volver a tu configuración.',
       },
       {
         title: 'Revelado',
