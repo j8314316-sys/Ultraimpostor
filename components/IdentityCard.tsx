@@ -125,7 +125,7 @@ export const IdentityCard: React.FC<Props> = ({
         setIsIntroAnim(true);
         const timer = setTimeout(() => {
             setIsIntroAnim(false);
-        }, 1500);
+        }, 800);
 
         // Reset siempre: sin opciones heredadas del jugador anterior,
         // y con fallback de 3 pistas si la palabra no da de sí.
@@ -392,7 +392,7 @@ export const IdentityCard: React.FC<Props> = ({
                             fontFamily: theme.font,
                             color: 'transparent',
                             // Usamos un easing elástico/smooth para el tamaño
-                            transition: 'all 1.2s cubic-bezier(0.2, 0.8, 0.2, 1)',
+                            transition: 'transform 700ms cubic-bezier(0.16, 1, 0.3, 1), opacity 700ms cubic-bezier(0.16, 1, 0.3, 1), text-shadow 700ms cubic-bezier(0.16, 1, 0.3, 1)',
                             transform: isIntroAnim ? 'scale(1.5) translateY(4px)' : 'scale(1) translateY(0)',
                             // La sombra se proyecta intensamente hacia abajo
                             textShadow: isIntroAnim ? `0 25px 40px ${activeColor}, 0 10px 20px ${activeColor}80` : 'none',
@@ -410,7 +410,7 @@ export const IdentityCard: React.FC<Props> = ({
                         style={{
                             fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
-                            transition: 'all 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.5s ease',
+                            transition: 'transform 700ms cubic-bezier(0.16, 1, 0.3, 1), color 300ms ease',
                             transform: isIntroAnim ? 'scale(1.2)' : 'scale(1)',
                             // QA: el degradado blanco→color se lavaba sobre
                             // las manchas pastel. Nombre en color de texto
@@ -569,7 +569,7 @@ export const IdentityCard: React.FC<Props> = ({
                     aria-hidden={!isButtonVisible}
                     tabIndex={isButtonVisible ? 0 : -1}
                     style={{ backgroundColor: color, color: readableOn(color), opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 18px -6px ${color}` : undefined, animation: 'none' }}
-                    className={`relative z-20 w-full max-w-xs py-3 px-6 font-bold transition-all duration-300 flex items-center justify-center gap-2 rounded-full overflow-hidden transform-gpu ${isLastPlayer ? 'active:scale-90' : 'active:scale-95'}`}
+                    className={`relative z-20 w-full max-w-xs py-3 px-6 font-bold transition-[transform,opacity] duration-200 ease-out flex items-center justify-center gap-2 rounded-full overflow-hidden transform-gpu ${isLastPlayer ? 'active:scale-90' : 'active:scale-95'}`}
                 >
                     <div className="absolute inset-[2px] rounded-full z-0" style={{ backgroundColor: color }} />
                     <span className="relative z-10 tracking-widest">

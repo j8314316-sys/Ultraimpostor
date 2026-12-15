@@ -197,7 +197,7 @@ export const PremiumToggle: React.FC<{
                 aria-label={label ? `${label}${confirming ? ' (pulsa otra vez para confirmar)' : ''}` : undefined}
                 disabled={disabled}
                 onClick={handleClick}
-                className={`relative w-[52px] h-11 min-h-[44px] rounded-full shrink-0 transition-all duration-300 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? ' cursor-not-allowed' : ''}`}
+                className={`relative w-[52px] h-11 min-h-[44px] rounded-full shrink-0 transition-colors duration-200 shadow-inner group ${confirming ? 'ring-2 ring-red-500/50' : ''} ${disabled ? ' cursor-not-allowed' : ''}`}
                 style={{
                     // QA: apagado era blanco sobre blanco en temas claros.
                     // Pista teñida con el color secundario y borde visible
@@ -215,8 +215,8 @@ export const PremiumToggle: React.FC<{
                 }}
             >
                 <div
-                    className={`absolute top-1/2 -translate-y-1/2 w-6 h-6 rounded-full transition-all duration-300 shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
-                        active ? 'left-[24px]' : 'left-1'
+                    className={`absolute top-1/2 left-1 -translate-y-1/2 w-6 h-6 rounded-full transition-transform duration-200 ease-out shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
+                        active ? 'translate-x-5' : 'translate-x-0'
                     }`}
                     style={{ backgroundColor: confirming ? '#ef4444' : disabled ? 'transparent' : 'white', border: `1px ${disabled ? 'dashed' : 'solid'} ${withAlpha(theme.sub, '80')}` }}
                 >

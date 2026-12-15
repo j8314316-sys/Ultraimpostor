@@ -247,7 +247,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             {
                 vibrate([10, 5, 10]);
             }
-            later(() => setIsBouncing(false), 500);
+            later(() => setIsBouncing(false), 320);
         }
     };
 
@@ -306,14 +306,14 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             setIsTransmitting(false);
             setOracleSelectionMade(true);
             setIsExiting(true);
-            later(() => onRevealComplete(totalViewTime.current), 600);
+            later(() => onRevealComplete(totalViewTime.current), 280);
         }, 1200);
     };
 
     const handleProceed = () => {
         accumulateViewTime();
         setIsExiting(true);
-        later(() => onRevealComplete(totalViewTime.current), 600);
+        later(() => onRevealComplete(totalViewTime.current), 280);
     };
 
     const isHighIntensity = partyIntensity === 'after_hours' || partyIntensity === 'resaca';
@@ -336,7 +336,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                 style={{
                     opacity: isExiting ? 0 : 1,
                     transform: isExiting ? 'translate3d(0, -20px, 0)' : 'translate3d(0, 0, 0)',
-                    transition: 'all 0.4s ease'
+                    transition: 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms cubic-bezier(0.16, 1, 0.3, 1)'
                 }}
             >
                 <div
@@ -422,7 +422,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             // hasta pantalla sin encoger la carta.
                             boxShadow: isRevealed ? `0 0 28px -12px ${color}40` : `0 0 20px -8px ${color}26`,
                             transform: 'translate3d(0, 0, 0) scale3d(0.96, 0.96, 1)',
-                            transition: isDragging ? 'none' : 'transform 300ms ease',
+                            transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.16, 1, 0.3, 1)',
                             zIndex: 5,
                             backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined,
                             contain: 'layout style paint',
@@ -551,7 +551,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             transform: isRevealed
                                 ? 'translate3d(0, -150%, 0) rotate(12deg) scale3d(0.9, 0.9, 1)'
                                 : 'translate3d(0, 0, 0)',
-                            transition: isDragging ? 'none' : 'transform 500ms ease, opacity 500ms ease',
+                            transition: isDragging ? 'none' : 'transform 380ms cubic-bezier(0.16, 1, 0.3, 1), opacity 380ms cubic-bezier(0.16, 1, 0.3, 1)',
                             zIndex: 20,
                             cursor: isDragging ? 'grabbing' : 'grab',
                             background: `

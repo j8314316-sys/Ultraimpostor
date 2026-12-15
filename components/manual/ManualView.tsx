@@ -6,6 +6,7 @@ import { ManualSection } from './ManualSection';
 import { manualSections } from './manualData';
 import { matchesSearch } from './manualSearch';
 import { useDialogA11y } from '../../hooks/useDialog';
+import { useDelayedUnmount } from '../../hooks/useDelayedUnmount';
 import { withAlpha, readableOn } from '../../utils/color';
 
 interface Props {
@@ -32,6 +33,9 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   const searchQueryRef = useRef('');
   searchQueryRef.current = searchQuery;
   const dialogRef = useDialogA11y(isOpen, onClose);
+  // Salida de 200ms (ev-exit-down) antes de desmontar: cerrar
+  // cortaba en seco tras una entrada deslizante.
+  const mounted = useDelayedUnmount(isOpen, 200);
   const searching = searchQuery.trim().length > 0;
 
   // Índice móvil: al abrir, el foco entra en su botón de cierre;
@@ -151,7 +155,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
     });
   };
 
-  if (!isOpen) return null;
+  if (!mounted) return null;
 
   const searchField = (id: string, placeholder: string) => (
     <div
@@ -191,7 +195,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
       role="dialog"
       aria-modal="true"
       aria-label="Manual de Entrevelo"
-      className="fixed inset-0 z-[200] flex flex-col animate-in slide-in-from-bottom duration-300"
+      aria-hidden={!isOpen || undefined}
+      className={`fixed inset-0 z-[200] flex flex-col ${isOpen ? 'animate-in slide-in-from-bottom duration-300' : 'ev-exit-down'}`}
       style={{ background: theme.bg, color: theme.text }}
     >
       {/* Cabecera compacta de una fila, sólida y sin blur. El índice

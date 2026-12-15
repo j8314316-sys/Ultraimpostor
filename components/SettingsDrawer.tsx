@@ -103,7 +103,7 @@ export const SettingsDrawer: React.FC<Props> = ({
         <div
             className={isInline
                 ? "relative w-full flex flex-col animate-in fade-in duration-300"
-                : `absolute inset-0 flex flex-col overflow-hidden transition-transform duration-300 ${
+                : `absolute inset-0 flex flex-col overflow-hidden transition-transform duration-200 ${
                     isOpen ? 'translate-y-0 animate-in slide-in-from-bottom-4 fade-in duration-300' : 'translate-y-4'
                 }`
             }
@@ -354,7 +354,7 @@ export const SettingsDrawer: React.FC<Props> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Ajustes"
-            className={`fixed inset-0 z-[100] transition-all duration-300 ${
+            className={`fixed inset-0 z-[100] transition-opacity duration-200 ${
                 isOpen ? 'opacity-100 pointer-events-auto visible' : 'opacity-0 pointer-events-none invisible'
             }`}
         >

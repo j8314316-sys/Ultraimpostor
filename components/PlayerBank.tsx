@@ -1,10 +1,11 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ThemeConfig, Player } from '../types';
 import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
 import { getPlayerColorForName, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
 import { useDialogA11y, useInitialFocus } from '../hooks/useDialog';
+import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { matchesSearchText } from '../utils/searchText';
 import { withAlpha, alertTextColor, readableAccent } from '../utils/color';
 import { GAME_LIMITS } from '../constants';
@@ -32,12 +33,17 @@ export const PlayerBank: React.FC<Props> = ({
     const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
     const [addNotice, setAddNotice] = useState<string | null>(null);
     const roomFull = currentPlayers.length >= GAME_LIMITS.MAX_PLAYERS;
-    const handleClose = () => {
-        setSearchQuery('');
-        setConfirmDelete(null);
-        setAddNotice(null);
-        onClose();
-    };
+    const handleClose = () => onClose();
+    // Reseteo al abrir, no al cerrar: con la salida animada el
+    // contenido no debe cambiar mientras se desvanece.
+    useEffect(() => {
+        if (isOpen) {
+            setSearchQuery('');
+            setConfirmDelete(null);
+            setAddNotice(null);
+        }
+    }, [isOpen]);
+    const mounted = useDelayedUnmount(isOpen, 200);
     const dialogRef = useDialogA11y(isOpen, handleClose);
     // Al pedir borrado, los botones se sustituyen: el foco va a
     // Cancelar (opción segura) en vez de perderse a <body>.
@@ -46,7 +52,7 @@ export const PlayerBank: React.FC<Props> = ({
     // el teclado; el foco entra en el título (data-dialog-initial).
     const searchRef = useInitialFocus<HTMLInputElement>(null);
 
-    if (!isOpen) return null;
+    if (!mounted) return null;
 
     // Búsqueda sin acentos: «jose» encuentra «José».
     const filteredPlayers = savedPlayers.filter(name =>
@@ -58,7 +64,7 @@ export const PlayerBank: React.FC<Props> = ({
     };
 
     return (
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Banco de jugadores" className="fixed inset-0 z-[60] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 animate-in fade-in duration-300">
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Banco de jugadores" aria-hidden={!isOpen || undefined} className={`fixed inset-0 z-[60] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 ${isOpen ? 'animate-in fade-in duration-300' : 'ev-exit-zoom'}`}>
             {/* Backdrop */}
             <div 
                 className="absolute inset-0 bg-black/60 transition-opacity"
