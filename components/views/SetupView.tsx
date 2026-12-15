@@ -898,7 +898,7 @@ export const SetupView: React.FC<Props> = ({
                                     const key = statsKeyForName(p.name);
                                     const vault = getVault(key, gameState.history.playerStats);
                                     const colorIndex = p.avatarIdx !== undefined ? p.avatarIdx : idx;
-                                    const avatarColor = getPlayerColor(colorIndex);
+                                    const avatarColor = getPlayerColor(colorIndex, theme);
                                     const initials = getPlayerInitials(p.name);
                                     
                                     return (
@@ -913,7 +913,7 @@ export const SetupView: React.FC<Props> = ({
                                         >
                                             <div className={`flex items-center ${compactTabbedRoom ? 'order-1 gap-2.5 mb-2' : 'gap-4 mb-4'}`}>
                                                 <div
-                                                    className={`${compactTabbedRoom ? 'w-11 h-11 rounded-xl text-sm shrink-0' : 'w-14 h-14 rounded-2xl text-lg'} flex items-center justify-center font-black shadow-inner`}
+                                                    className={`${compactTabbedRoom ? 'w-11 h-11 rounded-xl text-sm shrink-0' : 'w-14 h-14 rounded-2xl text-lg'} flex items-center justify-center font-black shadow-inner transition-colors duration-200`}
                                                     style={{
                                                         color: avatarColor.text,
                                                         backgroundColor: avatarColor.bg,
@@ -1865,8 +1865,8 @@ export const SetupView: React.FC<Props> = ({
                                             className="w-full px-4 py-3 text-left transition-all duration-200 hover:bg-white/10 active:bg-white/5 flex items-center gap-3 border-b border-white/5 last:border-0 group"
                                         >
                                             <div
-                                                className="w-11 h-11 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-transform duration-200 group-hover:scale-110"
-                                                style={{ backgroundColor: getPlayerColor(idx).bg, color: getPlayerColor(idx).text, boxShadow: `0 4px 12px ${getPlayerColor(idx).bg}40` }}
+                                                className="w-11 h-11 rounded-xl flex items-center justify-center font-black text-sm shrink-0 transition-[transform,background-color,color] duration-200 group-hover:scale-110"
+                                                style={{ backgroundColor: getPlayerColor(idx, theme).bg, color: getPlayerColor(idx, theme).text, boxShadow: `0 4px 12px ${getPlayerColor(idx, theme).bg}40` }}
                                             >
                                                 {getPlayerInitials(name)}
                                             </div>
@@ -1900,6 +1900,7 @@ export const SetupView: React.FC<Props> = ({
                                     isEditing={isEditingPlayers}
                                     compact={compactPlainRoom}
                                     onCycleColor={onCyclePlayerColor}
+                                    theme={theme}
                                     className={`transition-all duration-500 ease-in-out ${
                                         isLastOdd ? 'col-span-2' : ''
                                     }`}

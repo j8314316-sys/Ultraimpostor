@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Player } from '../types';
+import { Player, ThemeConfig } from '../types';
 import { X, ChevronUp, ChevronDown, Palette } from 'lucide-react';
 import { getPlayerColor } from '../utils/playerHelpers';
 
@@ -14,17 +14,19 @@ interface PlayerCardPremiumProps {
   /** Sala grande o texto grande: menos relleno, nombre más ancho. */
   compact?: boolean;
   onCycleColor: (id: string) => void;
+  /** Tema activo: la tarjeta se tiñe según su paleta. */
+  theme: ThemeConfig;
 }
 
 // Memo: teclear un nombre re-renderiza SetupView entero; con props
 // estables (callbacks de actions/handleMovePlayer) las tarjetas
 // no se repintan al teclear.
 export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
-  player, index, total, onRemove, onMove, isEditing, className, compact, onCycleColor
+  player, index, total, onRemove, onMove, isEditing, className, compact, onCycleColor, theme
 }) => {
 
   const colorIndex = player.avatarIdx !== undefined ? player.avatarIdx : index;
-  const avatarColor = getPlayerColor(colorIndex);
+  const avatarColor = getPlayerColor(colorIndex, theme);
 
   return (
     <div
@@ -36,10 +38,10 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
         } ${isEditing ? 'pr-1' : ''}`}
         style={{
           backgroundColor: avatarColor.bg,
-          // Borde de separación: el color de jugador no se tiñe con
-          // el tema (identidad en mesa), pero en temas donde se funde
-          // (rojo en 007/Crimson, saturados sobre pasteles) el filo
-          // en la tinta legible del propio color lo despega del fondo.
+          // Tarjeta teñida según el tema (tono del jugador intacto,
+          // saturación/luminosidad de la paleta). El filo en la tinta
+          // legible del propio color sigue despegándola del fondo
+          // donde el tinte se acerca a una parada del degradado.
           border: `1px solid ${avatarColor.text}59`,
           boxShadow: `0 4px 12px -6px ${avatarColor.bg}80`,
           animationDelay: `${index * 50}ms`
@@ -57,8 +59,16 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
           <span
             aria-label={`Posición ${index + 1} en el orden de paso`}
             title={`Orden de paso: ${index + 1}`}
-            className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} rounded-full flex items-center justify-center ev-nums text-[11px] font-extrabold shrink-0 bg-black/25`}
-            style={{ color: avatarColor.text }}
+            className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} rounded-full flex items-center justify-center ev-nums text-[11px] font-extrabold shrink-0`}
+            style={{
+              color: avatarColor.text,
+              // El velo del distintivo va en el lado contrario a la
+              // tinta: con tinta negra sobre pastel, un velo negro
+              // hundía el número por debajo de AA.
+              backgroundColor: avatarColor.text === '#000000'
+                ? 'rgba(255,255,255,0.35)'
+                : 'rgba(0,0,0,0.25)',
+            }}
           >
             {index + 1}
           </span>

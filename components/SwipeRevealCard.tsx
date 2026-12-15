@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { readableOn, readableAccent } from '../utils/color';
+import { readableOn, readableAccent, readableInkOnCard } from '../utils/color';
 import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
@@ -351,7 +351,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         className="absolute inset-0 rounded-full opacity-20"
                         style={{ backgroundColor: color, color: readableOn(color) }}
                     />
-                    <span className="text-xl font-black relative z-10" style={{ color }}>
+                    <span className="text-xl font-black relative z-10" style={{ color: readableInkOnCard(theme, color) }}>
                         {player.name.charAt(0).toUpperCase()}
                     </span>
                 </div>

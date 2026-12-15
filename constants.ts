@@ -2,6 +2,7 @@
 
 import { ThemeConfig, ThemeName, CuratedCollection } from './types';
 import { slugifyCategory } from './utils/categoryId';
+import { tintedPlayerColor } from './utils/color';
 
 export const GAME_LIMITS = {
     MIN_PLAYERS: 3,
@@ -477,15 +478,20 @@ export const PLAYER_COLORS = [
  * Color único de jugador en toda la app (carta, puntos de progreso,
  * resultados): manda el avatar elegido y, si no hay, la posición en
  * el orden de paso. Antes cada pantalla calculaba el suyo y el mismo
- * jugador cambiaba de color entre carta y resultados.
+ * jugador cambiaba de color entre carta y resultados. Con tema, el
+ * color va teñido según su paleta (mismo tinte que las tarjetas de
+ * la principal, para que el jugador se reconozca entre pantallas).
  */
 export const playerColor = (
     player: { avatarIdx?: number } | null | undefined,
-    index: number
+    index: number,
+    theme?: { accent: string; text: string }
 ): string => {
     const raw = player?.avatarIdx ?? index;
     const len = PLAYER_COLORS.length;
-    return PLAYER_COLORS[((raw % len) + len) % len];
+    const slot = ((raw % len) + len) % len;
+    const base = PLAYER_COLORS[slot];
+    return theme ? tintedPlayerColor(theme, base, slot).bg : base;
 };
 
 const CURATED_COLLECTIONS_BY_NAME: CuratedCollection[] = [

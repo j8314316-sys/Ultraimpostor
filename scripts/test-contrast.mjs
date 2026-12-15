@@ -185,4 +185,186 @@ failures += suffixFailures;
     failures += alphaFailures;
 }
 
+// Tarjetas de jugador teñidas según el tema (decisión de Jose
+// 2026-12-15): réplica de tintedPlayerColor (utils/color.ts) para
+// exigir por aritmética, en los 28 temas y los 12 colores, que el
+// nombre se lee (≥4,85:1 con readableOn), que ningún jugador se
+// confunde con otro (distancia CIELAB ≥12 entre cualquier par) ni
+// se funde con el fondo (≥18 contra cualquier parada), y que el
+// tinte de verdad depende del tema (el mismo jugador cambia entre
+// un tema pastel y uno terminal). Si cambia la fórmula en
+// color.ts, hay que cambiarla aquí: la guarda de abajo exige que
+// las constantes clave sigan presentes en la fuente.
+{
+    const colorSource = readFileSync(join(root, 'utils/color.ts'), 'utf8');
+    const formulaMarkers = [
+        'export const tintedPlayerColor',
+        'Math.min(0.68, Math.max(0.55, 0.50 + 0.30 * accentHsl.s))',
+        'Math.min(0.82, Math.max(0.56, 0.52 + 0.28 * accentHsl.s))',
+        '(((slot * 6) % 9) - 4) * 0.022',
+        'hueGap < 22',
+        '>= 4.85',
+    ];
+    let tintFailures = 0;
+    for (const marker of formulaMarkers) {
+        if (!colorSource.includes(marker)) {
+            tintFailures++;
+            console.log(`  FALLO tintedPlayerColor sin «${marker}»: actualiza la réplica de test-contrast`);
+        }
+    }
+
+    const rgbToHsl = (c) => {
+        const [rn, gn, bn] = c.map((v) => v / 255);
+        const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+        const l = (max + min) / 2;
+        if (max === min) return { h: 0, s: 0, l };
+        const d = max - min;
+        const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        let h;
+        if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+        else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+        else h = ((rn - gn) / d + 4) * 60;
+        return { h, s, l };
+    };
+    const hslToRgb = (h, s, l) => {
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        const seg = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+            : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+        return seg.map((v) => Math.round((v + m) * 255));
+    };
+    const lab = (c) => {
+        const f = (v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        const [r, g, b] = c.map(f);
+        const x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
+        const y = r * 0.2126 + g * 0.7152 + b * 0.0722;
+        const z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+        const g3 = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+        const [fx, fy, fz] = [g3(x), g3(y), g3(z)];
+        return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+    };
+    const deltaE = (a, b) => {
+        const [la, lb] = [lab(a), lab(b)];
+        return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
+    };
+    const tinted = (theme, baseHex, slot) => {
+        const light = luminance(rgb(theme.text)) < 0.18;
+        const accentHsl = rgbToHsl(rgb(theme.accent));
+        const baseHsl = rgbToHsl(rgb(baseHex));
+        let s = light
+            ? Math.min(0.68, Math.max(0.55, 0.50 + 0.30 * accentHsl.s))
+            : Math.min(0.82, Math.max(0.56, 0.52 + 0.28 * accentHsl.s));
+        s *= 0.88 + 0.18 * baseHsl.s;
+        let l = (light ? 0.67 : 0.55)
+            + (baseHsl.l - 0.55) * 0.55
+            + (((slot * 6) % 9) - 4) * 0.022;
+        const hueGap = Math.min(
+            Math.abs(baseHsl.h - accentHsl.h),
+            360 - Math.abs(baseHsl.h - accentHsl.h)
+        );
+        if (accentHsl.s > 0.4 && hueGap < 22) {
+            l += (1 - hueGap / 22) * (light ? -0.09 : 0.08);
+        }
+        l = Math.min(0.84, Math.max(0.34, l));
+        s = Math.min(0.95, Math.max(0.3, s));
+        let c = hslToRgb(baseHsl.h, s, l);
+        for (let i = 0; i < 5; i++) {
+            if (Math.max(ratio([0, 0, 0], c), ratio([255, 255, 255], c)) >= 4.85) break;
+            l += luminance(c) > 0.183 ? 0.02 : -0.02;
+            c = hslToRgb(baseHsl.h, s, Math.min(0.86, Math.max(0.32, l)));
+        }
+        return c;
+    };
+
+    const byTheme = new Map();
+    for (const [, name, body] of themes) {
+        const get = (key) => (body.match(new RegExp(`${key}:\\s*"([^"]+)"`)) || [])[1];
+        const [bg, accent, text] = ['bg', 'accent', 'text'].map(get);
+        if (!bg || !accent || !text) continue;
+        const cols = playerColors.map((base, slot) => tinted({ accent, text }, base, slot));
+        byTheme.set(name, cols);
+        const stops = (bg.match(/#[0-9a-fA-F]{6}/g) || []).map(rgb);
+        cols.forEach((c, slot) => {
+            const nameRatio = Math.max(ratio([0, 0, 0], c), ratio([255, 255, 255], c));
+            if (nameRatio < 4.85) {
+                tintFailures++;
+                console.log(`  FALLO ${name} jugador ${slot}: nombre ${nameRatio.toFixed(2)}:1 < 4,85:1`);
+            }
+            // Distintivo de posición: velo blanco 35 % si la tinta es
+            // negra, negro 25 % si es blanca; el número también AA.
+            const inkBlack = ratio([0, 0, 0], c) >= ratio([255, 255, 255], c);
+            const badge = c.map((v) => inkBlack ? v * 0.65 + 255 * 0.35 : v * 0.75);
+            const badgeRatio = ratio(inkBlack ? [0, 0, 0] : [255, 255, 255], badge);
+            if (badgeRatio < 4.5) {
+                tintFailures++;
+                console.log(`  FALLO ${name} jugador ${slot}: distintivo ${badgeRatio.toFixed(2)}:1 < 4,5:1`);
+            }
+            for (const stop of stops) {
+                if (deltaE(c, stop) < 18) {
+                    tintFailures++;
+                    console.log(`  FALLO ${name} jugador ${slot}: ΔE ${deltaE(c, stop).toFixed(1)} contra el fondo < 18`);
+                }
+            }
+        });
+        for (let i = 0; i < cols.length; i++) {
+            for (let j = i + 1; j < cols.length; j++) {
+                if (deltaE(cols[i], cols[j]) < 12) {
+                    tintFailures++;
+                    console.log(`  FALLO ${name} jugadores ${i}/${j}: ΔE ${deltaE(cols[i], cols[j]).toFixed(1)} < 12, se confunden`);
+                }
+            }
+        }
+    }
+    // Inicial del jugador como texto sobre la tarjeta (carta
+    // swipe): readableInkOnCard mezcla el tinte hacia theme.text
+    // hasta AA contra la peor parada efectiva; sin eso el pastel
+    // caía a ~1,1:1 en temas claros.
+    const inkOnCard = (theme, c) => {
+        const stops = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || []).map(rgb);
+        const cm = (theme.cardBg || '').match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+        const effective = cm
+            ? stops.map((st) => [1, 2, 3].map((i) => Number(cm[i]) * Number(cm[4]) + st[i - 1] * (1 - Number(cm[4]))))
+            : stops;
+        const text = rgb(theme.text);
+        let ink = [...c];
+        for (let i = 0; i < 24; i++) {
+            if (Math.min(...effective.map((e) => ratio(ink, e))) >= 4.65) return ink;
+            ink = ink.map((v, k) => v + (text[k] - v) * 0.12);
+        }
+        return text;
+    };
+    for (const [, name, body] of themes) {
+        const get = (key) => (body.match(new RegExp(`${key}:\\s*"([^"]+)"`)) || [])[1];
+        const [bg, cardBg, accent, text] = ['bg', 'cardBg', 'accent', 'text'].map(get);
+        if (!bg || !accent || !text) continue;
+        const stops = (bg.match(/#[0-9a-fA-F]{6}/g) || []).map(rgb);
+        const cm = (cardBg || '').match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+        const effective = cm
+            ? stops.map((st) => [1, 2, 3].map((i) => Number(cm[i]) * Number(cm[4]) + st[i - 1] * (1 - Number(cm[4]))))
+            : stops;
+        playerColors.forEach((base, slot) => {
+            const ink = inkOnCard({ bg, cardBg, text }, tinted({ accent, text }, base, slot));
+            const worst = Math.min(...effective.map((e) => ratio(ink, e)));
+            if (worst < 4.5) {
+                tintFailures++;
+                console.log(`  FALLO ${name} jugador ${slot}: inicial swipe ${worst.toFixed(2)}:1 < 4,5:1`);
+            }
+        });
+    }
+    // El tinte depende del tema: pastel frente a terminal no pueden
+    // dar el mismo color para el mismo jugador.
+    const pastel = byTheme.get('silk_soul');
+    const terminal = byTheme.get('terminal84');
+    if (!pastel || !terminal || pastel.every((c, i) => deltaE(c, terminal[i]) < 10)) {
+        tintFailures++;
+        console.log('  FALLO el tinte no depende del tema (Alma de Seda ≈ Terminal 1984)');
+    }
+    console.log(`  ${tintFailures === 0 ? 'OK  ' : 'FALLO'} tarjetas teñidas: nombre ≥4,85:1, ΔE entre jugadores ≥12 y contra el fondo ≥18 en los 28 temas`);
+    failures += tintFailures;
+}
+
 if (failures > 0) process.exit(1);

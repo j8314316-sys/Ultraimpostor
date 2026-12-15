@@ -274,8 +274,8 @@ function App() {
 
     const currentPlayerColor = useMemo(() => {
         const player = gameState.gameData[gameState.currentPlayerIndex] || gameState.players[gameState.currentPlayerIndex];
-        return playerColor(player, gameState.currentPlayerIndex);
-    }, [gameState.currentPlayerIndex, gameState.gameData, gameState.players]);
+        return playerColor(player, gameState.currentPlayerIndex, theme);
+    }, [gameState.currentPlayerIndex, gameState.gameData, gameState.players, theme]);
 
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [categoriesOpen, setCategoriesOpen] = useState(false);

@@ -1,4 +1,4 @@
-import { readableOn } from './color';
+import { readableOn, tintedPlayerColor } from './color';
 
 // El texto del avatar se deriva del fondo (negro o blanco, el que
 // más contraste dé): con blanco fijo, ámbar/lima/cian no llegaban
@@ -18,20 +18,34 @@ export const PLAYER_AVATAR_COLORS = [
     { bg: '#14b8a6', text: readableOn('#14b8a6') }, // Teal
 ];
 
-export const getPlayerColor = (index: number) => {
-    return PLAYER_AVATAR_COLORS[index % PLAYER_AVATAR_COLORS.length];
+/**
+ * Color de jugador: con tema, teñido según su paleta (identidad de
+ * tono intacta, saturación/luminosidad armonizadas; ver
+ * tintedPlayerColor). Sin tema, el color base tal cual.
+ */
+export const getPlayerColor = (
+    index: number,
+    theme?: { accent: string; text: string }
+) => {
+    const slot = ((index % PLAYER_AVATAR_COLORS.length) + PLAYER_AVATAR_COLORS.length)
+        % PLAYER_AVATAR_COLORS.length;
+    const base = PLAYER_AVATAR_COLORS[slot];
+    return theme ? tintedPlayerColor(theme, base.bg, slot) : base;
 };
 
 /**
  * Color estable por nombre (banco de jugadores): filtrar la lista
  * no recolorea a nadie, a diferencia de usar el índice filtrado.
  */
-export const getPlayerColorForName = (name: string) => {
+export const getPlayerColorForName = (
+    name: string,
+    theme?: { accent: string; text: string }
+) => {
     let hash = 0;
     for (const ch of name.trim().toLowerCase()) {
         hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
     }
-    return getPlayerColor(hash);
+    return getPlayerColor(hash, theme);
 };
 
 export const getPlayerInitials = (name: string): string => {
