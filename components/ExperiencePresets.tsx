@@ -73,7 +73,7 @@ export const ExperiencePresets: React.FC<Props> = memo(({
                 </span>
             </div>
             <p className="ev-lead mb-4 relative z-10" style={{ color: theme.sub }}>
-                {`Un toque y a repartir (${playerCount} jugadores). Si luego tocas protocolos o categorías, pasas a Personalizado sin perder nada.`}
+                {`Un toque y a repartir (${playerCount} jugador${playerCount === 1 ? '' : 'es'}). Si luego tocas protocolos o categorías, pasas a Personalizado sin perder nada.`}
             </p>
 
             <div className="grid grid-cols-2 gap-2 relative z-10">

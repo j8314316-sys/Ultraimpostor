@@ -14,13 +14,10 @@ interface RoleContentProps {
     color: string;
     isParty?: boolean;
     partyAlcoholFree?: boolean;
-    isHighIntensity?: boolean;
     isOracleSelectionMade?: boolean;
     oracleOptions?: string[];
     isTransmitting?: boolean;
     onOracleOptionSelect?: (hint: string) => void;
-    isHolding?: boolean;
-    isArchitectLoading?: boolean;
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
     /** Modo discreto: icono/color/animación idénticos para todos los roles. */
     discreetMode?: boolean;
@@ -71,7 +68,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         <Fingerprint size={compact ? 36 : 48} className="relative z-10" style={{ color }} />
                     </div>
                     <h3 className="text-xl font-black uppercase tracking-widest text-center" style={{ color: theme.text }}>
-                        Suelta la tarjeta
+                        Suelta la carta
                     </h3>
                 </div>
             );
@@ -116,7 +113,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                     <Icon size={compact ? 36 : 48} className={`${colorClass} relative z-10 ${dropShadowStyle} animate-[bounce_2s_infinite]`} />
                 </div>
                 <h3 className={`text-xl font-black ${colorClass} uppercase tracking-widest text-center`}>
-                    Suelta la tarjeta
+                    Suelta la carta
                 </h3>
             </div>
         );
@@ -220,7 +217,6 @@ export const RoleContent: React.FC<RoleContentProps> = ({
 
                 <h3 
                     className="text-xl font-black uppercase tracking-widest"
-                    data-text={player.isOracle ? 'ORÁCULO' : (player.isArchitect ? 'ARQUITECTO' : player.role)}
                     style={{ color: discreetMode ? theme.text
                         : player.isImp ? alertTextColor(theme.text, 'error')
                         : player.isOracle ? alertTextColor(theme.text, 'party')
@@ -239,7 +235,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 ? 'Te toca comenzar a hablar. Esta categoría no tiene pistas'
                                 : player.oracleChosen
                                     ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'
-                                    : 'Te toca comenzar a hablar, tienes una pista adicional'}
+                                    : 'Te toca comenzar a hablar: tienes una pista adicional.'}
                         </p>
                     </div>
                 )}
@@ -321,7 +317,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 {player.isOracle && !isOracleSelectionMade && !isTransmitting ? (
                     <div className="w-full flex flex-col gap-2 animate-in fade-in zoom-in duration-300">
                         <p className="text-[11px] font-black uppercase tracking-widest text-center mb-1" style={{ color: theme.text }}>
-                            Elige la pista del Impostor
+                            Elige la pista de los impostores
                         </p>
                         {/* Colores de tema como los botones vecinos: el
                             blanco fijo sobre black/20 era ilegible en
@@ -393,7 +389,6 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 hyphens: 'auto'
                             }}
                             className={`font-black leading-tight text-center uppercase ${!discreetMode && player.isAlcalde ? 'gold-glow' : ''}`}
-                            data-text={player.word}
                         >
                             {player.word}
                         </p>
@@ -421,16 +416,16 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         )}
 
                         {player.isImp && player.nexusPartners && player.nexusPartners.length > 0 && (
-                            <div className={`mt-3 w-full bg-black/60 border ${discreetMode ? 'border-white/30' : (player.isImp ? 'border-red-500/60' : 'border-green-500/60')} rounded-xl p-2.5 animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : `shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`}`}>
-                                <div className={`flex items-center gap-2 mb-1.5 border-b ${discreetMode ? 'border-white/20' : (player.isImp ? 'border-red-500/30' : 'border-green-500/30')} pb-1.5`}>
-                                    <Network size={14} className={`${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')}`} />
-                                    <span className={`text-xs font-black ${discreetMode ? 'text-white/80' : (player.isImp ? 'text-red-300' : 'text-green-300')} uppercase tracking-widest ${discreetMode ? '' : `drop-shadow-[0_0_6px_${player.isImp ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)'}]`}`}>
+                            <div className={`mt-3 w-full border ${discreetMode ? '' : `bg-black/60 ${player.isImp ? 'border-red-500/60' : 'border-green-500/60'} shadow-[0_0_20px_${player.isImp ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)'}]`} rounded-xl p-2.5 animate-in fade-in slide-in-from-bottom duration-500`} style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
+                                <div className={`flex items-center gap-2 mb-1.5 border-b ${discreetMode ? '' : (player.isImp ? 'border-red-500/30' : 'border-green-500/30')} pb-1.5`} style={discreetMode ? { borderColor: theme.border } : undefined}>
+                                    <Network size={14} className={`${discreetMode ? '' : (player.isImp ? 'text-red-300' : 'text-green-300')}`} style={discreetMode ? { color: theme.text } : undefined} />
+                                    <span className={`text-xs font-black ${discreetMode ? '' : (player.isImp ? 'text-red-300' : 'text-green-300')} uppercase tracking-widest ${discreetMode ? '' : `drop-shadow-[0_0_6px_${player.isImp ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.4)'}]`}`} style={discreetMode ? { color: theme.text } : undefined}>
                                         {player.nexusPartners.length === 1 ? (player.isImp ? 'El otro impostor es' : 'El otro infiltrado civil es') : (player.isImp ? 'Los otros impostores son' : 'Los otros infiltrados son')}
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap justify-center gap-2">
                                     {player.nexusPartners.map((partnerName, idx) => (
-                                        <span key={idx} className={`text-sm font-black text-white ${discreetMode ? 'bg-white/20' : (player.isImp ? 'bg-red-600/90' : 'bg-green-600/90')} px-3 py-1 rounded shadow-md uppercase tracking-wider`}>
+                                        <span key={idx} className={`text-sm font-black ${discreetMode ? 'border' : `text-white ${player.isImp ? 'bg-red-600/90' : 'bg-green-600/90'}`} px-3 py-1 rounded shadow-md uppercase tracking-wider`} style={discreetMode ? { color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBg } : undefined}>
                                             {partnerName}
                                         </span>
                                     ))}
@@ -450,7 +445,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                             <div className={`mt-2 flex items-center gap-2 border px-3 py-1 rounded ${discreetMode ? '' : 'bg-violet-500/10 border-violet-500/30'}`}
                                 style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                                 <Check size={12} style={{ color: readableAccent(theme) }} />
-                                <p className="text-[11px] font-bold uppercase" style={{ color: theme.text }}>Destino Manipulado</p>
+                                <p className="text-[11px] font-bold uppercase" style={{ color: theme.text }}>Destino manipulado</p>
                             </div>
                         )}
 

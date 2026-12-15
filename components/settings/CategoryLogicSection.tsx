@@ -52,7 +52,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
             theme={theme}
         />
 
-        <ContentCard theme={theme} variant="solid">
+        <ContentCard theme={theme}>
             <div
                 className="p-4 rounded-2xl mb-5 border"
                 style={{ backgroundColor: `${theme.accent}05`, borderColor: `${theme.accent}20` }}
@@ -85,7 +85,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
 
             <div className="space-y-0">
                 <SettingRow
-                    icon={<Star size={14} />}
+                    icon={<Star size={16} />}
                     iconColor="#eab308"
                     title="Impulso de rareza"
                     subtitle="Prioriza las categorías menos usadas al sortear la categoría de la ronda"
@@ -99,7 +99,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
                     theme={theme}
                 />
                 <SettingRow
-                    icon={<Repeat size={14} />}
+                    icon={<Repeat size={16} />}
                     title="Modo rotación"
                     subtitle="Recorre tu selección manual en orden estricto, una categoría por ronda. Sin selección manual no actúa. Excluye al Modo Explorador."
                     action={
@@ -117,7 +117,7 @@ export const CategoryLogicSection: React.FC<Props & { searchQuery?: string }> = 
                     theme={theme}
                 />
                 <SettingRow
-                    icon={<Compass size={14} />}
+                    icon={<Compass size={16} />}
                     iconColor="#10b981"
                     title="Modo explorador"
                     subtitle="No repite categoría hasta agotar el mazo: tu selección manual, o todas si no seleccionas ninguna. Excluye al Modo Rotación."

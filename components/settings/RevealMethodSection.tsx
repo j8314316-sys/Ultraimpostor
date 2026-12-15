@@ -45,7 +45,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<MousePointer2 size={16} />}
-                title="Método de revelación"
+                title="Método de revelado"
                 subtitle="Cómo descubrir tu rol"
                 theme={theme}
             />
@@ -58,7 +58,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             key={method.id}
                             type="button"
                             aria-pressed={isActive}
-                            aria-label={`Método de revelación: ${method.title}${isActive ? ' (activo)' : ''}`}
+                            aria-label={`Método de revelado: ${method.title}${isActive ? ' (activo)' : ''}`}
                             onClick={() => onUpdateSettings({ revealMethod: method.id })}
                             className="relative p-5 rounded-2xl border transition-all duration-300 active:scale-[0.97] overflow-hidden group"
                             style={{
@@ -99,7 +99,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
 
             {/* Swipe options */}
             {gameState.settings.revealMethod === 'swipe' && (
-                <ContentCard theme={theme} variant="glass">
+                <ContentCard theme={theme}>
                     <div className="animate-in fade-in zoom-in duration-300">
                         <div>
                             <span className="text-xs font-bold block mb-3" style={{ color: theme.text }}>
@@ -121,10 +121,10 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
 
             {/* Hold speed */}
             {gameState.settings.revealMethod === 'hold' && (
-                <ContentCard theme={theme} variant="glass">
+                <ContentCard theme={theme}>
                     <div className="animate-in fade-in zoom-in duration-300">
                         <span className="text-xs font-bold block mb-3" style={{ color: theme.text }}>
-                            Velocidad de revelación
+                            Velocidad de revelado
                         </span>
                         <IconSegmentedControl
                             options={['low', 'medium', 'high'] as const}
@@ -132,7 +132,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             onChange={v => onUpdateSettings({ holdRevealSpeed: v })}
                             icons={SPEED_ICONS}
                             labels={{ low: 'Lenta', medium: 'Media', high: 'Rápida' }}
-                            ariaLabel="Velocidad de revelación"
+                            ariaLabel="Velocidad de revelado"
                             theme={theme}
                         />
                     </div>
@@ -140,9 +140,9 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
             )}
 
         {/* Feedback háptico — siempre visible, con cualquier método */}
-        <ContentCard theme={theme} variant="glass">
+        <ContentCard theme={theme}>
             <SettingRow
-                icon={<Smartphone size={14} />}
+                icon={<Smartphone size={16} />}
                 title="Respuesta háptica"
                 subtitle={gameState.settings.revealMethod === 'swipe'
                     ? 'Vibración al deslizar la carta'
@@ -160,9 +160,9 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         </ContentCard>
 
         {/* Modo discreto — mismo color/vibración/efectos para todos los roles */}
-        <ContentCard theme={theme} variant="glass">
+        <ContentCard theme={theme}>
             <SettingRow
-                icon={<EyeOff size={14} />}
+                icon={<EyeOff size={16} />}
                 title="Modo discreto"
                 subtitle="Color, vibración y efectos idénticos para todos los roles al revelar. Apagarlo pide confirmación: la carta del impostor se distinguiría."
                 action={
@@ -181,10 +181,10 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
         </ContentCard>
 
         {/* Consulta de Rol — siempre visible, independiente del método */}
-        <ContentCard theme={theme} variant="glass">
+        <ContentCard theme={theme}>
             <SettingRow
-                icon={<Eye size={14} />}
-                title="Consulta de rol"
+                icon={<Eye size={16} />}
+                title="Revisar carta"
                 subtitle="Permite revisar la carta en resultados si alguien olvidó su rol"
                 action={
                     <PremiumToggle

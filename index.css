@@ -321,6 +321,13 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+/* Dentro de superficies recortadas el contorno exterior se corta:
+   foco interior, igual de visible y sin salirse de la tarjeta. */
+.overflow-hidden button:focus-visible,
+.overflow-hidden [role="button"]:focus-visible,
+.overflow-hidden input:focus-visible {
+  outline-offset: -2px;
+}
 
 /* Objetivos táctiles principales ≥44px de alto. Los controles
    diminutos deliberados (badge de borrar preset) llevan

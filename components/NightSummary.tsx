@@ -152,13 +152,13 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
 
                         {summary.shownRounds < summary.totalRounds && (
                             <p className="text-[10px] font-mono mb-3" style={{ color: theme.sub }}>
-                                Detalle y conteos de categorías/protocolos de las últimas {summary.shownRounds} rondas; el total es {summary.totalRounds}.
+                                Detalle y conteos de categorías/protocolos de {summary.shownRounds === 1 ? 'la última ronda' : `las últimas ${summary.shownRounds} rondas`}; el total es {summary.totalRounds}.
                             </p>
                         )}
                         {summary.startedAt && summary.endedAt && (
                             <p className="text-[10px] font-mono mb-3" style={{ color: theme.sub }}>
                                 De {formatTime(summary.startedAt)} a {formatTime(summary.endedAt)}
-                                {legacyRounds > 0 ? ` · ${legacyRounds} rondas anteriores no incluidas` : ''}
+                                {legacyRounds > 0 ? ` · ${legacyRounds} ronda${legacyRounds === 1 ? '' : 's'} anterior${legacyRounds === 1 ? '' : 'es'} no incluida${legacyRounds === 1 ? '' : 's'}` : ''}
                             </p>
                         )}
 
@@ -319,7 +319,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                 ? 'Copiado'
                                 : copyState.plain === 'error'
                                     ? 'No se pudo copiar'
-                                    : 'Copiar resumen sin spoilers'}
+                                    : 'Copiar resumen sin destripes'}
                         </button>
                         {spoilersConfirmed && (
                             <button
@@ -342,7 +342,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                     ? 'Copiado'
                                     : copyState.spoilers === 'error'
                                         ? 'No se pudo copiar'
-                                        : 'Copiar con spoilers'}
+                                        : 'Copiar con destripes'}
                             </button>
                         )}
                     </div>

@@ -30,7 +30,7 @@ const MAX_PAUSE_MS = 16000;
 export const usePartyPrompts = (gameState: GameState) => {
     const [partyPrompt, setPartyPrompt] = useState<PartyPrompt | null>(null);
     const [partyPaused, setPartyPaused] = useState(false);
-    const [batteryLevel, setBatteryLevel] = useState(100);
+    const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
     const promptTimeoutRef = useRef<number | null>(null);
     const pauseCapRef = useRef<number | null>(null);
     const deadlineRef = useRef(0);
@@ -38,7 +38,7 @@ export const usePartyPrompts = (gameState: GameState) => {
     // quedan cuando está pausado.
     const remainingRef = useRef<number | null>(null);
     const pausedRef = useRef(false);
-    const batteryRef = useRef(100);
+    const batteryRef = useRef<number | null>(null);
     const recentTargetIdsRef = useRef<string[]>([]);
     const bagsRef = useRef<Map<string, string[]>>(new Map());
     const lastPeriodicRef = useRef(Date.now());

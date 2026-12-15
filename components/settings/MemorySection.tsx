@@ -39,7 +39,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                     subtitle="Ajustes de dificultad"
                     theme={theme}
                 />
-                <ContentCard theme={theme} variant="glass">
+                <ContentCard theme={theme}>
                     <p className="text-xs leading-relaxed" style={{ color: theme.sub }}>
                         El modo Memoria está apagado. Actívalo en Protocolos y
                         aquí podrás elegir su dificultad.
@@ -55,15 +55,15 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                 icon={<Brain size={16} />}
                 title="Configuración de memoria"
                 subtitle="Ajustes de dificultad"
-                badge="ACTIVO"
+                badge="Activo"
                 theme={theme}
             />
 
-            <ContentCard theme={theme} variant="glass">
+            <ContentCard theme={theme}>
                 <div className="space-y-5">
                     <div>
                         <span className="text-xs font-bold block mb-3" style={{ color: theme.text }}>
-                            Nivel de Dificultad
+                            Nivel de dificultad
                         </span>
                         {/* Custom segmented for difficulty — extreme gets red color */}
                         <div
@@ -141,7 +141,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                         {[
                             { icon: '⏱️', val: `${effectiveMemorySeconds(memoryModeConfig)}s`, lbl: 'Tiempo' },
                             { icon: '📝', val: memoryModeConfig.wordCount, lbl: 'Palabras' },
-                            { icon: '💡', val: `${Math.round(memoryModeConfig.highlightIntensity * 100)} %`, lbl: 'Pista Visual' }
+                            { icon: '💡', val: `${Math.round(memoryModeConfig.highlightIntensity * 100)} %`, lbl: 'Pista visual' }
                         ].map((stat, i) => (
                             <div
                                 key={i}

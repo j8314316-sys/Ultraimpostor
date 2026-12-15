@@ -118,7 +118,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     {displayName(stats.mostImpostor.uid)}
                                 </span>
                                 <span className="text-[11px] font-mono" style={{ color: theme.sub }}>
-                                    {`${stats.mostImpostorTimes} veces · ${Math.round(stats.mostImpostor.metrics.impostorRatio * 100)} % de ${stats.mostImpostor.metrics.totalSessions} rondas`}
+                                    {`${stats.mostImpostorTimes} ${stats.mostImpostorTimes === 1 ? 'vez' : 'veces'} · ${Math.round(stats.mostImpostor.metrics.impostorRatio * 100)} % de ${stats.mostImpostor.metrics.totalSessions} ronda${stats.mostImpostor.metrics.totalSessions === 1 ? '' : 's'}`}
                                 </span>
                             </>
                         ) : (
@@ -138,7 +138,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                     {displayName(stats.longestCivilStreak.uid)}
                                 </span>
                                 <span className="text-[11px] font-mono" style={{ color: theme.sub }}>
-                                    {`${stats.longestCivilStreakRecord} rondas seguidas (récord)`}
+                                    {`${stats.longestCivilStreakRecord} ronda${stats.longestCivilStreakRecord === 1 ? '' : 's'} seguida${stats.longestCivilStreakRecord === 1 ? '' : 's'} (récord)`}
                                 </span>
                             </>
                         ) : (
@@ -193,7 +193,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                                                 {displayName(prog.uid)}
                                             </span>
                                             <span className="text-[11px] font-mono block" style={{ color: theme.sub }}>
-                                                XP: {prog.totalXpAllTime.toLocaleString()}
+                                                XP: {prog.totalXpAllTime.toLocaleString('es-ES')}
                                             </span>
                                         </div>
                                     </div>

@@ -24,7 +24,7 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
                 theme={theme}
             />
 
-            <ContentCard theme={theme} variant="solid">
+            <ContentCard theme={theme}>
                 <SettingRow
                     icon={<Smartphone size={16} />}
                     title="Presentación por pestañas"
@@ -70,7 +70,7 @@ export const InterfaceSection: React.FC<Props & { searchQuery?: string }> = ({ g
                 <SettingRow
                     icon={<BellOff size={16} />}
                     title="Silenciar avisos de progresión"
-                    subtitle="Oculta nivel, medallas, trofeos, objetos y prestigio al repartir. La progresión se sigue guardando."
+                    subtitle="Oculta todos los avisos de desbloqueo al repartir. La progresión se sigue guardando."
                     action={
                         <PremiumToggle
                             active={!!gameState.settings.disableUnlockPopups}

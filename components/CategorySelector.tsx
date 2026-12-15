@@ -107,6 +107,7 @@ export const CategorySelector: React.FC<Props> = ({
     const [selectionUndo, setSelectionUndo] = useState<{ prev: string[]; label: string } | null>(null);
     const handleViewMode = useCallback((mode: 'collections' | 'list') => {
         setViewMode(mode);
+        scrollContainerRef.current?.scrollTo({ top: 0 });
         // La búsqueda vive en Lista: en Colecciones no debe quedar
         // huérfana filtrando sin verse.
         if (mode === 'collections') setSearchQuery('');
@@ -213,7 +214,7 @@ export const CategorySelector: React.FC<Props> = ({
             return;
         }
         setPresetNotice(alive.length < preset.categories.length
-            ? `«${preset.name}» aplicado sin ${preset.categories.length - alive.length} tema(s) borrado(s).`
+            ? `«${preset.name}» aplicado sin ${preset.categories.length - alive.length} tema${preset.categories.length - alive.length === 1 ? '' : 's'} borrado${preset.categories.length - alive.length === 1 ? '' : 's'}.`
             : null);
         setSelectionUndo({ prev: selectedCategories, label: `Conjunto «${preset.name}» aplicado.` });
         applySelection(alive);
@@ -348,16 +349,27 @@ export const CategorySelector: React.FC<Props> = ({
                                                 disabled={preset.categories.length === 0}
                                                 aria-label={preset.categories.length === 0
                                                     ? `Conjunto ${preset.name}, sin temas`
-                                                    : `Aplicar conjunto ${preset.name}, ${preset.categories.length} temas`}
+                                                    : `Aplicar conjunto ${preset.name}, ${preset.categories.length} tema${preset.categories.length === 1 ? '' : 's'}`}
                                                 className="px-4 py-2 min-h-[44px] flex items-center gap-3 active:scale-95 transition-transform disabled:opacity-50"
                                             >
                                                 <span aria-hidden="true" className="text-lg">{preset.emoji}</span>
                                                 <span className="flex flex-col items-start">
                                                     <span className="text-xs font-bold" style={{ color: theme.text }}>{preset.name}</span>
-                                                    <span className="text-[11px]" style={{ color: theme.sub }}>{preset.categories.length === 0 ? 'sin temas' : `${preset.categories.length} temas`}</span>
+                                                    <span className="text-[11px]" style={{ color: theme.sub }}>{preset.categories.length === 0 ? 'sin temas' : `${preset.categories.length} tema${preset.categories.length === 1 ? '' : 's'}`}</span>
                                                 </span>
                                             </button>
                                             {deleteConfirmId === preset.id ? (
+                                                <>
+                                                <button
+                                                    type="button"
+                                                    autoFocus
+                                                    aria-label={`Cancelar borrado del conjunto ${preset.name}`}
+                                                    onClick={() => setDeleteConfirmId(null)}
+                                                    className="min-h-[44px] shrink-0 px-3 rounded-xl flex items-center justify-center text-xs font-extrabold"
+                                                    style={{ color: theme.sub }}
+                                                >
+                                                    No
+                                                </button>
                                                 <button
                                                     type="button"
                                                     aria-label={`Confirmar borrado del conjunto ${preset.name}`}
@@ -366,6 +378,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                 >
                                                     ¿Borrar?
                                                 </button>
+                                                </>
                                             ) : (
                                                 <button
                                                     type="button"
@@ -462,7 +475,7 @@ export const CategorySelector: React.FC<Props> = ({
                                     autoComplete="off"
                                     value={searchQuery}
                                     onChange={e => setSearchQuery(e.target.value)}
-                                    placeholder={`Buscar entre ${totalCats} categorías...`}
+                                    placeholder={`Buscar entre ${totalCats} categorías…`}
                                     className="w-full pl-11 pr-10 py-3.5 rounded-2xl outline-none text-sm font-bold transition-all border"
                                     style={{
                                         backgroundColor: theme.cardBg,
@@ -522,7 +535,7 @@ export const CategorySelector: React.FC<Props> = ({
                                 <button
                                     type="button"
                                     onClick={handleOnlyFavorites}
-                                    aria-label={`Jugar solo con tus ${aliveFavorites.length} categorías favoritas`}
+                                    aria-label={`Jugar solo con tus ${aliveFavorites.length} categoría${aliveFavorites.length === 1 ? '' : 's'} favorita${aliveFavorites.length === 1 ? '' : 's'}`}
                                     style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
                                     className="ev-btn ev-btn-ghost w-full mt-2 border text-sm"
                                 >

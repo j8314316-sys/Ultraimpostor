@@ -129,7 +129,7 @@ const CategoryTile = memo(({
                         type="button"
                         aria-label={`Ver ejemplos de ${displayName}`}
                         onClick={() => onPreviewCategory(cat)}
-                        className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                        className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform active:scale-110"
                         style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
                     >
                         <Eye size={20} aria-hidden="true" />
@@ -140,7 +140,7 @@ const CategoryTile = memo(({
                             aria-pressed={isFavorite}
                             aria-label={isFavorite ? `Quitar ${displayName} de favoritas` : `Marcar ${displayName} como favorita`}
                             onClick={() => onToggleFavoriteCategory(cat)}
-                            className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                            className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform active:scale-110"
                             style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}
                         >
                             <Heart size={20} aria-hidden="true" className={isFavorite ? 'text-red-500 fill-red-500' : ''} />
@@ -151,7 +151,7 @@ const CategoryTile = memo(({
                             type="button"
                             aria-label={isBlacklisted ? `Desbloquear ${displayName}` : `Bloquear ${displayName} temporalmente`}
                             onClick={() => onBlockCategory(cat)}
-                            className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform"
+                            className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform active:scale-110"
                             style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
                         >
                             <Ban size={20} aria-hidden="true" className="text-red-500" />

@@ -61,7 +61,7 @@ export const SavePresetModal: React.FC<Props> = ({ selectedCategories, theme, ex
             >
                 <h3 className="text-lg font-extrabold mb-1" style={{ color: theme.text }}>Guardar conjunto</h3>
                 <p className="text-xs mb-4" style={{ color: theme.sub }}>
-                    {selectedCategories.length} categorías marcadas
+                    {selectedCategories.length} categoría{selectedCategories.length === 1 ? '' : 's'} marcada{selectedCategories.length === 1 ? '' : 's'}
                 </p>
 
                 <label htmlFor="category-set-name" className="block text-xs font-bold mb-1" style={{ color: theme.text }}>Nombre del conjunto</label>

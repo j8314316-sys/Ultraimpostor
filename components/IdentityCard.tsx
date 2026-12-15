@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { GamePlayer, ThemeConfig, PartyIntensity } from '../types';
-import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick, RefreshCw } from 'lucide-react';
+import { GamePlayer, ThemeConfig } from '../types';
+import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick } from 'lucide-react';
 import { buildOracleOptions } from '../utils/oracleHints';
 import { readableOn } from '../utils/color';
 import { RoleContent } from './RoleContent';
@@ -22,8 +22,6 @@ interface Props {
     isLastPlayer: boolean;
     isParty?: boolean;
     partyAlcoholFree?: boolean;
-    partyIntensity?: PartyIntensity; 
-    debugMode?: boolean; 
     onOracleConfirm?: (hint: string) => void;
     isRenunciaPending?: boolean;
     impostorEffectsEnabled?: boolean;
@@ -53,7 +51,6 @@ export const IdentityCard: React.FC<Props> = ({
     isLastPlayer, 
     isParty, 
     partyAlcoholFree = false,
-    partyIntensity, 
     onOracleConfirm,
     isRenunciaPending,
     impostorEffectsEnabled = true,
@@ -92,8 +89,11 @@ export const IdentityCard: React.FC<Props> = ({
     const nextButtonRef = useRef<HTMLButtonElement>(null);
     const startPos = useRef({ x: 0, y: 0 });
     const isPointerDown = useRef(false);
+    // Antirrebote de puerta neutra: el segundo toque de un doble
+    // toque accidental aterriza sobre la carta recien montada y la
+    // destapaba un instante, marcandola como vista sin leerla.
+    const mountedAtRef = useRef(Date.now());
 
-    const isHighIntensity = partyIntensity === 'after_hours' || partyIntensity === 'resaca';
     const isPremium = theme.particleType === 'aura' || ['silk', 'stardust', 'foliage', 'aurora', 'goldleaf', 'plankton', 'ember'].includes(theme.particleType);
 
     // --- DETERMINAR COLOR DEL ROL ---
@@ -113,6 +113,7 @@ export const IdentityCard: React.FC<Props> = ({
 
     // Reinicios y temporizador de animación al cambiar de jugador
     useEffect(() => {
+        mountedAtRef.current = Date.now();
         isHoldingRef.current = false;
         setIsHolding(false);
         dragPos.current = { x: 0, y: 0 };
@@ -149,7 +150,6 @@ export const IdentityCard: React.FC<Props> = ({
                     totalViewTime.current += Date.now() - viewStartTime.current;
                     viewStartTime.current = 0;
                 }
-                if (player.isOracle && !oracleSelectionMade && isHolding) return;
                 isHoldingRef.current = false;
                 setIsHolding(false);
                 onRevealEnd();
@@ -212,11 +212,9 @@ export const IdentityCard: React.FC<Props> = ({
             totalViewTime.current += Date.now() - viewStartTime.current;
             viewStartTime.current = 0;
         }
-        if (player.isOracle && !oracleSelectionMade) {
-            // El Oráculo debe elegir pista: la carta queda abierta.
-            isHoldingRef.current = true;
-            return;
-        }
+        // Oraculo sin elegir: puede tapar su carta a voluntad (si
+        // alguien se acerca); Siguiente sigue bloqueado hasta que
+        // elija, porque readyForNext no se activa sin eleccion.
         setIsHolding(false);
         onRevealEnd();
         requestAnimationFrame(applyDragTransform);
@@ -245,6 +243,7 @@ export const IdentityCard: React.FC<Props> = ({
     useAutoHideOnBackground(isHolding, coverOnBackground);
 
     const handlePointerDown = (e: React.PointerEvent) => {
+        if (!reviewMode && Date.now() - mountedAtRef.current < 350) return;
         // Con la carta del Oráculo bloqueada abierta, los botones de
         // pista mandan: no capturar ni prevenir su click.
         if ((e.target as Element).closest('button')) return;
@@ -406,7 +405,7 @@ export const IdentityCard: React.FC<Props> = ({
                     
                     {/* CAPA 2: NOMBRE PRINCIPAL (Con gradiente brillante animado) */}
                     <h2
-                        className={`font-bold relative z-10 break-words max-w-full text-center leading-tight ${isIntroAnim ? '' : ''}`}
+                        className={`font-bold relative z-10 break-words max-w-full text-center leading-tight `}
                         style={{
                             fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
@@ -500,15 +499,13 @@ export const IdentityCard: React.FC<Props> = ({
                             <>
                                 <div className="w-full text-center">
                                     <h3 className="text-[10px] font-black uppercase tracking-[0.3em] inline-block px-3 py-1.5 rounded-full border" style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}>
-                                        {isArchitectLoading ? 'Cargando...' : 'IDENTIDAD CLASIFICADA'}
+                                        IDENTIDAD CLASIFICADA
                                     </h3>
                                 </div>
                                 <div className="flex-1 flex items-center justify-center">
                                     <div className="relative">
                                         <div className="absolute inset-0 bg-white/10 blur-2xl rounded-full transform scale-150" />
-                                        {isArchitectLoading ? (
-                                            <RefreshCw size={48} strokeWidth={1.5} className="text-white animate-spin" />
-                                        ) : player.isOracle && readyForNext && !discreetMode ? (
+                                        {player.isOracle && readyForNext && !discreetMode ? (
                                              <div className="relative">
                                                 <div className="absolute inset-0 bg-violet-500/50 blur-xl" />
                                                 <Eye size={48} className="text-violet-400 relative z-10" />
@@ -533,14 +530,11 @@ export const IdentityCard: React.FC<Props> = ({
                                 theme={theme} 
                                 color={roleColor} 
                                 isParty={isParty} 
-                                partyAlcoholFree={partyAlcoholFree}
-                                isHighIntensity={isHighIntensity} 
+                                partyAlcoholFree={partyAlcoholFree} 
                                 isOracleSelectionMade={oracleSelectionMade} 
                                 oracleOptions={oracleOptions} 
                                 isTransmitting={isTransmitting} 
                                 onOracleOptionSelect={handleOracleOptionSelect} 
-                                isHolding={isHolding}
-                                isArchitectLoading={isArchitectLoading}
                                 specialHoldType={specialHoldType}
                                 discreetMode={discreetMode}
                                 compact={reviewMode}

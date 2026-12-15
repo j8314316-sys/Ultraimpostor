@@ -198,17 +198,19 @@ export const pickPartyTarget = (
 };
 
 // --- BATERÍA (solo se consulta con Fiesta activo; ver hook) ---
-export const getBatteryLevel = async (): Promise<number> => {
+export const getBatteryLevel = async (): Promise<number | null> => {
     if ('getBattery' in navigator) {
         try {
             // @ts-ignore: Battery Status API no está en lib.dom estándar
             const battery = await navigator.getBattery();
             return Math.round(battery.level * 100);
         } catch {
-            return 100;
+            return null;
         }
     }
-    return 100;
+    // Sin Battery API no se inventa un 100 %: las plantillas de
+    // bateria simplemente no salen.
+    return null;
 };
 
 // --- MENSAJES ---
@@ -253,7 +255,7 @@ export const drawFromBag = (
 const injectVariables = (
     template: string,
     gameState: GameState,
-    battery: number,
+    battery: number | null,
     currentPlayerIndexOverride: number | undefined,
     options: PartyMessageOptions,
     phase: PartyMessagePhase = 'setup'
@@ -295,18 +297,27 @@ const injectVariables = (
     }
     // {CATEGORY}: nombre público de la categoría; nunca la palabra.
     result = result.replace(/{CATEGORY}/g, options.categoryName || 'la categoría de la ronda');
-    result = result.replace(/{NIGHT_ROUNDS}/g, String(gameState.partyState.sessionPartyRounds ?? 0));
-    result = result.replace(/{BATTERY}/g, battery.toString());
+    const nightRounds = gameState.partyState.sessionPartyRounds ?? 0;
+    result = result.replace(/{NIGHT_ROUNDS} rondas/g, nightRounds === 1 ? '1 ronda' : `${nightRounds} rondas`);
+    result = result.replace(/{NIGHT_ROUNDS}/g, String(nightRounds));
+    result = result.replace(/{BATTERY}/g, battery === null ? '' : battery.toString());
     result = result.replace(/{TIME}/g, timeString);
+    // Concordancia de la una: «es la 1:05», «a la 1:05».
+    if (now.getHours() === 1) {
+        result = result
+            .replace(/\bson las 1:/g, 'es la 1:')
+            .replace(/\bSon las 1:/g, 'Es la 1:')
+            .replace(/\ba las 1:/g, 'a la 1:');
+    }
     return result;
 };
 
 const PROMPTS: Record<PartyIntensity, string[]> = {
     aperitivo: [
         'CALIBRACIÓN: {TARGET}, tienes cara de sed. Inicia el protocolo con un trago corto.',
-        'ROMPHIELO: {RANDOM_PLAYER}, cuenta un chiste malo o bebe un trago.',
+        'ROMPEHIELOS: {RANDOM_PLAYER}, cuenta un chiste malo o bebe un trago.',
         'DATOS: {PLAYER_1}, eres el primero en la lista. Bebe por liderazgo.',
-        'Batería al {BATTERY}%. Si tienes menos energía que el móvil, bebe un trago.',
+        'Batería al {BATTERY} %. Si tienes menos energía que el móvil, bebe un trago.',
         'MODO CALENTAMIENTO: {BARTENDER}, manda un trago a quien veas más sobrio.',
         'APERITIVO: {TARGET}, brinda por {CATEGORY}. Trago corto y a repartir.',
         'BRINDIS DE MESA: a las {TIME} empieza la noche. Quien no brinde, bebe.',
@@ -320,7 +331,7 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'DUELO TÁCTICO: {RANDOM_PLAYER} elige a un rival. El primero en parpadear bebe 2 tragos.',
         'CAMARERO: {BARTENDER} elige a la persona más sospechosa. Esa persona bebe.',
         'Silencio incómodo detectado. El último en hablar bebe.',
-        'Atención: Si llevas ropa blanca, el sistema te ha marcado. Bebe un trago.',
+        'Atención: si llevas ropa blanca, el sistema te ha marcado. Bebe un trago.',
         'INMUNIDAD VIP: el VIP puede pasar su trago a quien quiera. Que lo use con cabeza.',
         'HORA PUNTA: llevamos {NIGHT_ROUNDS} rondas Fiesta. {TARGET}, trago de celebración.',
         'CATEGORÍA EN JUEGO: quien no sepa decir algo de {CATEGORY} en cinco segundos, bebe.',
@@ -335,7 +346,7 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
         'BORRACHERA VISUAL: Si puedes leer esto sin cerrar un ojo, bebe un trago.',
         'El Camarero ({BARTENDER}) es la ley. Si dice que bebas, bebes.',
         'BUFÓN: El Bufón debe contar una historia vergonzosa o todos beben un trago por pena.',
-        'AFTER HOURS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis general, trago corto.',
+        'DESPUÉS DE HORAS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis general, trago corto.',
         'DUELO DE MIRADAS: {TARGET} contra {RANDOM_PLAYER}. Quien ría primero, bebe.',
         'ÚLTIMA CATEGORÍA: {CATEGORY} manda. Quien falle al nombrarla de memoria, bebe.',
         'BUFÓN: el Bufón elige a su compañero de brindis. Si no hace reír a nadie, bebe él.',
@@ -361,10 +372,10 @@ const PROMPTS: Record<PartyIntensity, string[]> = {
  */
 const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
     aperitivo: [
-        'ROMPHIELO: {RANDOM_PLAYER}, cuenta un chiste malo o haz mímica de un animal durante diez segundos.',
+        'ROMPEHIELOS: {RANDOM_PLAYER}, cuenta un chiste malo o haz mímica de un animal durante diez segundos.',
         'CALIBRACIÓN: {TARGET}, preséntate como si fueras un personaje de {CATEGORY}.',
         'DATOS: {PLAYER_1}, eres el primero en la lista. Elige el saludo oficial de la mesa.',
-        'Batería al {BATTERY}%. Si tienes menos energía que el móvil, haz cinco sentadillas.',
+        'Batería al {BATTERY} %. Si tienes menos energía que el móvil, haz cinco sentadillas.',
         'MODO CALENTAMIENTO: {BARTENDER}, encarga un reto social a quien veas más dormido.',
         'BRINDIS CON AGUA: a las {TIME} empieza la noche. Todo el mundo brinda con agua.',
         'CONFESIÓN LIGERA: {TARGET}, di tu placer culpable más inofensivo o imita a un presentador de teletienda.',
@@ -393,7 +404,7 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
         'VISIÓN NOCTURNA: si puedes leer esto sin cerrar un ojo, guiña a la mesa y haz una reverencia.',
         'El Camarero ({BARTENDER}) es la ley. Si te encarga un reto social, lo haces.',
         'BUFÓN: el Bufón debe contar una historia vergonzosa o todos hacen mímica por pena.',
-        'AFTER HOURS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis con agua y foto mental de la mesa.',
+        'DESPUÉS DE HORAS: {NIGHT_ROUNDS} rondas y seguís aquí. Brindis con agua y foto mental de la mesa.',
         'DUELO DE MIRADAS: {TARGET} contra {RANDOM_PLAYER}. Quien ría primero, imita al otro.',
         'ÚLTIMA CATEGORÍA: {CATEGORY} manda. Quien falle al nombrarla de memoria, hace mímica.',
         'BUFÓN: el Bufón elige compañero de reto. Si no hace reír a nadie, reto para él.',
@@ -420,8 +431,8 @@ const PROMPTS_ALCOHOL_FREE: Record<PartyIntensity, string[]> = {
  */
 const REVEALING_PROMPTS = [
     'Móvil entregado. {CURRENT_PLAYER}, si llevas algo rojo, bebe un trago antes de pasar el móvil.',
-    '¡STOP! Antes de pasar el móvil, el último en brindar bebe un trago.',
-    'Batería al {BATTERY}% y la mesa al cien por cien. Quien tenga el móvil, trago corto.',
+    '¡ALTO! Antes de pasar el móvil, el último en brindar bebe un trago.',
+    'Batería al {BATTERY} % y la mesa al cien por cien. Quien tenga el móvil, trago corto.',
     'Silencio incómodo detectado. El último en hablar bebe un trago.',
     'Si puedes leer esto sin cerrar un ojo, bebe un trago.',
     'Cadena: quien tenga el móvil bebe, y el jugador a su derecha también.',
@@ -433,8 +444,8 @@ const REVEALING_PROMPTS = [
 
 const REVEALING_PROMPTS_ALCOHOL_FREE = [
     'Móvil entregado. {CURRENT_PLAYER}, si llevas algo rojo, saluda a la mesa como una estrella antes de pasar el móvil.',
-    '¡STOP! Antes de pasar el móvil, brindis con agua de toda la mesa.',
-    'Batería al {BATTERY}%. Si tienes menos energía que el móvil, estírate como un gato.',
+    '¡ALTO! Antes de pasar el móvil, brindis con agua de toda la mesa.',
+    'Batería al {BATTERY} %. Si tienes menos energía que el móvil, estírate como un gato.',
     'Silencio incómodo detectado. El último en hablar hace mímica de un aplauso.',
     'Si puedes leer esto sin cerrar un ojo, guiña a quien tengas enfrente.',
     'Cadena: quien tenga el móvil choca los cinco con el jugador a su derecha.',
@@ -487,7 +498,7 @@ export type PartyMessagePhase = 'setup' | 'revealing' | 'results';
 export const getPartyMessage = (
     phase: PartyMessagePhase,
     gameState: GameState,
-    battery: number,
+    battery: number | null,
     currentPlayerIndexOverride?: number,
     options: PartyMessageOptions = {}
 ): string => {
@@ -521,7 +532,8 @@ export const getPartyMessage = (
         [/Alguacil/, 'alguacil'],
     ];
     const pool = (rawPool || []).filter(template =>
-        roleMentions.every(([pattern, role]) => !pattern.test(template) || presentRoles.has(role))
+        roleMentions.every(([pattern, role]) => !pattern.test(template) || presentRoles.has(role)) &&
+        (battery !== null || !template.includes('{BATTERY}'))
     );
     if (pool.length === 0) return '';
     const poolKey = `${phase}:${intensity}:${alcoholFree ? 'sin' : 'con'}`;

@@ -70,6 +70,14 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
     }
   }, [isSidebarOpen, isOpen]);
 
+  // Indice movil abierto: el resto queda inert (foco tras el overlay).
+  useEffect(() => {
+    const mobile = !window.matchMedia('(min-width: 1024px)').matches;
+    document.querySelectorAll('[data-manual-rest]').forEach(el => {
+      (el as HTMLElement & { inert?: boolean }).inert = isSidebarOpen && mobile;
+    });
+  }, [isSidebarOpen]);
+
   // Al cambiar de sección se vuelve arriba, salvo durante la
   // búsqueda (los chips saltan dentro de los resultados).
   useEffect(() => {
@@ -112,6 +120,8 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   const handleSearchChange = (next: string) => {
     if (!searchQuery.trim() && next.trim()) {
       sectionBeforeSearchRef.current = activeSection;
+      // Buscar desde abajo dejaba los resultados fuera de pantalla.
+      if (contentRef.current) contentRef.current.scrollTop = 0;
     }
     if (!next.trim() && sectionBeforeSearchRef.current) {
       setActiveSection(sectionBeforeSearchRef.current);
@@ -202,6 +212,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
       {/* Cabecera compacta de una fila, sólida y sin blur. El índice
           se abre con un botón etiquetado, no con una pill flotante. */}
       <div
+        data-manual-rest
         className="flex items-center gap-2 px-3 sm:px-6 py-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] relative"
         style={{
           borderBottom: `1px solid ${theme.border}`,
@@ -252,7 +263,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         </div>
 
         <div className="hidden sm:block flex-1 max-w-md ml-auto">
-          {searchField('manual-search-desktop', 'Buscar en el manual...')}
+          {searchField('manual-search-desktop', 'Buscar en el manual…')}
         </div>
 
         <button
@@ -271,10 +282,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
       {/* Buscador móvil */}
       <div
+        data-manual-rest
         className="sm:hidden px-3 py-2 border-b"
         style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}
       >
-        {searchField('manual-search-mobile', 'Buscar en el manual...')}
+        {searchField('manual-search-mobile', 'Buscar en el manual…')}
       </div>
 
       {/* MAIN CONTENT */}
@@ -290,6 +302,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
         {/* CONTENT AREA */}
         <div
+          data-manual-rest
           ref={contentRef}
           onScroll={handleScroll}
           tabIndex={0}

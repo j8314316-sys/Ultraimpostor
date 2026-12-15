@@ -698,7 +698,7 @@ function App() {
         // «disolución» marcaba SetupView, desmontada en ese momento:
         // nunca se vio; se retiró sin cambiar el tiempo.)
         // Cancelable y con guarda de fase: si la mesa confirma salir
-        // y acto seguido pulsa «Nueva partida», este temporizador no
+        // y acto seguido pulsa «Otra ronda», este temporizador no
         // debe abandonar la ronda recién creada.
         const phaseAtSchedule = gameState.phase;
         if (backToSetupTimerRef.current !== null) {
@@ -807,7 +807,7 @@ function App() {
                 };
                 return (
                 <OptionalBoundary label="anuncio Magistrado" onError={continueToResults}>
-                <Suspense fallback={null}>
+                <Suspense fallback={<LoadingSpinner theme={theme} />}>
                     <MagistradoAnnouncement
                         alcaldeName={gameState.magistradoData.alcaldePlayerName}
                         theme={theme}
@@ -824,7 +824,7 @@ function App() {
                     label="debug"
                     onError={() => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, isEnabled: false } }))}
                 >
-                <Suspense fallback={null}>
+                <Suspense fallback={<LoadingSpinner theme={theme} />}>
                     <DebugConsole
                         gameState={gameState}
                         theme={theme}
@@ -988,13 +988,6 @@ function App() {
                         theme={theme}
                         onBack={handleBackToSetup}
                         onReplay={handleReplay}
-                        currentPlayerColor={currentPlayerColor}
-                        onNextPlayer={handleNextPlayer}
-                        onOracleConfirm={actions.handleOracleConfirm}
-                        onRenunciaDecision={actions.handleRenunciaDecision}
-                        onRenunciaRoleSeen={actions.handleRenunciaRoleSeen}
-                        isExiting={isExiting}
-                        transitionName={transitionName}
                         getPlayerProgression={getPlayerProgression}
                         onRoundComplete={actions.recordRoundDuration}
                         onDecrypted={() => {
@@ -1092,7 +1085,7 @@ function App() {
                         <h2 tabIndex={-1} data-dialog-initial className="ev-section-title break-words">
                             Pasa el móvil a {resumePromptFor(restoredRound).nextPlayerName}
                         </h2>
-                        <p className="text-xs opacity-70">
+                        <p className="text-xs" style={{ color: theme.sub }}>
                             Nadie ha visto ningún rol en esta pantalla. Reanuda donde iba el revelado o abandona la ronda sin confirmar estadísticas.
                         </p>
                         <button
@@ -1143,7 +1136,7 @@ function App() {
                 </OptionalBoundary>
             )}
 
-            <Suspense fallback={null}>
+            <Suspense fallback={<LoadingSpinner theme={theme} />}>
                 {settingsEverOpen && (
                 <OptionalBoundary
                     label="ajustes"

@@ -66,7 +66,7 @@ export const manualSections: ManualSection[] = [
 
   {
     id: 'reglas',
-    title: 'Reglas Básicas',
+    title: 'Reglas básicas',
     content: 'No hay un reglamento impuesto por la app: hay un reparto justo y unas costumbres de mesa que podéis adaptar.',
     subsections: [
       {
@@ -188,11 +188,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Troll (Pandora)',
-        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base es del 7,5 % por ronda y los bonus del historial (muchas rondas normales seguidas, partidas muy rápidas, patrones previsibles) la dejan en la práctica en torno al 10 %; con el modo Fiesta sube más a partir de la sexta ronda Fiesta de la noche. Jugad normal: el descubrimiento forma parte de la broma.\n\nEn una ronda Troll no salen Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma ni Vanguardia: el evento los sustituye en silencio. Sí pueden convivir Fiesta, Memoria y Pistas; Nexus no, porque listaría a los compañeros y rompería el secreto del evento. Tras un Troll, Pandora descansa al menos dos rondas.',
+        content: 'De vez en cuando la ronda sale torcida a propósito y sin anunciarlo: todos impostores (Espejo Total), un solo civil y el resto impostores (Civil Solitario) o ningún impostor (Falsa Alarma).\n\nLa probabilidad base es del 7,5 % por ronda y las bonificaciones del historial (muchas rondas normales seguidas, rondas muy rápidas, patrones previsibles) pueden subirla bastante, con tope del 35 %; con el modo Fiesta sube más a partir de la sexta ronda Fiesta de la noche. Jugad normal: el descubrimiento forma parte de la broma.\n\nEn una ronda Troll no salen Arquitecto, Oráculo, Magistrado, Renuncia, Sifón, Prisma ni Vanguardia: el evento los sustituye en silencio. Sí pueden convivir Fiesta, Memoria y Pistas; Nexus no, porque listaría a los compañeros y rompería el secreto del evento. Tras un Troll, Pandora descansa al menos dos rondas.',
       },
       {
         title: 'Memoria',
-        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores: de otras categorías en fácil (la suya destaca por tema), mitad y mitad en normal, y de la misma categoría en difícil y extremo. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia, las pistas ganadas con Sifón o Sobrecarga de Prisma y el aviso de rol transferido de Renuncia. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.\n\nSi alguien necesita más tiempo para leer, en Ajustes → Memoria hay un tiempo extra ×1,5 o ×2 que multiplica los segundos de cualquier dificultad y se conserva al cambiar de dificultad o aplicar un preset.',
+        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores: de otras categorías en fácil (la suya destaca por tema), mitad y mitad en normal, y de la misma categoría en difícil y extremo. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia, las pistas ganadas con Sifón o Sobrecarga de Prisma y el aviso de rol transferido de Renuncia. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.\n\nSi alguien necesita más tiempo para leer, en Ajustes → Cartas → Configuración de memoria hay un tiempo extra ×1,5 o ×2 que multiplica los segundos de cualquier dificultad y se conserva al cambiar de dificultad o aplicar un modo rápido.',
       },
       {
         title: 'Arquitecto',
@@ -312,7 +312,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Accesibilidad y lector de pantalla',
-        content: 'Texto grande y contraste reforzado están en Ajustes → Visual → Diseño e Interfaz (buscables por «texto grande» o «contraste»); el movimiento reducido, en Ajustes → Sistema. El texto grande también agranda las etiquetas pequeñas, y el contraste reforzado aclara los textos secundarios sin tocar los temas.\n\nCon lector de pantalla (TalkBack) o teclado, la carta de mantener pulsado se alterna: un doble toque (o Enter/Espacio) la muestra y otro la oculta, para poder recorrerla con el lector sin mantener el dedo. Los anuncios son neutros («Carta revelada») y nunca dicen el rol ni la palabra: el secreto se mantiene también por los auriculares. Descifrar el resultado en la pantalla de cierre también funciona con doble toque, sin mantener pulsado. Las decisiones de protocolo (Renuncia, Sifón, Prisma), la puerta de paso y las pestañas se recorren con el foco en orden.',
+        content: 'Texto grande y contraste reforzado están en Ajustes → Visual → Diseño e interfaz (buscables por «texto grande» o «contraste»); el movimiento reducido, en Ajustes → Sistema. El texto grande también agranda las etiquetas pequeñas, y el contraste reforzado aclara los textos secundarios sin tocar los temas.\n\nCon lector de pantalla (TalkBack) o teclado, la carta de mantener pulsado se alterna: un doble toque (o Enter/Espacio) la muestra y otro la oculta, para poder recorrerla con el lector sin mantener el dedo. Los anuncios son neutros («Carta revelada») y nunca dicen el rol ni la palabra: el secreto se mantiene también por los auriculares. Descifrar el resultado en la pantalla de cierre también funciona con doble toque, sin mantener pulsado. Las decisiones de protocolo (Renuncia, Sifón, Prisma), la puerta de paso y las pestañas se recorren con el foco en orden.',
       },
       {
         title: 'Ajustes de Fiesta: intensidad, sin alcohol y altavoz',
@@ -355,7 +355,7 @@ export const manualSections: ManualSection[] = [
 
   {
     id: 'troubleshooting',
-    title: 'Solución de Problemas',
+    title: 'Solución de problemas',
     content: 'Cosas que parecen fallos y no lo son, y qué revisar si algo va mal.',
     subsections: [
       {
@@ -371,7 +371,7 @@ export const manualSections: ManualSection[] = [
 
   {
     id: 'faq',
-    title: 'Preguntas Frecuentes',
+    title: 'Preguntas frecuentes',
     content: 'Dudas rápidas sobre el reparto y la mesa.',
     subsections: [
       {

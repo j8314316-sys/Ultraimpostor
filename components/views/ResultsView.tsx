@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
-import { GameState, ThemeConfig, RenunciaDecision, PlayerProgression } from '../../types';
+import { GameState, ThemeConfig, PlayerProgression } from '../../types';
 import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ChevronDown, ArrowRight, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play } from 'lucide-react';
 import { playerColor } from '../../constants';
 import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
@@ -21,13 +21,6 @@ interface Props {
     theme: ThemeConfig;
     onBack: () => void;
     onReplay: () => void;
-    currentPlayerColor: string;
-    onNextPlayer: (viewTime: number) => void;
-    onOracleConfirm: (hint: string) => void;
-    onRenunciaDecision: (decision: RenunciaDecision) => void;
-    onRenunciaRoleSeen: () => void;
-    isExiting: boolean;
-    transitionName?: string | null;
     getPlayerProgression?: (name: string) => PlayerProgression;
     onRoundComplete?: (duration: number) => void;
     /** Avisa al descifrar: los desbloqueos diferidos pueden mostrarse. */
@@ -270,9 +263,7 @@ const ReRevealModal: React.FC<{
                                 reviewMode
                                 isParty={gameState.settings.partyMode}
                                 partyAlcoholFree={gameState.settings.partyAlcoholFree}
-                                partyIntensity={gameState.partyState.intensity}
-                                debugMode={false}
-                                onOracleConfirm={() => {}}
+                                                                        onOracleConfirm={() => {}}
                                 impostorEffectsEnabled={gameState.settings.impostorEffects}
                                 discreetMode={gameState.settings.discreetRevealMode ?? true}
                                 hapticEnabled={gameState.settings.hapticFeedback}
@@ -629,13 +620,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                             textShadow: isHoldingDecrypt ? `0 0 15px ${theme.accent}50` : 'none'
                                         }}
                                     >
-                                        {isHoldingDecrypt ? "Revelando..." : "Mantener pulsado"}
+                                        {isHoldingDecrypt ? "Revelando…" : "Mantener pulsado"}
                                     </span>
                                     <span 
                                         className="block text-[11px] uppercase tracking-wider mt-0.5 font-semibold"
                                         style={{ color: theme.sub }}
                                     >
-                                        {isHoldingDecrypt ? "Revelando el reparto..." : "Para ver la palabra y los impostores"}
+                                        {isHoldingDecrypt ? "Revelando el reparto…" : "Para ver la palabra y los impostores"}
                                     </span>
                                 </div>
 
@@ -958,7 +949,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                     <div className="flex-1 text-left min-w-0">
                                         <span className="text-sm font-bold break-words" style={{ color: isImp ? readableAccent(theme) : theme.text }}>
                                             {player.name}
-                                            {isImp && <span className="ml-2 text-[11px] font-black opacity-70">(IMP)</span>}
+                                            {isImp && <span className="ml-2 text-[11px] font-black">(Impostor)</span>}
                                         </span>
                                         {getPlayerProgression && (
                                             <div className="mt-0.5">
@@ -971,7 +962,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         )}
                                     </div>
                                     <span className="text-[10px] font-mono tabular-nums shrink-0" style={{ color: suspicion.color }}>
-                                        {player.viewTime ? `${viewTimeSeconds(player.viewTime).toFixed(1)}s` : '-'}
+                                        {player.viewTime ? `${viewTimeSeconds(player.viewTime).toFixed(1).replace('.', ',')} s` : '—'}
                                     </span>
                                     <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 border" style={{ color: suspicion.color, borderColor: theme.border }}>
                                         {suspicion.label}
@@ -1013,7 +1004,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Modifiers */}
                                         {modifiers.length > 0 && (
                                             <div className="space-y-1">
-                                                <span className="ev-eyebrow block" style={{ color: theme.sub }}>Roles Especiales</span>
+                                                <span className="ev-eyebrow block" style={{ color: theme.sub }}>Roles especiales</span>
                                                 <div className="flex flex-wrap gap-1">
                                                     {modifiers.map((mod, mIdx) => (
                                                         <div 
@@ -1058,7 +1049,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {/* Sequence History */}
                                         {vault.sequenceAnalytics.roleSequence.length > 0 && (
                                             <div className="space-y-1.5">
-                                                <span className="ev-eyebrow block" style={{ color: theme.sub }}>Roles Recientes (Últimos 8)</span>
+                                                <span className="ev-eyebrow block" style={{ color: theme.sub }}>Roles recientes (últimos 8)</span>
                                                 <div className="flex gap-1.5">
                                                     {vault.sequenceAnalytics.roleSequence.slice(0, 8).map((wasImp, sIdx) => (
                                                         <div 
@@ -1138,13 +1129,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 onClick={onReplay}
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 ev-inner font-extrabold text-sm transition-transform active:scale-[0.97] border min-h-[52px]"
                 style={{
-                    backgroundColor: `${theme.accent}18`,
-                    borderColor: `${theme.accent}40`,
-                    color: readableAccent(theme)
+                    backgroundColor: theme.accent,
+                    borderColor: theme.accent,
+                    color: readableOn(theme.accent)
                 }}
             >
                 <RotateCcw size={15} />
-                Nueva partida
+                Otra ronda
             </button>
 
             <button
@@ -1165,13 +1156,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 onClick={handleMenuClick}
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 ev-inner font-extrabold text-sm transition-transform active:scale-[0.97] border min-h-[52px]"
                 style={{
-                    backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
+                    backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.15)' : theme.cardBg,
                     borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : withAlpha(theme.border, '80'),
                     color: showMenuConfirm ? alertTextColor(theme.text, 'error') : theme.sub
                 }}
             >
                 <Menu size={15} />
-                {showMenuConfirm ? 'Confirmar' : 'Menú'}
+                {showMenuConfirm ? 'Salir sin revelar' : 'Menú'}
             </button>
         </div>
         </div>

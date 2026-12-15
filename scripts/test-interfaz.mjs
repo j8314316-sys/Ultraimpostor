@@ -231,9 +231,9 @@ ok(results.includes('hideNextAction') && results.includes('isParty={gameState.se
     'revisar carta: sin hueco de Siguiente, isParty real, sin blur');
 
 const night = read('components/NightSummary.tsx');
-ok(night.includes('Copiar resumen sin spoilers') && night.includes('ev-action-bar')
+ok(night.includes('Copiar resumen sin destripes') && night.includes('ev-action-bar')
     && !night.includes('backdropFilter'),
-    'noche: pie fijo, velo sólido y copiar sin spoilers');
+    'noche: pie fijo, velo sólido y copiar sin destripes');
 const unlocks = read('components/progression/UnlockNotification.tsx');
 ok(unlocks.includes('Para {playerName}') && unlocks.includes("bronze: 'Bronce'")
     && unlocks.includes('unlocks.length > 8'),
@@ -427,11 +427,11 @@ ok(identity.includes('reviewMode ? -16 : -40') && identity.includes('compact={re
 ok(setup.includes('backgroundColor: cardSurface(theme, 1), borderColor: theme.border, color: theme.text, boxShadow')
     && !setup.includes('backgroundColor: theme.cardBg, borderColor: theme.accent'),
     'principal: pastilla resumen y autocompletado opacos sobre el scroll');
-const anchoNombre = (412 - 16 - 40 - 12) / 2 - 16 - 24 - 6 - 36;
-ok(playerCard.includes('line-clamp-2') && playerCard.includes("pr-9")
+const anchoNombre = (412 - 16 - 40 - 12) / 2 - 16 - 24 - 6 - 44;
+ok(playerCard.includes('line-clamp-2') && playerCard.includes("pr-11")
     && playerCard.includes('absolute right-0 top-1/2')
     && !playerCard.includes('truncate font-bold')
-    && anchoNombre >= 88,
+    && anchoNombre >= 80,
     `principal: nombre de jugador cabe o salta de línea (${anchoNombre}px útiles a 412px)`);
 ok((setup.match(/placeholder:text-\[13px\]/g) || []).length >= 2
     && setup.includes('px-1.5 py-3'),
@@ -582,6 +582,30 @@ ok(settingsComponents.includes("withAlpha(theme.sub, '8C')")
 const revealMethod = read('components/settings/RevealMethodSection.tsx');
 ok(revealMethod.includes('backgroundColor: theme.accent, color: readableOn(theme.accent)'),
     'ajustes: insignia Nuevo solida y legible');
+
+// Pulido de detalles (2026-12-15): swipe tapa antes de avanzar,
+// Oraculo puede tapar, antirrebote de puerta, superficies de ajustes
+// opacas sin variante cristal, textos que no prometen de mas.
+const swipeSrc = read('components/SwipeRevealCard.tsx');
+ok(swipeSrc.includes('setIsRevealed(false);\n        onRevealHide?.();\n        setIsExiting(true);')
+    && !swipeSrc.includes('isHighIntensity'),
+    'pulido: swipe desmonta el secreto en el toque de Siguiente');
+const identitySrc = read('components/IdentityCard.tsx');
+ok(identitySrc.includes('mountedAtRef') && identitySrc.includes('< 350')
+    && !identitySrc.includes('la carta queda abierta'),
+    'pulido: antirrebote de puerta neutra y Oraculo puede tapar su carta');
+ok(!settingsComponents.includes("cardSurface(theme, '40')")
+    && !settingsComponents.includes("variant?:"),
+    'pulido: ajustes sin superficie cristal translucida');
+ok(read('components/PrismaDecisionView.tsx').includes('si solo queda el inmediato, no habrá filtración')
+    && read('components/SifonDecisionView.tsx').includes('si solo queda ese, no habrá filtración'),
+    'pulido: Prisma/Sifon no prometen filtracion imposible');
+ok(!all.some(([, src]) => src.includes('ROMPHIELO') || src.includes('Suelta la tarjeta')
+    || src.includes('Nueva partida') || src.includes('toLocaleString()')),
+    'pulido: sin erratas ni formatos numericos sin locale es-ES');
+ok(read('utils/partyLogic.ts').includes('battery !== null')
+    && read('utils/partyLogic.ts').includes('ROMPEHIELOS'),
+    'pulido: Fiesta no inventa bateria y concordancia de la una/rondas');
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

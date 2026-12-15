@@ -88,7 +88,6 @@ export const SECTION_KEYWORDS = {
         'estadisticas stats infinitum progreso progresion clasificacion ranking xp historial rondas medallas desbloqueos trofeos objetos prestigio rangos sets',
 } as const;
 
-export type SettingsSectionId = keyof typeof SECTION_KEYWORDS;
 
 /**
  * Callejones sin ajuste: búsquedas razonables que no tienen control

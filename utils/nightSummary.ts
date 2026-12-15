@@ -244,7 +244,7 @@ export const nightSummaryShareText = (
     }
     lines.push(`🌙 Resumen de la noche en Entrevelo: ${summary.totalRounds} ronda${summary.totalRounds === 1 ? '' : 's'} repartida${summary.totalRounds === 1 ? '' : 's'}.`);
     if (summary.shownRounds < summary.totalRounds) {
-        lines.push(`Detalle y conteos de las últimas ${summary.shownRounds} rondas.`);
+        lines.push(summary.shownRounds === 1 ? 'Detalle y conteos de la última ronda.' : `Detalle y conteos de las últimas ${summary.shownRounds} rondas.`);
     }
     if (summary.categories.length > 0) {
         lines.push(`Categorías: ${summary.categories.map(c => `${c.name} ×${c.count}`).join(', ')}.`);
