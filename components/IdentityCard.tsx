@@ -417,12 +417,15 @@ export const IdentityCard: React.FC<Props> = ({
             {/* Tamaño de antes del PR #16: todo el ancho útil
                 (364px a 412px), acotado solo por el alto. */}
             <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
-                {/* Aura a todo ancho: se extiende hasta los bordes de
-                    pantalla (-24px por lado) pero la máscara horizontal
-                    la lleva a alfa 0 justo ahí y el degradado radial
-                    muere al 96%, así no hay línea de corte visible sin
-                    encoger la carta ni añadir blur. */}
-                <div ref={glowRef} aria-hidden="true" className="absolute pointer-events-none" style={{ width: 'calc(100% + 3rem)', height: 'calc(100% + 3rem)', top: -24, left: -24, background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${activeColor}50 0%, ${activeColor}30 55%, ${activeColor}12 82%, transparent 96%)`, WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)', maskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)', zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
+                {/* Aura: se extiende 18px por lado y la máscara
+                    horizontal la lleva a alfa 0 al final de esos 18px,
+                    es decir 6px ANTES del borde de pantalla (margen
+                    de 24px), sin encoger la carta ni añadir blur. El
+                    recorte del contenedor va al borde de pantalla
+                    (RevealingView), no al de la carta: si recortara
+                    aquí, la máscara seguiría opaca y se vería la
+                    línea de corte (OnePlus 9, 2026-12-15). */}
+                <div ref={glowRef} aria-hidden="true" className="absolute pointer-events-none" style={{ width: 'calc(100% + 36px)', height: 'calc(100% + 36px)', top: -18, left: -18, background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${activeColor}50 0%, ${activeColor}30 55%, ${activeColor}12 82%, transparent 96%)`, WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)', maskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)', zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div
@@ -554,7 +557,7 @@ export const IdentityCard: React.FC<Props> = ({
                     disabled={!isButtonVisible}
                     aria-hidden={!isButtonVisible}
                     tabIndex={isButtonVisible ? 0 : -1}
-                    style={{ backgroundColor: color, color: readableOn(color), opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 20px ${color}` : undefined, animation: 'none' }}
+                    style={{ backgroundColor: color, color: readableOn(color), opacity: isButtonVisible ? 1 : 0, transform: isButtonVisible ? 'scale(1)' : 'scale(0.95)', pointerEvents: isButtonVisible ? 'auto' : 'none', touchAction: 'manipulation', boxShadow: isLastPlayer && isButtonVisible ? `0 0 18px -6px ${color}` : undefined, animation: 'none' }}
                     className={`relative z-20 w-full max-w-xs py-3 px-6 font-bold transition-all duration-300 flex items-center justify-center gap-2 rounded-full overflow-hidden transform-gpu ${isLastPlayer ? 'active:scale-90' : 'active:scale-95'}`}
                 >
                     <div className="absolute inset-[2px] rounded-full z-0" style={{ backgroundColor: color }} />

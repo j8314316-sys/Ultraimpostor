@@ -377,19 +377,22 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     maxHeight: 'calc(100dvh - 19rem)',
                 }}
             >
-                {/* Aura a todo ancho con máscara: alfa 0 en los bordes
-                    de pantalla, sin encoger la carta ni blur nuevo. */}
+                {/* Aura con máscara: se extiende 18px por lado y muere
+                    a alfa 0 ahí, 6px antes del borde de pantalla
+                    (margen de 24px), sin encoger la carta ni blur
+                    nuevo. El recorte va al borde de pantalla, no al
+                    de la carta (OnePlus 9, 2026-12-15). */}
                 <div
                     aria-hidden="true"
                     className="absolute pointer-events-none"
                     style={{
-                        top: '-24px',
-                        left: '-24px',
-                        width: 'calc(100% + 48px)',
-                        height: 'calc(100% + 48px)',
+                        top: '-18px',
+                        left: '-18px',
+                        width: 'calc(100% + 36px)',
+                        height: 'calc(100% + 36px)',
                         background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${color}45 0%, ${color}28 55%, ${color}10 82%, transparent 96%)`,
-                        WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)',
-                        maskImage: 'linear-gradient(90deg, transparent 0, black 24px, black calc(100% - 24px), transparent 100%)',
+                        WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)',
+                        maskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)',
                         opacity: 0.6,
                         zIndex: 0,
                     }}
