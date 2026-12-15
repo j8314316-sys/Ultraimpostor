@@ -24,6 +24,10 @@ interface RoleContentProps {
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
     /** Modo discreto: icono/color/animación idénticos para todos los roles. */
     discreetMode?: boolean;
+    /** Hoja de revisión: cabecera e icono compactos para que la
+        palabra y los bloques extra (otro impostor, pista) quepan
+        sin quedar bajo el pliegue manteniendo pulsado. */
+    compact?: boolean;
 }
 
 export const RoleContent: React.FC<RoleContentProps> = ({
@@ -37,7 +41,8 @@ export const RoleContent: React.FC<RoleContentProps> = ({
     isTransmitting,
     onOracleOptionSelect,
     specialHoldType,
-    discreetMode = true
+    discreetMode = true,
+    compact = false
 }) => {
     const getFontSize = (text: string) => {
         const len = text.length;
@@ -61,9 +66,9 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             return (
                 <div className="flex-1 flex flex-col items-center justify-center text-center select-none py-10 gap-4">
                     <div className="relative flex items-center justify-center mb-2">
-                        <div className="absolute w-28 h-28 rounded-full blur-xl" style={{ backgroundColor: `${color}30` }} />
-                        <div className="absolute w-24 h-24 rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]" style={{ borderColor: `${color}50` }} />
-                        <Fingerprint size={48} className="relative z-10" style={{ color }} />
+                        <div className={`absolute ${compact ? 'w-20 h-20' : 'w-28 h-28'} rounded-full blur-xl`} style={{ backgroundColor: `${color}30` }} />
+                        <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]`} style={{ borderColor: `${color}50` }} />
+                        <Fingerprint size={compact ? 36 : 48} className="relative z-10" style={{ color }} />
                     </div>
                     <h3 className="text-xl font-black uppercase tracking-widest text-center" style={{ color: theme.text }}>
                         Suelta la tarjeta
@@ -106,9 +111,9 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             <div className="flex-1 flex flex-col items-center justify-center text-center select-none py-10 gap-4">
                 <div className="relative flex items-center justify-center mb-2">
                     <div className={`absolute w-28 h-28 ${bgGlowClass} rounded-full blur-xl`} />
-                    <div className={`absolute w-24 h-24 rounded-full border ${borderGlowClass} border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]`} />
+                    <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border ${borderGlowClass} border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]`} />
                     <div className={`absolute w-16 h-16 ${auraClass} rounded-full blur-md mix-blend-screen`} />
-                    <Icon size={48} className={`${colorClass} relative z-10 ${dropShadowStyle} animate-[bounce_2s_infinite]`} />
+                    <Icon size={compact ? 36 : 48} className={`${colorClass} relative z-10 ${dropShadowStyle} animate-[bounce_2s_infinite]`} />
                 </div>
                 <h3 className={`text-xl font-black ${colorClass} uppercase tracking-widest text-center`}>
                     Suelta la tarjeta
@@ -167,38 +172,38 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             )}
 
             {/* TOP SECTION: Role & Icon */}
-            <div className="flex-none flex flex-col items-center justify-center gap-2 w-full pt-6">
+            <div className={`flex-none flex flex-col items-center justify-center gap-2 w-full ${compact ? 'pt-2' : 'pt-6'}`}>
                 {discreetMode ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 rounded-full blur-xl" style={{ backgroundColor: `${color}30` }} />
-                        <div className="absolute w-24 h-24 rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]" style={{ borderColor: `${color}50` }} />
-                        <Fingerprint size={48} className="relative z-10" style={{ color }} />
+                        <div className={`absolute ${compact ? 'w-20 h-20' : 'w-28 h-28'} rounded-full blur-xl`} style={{ backgroundColor: `${color}30` }} />
+                        <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border border-dashed opacity-60 animate-[spin_12s_linear_infinite_reverse]`} style={{ borderColor: `${color}50` }} />
+                        <Fingerprint size={compact ? 36 : 48} className="relative z-10" style={{ color }} />
                     </div>
                 ) : player.isImp ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 bg-red-600/30 rounded-full blur-xl" />
-                        <div className="absolute w-24 h-24 rounded-full border border-red-500/30 border-dashed opacity-60" />
+                        <div className={`absolute ${compact ? 'w-20 h-20' : 'w-28 h-28'} bg-red-600/30 rounded-full blur-xl`} />
+                        <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border border-red-500/30 border-dashed opacity-60`} />
                         <div className="absolute w-16 h-16 bg-red-500/20 rounded-full blur-md mix-blend-screen" />
-                        <Skull size={48} className="text-red-500 relative z-10 drop-shadow-[0_0_10px_rgba(220,38,38,0.8)] animate-impostor-shake" />
+                        <Skull size={compact ? 36 : 48} className="text-red-500 relative z-10 drop-shadow-[0_0_10px_rgba(220,38,38,0.8)] animate-impostor-shake" />
                     </div>
                 ) : player.isOracle ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 bg-violet-600/30 rounded-full blur-xl" />
-                        <div className="absolute w-24 h-24 rounded-full border border-violet-500/30 border-dashed opacity-60 animate-[spin_10s_linear_infinite]" />
-                        <Eye size={48} className="text-violet-400 relative z-10 drop-shadow-[0_0_15px_rgba(139,92,246,0.8)]" />
+                        <div className={`absolute ${compact ? 'w-20 h-20' : 'w-28 h-28'} bg-violet-600/30 rounded-full blur-xl`} />
+                        <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border border-violet-500/30 border-dashed opacity-60 animate-[spin_10s_linear_infinite]`} />
+                        <Eye size={compact ? 36 : 48} className="text-violet-400 relative z-10 drop-shadow-[0_0_15px_rgba(139,92,246,0.8)]" />
                     </div>
                 ) : player.isAlcalde ? (
                     <div className="relative flex items-center justify-center mb-1">
-                        <div className="absolute w-28 h-28 bg-yellow-600/30 rounded-full blur-xl" />
-                        <div className="absolute w-24 h-24 rounded-full border border-yellow-500/30 border-dashed opacity-60 animate-[spin_12s_linear_infinite]" />
-                        <Gavel size={48} className="relative z-10 drop-shadow-[0_0_15px_rgba(255,215,0,0.8)]" style={{ color: '#FFD700' }} />
+                        <div className={`absolute ${compact ? 'w-20 h-20' : 'w-28 h-28'} bg-yellow-600/30 rounded-full blur-xl`} />
+                        <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border border-yellow-500/30 border-dashed opacity-60 animate-[spin_12s_linear_infinite]`} />
+                        <Gavel size={compact ? 36 : 48} className="relative z-10 drop-shadow-[0_0_15px_rgba(255,215,0,0.8)]" style={{ color: '#FFD700' }} />
                     </div>
                 ) : (
                             <div className="relative flex items-center justify-center mb-1">
-                                <div className={`absolute w-28 h-28 ${player.isGlitchy ? 'bg-red-600/30' : 'bg-green-600/30'} rounded-full blur-xl`} />
-                                <div className={`absolute w-24 h-24 rounded-full border ${player.isGlitchy ? 'border-red-500/30' : 'border-green-500/30'} border-dashed opacity-60 ${player.isGlitchy ? '' : 'animate-[spin_12s_linear_infinite_reverse]'}`} />
+                                <div className={`absolute ${compact ? 'w-20 h-20' : 'w-28 h-28'} ${player.isGlitchy ? 'bg-red-600/30' : 'bg-green-600/30'} rounded-full blur-xl`} />
+                                <div className={`absolute ${compact ? 'w-16 h-16' : 'w-24 h-24'} rounded-full border ${player.isGlitchy ? 'border-red-500/30' : 'border-green-500/30'} border-dashed opacity-60 ${player.isGlitchy ? '' : 'animate-[spin_12s_linear_infinite_reverse]'}`} />
                                 <div className={`absolute w-16 h-16 ${player.isGlitchy ? 'bg-red-500/20' : 'bg-green-500/20'} rounded-full blur-md mix-blend-screen`} />
-                                <Shield size={48} className={`${player.isGlitchy ? 'text-red-500 animate-impostor-shake' : 'text-green-500'} relative z-10 drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]`} />
+                                <Shield size={compact ? 36 : 48} className={`${player.isGlitchy ? 'text-red-500 animate-impostor-shake' : 'text-green-500'} relative z-10 drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]`} />
                             </div>
                         )}
 
@@ -311,7 +316,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 va con my-auto en el hijo (justify-center recortaría
                 la parte superior al desbordar). Clases siempre, no
                 solo en Oráculo: la silueta discreta no cambia. */}
-            <div className="flex-1 min-h-0 flex flex-col w-full px-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain no-scrollbar mb-8 relative">
+            <div className={`flex-1 min-h-0 flex flex-col w-full px-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain no-scrollbar ${compact ? 'mb-6' : 'mb-8'} relative`}>
               <div className="my-auto w-full flex flex-col items-center">
                 {player.isOracle && !isOracleSelectionMade && !isTransmitting ? (
                     <div className="w-full flex flex-col gap-2 animate-in fade-in zoom-in duration-300">

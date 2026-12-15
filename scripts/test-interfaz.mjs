@@ -351,7 +351,7 @@ ok(read('components/SwipeRevealCard.tsx').includes('calc((100dvh - 19rem) * 0.75
 // todo ancho con máscara que muere en los bordes de pantalla y la
 // sombra tiene alcance (blur + spread) <=16px, dentro del margen
 // de 24px por lado. Nada de encoger la carta con aire lateral.
-ok(identity.includes("width: 'min(100%, calc((100dvh - 21rem) * 0.75))'")
+ok(identity.includes("calc((100dvh - 21rem) * 0.75)") && identity.includes("calc((100dvh - 24rem) * 0.75)")
     && !identity.includes('calc(100% - 2.5rem)')
     && identity.includes('maskImage') && identity.includes('transparent 96%')
     && identity.includes('0 0 22px -8px') && !identity.includes('0 0 80px'),
@@ -361,10 +361,13 @@ ok(swipe.includes("width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))'")
     && swipe.includes('maskImage') && swipe.includes('transparent 96%')
     && swipe.includes('0 16px 32px -16px') && !swipe.includes('0 20px 60px'),
     'carta swipe: 364px, aura enmascarada y sombra contenida');
-// Cartel «Tu carta» por encima y más elevado al mantener, para que
-// la carta elevada (40px) no lo tape ni quede por detrás.
-ok(identity.includes('relative z-20') && identity.includes('-translate-y-6'),
-    'cartel Tu carta: elevado y por encima al mantener pulsado');
+// Cartel «Tu carta» sin solape (OnePlus 9, 2026-12-15): en reposo
+// gap de 24px; al mantener la carta sube 40px + 7,3 de escala 1.03
+// y el cartel sube 32px + ~2 de escala 0.95, quedan ~11px limpios.
+// Antes gap 16 + subida 24 dejaba el cartel montado sobre el borde.
+ok(identity.includes('relative z-20') && identity.includes('-translate-y-8')
+    && identity.includes("'gap-6'") && 24 + 34 - (40 + 485 * 0.03 / 2) > 8,
+    'cartel Tu carta: separación limpia en reposo y al mantener');
 // Corte lateral visto en el OnePlus 9 (2026-12-15): la máscara del
 // aura moría en el borde de pantalla, pero el contenedor de scroll
 // recortaba en el borde de la carta (364px), donde la máscara aún
@@ -395,8 +398,27 @@ ok((results.match(/overflow-x-hidden/g) || []).length >= 2,
 // Presupuesto a 412x915: carta 364x485 (tamaño restaurado) +
 // cabecera/botón/pie/padding estimados por las clases actuales
 // deben caber con safe-areas.
-const presupuesto = 485 + 88 + 16 + 16 + 56 + 12 + 28 + 12 + 48 + 28;
+const presupuesto = 485 + 88 + 24 + 16 + 56 + 12 + 28 + 12 + 48 + 28;
 ok(presupuesto < 915 - 60, `revelación cabe en 915px con safe-areas (${presupuesto}px estimados)`);
+
+// Revisar carta legible y completa (OnePlus 9, 2026-12-15): la
+// hoja no puede pintarse con cardBg (cristal translúcido pensado
+// sobre theme.bg; sobre el velo negro lavaba el contenido), va
+// opaca con theme.bg y la carta a todo el ancho interior
+// (412-32 de velo-32 de padding = 348px, alto 464), no a 290px,
+// donde «El otro impostor es» quedaba bajo el pliegue. Elevación
+// menor y contenido compacto en revisión.
+ok(results.includes('background: theme.bg') && !results.includes('max-w-[290px]')
+    && results.includes('reviewMode') && results.includes('max-h-[94dvh]'),
+    'revisar carta: hoja opaca y carta a todo el ancho interior');
+const altoCartaRevision = Math.round((412 - 32 - 32) * 4 / 3);
+const hojaRevision = 76 + 32 + 88 + 12 + altoCartaRevision + 12 + 15 + 12 + 44;
+ok(altoCartaRevision === 464 && hojaRevision < 915 * 0.94,
+    `revisar carta: hoja cabe en 94dvh (${hojaRevision}px estimados)`);
+ok(identity.includes('reviewMode ? -16 : -40') && identity.includes('compact={reviewMode}')
+    && roleContent.includes("compact ? 'pt-2' : 'pt-6'")
+    && roleContent.includes('size={compact ? 36 : 48}'),
+    'revisar carta: elevación menor y contenido compacto');
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);
