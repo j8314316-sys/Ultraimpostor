@@ -44,6 +44,8 @@ interface GameConfig {
         forcePrisma?: boolean;
         forcePrismaLite?: boolean;
         forceBreakProtocol?: 'pandora' | 'mirror' | 'blind' | 'leteo' | null;
+        /** Impostores forzados (Centinela, un solo uso): ids de jugador. */
+        forceImpostorIds?: string[];
     }
     isPartyMode?: boolean;
     /**
@@ -553,10 +555,26 @@ export const generateGameData = (config: GameConfig): {
     const uniqueCandidates = playerWeights.filter((v, i, a) => a.findIndex(t => (t.player.id === v.player.id)) === i);
 
     const selectedImpostors: Player[] = [];
-    const selectedIds: string[] = []; 
+    const selectedIds: string[] = [];
     const telemetryData: SelectionTelemetry[] = [];
 
-    for (let i = 0; i < impostorCount; i++) {
+    // Centinela: impostores forzados entran antes del sorteo y el
+    // resto se sortea con normalidad (sinergia incluida). Se validan
+    // contra la mesa actual y se acotan al nº de impostores: un id
+    // de un jugador que ya no está no reparte nada. En rondas Troll
+    // manda el escenario y esto no se aplica (retorno anticipado).
+    const forcedImpostorIds = [...new Set(debugOverrides?.forceImpostorIds ?? [])]
+        .filter(id => players.some(p => p.id === id))
+        .slice(0, impostorCount);
+    for (const id of forcedImpostorIds) {
+        const pw = uniqueCandidates.find(c => c.player.id === id);
+        if (!pw) continue;
+        selectedImpostors.push(pw.player);
+        selectedIds.push(pw.player.id);
+        telemetryData.push({ ...pw.telemetry, finalWeight: pw.weight, probabilityPercent: 100 });
+    }
+
+    for (let i = selectedImpostors.length; i < impostorCount; i++) {
         let availableCandidates = uniqueCandidates.filter(pw => !selectedIds.includes(pw.player.id));
         if (availableCandidates.length === 0) break;
 

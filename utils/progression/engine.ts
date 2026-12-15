@@ -279,9 +279,12 @@ export function updateCounters(
         }
     }
 
-    // Debug & entropy
-    if (!gameState.debugState.isEnabled) c.roundsWithDebugOff += 1;
-    if (gameState.debugState.isEnabled) c.debugModeCount += 1;
+    // Debug & entropy. Una ronda generada con forzados Centinela
+    // cuenta como debug aunque la consola se cerrara antes de
+    // empezar: «sin trampa» no se gana cerrando el panel.
+    const debugRound = gameState.debugState.isEnabled || !!gameState.debugState.roundWasForced;
+    if (!debugRound) c.roundsWithDebugOff += 1;
+    if (debugRound) c.debugModeCount += 1;
     if (matchLog.leteoGrade === 3) c.leteoGrade3Count += 1;
     // Entropía 0-1 y paranoia 0-100: umbrales en su escala real
     // (antes >=8 y >=9, que en paranoia era casi siempre y en

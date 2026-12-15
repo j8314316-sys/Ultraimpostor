@@ -39,6 +39,8 @@ import {
     calculatePartyIntensity, PARTY_INTENSITY_LABELS, PARTY_ROLE_INFO, partyRolesForTable,
 } from '../../utils/partyLogic';
 import { vibrate } from '../../utils/haptics';
+import { armedDebugForces } from '../../utils/debugForces';
+import { APP_VERSION } from '../../utils/appVersion';
 import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
 import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 import { useTabList } from '../../hooks/useTabList';
@@ -230,6 +232,12 @@ export const SetupView: React.FC<Props> = ({
     }, []);
 
     const isParty = gameState.settings.partyMode;
+    // Centinela visible siempre que pueda afectar a la próxima
+    // ronda: consola abierta O forzados armados con la consola
+    // cerrada. Sin esto, cerrar el panel dejaba la mesa jugando
+    // rondas forzadas sin saberlo.
+    const armedForces = armedDebugForces(gameState.debugState);
+    const centinelaVisible = gameState.debugState.isEnabled || armedForces.length > 0;
     const isValidToStart = gameState.players.length >= 3;
 
     const { MIN_PLAYERS, MAX_PLAYERS } = GAME_LIMITS;
@@ -691,8 +699,16 @@ export const SetupView: React.FC<Props> = ({
     if (gameState.settings.useTabbedLayout) {
         return (
             <div className="flex flex-col h-full relative z-10 animate-in fade-in duration-300 overflow-x-hidden">
-                {gameState.debugState.isEnabled && (
-                    <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
+                {centinelaVisible && (
+                    <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
+                )}
+                {centinelaVisible && (
+                    <div className="fixed right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[61] pointer-events-none px-2.5 py-1 rounded-full border-2 animate-in zoom-in duration-300"
+                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F0'), borderColor: theme.accent }}>
+                        <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>
+                            CENTINELA{armedForces.length > 0 ? ` · ${armedForces.length} forzado${armedForces.length === 1 ? '' : 's'}` : ''}
+                        </span>
+                    </div>
                 )}
 
                 <div id="main-scroll-container" tabIndex={0} role="region" aria-label="Pantalla principal" data-scroll-region className="flex-1 overflow-y-auto overflow-x-hidden px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(12rem+env(safe-area-inset-bottom))] no-scrollbar">
@@ -1441,8 +1457,8 @@ export const SetupView: React.FC<Props> = ({
 
     return (
         <div className="flex flex-col h-full relative z-10 animate-in fade-in duration-300 overflow-x-hidden">
-            {gameState.debugState.isEnabled && (
-                <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
+            {centinelaVisible && (
+                <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
             )}
 
             <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/20 to-transparent z-20 pointer-events-none" />
@@ -1496,7 +1512,7 @@ export const SetupView: React.FC<Props> = ({
                             className="relative mt-2 mx-auto w-fit px-2 py-0.5 rounded-full border text-[11px] font-mono"
                             style={{ background: theme.bg, borderColor: theme.border, color: theme.sub, opacity: 0.35 }}
                         >
-                            v12.5
+                            v{APP_VERSION}
                         </div>
 
                         {/* Konami progress dots */}
@@ -1526,7 +1542,7 @@ export const SetupView: React.FC<Props> = ({
                         )}
 
                         {/* Debug badge */}
-                        {gameState.debugState.isEnabled && (
+                        {centinelaVisible && (
                             <div className="absolute -top-3 -right-3 animate-in zoom-in duration-300">
                                 <div
                                     className="relative px-3 py-1.5 rounded-xl border-2"
@@ -1537,7 +1553,9 @@ export const SetupView: React.FC<Props> = ({
                                         style={{ background: `linear-gradient(45deg, ${theme.accent}, transparent, ${theme.accent})`, backgroundSize: '200% 200%' }}
                                     />
                                     <div className="relative z-10 flex items-center gap-1.5">
-                                        <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>CENTINELA</span>
+                                        <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>
+                                            CENTINELA{armedForces.length > 0 ? ` · ${armedForces.length} forzado${armedForces.length === 1 ? '' : 's'}` : ''}
+                                        </span>
                                     </div>
                                 </div>
                             </div>

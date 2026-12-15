@@ -3,18 +3,20 @@
 import React, { useState, useEffect } from 'react';
 import { 
     Bug, X, Eye, EyeOff, Zap, Brain, Download, 
-    Upload, Play, Pause, SkipForward, Trash2,
+    Upload, Play, Pause, Trash2,
     ChevronDown, ChevronUp, Settings, Terminal, BarChart3,
-    Infinity, Crown
+    Infinity, Ghost
 } from 'lucide-react';
 import { GameState, TrollScenario, ThemeConfig, InfinityVault } from '../types';
- // Assuming we can use this for simulation
 
 import { ownValue, statsKeyForName } from '../utils/identity';
 import { buildHistoryCsv, historyWithoutRound } from '../utils/historyExport';
 import { readableOn, withAlpha, readableAccent } from '../utils/color';
 import { useDialogA11y } from '../hooks/useDialog';
+import { useTabList } from '../hooks/useTabList';
 import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
+import { APP_VERSION } from '../utils/appVersion';
+import { buildDebugDiagnostics, storageSizes } from '../utils/debugDiagnostics';
 
 interface Props {
     gameState: GameState;
@@ -34,13 +36,12 @@ interface Props {
     onForcePrisma: (force: boolean) => void;
     onForcePrismaLite: (force: boolean) => void;
     onForceBreakProtocol: (protocol: 'pandora' | 'mirror' | 'blind' | 'leteo' | null) => void;
-    onExportState: () => void;
+    onForceImpostorIds: (ids: string[]) => void;
     onImportState: (state: string) => boolean;
     onResetStats: () => void;
-    onSimulateRound: () => void;
 }
 
-type TabType = 'override' | 'infinitum' | 'telemetry' | 'state' | 'tools' | 'godmode';
+type TabType = 'override' | 'infinitum' | 'telemetry' | 'state' | 'tools' | 'reparto';
 
 export const DebugConsole: React.FC<Props> = ({
     gameState,
@@ -54,10 +55,9 @@ export const DebugConsole: React.FC<Props> = ({
     onForcePrisma,
     onForcePrismaLite,
     onForceBreakProtocol,
-    onExportState,
+    onForceImpostorIds,
     onImportState,
-    onResetStats,
-    onSimulateRound
+    onResetStats
 }) => {
     const [activeTab, setActiveTab] = useState<TabType>('override');
     const [isMinimized, setIsMinimized] = useState(false);
@@ -77,7 +77,7 @@ export const DebugConsole: React.FC<Props> = ({
             }
             // Ctrl/Cmd + Shift + 1-6 = Switch tabs
             if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
-                const tabs: TabType[] = ['override', 'infinitum', 'telemetry', 'state', 'tools', 'godmode'];
+                const tabs: TabType[] = ['override', 'infinitum', 'reparto', 'telemetry', 'state', 'tools'];
                 const num = parseInt(e.key);
                 if (num >= 1 && num <= 6) {
                     e.preventDefault();
@@ -127,15 +127,18 @@ export const DebugConsole: React.FC<Props> = ({
     const tabs = [
         { id: 'override' as TabType, label: 'Overrides', icon: <Zap size={14} /> },
         { id: 'infinitum' as TabType, label: 'INFINITUM', icon: <Infinity size={14} /> },
-        { id: 'godmode' as TabType, label: 'God Mode', icon: <Crown size={14} /> },
+        { id: 'reparto' as TabType, label: 'Reparto', icon: <Ghost size={14} /> },
         { id: 'telemetry' as TabType, label: 'Telemetría', icon: <BarChart3 size={14} /> },
         { id: 'state' as TabType, label: 'Estado', icon: <Brain size={14} /> },
-        { id: 'tools' as TabType, label: 'Tools', icon: <Settings size={14} /> }
+        { id: 'tools' as TabType, label: 'Herramientas', icon: <Settings size={14} /> }
     ];
+    const tabList = useTabList(tabs.map(t => t.id), activeTab, setActiveTab);
 
     return (
-        <div 
-            className={`fixed z-[9999] ${isMinimized ? 'w-auto' : 'w-[min(90vw,42rem)]'}`}
+        <div
+            role="region"
+            aria-label="Consola Centinela de depuración"
+            className={`fixed z-[9999] animate-in fade-in slide-in-from-top-2 duration-300 ${isMinimized ? 'w-auto' : 'w-[min(90vw,42rem)]'}`}
             style={{
                 left: 'max(1.25rem, env(safe-area-inset-left))',
                 top: 'calc(1.25rem + env(safe-area-inset-top))',
@@ -144,7 +147,7 @@ export const DebugConsole: React.FC<Props> = ({
             
             {/* Header - Draggable */}
             <div 
-                className="flex items-center justify-between px-4 py-2 rounded-t-xl border-2 transition-all duration-300"
+                className="flex items-center justify-between px-4 py-2 rounded-t-xl border-2 transition-colors duration-200"
                 style={{
                     backgroundColor: overlayMode ? withAlpha(theme.cardBg, '40') : theme.cardBg,
                     backdropFilter: overlayMode ? 'blur(4px)' : 'none',
@@ -165,7 +168,7 @@ export const DebugConsole: React.FC<Props> = ({
                             backgroundColor: `${theme.accent}20`,
                             color: readableAccent(theme) 
                         }}>
-                        v9.5
+                        v{APP_VERSION}
                     </span>
                 </div>
 
@@ -173,7 +176,7 @@ export const DebugConsole: React.FC<Props> = ({
                     {/* Overlay Toggle */}
                     <button
                         onClick={() => setOverlayMode(!overlayMode)}
-                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95"
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-[transform,background-color] duration-200 active:scale-95"
                         style={{ 
                             backgroundColor: overlayMode ? `${theme.accent}30` : 'transparent',
                             color: theme.text 
@@ -185,7 +188,7 @@ export const DebugConsole: React.FC<Props> = ({
                     {/* Auto-refresh toggle */}
                     <button
                         onClick={() => setAutoRefresh(!autoRefresh)}
-                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95"
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-[transform,background-color] duration-200 active:scale-95"
                         style={{ 
                             backgroundColor: autoRefresh ? `${theme.accent}30` : 'transparent',
                             color: theme.text 
@@ -197,7 +200,7 @@ export const DebugConsole: React.FC<Props> = ({
                     {/* Minimize */}
                     <button
                         onClick={() => setIsMinimized(!isMinimized)}
-                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95"
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-[transform,background-color] duration-200 active:scale-95"
                         style={{ color: theme.text }}
                         aria-label={isMinimized ? 'Expandir consola' : 'Minimizar consola'} aria-expanded={!isMinimized} title={isMinimized ? 'Expandir' : 'Minimizar'}>
                         {isMinimized ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
@@ -206,7 +209,7 @@ export const DebugConsole: React.FC<Props> = ({
                     {/* Close */}
                     <button
                         onClick={onClose}
-                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95 hover:bg-red-500/20"
+                        className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-[transform,background-color] duration-200 active:scale-95 hover:bg-red-500/20"
                         style={{ color: theme.text }}
                         aria-label="Cerrar consola de depuración" title="Cerrar (Ctrl+Shift+D)">
                         <X size={14} />
@@ -217,7 +220,7 @@ export const DebugConsole: React.FC<Props> = ({
             {/* Content */}
             {!isMinimized && (
                 <div 
-                    className={`border-2 border-t-0 rounded-b-xl overflow-hidden transition-all duration-300 ${overlayMode ? 'pointer-events-none' : ''}`}
+                    className={`border-2 border-t-0 rounded-b-xl overflow-hidden transition-opacity duration-200 ${overlayMode ? 'pointer-events-none' : ''}`}
                     style={{
                         backgroundColor: overlayMode ? withAlpha(theme.cardBg, '40') : withAlpha(theme.cardBg, 'f5'),
                         borderColor: theme.accent,
@@ -228,28 +231,27 @@ export const DebugConsole: React.FC<Props> = ({
                 >
                     
                     {/* Tabs */}
-                    <div className="flex border-b overflow-x-auto no-scrollbar" style={{ borderColor: theme.border }}>
+                    <div {...tabList.tabListProps} aria-label="Secciones de la consola" className="flex border-b overflow-x-auto no-scrollbar" style={{ borderColor: theme.border }}>
                         {tabs.map(tab => (
                             <button
                                 key={tab.id}
                                 type="button"
-                                aria-label={tab.label}
-                                aria-pressed={activeTab === tab.id}
+                                {...tabList.tabProps(tab.id)}
                                 onClick={() => setActiveTab(tab.id)}
-                                className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap min-w-fit"
+                                className="flex-1 min-h-[44px] flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 py-1.5 text-[9px] sm:text-xs font-bold uppercase tracking-wide transition-colors duration-200 whitespace-nowrap min-w-fit"
                                 style={{
                                     backgroundColor: activeTab === tab.id ? `${theme.accent}20` : 'transparent',
                                     color: activeTab === tab.id ? readableAccent(theme) : theme.sub,
                                     borderBottom: activeTab === tab.id ? `2px solid ${theme.accent}` : 'none'
                                 }}>
                                 {tab.icon}
-                                <span className="hidden sm:inline">{tab.label}</span>
+                                <span>{tab.label}</span>
                             </button>
                         ))}
                     </div>
 
                     {/* Tab Content */}
-                    <div className="p-4 overflow-y-auto max-h-[60dvh] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                    <div {...tabList.panelProps(activeTab)} className="p-4 overflow-y-auto max-h-[60dvh] pb-[calc(1rem+env(safe-area-inset-bottom))]">
                         {activeTab === 'override' && (
                             <OverrideTab
                                 gameState={gameState}
@@ -268,13 +270,15 @@ export const DebugConsole: React.FC<Props> = ({
                             <InfinitumTab
                                 gameState={gameState}
                                 theme={theme}
+                                excludeRoundId={excludeRoundId}
                             />
                         )}
 
-                        {activeTab === 'godmode' && (
-                            <GodModeTab
+                        {activeTab === 'reparto' && (
+                            <RepartoTab
                                 gameState={gameState}
                                 theme={theme}
+                                onForceImpostorIds={onForceImpostorIds}
                             />
                         )}
 
@@ -298,10 +302,8 @@ export const DebugConsole: React.FC<Props> = ({
                                 gameState={gameState}
                                 theme={theme}
                                 excludeRoundId={excludeRoundId}
-                                onExportState={onExportState}
                                 onImportState={onImportState}
                                 onResetStats={onResetStats}
-                                onSimulateRound={onSimulateRound}
                             />
                         )}
                     </div>
@@ -315,8 +317,8 @@ export const DebugConsole: React.FC<Props> = ({
                         }}>
                         <div className="flex flex-wrap gap-3">
                             <span>⌘⇧D: Toggle</span>
-                            <span>Round: {gameState.history.roundCounter}</span>
-                            <span>Phase: {gameState.phase}</span>
+                            <span>Ronda: {gameState.history.roundCounter}</span>
+                            <span>Fase: {gameState.phase}</span>
                         </div>
                         <button 
                             onClick={() => setShowShortcuts(true)}
@@ -415,6 +417,12 @@ const OverrideTab: React.FC<{
 
     return (
         <div className="space-y-4">
+            <p className="text-[10px] leading-relaxed" style={{ color: theme.sub }}>
+                Todo lo que armes aquí se aplica a la <strong>próxima ronda</strong> y
+                se consume al generarla. Mientras haya algo armado, la pantalla
+                principal muestra el marco y el distintivo CENTINELA aunque
+                cierres esta consola.
+            </p>
             {/* Troll Events */}
             <div>
                 <h3 className="text-sm font-black uppercase mb-2" style={{ color: theme.text }}>
@@ -424,10 +432,12 @@ const OverrideTab: React.FC<{
                     {trollScenarios.map(scenario => (
                         <button
                             key={scenario.value}
+                            type="button"
+                            aria-pressed={gameState.debugState.forceTroll === scenario.value}
                             onClick={() => onForceTroll(
                                 gameState.debugState.forceTroll === scenario.value ? null : scenario.value
                             )}
-                            className="w-full text-left p-3 rounded-lg border transition-all hover:scale-[1.02] active:scale-[0.98]"
+                            className="w-full text-left p-3 rounded-lg border transition-[transform,background-color,border-color] duration-200 active:scale-[0.98]"
                             style={{
                                 backgroundColor: gameState.debugState.forceTroll === scenario.value 
                                     ? `${theme.accent}20` 
@@ -502,10 +512,12 @@ const OverrideTab: React.FC<{
                     {(['leteo', 'pandora', 'mirror', 'blind'] as const).map(p => (
                         <button
                             key={p}
+                            type="button"
+                            aria-pressed={gameState.debugState.forceBreakProtocol === p}
                             onClick={() => onForceBreakProtocol(
                                 gameState.debugState.forceBreakProtocol === p ? null : p
                             )}
-                            className="w-full text-center p-3 rounded-lg border transition-all hover:scale-[1.02] active:scale-[0.98] text-xs font-bold"
+                            className="w-full text-center p-3 rounded-lg border transition-[transform,background-color,border-color] duration-200 active:scale-[0.98] text-xs font-bold"
                             style={{
                                 backgroundColor: gameState.debugState.forceBreakProtocol === p 
                                     ? `${theme.accent}20` 
@@ -550,56 +562,33 @@ const OverrideTab: React.FC<{
 };
 
 // ============================================================
-// TAB: INFINITUM
+// TAB: INFINITUM (métricas reales, sin probabilidad inventada)
 // ============================================================
 
 const InfinitumTab: React.FC<{
     gameState: GameState;
     theme: ThemeConfig;
-}> = ({ gameState, theme }) => {
-    
-    // Simulate probability calculation based on current stats
-    const calculateCurrentProbabilities = () => {
-        const stats = gameState.history.playerStats;
-        return gameState.players.map(player => {
-            const vault = ownValue(stats, statsKeyForName(player.name));
-            if (!vault) return { name: player.name, probability: 0, factors: [] };
-            
-            // Simplified factors for visualization
-            const factors = [
-                { 
-                    name: 'Racha Civil', 
-                    value: vault.metrics.civilStreak,
-                    impact: vault.metrics.civilStreak * 15, // Approx +15% per round
-                    color: '#10b981'
-                },
-                {
-                    name: 'Ratio Impostor',
-                    value: `${(vault.metrics.impostorRatio * 100).toFixed(0)}%`,
-                    impact: vault.metrics.impostorRatio < 0.3 ? 20 : -10,
-                    color: '#ef4444'
-                },
-                {
-                    name: 'Cuarentena',
-                    value: vault.metrics.quarantineRounds,
-                    impact: vault.metrics.quarantineRounds > 0 ? -50 : 0,
-                    color: '#f59e0b'
-                }
-            ];
-            
-            const totalImpact = Math.max(0, 50 + factors.reduce((sum, f) => sum + f.impact, 0)); // Base 50 + impact
-            
-            return {
-                name: player.name,
-                probability: Math.min(100, totalImpact),
-                factors
-            };
-        }).sort((a, b) => b.probability - a.probability);
-    };
-    
-    const probabilities = calculateCurrentProbabilities();
-    const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
-    
+    excludeRoundId?: string | null;
+}> = ({ gameState, theme, excludeRoundId }) => {
+    const stats = gameState.history.playerStats;
+    // Telemetría real del último sorteo descifrado: es la foto del
+    // primer sorteo que guardó el motor, no una estimación.
+    const lastLog = gameState.history.matchLogs.find(log => log.id !== excludeRoundId);
+    const lastTelemetry = new Map(
+        (lastLog?.telemetry ?? []).map(t => [t.playerName, t.probabilityPercent]));
+
+    const rows = gameState.players.map(player => {
+        const vault = ownValue(stats, statsKeyForName(player.name));
+        return {
+            name: player.name,
+            streak: vault?.metrics.civilStreak ?? 0,
+            ratio: vault ? Math.round(vault.metrics.impostorRatio * 100) : null,
+            quarantine: vault?.metrics.quarantineRounds ?? 0,
+            sessions: vault?.metrics.totalSessions ?? 0,
+            lastProbability: lastTelemetry.get(player.name),
+        };
+    }).sort((a, b) => b.streak - a.streak);
+
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -607,243 +596,153 @@ const InfinitumTab: React.FC<{
                     ⚖️ Motor INFINITUM
                 </h3>
                 <div className="text-[10px] font-mono px-2 py-1 rounded-full"
-                    style={{ 
+                    style={{
                         backgroundColor: `${theme.accent}20`,
-                        color: readableAccent(theme) 
+                        color: readableAccent(theme)
                     }}>
                     Paranoia: {gameState.history.paranoiaLevel}%
                 </div>
             </div>
-            
-            <p className="text-[10px]" style={{ color: theme.sub }}>
-                Estimación burda para depurar, no la probabilidad real del motor:
-                mezcla racha, ratio y cuarentena con pesos aproximados.
+
+            <p className="text-[10px] leading-relaxed" style={{ color: theme.sub }}>
+                Métricas reales que lee el motor. La última columna es la
+                probabilidad del primer sorteo de la última ronda descifrada
+                (telemetría guardada), no una predicción de la siguiente:
+                el peso exacto depende también de categoría, enfriamiento
+                y rupturas de paranoia.
             </p>
-            {/* Gráfico de probabilidades */}
-            <div className="space-y-2">
-                {probabilities.map((p, i) => (
-                    <div key={i}>
-                        <button
-                            onClick={() => setSelectedPlayer(selectedPlayer === p.name ? null : p.name)}
-                            className="w-full text-left">
-                            <div className="flex items-center gap-2 mb-1">
-                                <span className="text-xs font-bold w-24 truncate" style={{ color: theme.text }}>
-                                    {p.name}
-                                </span>
-                                <div className="flex-1 h-3 rounded-full overflow-hidden relative"
-                                    style={{ backgroundColor: theme.border }}>
-                                    {/* Barra de probabilidad */}
-                                    <div 
-                                        className="h-full transition-all duration-1000 relative overflow-hidden"
-                                        style={{
-                                            width: `${p.probability}%`,
-                                            backgroundColor: theme.accent
-                                        }}>
-                                        {/* Efecto shimmer */}
-                                        <div 
-                                            className="absolute inset-0 opacity-50 animate-shimmer"
-                                            style={{
-                                                background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)`
-                                            }}
-                                        />
-                                    </div>
-                                    
-                                </div>
-                                <span className="text-xs font-mono w-12 text-right" style={{ color: readableAccent(theme) }}>
-                                    {p.probability.toFixed(0)}%
-                                </span>
-                            </div>
-                        </button>
-                        
-                        {/* Detalles expandibles */}
-                        {selectedPlayer === p.name && (
-                            <div className="mt-2 p-3 rounded-lg space-y-2 animate-in slide-in-from-top-2 duration-200"
-                                style={{ 
-                                    backgroundColor: withAlpha(theme.bg, '80'),
-                                    border: `1px solid ${theme.border}`
-                                }}>
-                                {p.factors.map((factor, idx) => (
-                                    <div key={idx} className="flex items-center justify-between text-[10px]">
-                                        <span style={{ color: theme.sub }}>{factor.name}:</span>
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-mono" style={{ color: theme.text }}>
-                                                {factor.value}
-                                            </span>
-                                            <span 
-                                                className="font-bold"
-                                                style={{ color: factor.color }}
-                                            >
-                                                {factor.impact > 0 ? '+' : ''}{factor.impact}%
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+
+            <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-wider px-2"
+                    style={{ color: theme.sub }}>
+                    <span className="flex-1 min-w-0">Jugador</span>
+                    <span className="w-12 text-right">Racha</span>
+                    <span className="w-12 text-right">Ratio</span>
+                    <span className="w-14 text-right">Cuarent.</span>
+                    <span className="w-14 text-right">Últ. sorteo</span>
+                </div>
+                {rows.map(row => (
+                    <div key={row.name} className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs"
+                        style={{ backgroundColor: withAlpha(theme.bg, '80') }}>
+                        <span className="flex-1 min-w-0 truncate font-bold" style={{ color: theme.text }}>
+                            {row.name}
+                        </span>
+                        <span className="w-12 text-right font-mono" style={{ color: theme.text }}>{row.streak}</span>
+                        <span className="w-12 text-right font-mono" style={{ color: theme.text }}>
+                            {row.ratio === null ? '—' : `${row.ratio}%`}
+                        </span>
+                        <span className="w-14 text-right font-mono"
+                            style={{ color: row.quarantine > 0 ? readableAccent(theme) : theme.text }}>
+                            {row.quarantine}
+                        </span>
+                        <span className="w-14 text-right font-mono" style={{ color: readableAccent(theme) }}>
+                            {row.lastProbability === undefined ? '—' : `${row.lastProbability.toFixed(1)}%`}
+                        </span>
                     </div>
                 ))}
             </div>
-            
-            {/* Leyenda */}
+
             <div className="p-3 rounded-lg space-y-2 text-[10px]"
-                style={{ 
+                style={{
                     backgroundColor: `${theme.accent}10`,
                     border: `1px solid ${theme.border}`
                 }}>
                 <div className="font-bold mb-1" style={{ color: theme.text }}>
-                    🧬 Selección de Impostor (Infinitum)
+                    🧬 Cómo reparte
                 </div>
                 <div style={{ color: theme.sub }}>
-                    • <strong>Racha Civil:</strong> Aumenta la probabilidad base.
+                    • <strong>Racha civil:</strong> sube el peso con rendimiento decreciente (tope ~2,5×).
                 </div>
                 <div style={{ color: theme.sub }}>
-                    • <strong>Cuarentena:</strong> Impide repetir como impostor a corto plazo.
-                </div>
-                
-                <div className="font-bold mt-3 mb-1" style={{ color: theme.text }}>
-                    👁️ Medidor Global de Paranoia
+                    • <strong>Cuarentena:</strong> quien acaba de ser impostor no repite de inmediato.
                 </div>
                 <div style={{ color: theme.sub }}>
-                    La paranoia sube si el azar del grupo es demasiado predecible (ruptura con paranoia &gt; 64):
-                </div>
-                <div style={{ color: theme.sub }}>
-                    • <strong>Patrón Espacial:</strong> +20% a +40% si los impostores rotan en asientos adyacentes (ej. Jugador 1 ➔ 2 ➔ 3).
-                </div>
-                <div style={{ color: theme.sub }}>
-                    • <strong>El Repetidor:</strong> +5% a +15% si alguien es elegido impostor repetidas veces superando la frecuencia esperada del grupo.
-                </div>
-                <div style={{ color: theme.sub }}>
-                    • <strong>Late Game:</strong> Sube por tiempo en rondas avanzadas (&gt;8).
+                    • <strong>Paranoia &gt; 64:</strong> puede disparar una ruptura (Leteo, Espejo, Ciego o Pandora).
                 </div>
             </div>
-            <style>{`
-                @keyframes shimmer {
-                    0% { transform: translateX(-100%); }
-                    100% { transform: translateX(200%); }
-                }
-                .animate-shimmer {
-                    animation: shimmer 2s infinite;
-                }
-            `}</style>
         </div>
     );
 };
 
 // ============================================================
-// TAB: GOD MODE
+// TAB: REPARTO (impostores forzados, un solo uso)
 // ============================================================
 
-const GodModeTab: React.FC<{
+const RepartoTab: React.FC<{
     gameState: GameState;
     theme: ThemeConfig;
-}> = ({ gameState, theme }) => {
-    
-    // Prototipo sin cablear: nadie consume estas asignaciones.
-    // Se muestra deshabilitado para no prometer un efecto inexistente.
-    const [assignments, setAssignments] = useState<Record<string, string>>({});
-    
+    onForceImpostorIds: (ids: string[]) => void;
+}> = ({ gameState, theme, onForceImpostorIds }) => {
+    const forced = gameState.debugState.forceImpostorIds ?? [];
+    const max = Math.max(1, Math.min(gameState.impostorCount, gameState.players.length - 1));
+    const toggle = (id: string) => {
+        if (forced.includes(id)) {
+            onForceImpostorIds(forced.filter(f => f !== id));
+        } else if (forced.length < max) {
+            onForceImpostorIds([...forced, id]);
+        }
+    };
+
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black uppercase" style={{ color: theme.text }}>
-                    👑 Modo Dios
+                    👻 Forzar impostores
                 </h3>
-                <span className="text-[8px] px-2 py-1 rounded-full bg-purple-500/20 text-purple-400 font-bold">
-                    SIN EFECTO
+                <span className="text-[10px] font-mono px-2 py-1 rounded-full"
+                    style={{ backgroundColor: `${theme.accent}20`, color: readableAccent(theme) }}>
+                    {forced.length}/{max}
                 </span>
             </div>
-            
-            <p className="text-[10px]" style={{ color: theme.sub }}>
-                Prototipo sin efecto: estos selectores no cambian el reparto.
-                Para forzar protocolos usa la pestaña Overrides.
+
+            <p className="text-[10px] leading-relaxed" style={{ color: theme.sub }}>
+                Quien marques será impostor en la <strong>próxima ronda</strong> y el
+                forzado se consume al generarla: no queda armado para partidas
+                reales. El resto del reparto se sortea con normalidad. En una
+                ronda Troll manda el escenario y esto no se aplica.
             </p>
-            
-            {/* Lista de jugadores */}
+
             <div className="space-y-2">
-                {gameState.players.map(player => (
-                    <div 
-                        key={player.id}
-                        className="flex items-center gap-3 p-2 rounded-lg"
-                        style={{ backgroundColor: withAlpha(theme.bg, '80') }}>
-                        
-                        <span className="text-xs font-bold flex-1" style={{ color: theme.text }}>
-                            {player.name}
-                        </span>
-                        
-                        {/* Selector de rol */}
-                        <select
-                            disabled
-                            aria-label={`Rol forzado de ${player.name} (prototipo sin efecto)`}
-                            value={assignments[player.id] || 'auto'}
-                            onChange={(e) => setAssignments(prev => ({
-                                ...prev,
-                                [player.id]: e.target.value
-                            }))}
-                            className="text-xs px-2 py-1 min-h-[44px] rounded border disabled:opacity-50"
+                {gameState.players.map(player => {
+                    const active = forced.includes(player.id);
+                    const disabled = !active && forced.length >= max;
+                    return (
+                        <button
+                            key={player.id}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={disabled}
+                            onClick={() => toggle(player.id)}
+                            className="w-full flex items-center justify-between gap-3 p-3 min-h-[44px] rounded-lg border transition-colors disabled:opacity-40"
                             style={{
-                                backgroundColor: theme.cardBg,
-                                borderColor: theme.border,
-                                color: theme.text
+                                backgroundColor: active ? `${theme.accent}20` : theme.cardBg,
+                                borderColor: active ? theme.accent : theme.border,
                             }}>
-                            <option value="auto">🎲 Auto</option>
-                            <option value="civil">🛡️ Civil</option>
-                            <option value="impostor">💀 Impostor</option>
-                            <option value="architect">👑 Arquitecto</option>
-                            <option value="oracle">🔮 Oráculo</option>
-                            <option value="magistrado">⚖️ Magistrado</option>
-                        </select>
-                    </div>
-                ))}
+                            <span className="text-xs font-bold truncate" style={{ color: theme.text }}>
+                                {player.name}
+                            </span>
+                            <span className="text-[10px] font-black uppercase tracking-wider shrink-0"
+                                style={{ color: active ? readableAccent(theme) : theme.sub }}>
+                                {active ? 'Impostor forzado' : 'Auto'}
+                            </span>
+                        </button>
+                    );
+                })}
             </div>
-            
-            {/* Validación */}
-            {(() => {
-                const impostorCount = Object.values(assignments).filter(r => r === 'impostor').length;
-                const hasConflict = impostorCount > gameState.impostorCount;
-                
-                return (
-                    <div 
-                        className="p-3 rounded-lg border"
-                        style={{
-                            backgroundColor: hasConflict ? 'rgba(239, 68, 68, 0.1)' : `${theme.accent}10`,
-                            borderColor: hasConflict ? '#ef4444' : theme.accent
-                        }}>
-                        <div className="text-xs font-bold mb-1" style={{ color: hasConflict ? '#ef4444' : theme.text }}>
-                            {hasConflict ? '⚠️ Conflicto Detectado' : '✅ Configuración Válida'}
-                        </div>
-                        <div className="text-[10px]" style={{ color: hasConflict ? '#ef4444' : theme.sub }}>
-                            {hasConflict 
-                                ? `Tienes ${impostorCount} impostores asignados pero el límite es ${gameState.impostorCount}`
-                                : `${impostorCount} impostor(es) asignado(s) de ${gameState.impostorCount} máximo`
-                            }
-                        </div>
-                    </div>
-                );
-            })()}
-            
-            {/* Botones de acción */}
-            <div className="flex gap-2">
+
+            {forced.length > 0 && (
                 <button
-                    disabled
-                    onClick={() => setAssignments({})}
-                    className="flex-1 py-2 min-h-[44px] rounded-lg border text-xs font-bold disabled:opacity-50"
+                    type="button"
+                    onClick={() => onForceImpostorIds([])}
+                    className="w-full py-2 min-h-[44px] rounded-lg border text-xs font-bold"
                     style={{
                         backgroundColor: theme.cardBg,
                         borderColor: theme.border,
                         color: theme.text
                     }}>
-                    Resetear
+                    Desarmar reparto forzado
                 </button>
-                <button
-                    disabled
-                    className="flex-1 py-2 min-h-[44px] rounded-lg text-xs font-bold disabled:opacity-50"
-                    style={{
-                        backgroundColor: theme.accent,
-                        color: readableOn(theme.accent)
-                    }}>
-                    Aplicar (sin efecto)
-                </button>
-            </div>
+            )}
         </div>
     );
 };
@@ -891,6 +790,8 @@ const TelemetryTab: React.FC<{
 
                     {/* Timeline Toggle */}
                     <button
+                        type="button"
+                        aria-expanded={showTimeline}
                         onClick={() => setShowTimeline(!showTimeline)}
                         className="w-full p-2 rounded-lg border text-xs font-bold"
                         style={{
@@ -969,7 +870,7 @@ const TelemetryTab: React.FC<{
                                         </span>
                                         <div className="flex-1 h-2 rounded-full overflow-hidden"
                                             style={{ backgroundColor: theme.border }}>
-                                            <div className="h-full transition-all"
+                                            <div className="h-full transition-[width] duration-200"
                                                 style={{
                                                     width: `${t.probabilityPercent}%`,
                                                     backgroundColor: theme.accent
@@ -1018,8 +919,10 @@ const StateTab: React.FC<{
                     return (
                         <div key={key}>
                             <button
+                                type="button"
+                                aria-expanded={expandedPlayer === key}
                                 onClick={() => setExpandedPlayer(expandedPlayer === key ? null : key)}
-                                className="w-full text-left p-2 rounded-lg transition-all"
+                                className="w-full text-left p-2 rounded-lg transition-colors duration-200"
                                 style={{
                                     backgroundColor: theme.cardBg,
                                     borderWidth: '1px',
@@ -1073,16 +976,11 @@ const ToolsTab: React.FC<{
     gameState: GameState;
     theme: ThemeConfig;
     excludeRoundId?: string | null;
-    onExportState: () => void;
     onImportState: (state: string) => boolean;
     onResetStats: () => void;
-    onSimulateRound: () => void;
 }> = ({ gameState, theme, excludeRoundId, onImportState, onResetStats }) => {
     
     const [exportFormat, setExportFormat] = useState<'json' | 'csv' | 'txt'>('json');
-    const [showSimulator, setShowSimulator] = useState(false);
-    const simulatorDialogRef = useDialogA11y(showSimulator, () => setShowSimulator(false));
-    const [simulationResults, setSimulationResults] = useState<Array<{ round: number; impostors: string[]; word: string; category: string }>>([]);
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [confirmReset, setConfirmReset] = useState(false);
     useEffect(() => {
@@ -1100,7 +998,7 @@ const ToolsTab: React.FC<{
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `impostor_state_${Date.now()}.json`;
+            a.download = `entrevelo-historial-${Date.now()}.json`;
             a.click();
             URL.revokeObjectURL(url);
         } else if (exportFormat === 'csv') {
@@ -1109,12 +1007,12 @@ const ToolsTab: React.FC<{
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `impostor_history_${Date.now()}.csv`;
+            a.download = `entrevelo-historial-${Date.now()}.csv`;
             a.click();
             URL.revokeObjectURL(url);
         } else if (exportFormat === 'txt') {
             let txt = '═══════════════════════════════════\n';
-            txt += '  IMPOSTOR 9.0 - HISTORIAL\n';
+            txt += `  ENTREVELO v${APP_VERSION} - HISTORIAL\n`;
             txt += `  Total Rondas: ${data.roundCounter}\n`;
             txt += `  Fecha: ${new Date().toLocaleString()}\n`;
             txt += '═══════════════════════════════════\n\n';
@@ -1128,52 +1026,49 @@ const ToolsTab: React.FC<{
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `impostor_history_${Date.now()}.txt`;
+            a.download = `entrevelo-historial-${Date.now()}.txt`;
             a.click();
             URL.revokeObjectURL(url);
         }
     };
 
-    const runSimulation = (rounds: number) => {
-        // Simulación uniforme de juguete (no es INFINITUM).
-        const results = [];
-        const players = gameState.players.map(p => p.name);
-        
-        for (let i = 0; i < rounds; i++) {
-            const impostor = players[Math.floor(Math.random() * players.length)];
-            results.push({
-                round: gameState.history.roundCounter + i + 1,
-                impostors: [impostor],
-                word: "Simulación",
-                category: "Test"
-            });
-        }
-        setSimulationResults(results);
-    };
-
     return (
         <div className="space-y-4">
             
-            {/* Simulator Button */}
-            <button
-                onClick={() => setShowSimulator(true)}
-                className="w-full p-3 rounded-lg border"
-                style={{
-                    backgroundColor: theme.cardBg,
-                    borderColor: theme.border
-                }}>
-                <div className="flex items-center gap-3">
-                    <SkipForward size={14} style={{ color: readableAccent(theme) }} />
-                    <div className="text-left">
-                        <div className="text-xs font-bold" style={{ color: theme.text }}>
-                            Simulador de Rondas
-                        </div>
-                        <div className="text-[10px]" style={{ color: theme.sub }}>
-                            Ver probabilidades futuras
-                        </div>
-                    </div>
-                </div>
-            </button>
+            {/* Diagnóstico copiable: sin secreto, para pegar a quien depura */}
+            <ActionButton
+                icon={<Terminal size={14} />}
+                label="Copiar diagnóstico"
+                desc="Versión, pantalla, ajustes y tamaños. Sin palabra, impostores ni nombres"
+                onClick={async () => {
+                    const report = buildDebugDiagnostics(gameState, {
+                        now: new Date(),
+                        viewportWidth: window.innerWidth,
+                        viewportHeight: window.innerHeight,
+                        devicePixelRatio: window.devicePixelRatio || 1,
+                        userAgent: navigator.userAgent,
+                        storageSizes: storageSizes(window.localStorage),
+                        serviceWorkerControlled: !!navigator.serviceWorker?.controller,
+                        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+                        online: navigator.onLine,
+                    });
+                    try {
+                        await navigator.clipboard.writeText(report);
+                        setImportStatus('Diagnóstico copiado: pégalo en el chat.');
+                    } catch {
+                        // Sin permiso de portapapeles: descargar el mismo texto.
+                        const blob = new Blob([report], { type: 'text/plain' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `entrevelo-diagnostico-${Date.now()}.txt`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        setImportStatus('Sin portapapeles: diagnóstico descargado como .txt.');
+                    }
+                }}
+                theme={theme}
+            />
 
             {/* Export Section */}
             <div className="space-y-2 p-3 rounded-lg border" style={{ borderColor: theme.border }}>
@@ -1184,8 +1079,10 @@ const ToolsTab: React.FC<{
                     {(['json', 'csv', 'txt'] as const).map(format => (
                         <button
                             key={format}
+                            type="button"
+                            aria-pressed={exportFormat === format}
                             onClick={() => setExportFormat(format)}
-                            className="flex-1 py-1.5 rounded-lg border text-xs font-bold uppercase transition-all"
+                            className="flex-1 py-1.5 min-h-[44px] rounded-lg border text-xs font-bold uppercase transition-colors duration-200"
                             style={{
                                 backgroundColor: exportFormat === format ? `${theme.accent}20` : theme.cardBg,
                                 borderColor: exportFormat === format ? theme.accent : theme.border,
@@ -1198,7 +1095,7 @@ const ToolsTab: React.FC<{
                 
                 <button
                     onClick={exportData}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-lg mt-2 active:scale-95 transition-all"
+                    className="w-full flex items-center justify-center gap-2 py-3 min-h-[44px] rounded-lg mt-2 active:scale-95 transition-transform duration-200"
                     style={{
                         backgroundColor: theme.accent,
                         color: readableOn(theme.accent)
@@ -1262,102 +1159,6 @@ const ToolsTab: React.FC<{
                 </p>
             )}
 
-            {/* Simulator Modal */}
-            {showSimulator && (
-                <div
-                    ref={simulatorDialogRef}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Simulador de rondas"
-                    className="fixed inset-0 z-[10000] bg-black/80 backdrop-blur-sm flex justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto"
-                    onClick={() => setShowSimulator(false)}>
-                    <div
-                        className="w-full max-w-lg my-auto rounded-2xl border-2 p-6 max-h-[80dvh] overflow-y-auto"
-                        style={{
-                            backgroundColor: theme.cardBg,
-                            borderColor: theme.accent
-                        }}
-                        onClick={(e) => e.stopPropagation()}>
-                        
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 tabIndex={-1} data-dialog-initial className="text-lg font-black uppercase" style={{ color: theme.text }}>
-                                🔮 Simulador de Rondas
-                            </h3>
-                            <button type="button" aria-label="Cerrar simulador" onClick={() => setShowSimulator(false)}
-                                className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg">
-                                <X size={20} style={{ color: theme.text }} />
-                            </button>
-                        </div>
-                        
-                        {/* Controles */}
-                        <div className="flex gap-2 mb-4">
-                            {[5, 10, 20, 50].map(n => (
-                                <button
-                                    key={n}
-                                    onClick={() => runSimulation(n)}
-                                    className="flex-1 py-2 rounded-lg border text-xs font-bold"
-                                    style={{
-                                        backgroundColor: `${theme.accent}20`,
-                                        borderColor: theme.accent,
-                                        color: theme.text
-                                    }}>
-                                    {n} R
-                                </button>
-                            ))}
-                        </div>
-                        
-                        {/* Resultados */}
-                        {simulationResults.length > 0 && (
-                            <div className="space-y-2">
-                                {/* Análisis estadístico */}
-                                <div className="mb-4 p-4 rounded-xl border-2"
-                                    style={{
-                                        backgroundColor: `${theme.accent}10`,
-                                        borderColor: theme.accent
-                                    }}>
-                                    <h4 className="text-sm font-bold mb-2" style={{ color: theme.text }}>
-                                        📊 Análisis de Simulación
-                                    </h4>
-                                    {(() => {
-                                        const counts: Record<string, number> = {};
-                                        simulationResults.forEach(r => {
-                                            r.impostors.forEach((name: string) => {
-                                                counts[name] = (counts[name] || 0) + 1;
-                                            });
-                                        });
-                                        
-                                        return Object.entries(counts)
-                                            .sort(([,a], [,b]) => b - a)
-                                            .slice(0, 5)
-                                            .map(([name, count]) => (
-                                                <div key={name} className="flex items-center gap-2 text-xs mb-1">
-                                                    <span className="w-20 truncate" style={{ color: theme.text }}>{name}:</span>
-                                                    <div className="flex-1 h-2 rounded-full overflow-hidden"
-                                                        style={{ backgroundColor: theme.border }}>
-                                                        <div 
-                                                            className="h-full"
-                                                            style={{
-                                                                width: `${(count / simulationResults.length) * 100}%`,
-                                                                backgroundColor: theme.accent
-                                                            }}
-                                                        />
-                                                    </div>
-                                                    <span className="font-mono" style={{ color: readableAccent(theme) }}>
-                                                        {((count / simulationResults.length) * 100).toFixed(0)}%
-                                                    </span>
-                                                </div>
-                                            ));
-                                    })()}
-                                </div>
-
-                                <div className="text-xs opacity-50 text-center">
-                                    Simulación uniforme de juguete: no usa INFINITUM ni el estado real. Resultados no guardados.
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
         </div>
     );
 };
@@ -1374,7 +1175,7 @@ const ToggleButton: React.FC<{
 }> = ({ label, active, onClick, theme }) => (
     <button
         onClick={onClick}
-        className="w-full flex items-center justify-between p-2 rounded-lg border transition-all"
+        className="w-full flex items-center justify-between p-2 min-h-[44px] rounded-lg border transition-colors duration-200" aria-pressed={active}
         style={{
             backgroundColor: active ? `${theme.accent}20` : theme.cardBg,
             borderColor: active ? theme.accent : theme.border
@@ -1382,9 +1183,9 @@ const ToggleButton: React.FC<{
         <span className="text-xs font-bold" style={{ color: theme.text }}>
             {label}
         </span>
-        <div className={`w-8 h-4 rounded-full transition-all ${active ? 'justify-end' : 'justify-start'} flex items-center px-0.5`}
+        <div aria-hidden="true" className="w-8 h-4 rounded-full transition-colors duration-200 flex items-center px-0.5"
             style={{ backgroundColor: active ? theme.accent : theme.border }}>
-            <div className="w-3 h-3 rounded-full bg-white" />
+            <div className={`w-3 h-3 rounded-full bg-white transition-transform duration-200 ${active ? 'translate-x-4' : 'translate-x-0'}`} />
         </div>
     </button>
 );
@@ -1415,7 +1216,7 @@ const ActionButton: React.FC<{
 }> = ({ icon, label, desc, onClick, theme, danger }) => (
     <button
         onClick={onClick}
-        className="w-full flex items-start gap-3 p-3 rounded-lg border transition-all hover:scale-[1.02] active:scale-[0.98]"
+        className="w-full flex items-start gap-3 p-3 rounded-lg border transition-[transform,background-color,border-color] duration-200 active:scale-[0.98]"
         style={{
             backgroundColor: theme.cardBg,
             borderColor: danger ? '#ef4444' : theme.border

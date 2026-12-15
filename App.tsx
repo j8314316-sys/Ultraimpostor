@@ -16,7 +16,7 @@ import { corruptLoadWarningMessage, resumePromptFor, sanitizeHistory, sanitizeSe
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayerList } from './utils/identity';
-import { historyWithoutRound } from './utils/historyExport';
+import { clearedDebugForces } from './utils/debugForces';
 import { vibrate, setHapticsEnabled } from './utils/haptics';
 import { readableOn } from './utils/color';
 import { preloadCategoryCatalog } from './categories';
@@ -837,32 +837,7 @@ function App() {
                         onForcePrisma={(force) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forcePrisma: force } }))}
                         onForcePrismaLite={(force) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forcePrismaLite: force } }))}
                         onForceBreakProtocol={(protocol) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forceBreakProtocol: protocol } }))}
-                        onExportState={() => {
-                            // Nunca exportar una ronda en curso: fuera
-                            // gameData, pendingRound y datos de protocolo.
-                            const {
-                                gameData: _gameData,
-                                pendingRound: _pendingRound,
-                                oracleSetup: _oracleSetup,
-                                renunciaData: _renunciaData,
-                                sifonData: _sifonData,
-                                prismaData: _prismaData,
-                                magistradoData: _magistradoData,
-                                ...exportableState
-                            } = gameState;
-                            // Y tampoco la ronda confirmada sin descifrar:
-                            // su palabra/impostores no salen por el debug.
-                            exportableState.history = historyWithoutRound(
-                                exportableState.history, nightSummaryExcludeRoundId);
-                            const state = JSON.stringify(exportableState, null, 2);
-                            const blob = new Blob([state], { type: 'application/json' });
-                            const url = URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = url;
-                            a.download = `impostor-state-${Date.now()}.json`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                        }}
+                        onForceImpostorIds={(ids) => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, forceImpostorIds: ids } }))}
                         onImportState={(stateStr) => {
                             try {
                                 if (stateStr.length > 5_000_000) return false;
@@ -892,7 +867,7 @@ function App() {
                                     trollScenario: null,
                                     isArchitectRound: false,
                                     // Nunca importar flags debug forzados.
-                                    debugState: { ...prev.debugState, forceTroll: null, forceArchitect: false, forceRenuncia: false, forceSifon: false, forcePrisma: false, forcePrismaLite: false, forceBreakProtocol: null },
+                                    debugState: { ...clearedDebugForces(prev.debugState), roundWasForced: false },
                                     partyState: { ...prev.partyState, isHydrationLocked: false },
                                     history: sanitizeHistory(imported.history),
                                     settings: sanitizeSettings(imported.settings, prev.settings),
@@ -904,12 +879,6 @@ function App() {
                             setGameState(prev => ({
                                 ...prev,
                                 history: { ...prev.history, playerStats: {}, matchLogs: [] }
-                            }));
-                        }}
-                        onSimulateRound={() => {
-                            setGameState(prev => ({
-                                ...prev,
-                                history: { ...prev.history, roundCounter: prev.history.roundCounter + 1 }
                             }));
                         }}
                     />
