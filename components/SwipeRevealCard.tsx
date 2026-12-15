@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { readableOn, readableAccent, readableInkOnCard } from '../utils/color';
-import { GamePlayer, ThemeConfig, PartyIntensity, GameState } from '../types';
+import { GamePlayer, ThemeConfig, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
 import { buildOracleOptions } from '../utils/oracleHints';
@@ -24,7 +24,6 @@ interface SwipeRevealCardProps {
     isLastPlayer?: boolean;
     settings: GameState['settings'];
     isParty?: boolean;
-    partyIntensity?: PartyIntensity;
     isRenunciaPending?: boolean;
     /** Propaga la pista elegida por el Oráculo a los impostores. */
     onOracleConfirm?: (hint: string) => void;
@@ -46,7 +45,6 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     isLastPlayer,
     settings,
     isParty,
-    partyIntensity,
     isRenunciaPending,
     onOracleConfirm
 }) => {
@@ -290,8 +288,14 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     // Oráculo o la salida ya no se toca: la elección está hecha y
     // el flujo se completa al volver.
     useAutoHideOnBackground(
-        (isRevealed || isDragging) && !isExiting && !isTransmitting,
-        handleHide
+        isRevealed || isDragging,
+        () => {
+            // En transmision/salida el flujo ya esta lanzado: se
+            // tapa la carta para la miniatura de recientes sin
+            // cancelar el avance programado.
+            if (isExiting || isTransmitting) { setIsRevealed(false); return; }
+            handleHide();
+        }
     );
 
     const handleOracleOptionSelect = (hint: string) => {
@@ -311,12 +315,17 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     };
 
     const handleProceed = () => {
+        if (isExiting) return;
         accumulateViewTime();
+        // Tapar ANTES de avanzar: el secreto se desmonta en el mismo
+        // toque que pulsa Siguiente, no 480 ms despues (salida de
+        // swipe + salida de App) con la carta aun visible mientras
+        // el movil ya cambia de manos.
+        setIsRevealed(false);
+        onRevealHide?.();
         setIsExiting(true);
         later(() => onRevealComplete(totalViewTime.current), 280);
     };
-
-    const isHighIntensity = partyIntensity === 'after_hours' || partyIntensity === 'resaca';
 
     return (
         <div
@@ -437,7 +446,6 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                     color={color}
                                     isParty={isParty}
                                     partyAlcoholFree={settings.partyAlcoholFree}
-                                    isHighIntensity={isHighIntensity}
                                     isOracleSelectionMade={oracleSelectionMade}
                                     oracleOptions={oracleOptions}
                                     isTransmitting={isTransmitting}
@@ -524,11 +532,11 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     </div>
                 </div>
 
-                {!isExiting && (
+                {(
                     <div
                         ref={coverRef}
                         role="button"
-                        tabIndex={isRevealed ? -1 : 0}
+                        tabIndex={isRevealed || isExiting ? -1 : 0}
                         aria-hidden={isRevealed}
                         aria-label={`Carta de ${player.name} oculta. Desliza hacia arriba o pulsa Enter para revelar tu rol en secreto.`}
                         onKeyDown={e => {
@@ -542,7 +550,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         onPointerMove={handlePointerMove}
                         onPointerUp={handlePointerUp}
                         onPointerCancel={handlePointerUp}
-                        className={`absolute inset-0 border-2 touch-none select-none overflow-hidden ${isRevealed ? 'pointer-events-none opacity-0' : ''} ${isBouncing ? '-short' : ''}`}
+                        className={`absolute inset-0 border-2 touch-none select-none overflow-hidden ${isRevealed || isExiting ? 'pointer-events-none' : ''} ${isRevealed ? 'opacity-0' : ''} ${isBouncing ? 'bounce-short' : ''}`}
                         style={{
                             borderRadius: theme.radius,
                             backgroundColor: theme.cardBg,
@@ -635,10 +643,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                             size={32}
                                             style={{
                                                 color: readableAccent(theme),
-                                                filter: `drop-shadow(0 0 4px ${theme.accent})`
+                                                filter: `drop-shadow(0 0 4px ${theme.accent})`,
+                                                opacity: 1 - i * 0.25
                                             }}
-                                            className={isDragging ? '' : ''}
-                                            {...(!isDragging && { style: { animationDelay: `${i * 0.15}s` } })}
                                         />
                                     ))}
                                 </div>
@@ -690,7 +697,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                 0%, 100% { transform: translateY(0); }
                                 50% { transform: translateY(-10px); }
                             }
-                            .-short {
+                            .bounce-short {
                                 animation: bounce-short 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
                             }
                             @keyframes float {

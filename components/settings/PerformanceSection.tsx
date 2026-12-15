@@ -114,7 +114,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
             />
 
             {/* Main toggle card */}
-            <ContentCard theme={theme} variant="solid">
+            <ContentCard theme={theme}>
                 {/* Hero row */}
                 <div
                     className="flex items-start gap-4 p-1 pb-4 border-b"

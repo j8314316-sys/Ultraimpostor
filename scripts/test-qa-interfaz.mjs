@@ -76,7 +76,7 @@ const css = read('index.css');
 ok(css.includes('::placeholder') && css.includes('color: inherit'), 'placeholder hereda color de texto');
 
 // 6. Textos pegados: un solo nodo con plantilla / espacio real.
-ok(read('components/ExperiencePresets.tsx').includes('(${playerCount} jugadores)'), 'presets: «(N jugadores)» con espacio');
+ok(read('components/ExperiencePresets.tsx').includes("(${playerCount} jugador${playerCount === 1 ? '' : 'es'})") , 'presets: «(N jugadores)» con espacio y plural correcto');
 ok(read('components/settings/CategoryLogicSection.tsx').includes('(de 2 a ${totalCategories - 1})'), 'anti-repetición: «de 2 a N» con espacios');
 ok(read('components/settings/SystemSection.tsx').includes('hay ${players} en la mesa'), 'magistrado: «hay N en la mesa» con espacios');
 ok(read('components/NightSummary.tsx').includes("{summary.totalRounds}{' '}"), 'resumen: número y etiqueta separados');

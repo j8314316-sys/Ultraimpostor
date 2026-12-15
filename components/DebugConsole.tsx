@@ -1014,7 +1014,7 @@ const ToolsTab: React.FC<{
             let txt = '═══════════════════════════════════\n';
             txt += `  ENTREVELO v${APP_VERSION} - HISTORIAL\n`;
             txt += `  Total Rondas: ${data.roundCounter}\n`;
-            txt += `  Fecha: ${new Date().toLocaleString()}\n`;
+            txt += `  Fecha: ${new Date().toLocaleString('es-ES')}\n`;
             txt += '═══════════════════════════════════\n\n';
             data.matchLogs.forEach((log, i) => {
                 txt += `RONDA #${log.round || i + 1}\n`;

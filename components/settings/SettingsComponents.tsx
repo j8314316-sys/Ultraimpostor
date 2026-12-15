@@ -62,12 +62,13 @@ export const SectionHeader: React.FC<{
 export const ContentCard: React.FC<{
     children: React.ReactNode;
     theme: ThemeConfig;
-    variant?: 'default' | 'glass' | 'solid';
-}> = ({ children, theme, variant = 'default' }) => (
+}> = ({ children, theme }) => (
     <div
         className="ev-card p-4 sm:p-5 border relative overflow-hidden"
         style={{
-            backgroundColor: variant === 'glass' ? cardSurface(theme, '40') : cardSurface(theme, 'F5'),
+            // Superficie opaca unica: la variante cristal con alfa 40
+            // dejaba el texto a 1,74:1 en crystal_garden.
+            backgroundColor: cardSurface(theme, 'F5'),
             borderColor: theme.border,
             boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)'
         }}

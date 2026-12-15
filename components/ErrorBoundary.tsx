@@ -78,9 +78,21 @@ export function ChunkFallback({
     label: string;
     onClose: () => void;
 }): React.ReactElement {
+    const closeRef = React.useRef<HTMLButtonElement>(null);
+    React.useEffect(() => {
+        closeRef.current?.focus();
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+            if (e.key === 'Tab') e.preventDefault();
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [onClose]);
     return (
         <div
-            role="alert"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={`No se pudo cargar ${label}`}
             className="fixed inset-0 z-[210] flex items-center justify-center p-6"
             style={{ backgroundColor: 'rgba(0,0,0,0.82)', color: '#f8fafc' }}
         >
@@ -97,6 +109,7 @@ export function ChunkFallback({
                     para recuperarlo.
                 </p>
                 <button
+                    ref={closeRef}
                     type="button"
                     onClick={onClose}
                     className="ev-btn ev-btn-primary w-full min-h-[52px] text-sm"

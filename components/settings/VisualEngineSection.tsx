@@ -34,7 +34,7 @@ export const VisualEngineSection: React.FC<{
                 icon={<Monitor size={16} />}
                 title="Temas visuales"
                 subtitle={`${totalThemes} temas disponibles`}
-                badge={isPremium ? 'Premium' : undefined}
+                badge={isPremium ? 'Destacado' : undefined}
                 theme={theme}
             />
 
@@ -72,7 +72,7 @@ export const VisualEngineSection: React.FC<{
                 </div>
             </div>
 
-            <ContentCard theme={theme} variant="glass">
+            <ContentCard theme={theme}>
                 <div {...tabs.panelProps(activeTab)} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {THEME_CATEGORIES[activeTab].map(t => {
                         const isActive = themeName === t;

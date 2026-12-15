@@ -44,10 +44,10 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
                 badge={settings.partyMode ? 'Activo' : undefined}
                 theme={theme}
             />
-            <ContentCard theme={theme} variant="glass">
+            <ContentCard theme={theme}>
                 {!settings.partyMode && (
                     <p className="text-xs leading-relaxed mb-2" style={{ color: theme.sub }}>
-                        {`Fiesta está apagado. Actívalo en Protocolos si la mesa quiere; estos ajustes se aplicarán cuando lo enciendas. Con ${gameState.players.length} jugadores entrarían: ${roles.join(', ')}.`}
+                        {`El modo Fiesta está apagado. Actívalo en Protocolos si la mesa quiere; estos ajustes se aplicarán cuando lo enciendas. Con ${gameState.players.length} jugador${gameState.players.length === 1 ? '' : 'es'} entrarían: ${roles.join(', ')}.`}
                     </p>
                 )}
                 <div className="space-y-5">

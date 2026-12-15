@@ -35,9 +35,10 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
     // «Testigo» en Prisma: el civil (Lite) o los civiles que reciben
     // la filtración de tus pistas al revelar después de ti; saben que
     // el impostor tiene esas pistas, pero no quién es.
+    const pistaSingular = hintCount === 1;
     const witnessText = isLite
-        ? 'un civil de los que revelen después de ti —nunca el inmediato— quedará como testigo: verá esas pistas y sabrá que las tienes, sin saber quién eres'
-        : 'los civiles que revelen después de ti —salvo el inmediato— quedarán como testigos: verán esas pistas y sabrán que las tienes, sin saber quién eres';
+        ? `si queda algún civil posterior no inmediato, uno quedará como testigo: verá ${pistaSingular ? 'esa pista' : 'esas pistas'} y sabrá que ${pistaSingular ? 'la tienes' : 'las tienes'}, sin saber quién eres; si solo queda el inmediato, no habrá filtración`
+        : `si queda algún civil posterior no inmediato, los que revelen después de ti —salvo el inmediato— quedarán como testigos: verán ${pistaSingular ? 'esa pista' : 'esas pistas'} y sabrán que ${pistaSingular ? 'la tienes' : 'las tienes'}, sin saber quién eres; si solo queda el inmediato, no habrá filtración`;
 
     return (
         <DecisionShell
@@ -62,7 +63,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
                     ? `Obtienes dos pistas, pero ${witnessText}.`
                     : hintCount === 1
                         ? `Esta categoría solo tiene una pista: la obtienes, pero ${witnessText}.`
-                        : `Esta categoría no tiene pistas: no ganas ninguna y el aviso se filtra a ${isLite ? 'un civil de los que revelen después de ti' : 'los civiles que revelen después de ti'}.`}
+                        : 'Esta categoría no tiene pistas: no ganas ninguna; el aviso puede filtrarse a civiles posteriores no inmediatos, si los hay.'}
             />
             <DecisionOption
                 theme={theme}
@@ -72,7 +73,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
                 protocolColor="#a855f7"
                 icon={<Moon size={18} />}
                 title="Sin pistas"
-                description="Juegas sin pistas y sin filtración: ningún civil queda como testigo de tus pistas."
+                description="Juegas sin pistas, sin filtración y sin testigo."
             />
         </DecisionShell>
     );

@@ -203,7 +203,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             lines.push(`Creadas: ${report.created.join(', ')}.`);
         }
         for (const merged of report.mergedInto) {
-            lines.push(`«${merged.name}»: ${merged.addedPairs} pares nuevos, ${merged.skippedPairs} ya existían.`);
+            lines.push(`«${merged.name}»: ${merged.addedPairs} par${merged.addedPairs === 1 ? '' : 'es'} nuevo${merged.addedPairs === 1 ? '' : 's'}, ${merged.skippedPairs} ya ${merged.skippedPairs === 1 ? 'existía' : 'existían'}.`);
         }
         for (const skipped of report.skipped) {
             lines.push(`«${skipped.name}» omitida: ${skipped.reason}`);
@@ -322,7 +322,19 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     <Pencil size={14} />
                                 </button>
                                 {deleteConfirmId === category.id ? (
+                                    <>
                                     <button
+                                        type="button"
+                                        autoFocus
+                                        onClick={() => setDeleteConfirmId(null)}
+                                        aria-label={`Cancelar borrado de ${category.name}`}
+                                        className="ev-btn min-h-[48px] px-3 text-xs border"
+                                        style={{ borderColor: theme.border, color: theme.sub }}
+                                    >
+                                        No
+                                    </button>
+                                    <button
+                                        type="button"
                                         onClick={() => {
                                             const eraLaUnica = selectedCategories.length === 1 && selectedCategories[0] === category.id;
                                             onDelete(category.id);
@@ -335,6 +347,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     >
                                         Borrar
                                     </button>
+                                    </>
                                 ) : (
                                     <button
                                         type="button"

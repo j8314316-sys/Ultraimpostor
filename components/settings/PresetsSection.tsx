@@ -56,7 +56,7 @@ const profileSummary = (settings: GameState['settings']): string[] => {
     const preference = settings.performancePreference
         ?? (settings.performanceMode ? 'on' : 'auto');
     return [
-        `Revelación: ${settings.revealMethod === 'swipe' ? 'deslizar' : 'mantener'} · Modo Discreto ${settings.discreetRevealMode ? 'activado' : 'apagado'}`,
+        `Revelado: ${settings.revealMethod === 'swipe' ? 'deslizar' : 'mantener'} · modo discreto ${settings.discreetRevealMode ? 'activado' : 'apagado'}`,
         settings.selectedCategories.length === 0
             ? 'Categorías: todas'
             : `Categorías: selección manual de ${settings.selectedCategories.length}`,
@@ -264,6 +264,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        autoFocus
                                                         onClick={() => setConfirmDeleteId(null)}
                                                         className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-black/20 text-[11px] font-extrabold"
                                                         style={{ color: theme.sub }}
@@ -277,7 +278,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => { setConfirmLoadId(preset.id); setConfirmDeleteId(null); }}
-                                                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center"
+                                                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center active:bg-black/40"
                                                         style={{ color: readableAccent(theme) }}
                                                         aria-label={`Cargar perfil ${preset.name}`}
                                                     >
@@ -286,7 +287,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => { setConfirmDeleteId(preset.id); setConfirmLoadId(null); }}
-                                                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center"
+                                                        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center active:bg-black/40"
                                                         style={{ color: alertTextColor(theme.text, 'error') }}
                                                         aria-label={`Borrar perfil ${preset.name}`}
                                                     >

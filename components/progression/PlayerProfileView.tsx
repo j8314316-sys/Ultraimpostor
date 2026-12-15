@@ -209,10 +209,10 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                     {!isSupremo ? (
                         <div>
                             <div className="flex justify-between mb-1">
-                                <span className="text-[11px] font-mono opacity-60" style={{ color: '#fff' }}>
+                                <span className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
                                     Nivel {progression.level}
                                 </span>
-                                <span className="text-[11px] font-mono opacity-60" style={{ color: '#fff' }}>
+                                <span className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
                                     {current} / {needed} XP
                                 </span>
                             </div>
@@ -227,11 +227,11 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                             </div>
                             <div className="flex justify-between mt-1.5">
                                 <span className="text-[11px] font-mono" style={{ color: '#fff' }}>
-                                    XP Total: {progression.totalXpAllTime.toLocaleString()}
+                                    XP total: {progression.totalXpAllTime.toLocaleString('es-ES')}
                                 </span>
                                 {progression.prestigeCount > 0 && (
                                     <span className="text-[11px] font-black uppercase" style={{ color: rankOnDark }}>
-                                        ✦ Prestige ×{progression.prestigeCount}
+                                        ✦ Prestigio ×{progression.prestigeCount}
                                     </span>
                                 )}
                             </div>
@@ -242,7 +242,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                 ∞ SUPREMO
                             </span>
                             <p className="text-[11px] font-mono mt-1" style={{ color: '#fff' }}>
-                                Legado: {(progression.legacyPoints || 0).toLocaleString()} pts
+                                Legado: {(progression.legacyPoints || 0).toLocaleString('es-ES')} pts
                             </p>
                         </div>
                     )}
@@ -360,7 +360,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                                             <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.round((medal.value / medal.nextThreshold) * 100))}%`, backgroundColor: isLocked ? '#94a3b8' : color }} />
                                                         </div>
                                                         <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
-                                                            {`${medal.value.toLocaleString()} / ${medal.nextThreshold.toLocaleString()}`}
+                                                            {`${medal.value.toLocaleString('es-ES')} / ${medal.nextThreshold.toLocaleString('es-ES')}`}
                                                         </p>
                                                     </>
                                                 ) : (

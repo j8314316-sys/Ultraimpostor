@@ -32,25 +32,25 @@ export const EXPERIENCE_PRESETS: ExperiencePreset[] = [
     {
         id: 'primera-vez',
         name: 'Primera vez',
-        tagline: 'Sin protocolos, a aprender',
+        tagline: 'Solo Pistas, a aprender',
         description: 'Un impostor con pista y categorías de andar por casa. Ideal para explicar el juego en un minuto.',
     },
     {
         id: 'clasico',
         name: 'Clásico',
         tagline: 'El impostor de siempre',
-        description: 'Pistas y todas las categorías. Con mesa grande, dos impostores que se conocen (Nexus).',
+        description: 'Pistas y todas las categorías. Desde 8 jugadores, dos impostores que se conocen (Nexus).',
     },
     {
         id: 'fiesta',
         name: 'Fiesta',
         tagline: 'Caos suave, sin castigos',
-        description: 'Troll, Oráculo y categorías de risas. Sin bebida ni castigos por defecto: eso se activa a mano si la mesa quiere.',
+        description: 'Troll, Oráculo y categorías de risas, con Nexus, Magistrado o revisar carta según la mesa. Sin bebida ni castigos por defecto: eso se activa a mano si la mesa quiere.',
     },
     {
         id: 'paranoia',
         name: 'Paranoia',
-        tagline: 'Todos los protocolos',
+        tagline: 'Protocolos a tope, según la mesa',
         description: 'Arquitecto, Oráculo, Vanguardia, Memoria y el dilema que toque según impostores. Para mesas veteranas.',
     },
 ];
@@ -327,7 +327,7 @@ const describeChanges = (
         if (field === 'impostorCount') continue;
         const key = field as keyof ExperienceConfigSnapshot;
         if (before[key] !== after[key]) {
-            changes.push(`${label}: ${after[key] ? 'activado' : 'desactivado'}`);
+            changes.push(`${label}: ${after[key] ? 'sí' : 'no'}`);
         }
     }
     if (before.memoryModeConfig.enabled !== after.memoryModeConfig.enabled) {
@@ -341,7 +341,7 @@ const describeChanges = (
             : `Categorías: ${afterCats.length} seleccionadas`);
     }
     if (before.categoryRepetitionAvoidance !== after.categoryRepetitionAvoidance) {
-        changes.push(`Anti-repetición de categorías: ${after.categoryRepetitionAvoidance}`);
+        changes.push(`Anti-repetición de categorías: ${{ none: 'No', soft: 'Baja', medium: 'Media', hard: 'Alta' }[after.categoryRepetitionAvoidance] ?? after.categoryRepetitionAvoidance}`);
     }
     return changes;
 };

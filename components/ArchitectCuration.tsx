@@ -45,7 +45,7 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
                 <span className="flex items-start justify-center gap-2 px-2">
                     <EyeOff size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
                     <span>
-                        Si el modo pista está activado, el impostor recibirá la pista que corresponda a la palabra que elijas.
+                        Si el modo Pistas está activado, el impostor recibirá la pista que corresponda a la palabra que elijas.
                     </span>
                 </span>
             )}
@@ -63,7 +63,7 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
                         className="ev-btn ev-btn-ghost w-full min-h-[52px] border text-sm"
                     >
                         <RefreshCw size={16} aria-hidden="true" />
-                        Nuevas palabras ({Math.max(0, 3 - regenCount)} restantes)
+                        Nuevas palabras ({Math.max(0, 3 - regenCount)} restante{Math.max(0, 3 - regenCount) === 1 ? '' : 's'})
                     </button>
                     {regenCount >= 3 && (
                         <p className="text-xs text-center mt-2" style={{ color: theme.text }}>

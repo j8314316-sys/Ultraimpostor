@@ -36,6 +36,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
     // cuenta, los textos y la barra usan este mismo número.
     const displaySeconds = effectiveMemorySeconds(memoryConfig);
     const [step, setStep] = useState<'hold' | 'reveal' | 'done'>('hold');
+    const [confirmAbandon, setConfirmAbandon] = useState(false);
     const [timeLeft, setTimeLeft] = useState(displaySeconds);
     const [isHolding, setIsHolding] = useState(false);
     const [holdProgress, setHoldProgress] = useState(0);
@@ -190,11 +191,17 @@ export const MemoryRevealCard: React.FC<Props> = ({
                 {onAbandonRound && (
                     <button
                         type="button"
-                        onClick={onAbandonRound}
+                        onClick={() => {
+                            if (confirmAbandon) onAbandonRound();
+                            else {
+                                setConfirmAbandon(true);
+                                window.setTimeout(() => setConfirmAbandon(false), 30000);
+                            }
+                        }}
                         className="ev-btn ev-btn-ghost mt-4 min-h-[44px] px-4 border text-xs"
                         style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
                     >
-                        Abandonar ronda
+                        {confirmAbandon ? 'Pulsa otra vez para abandonar la ronda' : 'Abandonar ronda'}
                     </button>
                 )}
             </div>
@@ -266,7 +273,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     <div className="order-1 flex flex-col items-center gap-2">
                         <div className="flex items-center gap-2 px-4 py-2 rounded-full border" style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                             <Clock size={16} className={timeLeft <= 3 && !paused ? 'text-red-500 animate-pulse' : ''} style={timeLeft <= 3 && !paused ? undefined : { color: theme.text }} />
-                            <span role="timer" aria-label={`Quedan ${timeLeft} segundos`} className={`text-2xl font-black tabular-nums ${timeLeft <= 3 && !paused ? 'text-red-500' : ''}`} style={timeLeft <= 3 && !paused ? undefined : { color: theme.text }}>
+                            <span role="timer" aria-label={`Quedan ${timeLeft} segundo${timeLeft === 1 ? '' : 's'}`} className={`text-2xl font-black tabular-nums ${timeLeft <= 3 && !paused ? 'text-red-500' : ''}`} style={timeLeft <= 3 && !paused ? undefined : { color: theme.text }}>
                                 <span aria-hidden="true">{timeLeft}s</span>
                             </span>
                         </div>

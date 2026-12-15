@@ -30,7 +30,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
             theme={theme}
         />
 
-        <ContentCard theme={theme} variant="solid">
+        <ContentCard theme={theme}>
             {/* Audio master */}
             {setVolume && volume !== undefined && (
                 <div
@@ -91,8 +91,8 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                     icon={<Sparkles size={16} />}
                     title="Efectos de impostor"
                     subtitle={gameState.settings.discreetRevealMode
-                        ? 'Partículas solo en la carta del impostor. Requiere Modo Discreto apagado: ahora no se aplica y el ajuste queda guardado.'
-                        : 'Partículas solo en la carta del impostor. Requiere Modo Discreto apagado (ahora lo está).'}
+                        ? 'Partículas solo en la carta del impostor. Requiere modo discreto apagado: ahora no se aplica y el ajuste queda guardado.'
+                        : 'Partículas solo en la carta del impostor. Requiere modo discreto apagado (ahora lo está).'}
                     action={
                         <PremiumToggle
                             active={gameState.settings.impostorEffects}

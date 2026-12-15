@@ -58,9 +58,9 @@ export const PreviewModal: React.FC<Props> = ({ category, selectedCategories, th
                     <div className="min-w-0">
                         <p className="ev-eyebrow" style={{ color: theme.sub }}>Vista previa</p>
                         <h3 tabIndex={-1} data-dialog-initial className="text-xl font-extrabold break-words" style={{ color: theme.text }}>{categoryDisplayName(category)}</h3>
-                        <p className="text-xs mt-0.5" style={{ color: theme.sub }}>{totalCount} palabras en total</p>
+                        <p className="text-xs mt-0.5" style={{ color: theme.sub }}>{totalCount} palabra{totalCount === 1 ? '' : 's'} en total</p>
                     </div>
-                    <button type="button" aria-label="Cerrar vista previa" onClick={onClose} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5" style={{ color: theme.text }}>
+                    <button type="button" aria-label="Cerrar vista previa" onClick={onClose} className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5 active:bg-white/5" style={{ color: theme.text }}>
                         <X size={20} />
                     </button>
                 </div>

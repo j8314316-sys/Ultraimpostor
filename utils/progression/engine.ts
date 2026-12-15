@@ -479,7 +479,7 @@ export function evaluateProgression(
                 totalXPGained += set.bonusXP;
                 unlocks.push({
                     type: 'set_complete', id: set.id, name: set.name,
-                    description: `Set "${set.name}" completado`, xpGained: set.bonusXP, icon: '📦'
+                    description: `Conjunto «${set.name}» completado`, xpGained: set.bonusXP, icon: '📦'
                 });
             }
         }

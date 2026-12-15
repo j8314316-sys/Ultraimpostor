@@ -59,7 +59,7 @@ export const MagistradoSection: React.FC<{
                 subtitle="Mínimo de jugadores para el alcalde"
                 theme={theme}
             />
-            <ContentCard theme={theme} variant="solid">
+            <ContentCard theme={theme}>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="min-w-0">
                         <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
@@ -446,10 +446,10 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
         setMessage(
             'Configuración importada.' +
             (parsed.ignoredKeys > 0
-                ? ` Se ignoraron ${parsed.ignoredKeys} claves desconocidas.`
+                ? ` Se ${parsed.ignoredKeys === 1 ? 'ignoró' : 'ignoraron'} ${parsed.ignoredKeys} clave${parsed.ignoredKeys === 1 ? '' : 's'} desconocida${parsed.ignoredKeys === 1 ? '' : 's'}.`
                 : '') +
             (parsed.unknownCategories > 0
-                ? ` ${parsed.unknownCategories} categorías del archivo no existen en este dispositivo y se omitieron.`
+                ? ` ${parsed.unknownCategories} categoría${parsed.unknownCategories === 1 ? '' : 's'} del archivo no ${parsed.unknownCategories === 1 ? 'existe' : 'existen'} en este dispositivo y se ${parsed.unknownCategories === 1 ? 'omitió' : 'omitieron'}.`
                 : '') +
             (parsed.selectionFallsBackToAll
                 ? ' La selección de categorías quedó vacía, así que entran todas.'
@@ -502,7 +502,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                 subtitle="Copia, importación y restablecimiento"
                 theme={theme}
             />
-            <ContentCard theme={theme} variant="solid">
+            <ContentCard theme={theme}>
                 <SettingRow
                     icon={<Wind size={16} />}
                     title="Movimiento reducido"
@@ -650,7 +650,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                 {confirmingImport.volume !== undefined ? ' y el volumen' : ''}.
                                 Jugadores, perfiles e historial no se tocan.
                                 {confirmingImport.unknownCategories > 0 && (
-                                    <> {confirmingImport.unknownCategories} categorías del archivo no existen en este dispositivo y se omitirán.</>
+                                    <> {confirmingImport.unknownCategories} categoría{confirmingImport.unknownCategories === 1 ? '' : 's'} del archivo no {confirmingImport.unknownCategories === 1 ? 'existe' : 'existen'} en este dispositivo y se {confirmingImport.unknownCategories === 1 ? 'omitirá' : 'omitirán'}.</>
                                 )}
                                 {confirmingImport.selectionFallsBackToAll && (
                                     <> La selección de categorías quedaría vacía, así que entrarían todas.</>
@@ -685,7 +685,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     </p>
                     <p id={resetDescId} className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                         Vuelve a los valores de fábrica (tema y volumen incluidos).
-                        No borra jugadores, perfiles guardados ni historial.
+                        No borra jugadores, perfiles guardados ni historial. Sí vacía tu selección y tus favoritas de categorías.
                     </p>
                     {confirmingReset ? (
                         <div

@@ -20,7 +20,11 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
     const skipFanfare = prefersReducedMotion() ||
         document.documentElement.getAttribute('data-perf') === 'low';
     const [phase, setPhase] = useState<'fanfare' | 'main'>(skipFanfare ? 'main' : 'fanfare');
-    const dialogRef = useDialogA11y(true, onContinue);
+    const dialogRef = useDialogA11y(true, () => {
+        // Escape en fanfarria solo avanza a la explicacion, como el toque.
+        if (phase === 'fanfare') setPhase('main');
+        else onContinue();
+    });
     const continueRef = useInitialFocus<HTMLButtonElement>(phase === 'main' ? 'main' : null);
 
     useEffect(() => {
@@ -58,7 +62,9 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                         }}>
                         Habemus
                     </div>
-                    <p className="mt-6 text-xs font-semibold" style={{ color: '#e8c574' }}>Toca para continuar</p>
+                    <button type="button" autoFocus onClick={() => setPhase('main')} className="mt-6 text-xs font-semibold px-4" style={{ color: '#e8c574' }}>
+                        Toca para continuar
+                    </button>
                 </div>
             ) : (
                 // Fase 2: Revelación y explicación
@@ -91,7 +97,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                         }}>
                         <div className="text-xs sm:text-sm uppercase tracking-wider opacity-70 mb-2"
                             style={{ color: '#FFD700' }}>
-                            Alcalde de la Sesión
+                            Alcalde de la ronda
                         </div>
                         <div className="text-3xl sm:text-4xl font-black flex items-center justify-center gap-3"
                             style={{ color: '#f8fafc' }}>
@@ -111,7 +117,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             <Gavel size={24} className="shrink-0 mt-0.5" style={{ color: '#FFD700' }} />
                             <div>
                                 <div className="font-bold text-sm" style={{ color: '#f8fafc' }}>
-                                    Voto de Calidad
+                                    Voto de calidad
                                 </div>
                                 <div className="text-xs opacity-80 mt-1" style={{ color: '#cbd5e1' }}>
                                     Costumbre de mesa: si hay empate al votar en persona, su voto cuenta doble. La app no vota ni adjudica.
@@ -127,10 +133,10 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             <Sparkles size={24} className="shrink-0 mt-0.5" style={{ color: '#10b981' }} />
                             <div>
                                 <div className="font-bold text-sm" style={{ color: '#f8fafc' }}>
-                                    Civil Confirmado
+                                    Civil confirmado
                                 </div>
                                 <div className="text-xs opacity-80 mt-1" style={{ color: '#cbd5e1' }}>
-                                    El sistema garantiza que NO es impostor. Es 100% de confianza.
+                                    Es civil seguro: no es impostor.
                                 </div>
                             </div>
                         </div>
@@ -156,7 +162,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                             color: '#000',
                             boxShadow: '0 10px 30px rgba(255, 215, 0, 0.4)'
                         }}>
-                        Comenzar la Sesión
+                        A la mesa
                     </button>
                 </div>
             )}

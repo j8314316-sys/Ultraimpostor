@@ -152,6 +152,12 @@ export const RevealingView: React.FC<Props> = React.memo(({
             showPrismaSelection || showRenunciaSelection) && !decisionHidden,
         () => setDecisionHidden(true)
     );
+    // Abandono armado no sobrevive a un cambio de manos: al pasar a
+    // puerta neutra (decision oculta o puerta de paso) se desarma,
+    // para que quien recibe el movil no abandone de un toque.
+    useEffect(() => {
+        if (decisionHidden || firstGateOpen || transitionName) setConfirmAbandon(false);
+    }, [decisionHidden, firstGateOpen, transitionName]);
     const isParty = gameState.settings.partyMode;
     const discreetMode = gameState.settings.discreetRevealMode ?? true;
     const isMemoryMode = gameState.settings.memoryModeConfig?.enabled;
@@ -260,7 +266,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
             settings={gameState.settings}
             isParty={isParty}
             isLastPlayer={isLastPlayer}
-            partyIntensity={gameState.partyState.intensity}
             isRenunciaPending={isRenunciaPhase1}
             onOracleConfirm={onOracleConfirm}
         />
@@ -308,8 +313,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
             isLastPlayer={isLastPlayer}
             isParty={gameState.settings.partyMode}
             partyAlcoholFree={gameState.settings.partyAlcoholFree}
-            partyIntensity={gameState.partyState.intensity}
-            debugMode={false}
             isRenunciaPending={!!(isRenunciaPhase1 || isRenunciaPhase2)}
             onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
             impostorEffectsEnabled={gameState.settings.impostorEffects}
@@ -612,7 +615,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     className="ev-btn ev-btn-ghost mt-3 shrink-0 min-h-[44px] max-w-full px-4 border text-xs break-words"
                     style={{ color: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border }}
                 >
-                    {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
+                    {confirmAbandon ? 'Pulsa otra vez para abandonar la ronda' : 'Abandonar ronda'}
                 </button>
             )}
 

@@ -133,12 +133,15 @@ export const DecisionOption: React.FC<OptionProps> = ({
             onClick={onSelect}
             aria-pressed={selected}
             disabled={disabled}
-            className={`ev-inner ev-pressable relative w-full p-4 border text-left ${selected ? 'ev-selected' : ''}`}
+            className={`ev-inner ev-pressable relative w-full p-4 border text-left ${selected ? 'ev-selected' : ''} ${disabled ? 'opacity-55' : ''}`}
             style={{
                 '--ev-ring': ringColor,
-                borderWidth: selected ? '2px' : '1px',
+                // Borde siempre 2px: al seleccionar no se desplaza el contenido.
+                borderWidth: '2px',
+                borderStyle: disabled ? 'dashed' : 'solid',
                 borderColor: selected ? ringColor : theme.border,
                 backgroundColor: theme.cardBg,
+                cursor: disabled ? 'not-allowed' : undefined,
             } as React.CSSProperties}
         >
             <span className="flex justify-between items-start gap-3 mb-1">
@@ -171,6 +174,11 @@ export const DecisionOption: React.FC<OptionProps> = ({
             <span className="block text-xs leading-relaxed mt-1" style={{ color: theme.sub }}>
                 {description}
             </span>
+            {disabled && (
+                <span className="ev-chip mt-2 inline-block border border-dashed" style={{ color: theme.sub, borderColor: theme.border }}>
+                    No disponible
+                </span>
+            )}
         </button>
     );
 };

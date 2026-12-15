@@ -90,7 +90,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                 backgroundColor: theme.cardBg,
             }}
         >
-            {confirmAbandon ? 'Pulsa otra vez para abandonar sin confirmar' : 'Abandonar ronda'}
+            {confirmAbandon ? 'Pulsa otra vez para abandonar la ronda' : 'Abandonar ronda'}
         </button>
     ) : null;
 
@@ -226,6 +226,7 @@ export const OracleSelectionView: React.FC<Props> = ({
                 <p className="text-2xl font-extrabold break-words" style={{ color: theme.text }}>{civilWord}</p>
             </div>
 
+            {availableHints.length > 0 && (
             <div
                 className="ev-inner w-full max-w-sm mt-3 p-4 border flex items-start gap-3"
                 style={{
@@ -235,15 +236,16 @@ export const OracleSelectionView: React.FC<Props> = ({
             >
                 <AlertTriangle size={16} className="shrink-0 mt-0.5" style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} />
                 <p className="text-xs leading-relaxed" style={{ color: theme.text }}>
-                    Elige la pista que recibirá el impostor.{' '}
-                    <span className="font-bold">El impostor sabrá que su pista fue elegida manualmente.</span>
+                    Elige la pista que recibirán los impostores.{' '}
+                    <span className="font-bold">Sabrán que su pista fue elegida manualmente.</span>
                 </p>
             </div>
+            )}
 
             <div role="group" aria-label="Pistas candidatas" className="w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4">
                 {availableHints.length === 0 && (
                     <p className="text-sm text-center leading-relaxed" style={{ color: theme.sub }}>
-                        Esta categoría no tiene pistas: el impostor jugará sin pista.
+                        Esta categoría no tiene pistas: los impostores jugarán sin pista.
                     </p>
                 )}
                 {availableHints.map((hint, idx) => {

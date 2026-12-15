@@ -184,7 +184,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                             type="search"
                             enterKeyHint="search"
                             autoComplete="off"
-                            placeholder="Buscar ajustes..."
+                            placeholder="Buscar ajustes…"
                             aria-label="Buscar ajustes"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}

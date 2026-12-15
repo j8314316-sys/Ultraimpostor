@@ -210,9 +210,10 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         hook.includes("addEventListener('blur'") &&
         hook.includes('document.hidden'));
     const swipe = read('components/SwipeRevealCard.tsx');
-    check('carta swipe se tapa en segundo plano sin avanzar',
+    check('carta swipe se tapa en segundo plano sin avanzar (tambien en transmision/salida)',
         swipe.includes('useAutoHideOnBackground(') &&
-        swipe.includes('(isRevealed || isDragging) && !isExiting && !isTransmitting'));
+        swipe.includes('isRevealed || isDragging') &&
+        swipe.includes('if (isExiting || isTransmitting) { setIsRevealed(false); return; }'));
     const identity = read('components/IdentityCard.tsx');
     check('carta hold se tapa en segundo plano (Oráculo y teclado incluidos)',
         identity.includes('useAutoHideOnBackground(isHolding, coverOnBackground)') &&

@@ -98,7 +98,7 @@ export const PlayerBank: React.FC<Props> = ({
                     <button
                         type="button" aria-label="Cerrar banco de jugadores"
                         onClick={handleClose}
-                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors"
+                        className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors active:bg-white/5"
                         style={{ color: theme.text }}
                     >
                         <X size={20} />
@@ -122,7 +122,7 @@ export const PlayerBank: React.FC<Props> = ({
                             autoComplete="off"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Buscar jugador..."
+                            placeholder="Buscar jugador…"
                             className="w-full pl-11 pr-14 py-3 rounded-xl outline-none text-sm font-bold transition-all border bg-black/20 focus:bg-black/30"
                             style={{
                                 color: theme.text,
@@ -177,7 +177,7 @@ export const PlayerBank: React.FC<Props> = ({
                             return (
                                 <div 
                                     key={name}
-                                    className="group flex items-center justify-between p-2 pl-3 rounded-xl border transition-all hover:border-white/20 hover:bg-white/5"
+                                    className="group flex items-center justify-between p-2 pl-3 rounded-xl border transition-all hover:border-white/20 hover:bg-white/5 active:border-white/20 active:bg-white/5"
                                     style={{ 
                                         backgroundColor: theme.cardBg,
                                         borderColor: isDeleting ? '#ef4444' : theme.border
@@ -221,7 +221,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                         setConfirmDelete(null);
                                                         requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
                                                     }}
-                                                    className="w-11 h-11 flex items-center justify-center rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg bg-red-500 hover:bg-red-600 transition-colors shadow-lg active:bg-red-600"
                                                     title="Confirmar"
                                                 >
                                                     <Trash2 size={14} className="text-white" />
@@ -233,7 +233,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                     type="button"
                                                     aria-label={`Eliminar a ${name} del banco`}
                                                     onClick={() => setConfirmDelete(name)}
-                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:bg-red-500/20 transition-all"
+                                                    className="w-11 h-11 flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:bg-red-500/20 transition-all active:opacity-100 active:bg-red-500/20"
                                                     style={{ color: theme.sub }}
                                                     title="Eliminar del banco"
                                                 >
