@@ -199,8 +199,8 @@ const ReRevealModal: React.FC<{
             <div className="absolute inset-0" onClick={onClose} />
 
             <div
-                className="relative z-10 w-full max-w-sm my-auto rounded-3xl overflow-hidden animate-in zoom-in-95 fade-in duration-300 max-h-[90dvh] flex flex-col"
-                style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.border}` }}
+                className="relative z-10 w-full max-w-sm my-auto rounded-3xl overflow-hidden animate-in zoom-in-95 fade-in duration-300 max-h-[94dvh] flex flex-col"
+                style={{ background: theme.bg, border: `1px solid ${theme.border}` }}
             >
                 <div
                     className="flex items-center justify-between px-5 py-4 border-b shrink-0"
@@ -235,7 +235,7 @@ const ReRevealModal: React.FC<{
                 </div>
 
                 {selectedPlayer ? (
-                    <div className="p-5 flex flex-col items-center gap-4 overflow-y-auto min-h-0">
+                    <div className="p-4 flex flex-col items-center gap-3 overflow-y-auto min-h-0">
                         {gateConfirmedFor !== selectedPlayer.id ? (
                             <div className="w-full text-center space-y-4 py-6">
                                 <p className="text-xs font-bold uppercase tracking-widest" style={{ color: theme.sub }}>
@@ -256,7 +256,7 @@ const ReRevealModal: React.FC<{
                             </div>
                         ) : (
                         <>
-                        <div className="w-full max-w-[290px] mx-auto">
+                        <div className="w-full mx-auto">
                             <IdentityCard
                                 player={selectedPlayer}
                                 theme={theme}
@@ -267,6 +267,7 @@ const ReRevealModal: React.FC<{
                                 readyForNext={false}
                                 isLastPlayer={false}
                                 hideNextAction
+                                reviewMode
                                 isParty={gameState.settings.partyMode}
                                 partyAlcoholFree={gameState.settings.partyAlcoholFree}
                                 partyIntensity={gameState.partyState.intensity}

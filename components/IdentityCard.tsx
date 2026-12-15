@@ -34,6 +34,10 @@ interface Props {
     isArchitectLoading?: boolean;
     /** Revisar carta: sin botón Siguiente ni su hueco invisible. */
     hideNextAction?: boolean;
+    /** Hoja de revisión (solo lectura): elevación menor y contenido
+        compacto para que todo quepa legible en la hoja, que es más
+        baja que la pantalla de revelación (OnePlus 9, 2026-12-15). */
+    reviewMode?: boolean;
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
 }
 
@@ -58,6 +62,7 @@ export const IdentityCard: React.FC<Props> = ({
     revealSpeed = 'medium',
     isArchitectLoading = false,
     hideNextAction = false,
+    reviewMode = false,
     specialHoldType
 }) => {
     const [isHolding, setIsHolding] = useState(false);
@@ -166,10 +171,12 @@ export const IdentityCard: React.FC<Props> = ({
         }
     }, [isHolding, player.isImp, impostorEffectsEnabled, discreetMode]);
 
+    const liftPx = reviewMode ? -16 : -40;
+    const liftScale = reviewMode ? 1.01 : 1.03;
     const applyDragTransform = () => {
         const { x, y } = dragPos.current;
-        const lift = isHoldingRef.current ? -40 : 0;
-        const scale = isHoldingRef.current ? 1.03 : 1;
+        const lift = isHoldingRef.current ? liftPx : 0;
+        const scale = isHoldingRef.current ? liftScale : 1;
         if (cardRef.current) {
             cardRef.current.style.transform =
                 `translate3d(${x}px, ${y + lift}px, 0) scale(${scale}) rotate(${x * 0.03}deg)`;
@@ -362,13 +369,16 @@ export const IdentityCard: React.FC<Props> = ({
             : `transform ${transitionDuration} cubic-bezier(0.175, 0.885, 0.32, 1.275)`;
 
     return (
-        <div className="flex flex-col items-center gap-4 w-full max-w-sm z-10 relative">
+        <div className={`flex flex-col items-center ${reviewMode ? 'gap-3' : 'gap-6'} w-full max-w-sm z-10 relative`}>
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
-            {/* Al mantener, la carta se eleva 40px: el cartel sube
-                más que antes y va por encima (z-20) para no quedar
-                detrás de la carta ni de su sombra. */}
-            <div className={`relative z-20 text-center transition-transform duration-300 ease-out origin-center ${isHolding ? 'scale-95 -translate-y-6' : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 py-3 max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
+            {/* Al mantener, la carta se eleva 40px (+7,3 de escala):
+                con gap de 24px y el cartel subiendo 32px quedan
+                ~11px limpios sin solape (antes gap 16 + subida 24
+                dejaba el cartel montado sobre el borde, OnePlus 9
+                2026-12-15). En revisión la elevación es menor y el
+                cartel sube menos. */}
+            <div className={`relative z-20 text-center transition-transform duration-300 ease-out origin-center ${isHolding ? (reviewMode ? 'scale-95 -translate-y-4' : 'scale-95 -translate-y-8') : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 py-3 max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                 <p style={{ color: theme.sub }} className="ev-eyebrow mb-2">Tu carta</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
@@ -416,7 +426,7 @@ export const IdentityCard: React.FC<Props> = ({
 
             {/* Tamaño de antes del PR #16: todo el ancho útil
                 (364px a 412px), acotado solo por el alto. */}
-            <div className="aspect-[3/4] relative mx-auto" style={{ width: 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
+            <div className="aspect-[3/4] relative mx-auto" style={{ width: reviewMode ? 'min(100%, calc((100dvh - 24rem) * 0.75))' : 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
                 {/* Aura: se extiende 18px por lado y la máscara
                     horizontal la lleva a alfa 0 al final de esos 18px,
                     es decir 6px ANTES del borde de pantalla (margen
@@ -425,7 +435,7 @@ export const IdentityCard: React.FC<Props> = ({
                     (RevealingView), no al de la carta: si recortara
                     aquí, la máscara seguiría opaca y se vería la
                     línea de corte (OnePlus 9, 2026-12-15). */}
-                <div ref={glowRef} aria-hidden="true" className="absolute pointer-events-none" style={{ width: 'calc(100% + 36px)', height: 'calc(100% + 36px)', top: -18, left: -18, background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${activeColor}50 0%, ${activeColor}30 55%, ${activeColor}12 82%, transparent 96%)`, WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)', maskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)', zIndex: -1, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
+                <div ref={glowRef} aria-hidden="true" className="absolute pointer-events-none" style={{ width: 'calc(100% + 36px)', height: 'calc(100% + 36px)', top: -18, left: -18, background: `radial-gradient(ellipse 50% 50% at 50% 50%, ${activeColor}50 0%, ${activeColor}30 55%, ${activeColor}12 82%, transparent 96%)`, WebkitMaskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)', maskImage: 'linear-gradient(90deg, transparent 0, black 18px, black calc(100% - 18px), transparent 100%)', zIndex: -1, transform: `translate3d(0px, ${isHolding ? liftPx : 0}px, 0)`, transition: isDragging ? 'none' : `${currentTransition}, background 0.5s ease`, opacity: 0.6, willChange: isHolding || isDragging ? 'transform' : 'auto' }} />
                 
                 {/* GPU-Accelerated Shadow Layers */}
                 <div
@@ -433,7 +443,7 @@ export const IdentityCard: React.FC<Props> = ({
                     aria-hidden="true"
                     className="absolute inset-0 pointer-events-none"
                     style={{
-                        transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`,
+                        transform: `translate3d(0px, ${isHolding ? liftPx : 0}px, 0) scale(${isHolding ? liftScale : 1})`,
                         transition: currentTransition,
                         zIndex: 0
                     }}
@@ -465,7 +475,7 @@ export const IdentityCard: React.FC<Props> = ({
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
                     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
                     onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}
-                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? -40 : 0}px, 0) scale(${isHolding ? 1.03 : 1})`, touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: isHolding || isDragging ? 'transform' : 'auto' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
+                    onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? liftPx : 0}px, 0) scale(${isHolding ? liftScale : 1})`, touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: isHolding || isDragging ? 'transform' : 'auto' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
                             <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
@@ -485,7 +495,7 @@ export const IdentityCard: React.FC<Props> = ({
                         </div>
                     )}
 
-                    <div className={`absolute inset-0 z-10 flex flex-col ${(isHolding || isArchitectLoading) ? 'justify-start pt-8 pb-12' : 'justify-between py-8'} px-6 transition-none`}>
+                    <div className={`absolute inset-0 z-10 flex flex-col ${(isHolding || isArchitectLoading) ? (reviewMode ? 'justify-start pt-4 pb-12' : 'justify-start pt-8 pb-12') : 'justify-between py-8'} px-6 transition-none`}>
                         {(!isHolding && !isArchitectLoading) ? (
                             <>
                                 <div className="w-full text-center">
@@ -533,6 +543,7 @@ export const IdentityCard: React.FC<Props> = ({
                                 isArchitectLoading={isArchitectLoading}
                                 specialHoldType={specialHoldType}
                                 discreetMode={discreetMode}
+                                compact={reviewMode}
                             />
                         )}
                     </div>
