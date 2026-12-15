@@ -24,8 +24,8 @@
 export const BACKGROUND_MAX_DPR = 1;
 /** FPS del fondo en modo normal (partículas lentas: 24 sobra). */
 export const BACKGROUND_FPS = 24;
-/** FPS del fondo en modo ligero. */
-export const BACKGROUND_FPS_LOW = 12;
+// En ligero el canvas no anima: un fotograma estático (el manual
+// promete «sin animaciones continuas»); no hay FPS ligero que valga.
 /** Tope de partículas en modo normal / ligero. */
 export const BACKGROUND_MAX_PARTICLES = 60;
 export const BACKGROUND_MAX_PARTICLES_LOW = 20;
@@ -106,4 +106,23 @@ export const adaptiveStep = (
         return initialAdaptiveState();
     }
     return { ...state, fastWindows, slowWindows: 0 };
+};
+
+/**
+ * Pausa entre ventanas de medición adaptativa. En normal, backoff
+ * tras ventanas sanas. En ligero medir cada 8 s era despilfarro:
+ * salir exige estancia mínima de 60 s y 3 ventanas rápidas, así que
+ * durante la estancia se espera (tope 30 s) y después se mide cada
+ * 15 s, suficiente para salir sin mantener el vsync despierto.
+ */
+export const adaptivePauseMs = (
+    state: AdaptiveState,
+    stableWindows: number,
+    now: number
+): number => {
+    if (!state.low) {
+        return Math.min(60000, 6000 * 2 ** Math.min(4, stableWindows));
+    }
+    const remainingMinStay = ADAPTIVE_MIN_LOW_MS - (now - state.lowSince);
+    return Math.max(15000, Math.min(30000, remainingMinStay));
 };

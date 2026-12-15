@@ -21,13 +21,20 @@ export function useWakeLock(active: boolean): void {
     useEffect(() => {
         if (!active || !('wakeLock' in navigator)) return;
         let sentinel: WakeLockSentinel | null = null;
+        let requesting = false;
         let cancelled = false;
 
         const request = async () => {
-            if (cancelled || document.hidden || sentinel) return;
+            // Sin guarda de petición en vuelo, un bloqueo/desbloqueo
+            // rápido lanzaba una segunda petición antes de resolver
+            // la primera: la primera quedaba huérfana (nadie la
+            // liberaba) y la pantalla seguía encendida en
+            // resultados/reposo hasta ocultar la pestaña.
+            if (cancelled || document.hidden || sentinel || requesting) return;
+            requesting = true;
             try {
                 const next = await navigator.wakeLock.request('screen');
-                if (cancelled) {
+                if (cancelled || sentinel) {
                     void next.release().catch(() => { /* ya liberado */ });
                     return;
                 }
@@ -38,7 +45,9 @@ export function useWakeLock(active: boolean): void {
             } catch {
                 // Rechazado (ahorro de batería, pestaña oculta…):
                 // se reintentará al volver a primer plano.
-                sentinel = null;
+                if (!cancelled) sentinel = null;
+            } finally {
+                requesting = false;
             }
         };
 

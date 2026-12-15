@@ -117,7 +117,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Prisma (5 jugadores, 1 impostor)',
-        content: 'Prisma es el dilema del impostor solitario, y solo aparece si no es el último en revelar.\n\nSobrecarga: recibe dos pistas, pero esas mismas pistas se filtran a los civiles que revelen después de él. En Prisma Lite, la filtración llega a un solo civil de los que revelan después.\n\nEclipse: juega sin ninguna pista y nadie recibe filtración ni queda como testigo. Es la opción valiente… o la temeraria.',
+        content: 'Prisma es el dilema del impostor solitario, y solo aparece si no es el último en revelar.\n\nSobrecarga: recibe dos pistas, pero esas mismas pistas se filtran a los civiles que revelen después de él, salvo al inmediato (si el impostor revela el primero, ese civil lo identificaría). En Prisma Lite, la filtración llega a un solo civil posterior, nunca al inmediato; y si el inmediato es el único civil posterior, esa ronda no hay filtración.\n\nEclipse: juega sin ninguna pista y nadie recibe filtración ni queda como testigo. Es la opción valiente… o la temeraria.',
       }
     ]
   },
@@ -168,7 +168,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Sifonador y sifonados',
-        content: 'En el protocolo Sifón, un impostor puede quedarse dos pistas dejando a sus compañeros impostores sin ninguna (sifonados) y filtrando esas pistas a los civiles que revelen después de él.',
+        content: 'En el protocolo Sifón, un impostor puede quedarse dos pistas dejando a sus compañeros impostores sin ninguna (sifonados) y filtrando esas pistas a los civiles que revelen después de él, salvo al primero de ellos (si el sifonador revela el primero, ese civil lo identificaría).',
       },
       {
         title: 'Roles de Fiesta',
@@ -192,7 +192,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Memoria',
-        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores: de otras categorías en fácil (la suya destaca por tema), mitad y mitad en normal, y de la misma categoría en difícil y extremo. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia, las pistas ganadas con Sifón o Sobrecarga de Prisma y el aviso de rol transferido de Renuncia. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.',
+        content: 'La carta se vuelve fugaz: ves varias palabras durante unos segundos y debes memorizar la tuya antes de que desaparezca.\n\nEl civil ve su palabra entre distractores: de otras categorías en fácil (la suya destaca por tema), mitad y mitad en normal, y de la misma categoría en difícil y extremo. El impostor solo ve distractores: ninguna de las palabras que ve es la palabra secreta, así que debe improvisar con lo que recuerde de ellas. La pista normal no se muestra en Memoria; sí se muestran la pista elegida por el Oráculo, las de Vanguardia, las pistas ganadas con Sifón o Sobrecarga de Prisma y el aviso de rol transferido de Renuncia. Si una filtración te llega, la lees después de memorizar, antes de pasar el móvil.\n\nSi alguien necesita más tiempo para leer, en Ajustes → Memoria hay un tiempo extra ×1,5 o ×2 que multiplica los segundos de cualquier dificultad y se conserva al cambiar de dificultad o aplicar un preset.',
       },
       {
         title: 'Arquitecto',
@@ -220,11 +220,11 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Sifón',
-        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores que aún no han revelado quedan sin pista y las pistas se filtran a los civiles que revelen después de él.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal; el dilema pasa al siguiente impostor elegible si queda alguno (el último en revelar nunca decide) y si no, se cierra cooperando. Sifonar sustituye la pista que hubiera elegido el Oráculo: las dos pistas ganadas son las que se filtran.',
+        content: 'Dilema entre impostores; requiere Pistas y 2 o más impostores, y no coincide en la misma ronda con Renuncia. El último impostor en el orden de revelado nunca es el candidato a decidir.\n\n• Sifón: recibe dos pistas, sus compañeros impostores que aún no han revelado quedan sin pista y las pistas se filtran a los civiles que revelen después de él, salvo al primero de ellos; si ese es el único civil posterior, esa ronda no hay filtración.\n• Silencio: juega sin ninguna pista; el resto no cambia.\n• Integridad: conserva su pista normal; el dilema pasa al siguiente impostor elegible si queda alguno (el último en revelar nunca decide) y si no, se cierra cooperando. Sifonar sustituye la pista que hubiera elegido el Oráculo: las dos pistas ganadas son las que se filtran.',
       },
       {
         title: 'Prisma y Prisma Lite',
-        content: 'Dilema del impostor solitario: requiere Pistas, exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él; sustituyen la pista que hubiera elegido el Oráculo. En Prisma Lite, la filtración llega a un solo civil de los posteriores.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
+        content: 'Dilema del impostor solitario: requiere Pistas, exactamente 1 impostor y que no sea el último en revelar.\n\n• Sobrecarga: recibe dos pistas, filtradas a los civiles que revelen después de él salvo al inmediato; sustituyen la pista que hubiera elegido el Oráculo. En Prisma Lite, la filtración llega a un solo civil de los posteriores, nunca al inmediato.\n• Eclipse: juega sin pistas, sin filtración y sin testigo.\n\nPrisma y Prisma Lite son excluyentes: se activa uno u otro.',
       },
       {
         title: 'Magistrado',
@@ -280,7 +280,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Cómo se elige la categoría',
-        content: 'La app evita repetir categorías y palabras recientes y favorece las menos jugadas. Hay ajustes para la intensidad de esa anti-repetición, para dar más peso a favoritas o a categorías raras, y dos modos de orden: Explorador (baraja: cada categoría sale una vez antes de repetir; si el Arquitecto elige la palabra, no se le ofrecen categorías ya jugadas en el ciclo y el deck marca la categoría jugada) y Rotación (orden secuencial de tu selección; si Rotación y Explorador están a la vez, manda Rotación).',
+        content: 'La app evita repetir categorías y palabras recientes y favorece las menos jugadas. Hay ajustes para la intensidad de esa anti-repetición, para dar más peso a favoritas o a categorías raras, y dos modos de orden: Explorador (baraja: cada categoría sale una vez antes de repetir; si el Arquitecto elige la palabra, no se le ofrecen categorías ya jugadas en el ciclo y el deck marca la categoría jugada) y Rotación (orden secuencial de tu selección; si Rotación y Explorador están a la vez, manda Rotación; al Arquitecto no se le ofrece la categoría que la Rotación jugará la ronda siguiente, para no repetirla dos veces seguidas).',
       },
       {
         title: 'Favoritas y bloqueo temporal',

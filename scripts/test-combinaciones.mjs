@@ -149,7 +149,13 @@ console.log('\n== DECISIONES APLICADAS (como el hook) ==');
             const activeIdx = r.players.findIndex(p => p.id === r.sifonData.activePlayerId);
             const res = sifonMod.applySifonDecision('sifon', r.players, r.sifonData, r.wordPair, r.sifonData.activePlayerId);
             if (res.updatedGameData.some((p, i) => p.leakedSifonHints && (p.isImp || i <= activeIdx))) sifonProblems++;
-            if (!res.updatedGameData.some(p => p.leakedSifonHints?.length)) sifonProblems++;
+            // Decisión 2026-12-15: el primer civil tras el sifonador
+            // nunca recibe; sin otro civil posterior no hay filtración.
+            const civAfter = r.players.filter((p, i) => !p.isImp && i > activeIdx);
+            const leakedSifon = res.updatedGameData.filter(p => p.leakedSifonHints?.length);
+            if (civAfter.length >= 2 && leakedSifon.length !== civAfter.length - 1) sifonProblems++;
+            if (civAfter.length < 2 && leakedSifon.length !== 0) sifonProblems++;
+            if (leakedSifon.some(p => p.id === civAfter[0]?.id)) sifonProblems++;
         }
     }
     check(`Sifón cascada y filtración (${sifonRounds} rondas)`, sifonProblems === 0);
@@ -168,9 +174,14 @@ console.log('\n== DECISIONES APLICADAS (como el hook) ==');
         const res = prismaMod.applyPrismaDecision('overload', r.players, r.prismaData,
             r.wordPair, {}, r.designatedStarter, 0, [], r.prismaData.activePlayerId);
         const leaked = res.updatedGameData.filter(p => p.leakedPrismaHints?.length);
-        if (leaked.length !== 1) prismaProblems++;
+        // Decisión 2026-12-15: testigo nunca el inmediato; si es el
+        // único civil posterior, esa ronda no hay testigo.
+        const civAfter = r.players.filter((p, i) => !p.isImp && i > idx);
+        if (civAfter.length >= 2 && leaked.length !== 1) prismaProblems++;
+        if (civAfter.length < 2 && leaked.length !== 0) prismaProblems++;
+        if (leaked.some(p => p.id === civAfter[0]?.id)) prismaProblems++;
     }
-    check(`Prisma Lite un testigo (${prismaRounds} rondas)`, prismaProblems === 0);
+    check(`Prisma Lite un testigo no inmediato (${prismaRounds} rondas)`, prismaProblems === 0);
 }
 
 console.log('\n== MAGISTRADO PROBABILÍSTICO ==');

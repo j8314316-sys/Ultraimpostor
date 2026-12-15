@@ -455,6 +455,15 @@ console.log('\n== CATEGORÍAS PROPIAS ==');
         pruned.favoriteCategories.length === 0 &&
         pruned.explorerDeck.join() === 'animales' &&
         !('custom:x' in pruned.temporaryBlacklist));
+    const presets = [
+        { id: 'p1', name: 'Uno', categories: ['animales', 'custom:x'] },
+        { id: 'p2', name: 'Dos', categories: ['animales'] },
+    ];
+    const prunedPresets = userCategories.pruneCategoryPresets(presets, 'custom:x');
+    check('borrar una propia la quita de los conjuntos en el momento',
+        prunedPresets[0].categories.join() === 'animales' &&
+        prunedPresets[1] === presets[1] &&
+        userCategories.pruneCategoryPresets(presets, 'custom:otra') === presets);
 }
 
 console.log('\n== RESUMEN DE LA NOCHE ==');

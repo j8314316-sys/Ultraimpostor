@@ -3,7 +3,6 @@ import { ThemeConfig } from '../types';
 import { prefersReducedMotion } from '../hooks/useDialog';
 import {
     BACKGROUND_FPS,
-    BACKGROUND_FPS_LOW,
     BACKGROUND_MAX_DPR,
     BACKGROUND_MAX_PARTICLES,
     BACKGROUND_MAX_PARTICLES_LOW,
@@ -156,7 +155,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
             window.clearTimeout(resizeTimer);
             resizeTimer = window.setTimeout(() => {
                 resize();
-                if (prefersReducedMotion()) {
+                if (prefersReducedMotion() || liveRef.current.performanceMode) {
                     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
                     particles.forEach(pt => pt.draw());
                 }
@@ -423,8 +422,13 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
 
         initParticles();
 
-        if (prefersReducedMotion()) {
-            // Fondo estático: un solo fotograma, sin bucle.
+        if (prefersReducedMotion() || liveRef.current.performanceMode) {
+            // Fondo estático: un solo fotograma, sin bucle. En ligero
+            // también: el manual promete «sin animaciones continuas» y
+            // el canvas a 12 fps era el único bucle que quedaba (en
+            // automático entra por calor: no debe seguir despertando
+            // la GPU 12 veces/s). Al cambiar tema/ligero el efecto se
+            // reinicia y repinta; en resize se redibuja arriba.
             ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
             particles.forEach(p => p.draw());
             return () => { window.clearTimeout(resizeTimer); window.removeEventListener('resize', onResize); };
@@ -436,7 +440,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
         // pestaña oculta o en reposo (data-idle tras 30 s sin
         // interacción, ver App.tsx), reanudando al volver/tocar.
         // El último fotograma queda pintado: el fondo no desaparece.
-        const fps = liveRef.current.performanceMode ? BACKGROUND_FPS_LOW : BACKGROUND_FPS;
+        const fps = BACKGROUND_FPS;
         const fpsInterval = 1000 / fps;
         let timerId = 0;
         let stopped = false;
@@ -546,8 +550,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                         opacity: (isLuminous ? 0.28 : 0.1) * calm,
                         top: '-10%',
                         left: '-10%',
-                        mixBlendMode: (isLuminous && !performanceMode) ? 'multiply' : 'normal',
-                        willChange: 'transform'
+                        mixBlendMode: (isLuminous && !performanceMode) ? 'multiply' : 'normal'
                     }}
                 />
 
@@ -562,8 +565,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                         opacity: (isLuminous ? 0.22 : 0.08) * calm,
                         bottom: '10%',
                         right: '10%',
-                        mixBlendMode: (isLuminous && !performanceMode) ? 'multiply' : 'normal',
-                        willChange: 'transform'
+                        mixBlendMode: (isLuminous && !performanceMode) ? 'multiply' : 'normal'
                     }}
                 />
 

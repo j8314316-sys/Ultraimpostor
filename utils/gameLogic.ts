@@ -14,10 +14,10 @@ import { getNextSifonCandidate } from './protocols/sifon';
 import { runVocalisProtocol } from './protocols/vocalis';
 import { calculateArchitectTrigger } from './protocols/architect';
 import { isEligibleForPrisma } from './protocols/prisma';
-import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints, architectAvailableWordCount } from './lexicon/wordSelection';
+import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints, architectAvailableWordCount, nextRotationCategory } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
 import { clampImpostorCount, createPlayerId, normalizePlayerName, stableHistoryKey, statsKeyForName } from './identity';
-import { capWeightsRelative, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT, MAGISTRADO_TRIGGER_PROBABILITY } from './core/balance';
+import { capWeightsRelative, streakWeight, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT, MAGISTRADO_TRIGGER_PROBABILITY } from './core/balance';
 
 interface GameConfig {
     players: Player[];
@@ -667,9 +667,17 @@ export const generateGameData = (config: GameConfig): {
     // y sin la provisional): con menos de 2, las dos opciones serían
     // duplicadas o ya quemadas (categoría propia de 1 par, pool
     // agotado…) y el Arquitecto no debe salir.
+    // Rotación: la categoría de la ronda siguiente tampoco se ofrece
+    // al Arquitecto, o su elección se repetiría dos rondas seguidas.
+    const rotationNext = categorySettings?.rotationMode
+        ? nextRotationCategory(selectedCats, history, categorySettings?.favorites || [])
+        : null;
     const architectAvailable = architectAvailableWordCount(
         selectedCats, history, wordPair.civ,
-        categorySettings?.explorerMode ? (history.explorerDeck || []) : []);
+        [
+            ...(categorySettings?.explorerMode ? (history.explorerDeck || []) : []),
+            ...(rotationNext ? [rotationNext] : []),
+        ]);
     if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0 && architectAvailable >= 2) {
         let eligible = players.filter(p =>
             !selectedIds.includes(p.id) && p.id !== alcaldePlayer?.id
@@ -680,7 +688,8 @@ export const generateGameData = (config: GameConfig): {
         if (eligible.length > 0) {
             const weighted = eligible.map(p => ({
                 player: p,
-                weight: 1 + getVault(statsKeyForName(p.name), priorStats).metrics.civilStreak,
+                // Peso comprimido: la racha es pública y no debe delatar.
+                weight: streakWeight(getVault(statsKeyForName(p.name), priorStats).metrics.civilStreak),
             }));
             const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
             let ticket = Math.random() * totalWeight;
@@ -726,7 +735,7 @@ export const generateGameData = (config: GameConfig): {
                     const vault = getVault(key, priorStats);
                     return {
                         player: p,
-                        weight: Math.max(1, vault.metrics.civilStreak)
+                        weight: streakWeight(vault.metrics.civilStreak)
                     };
                 });
 
@@ -770,6 +779,14 @@ export const generateGameData = (config: GameConfig): {
 
     const vocalisStarter = runVocalisProtocol(players, history, false, architectId);
 
+    // Una sola pista compartida por ronda entre impostores: sortearla
+    // por impostor les daba pistas distintas en el 66 % de rondas con
+    // 2 impostores (ventaja gratis frente a la filtración de Sifón,
+    // que entrega exactamente las pistas del sifonador). Vanguardia
+    // sigue con sus dos pistas propias; el Oráculo, si sale, sustituye
+    // esta por la elegida para todos a la vez.
+    const sharedImpostorHint = generateSmartHint(wordPair);
+
     let gamePlayers: GamePlayer[] = players.map(p => {
         const isImp = selectedIds.includes(p.id);
         const weightObj = playerWeights.find(pw => pw.player.id === p.id);
@@ -793,8 +810,7 @@ export const generateGameData = (config: GameConfig): {
             if (isVanguardia) {
                  displayWord = generateVanguardHints(wordPair);
             } else {
-                 const hint = generateSmartHint(wordPair);
-                 displayWord = useHintMode ? `PISTA: ${hint}` : "ERES EL IMPOSTOR";
+                 displayWord = useHintMode ? `PISTA: ${sharedImpostorHint}` : "ERES EL IMPOSTOR";
             }
         }
 

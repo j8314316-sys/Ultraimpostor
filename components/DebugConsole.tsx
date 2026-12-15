@@ -11,9 +11,10 @@ import { GameState, TrollScenario, ThemeConfig, InfinityVault } from '../types';
  // Assuming we can use this for simulation
 
 import { ownValue, statsKeyForName } from '../utils/identity';
-import { buildHistoryCsv } from '../utils/historyExport';
+import { buildHistoryCsv, historyWithoutRound } from '../utils/historyExport';
 import { readableOn, withAlpha, readableAccent } from '../utils/color';
 import { useDialogA11y } from '../hooks/useDialog';
+import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
 
 interface Props {
     gameState: GameState;
@@ -117,7 +118,8 @@ export const DebugConsole: React.FC<Props> = ({
         if (!autoRefresh) return;
         const interval = setInterval(() => {
             // Tick real: re-renderiza con el gameState vigente.
-            setRefreshTick(tick => tick + 1);
+            // Oculta no se re-renderiza: nadie lo está mirando.
+            if (!document.hidden) setRefreshTick(tick => tick + 1);
         }, 1000);
         return () => clearInterval(interval);
     }, [autoRefresh]);
@@ -343,7 +345,7 @@ export const DebugConsole: React.FC<Props> = ({
                         }}
                         onClick={(e) => e.stopPropagation()}>
                         
-                        <h3 className="text-lg font-black uppercase mb-4" style={{ color: theme.text }}>
+                        <h3 tabIndex={-1} data-dialog-initial className="text-lg font-black uppercase mb-4" style={{ color: theme.text }}>
                             ⌨️ Atajos de Teclado
                         </h3>
                         
@@ -1083,16 +1085,15 @@ const ToolsTab: React.FC<{
     const [simulationResults, setSimulationResults] = useState<Array<{ round: number; impostors: string[]; word: string; category: string }>>([]);
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [confirmReset, setConfirmReset] = useState(false);
+    useEffect(() => {
+        if (!confirmReset) return;
+        const t = window.setTimeout(() => setConfirmReset(false), CONFIRM_WINDOW_MS);
+        return () => clearTimeout(t);
+    }, [confirmReset]);
 
     const exportData = () => {
         // La ronda confirmada sin descifrar no sale ni en la exportación.
-        const data = {
-            ...gameState.history,
-            matchLogs: gameState.history.matchLogs
-                .filter(log => log.id !== excludeRoundId),
-            nightRounds: (gameState.history.nightRounds || [])
-                .filter(record => record.id !== excludeRoundId),
-        };
+        const data = historyWithoutRound(gameState.history, excludeRoundId);
         
         if (exportFormat === 'json') {
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1245,7 +1246,6 @@ const ToolsTab: React.FC<{
                 onClick={() => {
                     if (!confirmReset) {
                         setConfirmReset(true);
-                        setTimeout(() => setConfirmReset(false), 10000);
                         return;
                     }
                     setConfirmReset(false);
@@ -1280,7 +1280,7 @@ const ToolsTab: React.FC<{
                         onClick={(e) => e.stopPropagation()}>
                         
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-black uppercase" style={{ color: theme.text }}>
+                            <h3 tabIndex={-1} data-dialog-initial className="text-lg font-black uppercase" style={{ color: theme.text }}>
                                 🔮 Simulador de Rondas
                             </h3>
                             <button type="button" aria-label="Cerrar simulador" onClick={() => setShowSimulator(false)}

@@ -311,12 +311,21 @@ export type TrollScenario = 'espejo_total' | 'civil_solitario' | 'falsa_alarma';
 
 export type MemoryDifficulty = 'easy' | 'normal' | 'hard' | 'extreme';
 
+/**
+ * Tiempo extra opt-in de Memoria (accesibilidad): multiplica los
+ * segundos de la dificultad para quien lee más despacio o usa
+ * lector de pantalla. Preferencia de la mesa, no de la dificultad:
+ * cambiar de dificultad o aplicar un preset no la resetea.
+ */
+export type MemoryTimeMultiplier = 1 | 1.5 | 2;
+
 export interface MemoryModeConfig {
     enabled: boolean;
     difficulty: MemoryDifficulty;
     displayTime: number;
     wordCount: number;
     highlightIntensity: number;
+    timeMultiplier: MemoryTimeMultiplier;
 }
 
 export interface CategoryExhaustionData {
@@ -424,6 +433,12 @@ export interface GameState {
         playerStats: Record<string, InfinityVault>;
         lastTrollRound: number;
         lastArchitectRound: number;
+        /**
+         * Palabras ofrecidas al Arquitecto y no elegidas en la última
+         * ronda confirmada: excluidas una ronda de la selección, para
+         * que si el antiguo Arquitecto es impostor no conozca la palabra.
+         */
+        architectCooldownWords?: string[];
         lastStartingPlayers: string[];
         lastBartenders: string[];
         /** Historial por rol social Fiesta (recencia, tope 10 por rol). */

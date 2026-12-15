@@ -43,14 +43,22 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
       wasSidebarOpenRef.current = true;
       document.querySelector<HTMLElement>('[data-sidebar-close]')?.focus({ preventScroll: true });
       const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          setIsSidebarOpen(false);
-        }
+        if (e.key !== 'Escape') return;
+        // Si el foco está en otro diálogo encima del manual, ese
+        // Escape es suyo, no del índice.
+        const targetDialog = (e.target as HTMLElement | null)
+          ?.closest?.('[role="dialog"], [role="alertdialog"]');
+        if (targetDialog && targetDialog !== dialogRef.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsSidebarOpen(false);
       };
-      document.addEventListener('keydown', onKey, true);
-      return () => document.removeEventListener('keydown', onKey, true);
+      // Captura en window: el diálogo del manual escucha en
+      // document (captura) y se registró antes; en el mismo nodo
+      // stopPropagation no lo detenía y el Escape cerraba el
+      // manual entero en vez de solo el índice.
+      window.addEventListener('keydown', onKey, true);
+      return () => window.removeEventListener('keydown', onKey, true);
     }
     if (wasSidebarOpenRef.current) {
       wasSidebarOpenRef.current = false;
@@ -233,9 +241,9 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           >
             <span className="font-black text-sm" style={{ color: readableOn(theme.accent) }}>E</span>
           </div>
-          <span className="text-base font-extrabold truncate" style={{ color: theme.text }}>
+          <h2 tabIndex={-1} data-dialog-initial className="text-base font-extrabold truncate" style={{ color: theme.text }}>
             Manual
-          </span>
+          </h2>
         </div>
 
         <div className="hidden sm:block flex-1 max-w-md ml-auto">
@@ -343,7 +351,10 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
           {/* Anterior / siguiente sección, en flujo al final */}
           {!searching && (prevSection || nextSection) && (
-            <nav aria-label="Secciones del manual" className="max-w-4xl mx-auto flex gap-2 mt-4">
+            // Etiqueta distinta de la del índice lateral: dos
+            // landmarks nav con el mismo nombre no se distinguen
+            // en el rotor de TalkBack.
+            <nav aria-label="Anterior y siguiente sección" className="max-w-4xl mx-auto flex gap-2 mt-4">
               {prevSection && (
                 <button
                   type="button"

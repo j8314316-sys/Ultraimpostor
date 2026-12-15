@@ -2,10 +2,22 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspens
 import { GameState, ThemeConfig, ThemeName, SettingsPreset, UserCategory } from '../../types';
 import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronUp, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw, BookOpen } from 'lucide-react';
 import { GameModeWithTabs, GameModeItem } from '../GameModeWithTabs';
+import { OptionalBoundary } from '../ErrorBoundary';
+
+// Sustituto en línea cuando una pestaña diferida no puede cargar
+// (chunk caído tras una actualización): decirlo en vez de dejar
+// la pestaña en blanco sin explicación.
+const InlineChunkFallback: React.FC<{ label: string; theme: ThemeConfig }> = ({ label, theme }) => (
+    <p role="alert" className="text-sm leading-relaxed p-4" style={{ color: theme.text }}>
+        No se pudo cargar {label}. Puede pasar tras una actualización;
+        tus datos están a salvo y recargar la app lo recupera.
+    </p>
+);
 const CategorySelector = lazy(() => import('../CategorySelector').then(m => ({ default: m.CategorySelector })));
 const SettingsDrawer = lazy(() => import('../SettingsDrawer').then(m => ({ default: m.SettingsDrawer })));
 const StatsSection = lazy(() => import('../settings/StatsSection').then(m => ({ default: m.StatsSection })));
 import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
+import { effectiveMemorySeconds } from '../../utils/memoryTime';
 import { getPlayerColor, getPlayerInitials } from '../../utils/playerHelpers';
 import { getVault } from '../../utils/core/vault';
 import { GAME_LIMITS } from '../../constants';
@@ -45,7 +57,6 @@ interface Props {
     onOpenSettings: () => void;
     onOpenCategories: () => void;
     theme: ThemeConfig;
-    isPixelating: boolean;
     hydrationTimer: number;
     onHydrationUnlock: () => void;
     onCyclePlayerColor: (id: string) => void;
@@ -92,7 +103,7 @@ interface Props {
 export const SetupView: React.FC<Props> = ({
     gameState, setGameState, savedPlayers, onAddPlayer, onRemovePlayer, onSaveToBank, onDeleteFromBank,
     onUpdateSettings, onStartGame, onOpenSettings, onOpenCategories,
-    theme, isPixelating, hydrationTimer, onHydrationUnlock, onCyclePlayerColor,
+    theme, hydrationTimer, onHydrationUnlock, onCyclePlayerColor,
     onToggleCategory, onToggleCollection, onToggleAllCategories, onSetCategories,
     onToggleFavoriteCategory, onBlockCategory, themeName, setThemeName,
     volume, setVolume, onOpenHowToPlay,
@@ -583,6 +594,7 @@ export const SetupView: React.FC<Props> = ({
     })() : null;
 
     const nightSummaryModal = showNightSummary ? (
+        <OptionalBoundary label="resumen de noche" onError={() => setShowNightSummary(false)}>
         <Suspense fallback={null}>
             <NightSummary
                 gameState={gameState}
@@ -591,6 +603,7 @@ export const SetupView: React.FC<Props> = ({
                 excludeRoundId={nightSummaryExcludeRoundId}
             />
         </Suspense>
+        </OptionalBoundary>
     ) : null;
 
     // Mejora 5: etiqueta del contador de impostores con clave para transición
@@ -677,7 +690,7 @@ export const SetupView: React.FC<Props> = ({
 
     if (gameState.settings.useTabbedLayout) {
         return (
-            <div className={`flex flex-col h-full relative z-10 animate-in fade-in duration-300 overflow-x-hidden ${isPixelating ? 'animate-dissolve' : ''}`}>
+            <div className="flex flex-col h-full relative z-10 animate-in fade-in duration-300 overflow-x-hidden">
                 {gameState.debugState.isEnabled && (
                     <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
                 )}
@@ -882,50 +895,6 @@ export const SetupView: React.FC<Props> = ({
                                                 boxShadow: `0 10px 30px -10px ${avatarColor.bg}15`
                                             }}
                                         >
-                                            <div className={compactTabbedRoom ? 'order-4 mt-2 flex justify-end gap-1.5' : 'absolute top-4 right-4 flex gap-1.5 z-10'}>
-                                                {isEditingPlayers ? (
-                                                    <>
-                                                        <button
-                                                            data-player-action="move-up" data-player-id={p.id} onClick={() => handleMovePlayerWithFocus(idx, -1)}
-                                                            disabled={idx === 0}
-                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                                            style={{ color: theme.text }}
-                                                            title="Mover arriba" aria-label={`Mover a ${p.name} arriba en el orden de paso`}
-                                                        >
-                                                            <ArrowUp size={14} />
-                                                        </button>
-                                                        <button
-                                                            data-player-action="move-down" data-player-id={p.id} onClick={() => handleMovePlayerWithFocus(idx, 1)}
-                                                            disabled={idx === gameState.players.length - 1}
-                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                                            style={{ color: theme.text }}
-                                                            title="Mover abajo" aria-label={`Mover a ${p.name} abajo en el orden de paso`}
-                                                        >
-                                                            <ArrowDown size={14} />
-                                                        </button>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <button
-                                                            onClick={() => onCyclePlayerColor(p.id)}
-                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors"
-                                                            style={{ color: theme.text }}
-                                                            title="Cambiar color" aria-label={`Cambiar color de ${p.name}`}
-                                                        >
-                                                            <Palette size={14} />
-                                                        </button>
-                                                        <button
-                                                            data-player-action="remove" data-player-id={p.id} onClick={() => handleRemovePlayerWithFocus(p.id)}
-                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-red-500/10 hover:bg-red-500/20 transition-colors"
-                                                            style={{ color: alertTextColor(theme.text, 'error') }}
-                                                            title="Eliminar" aria-label={`Eliminar a ${p.name}`}
-                                                        >
-                                                            <X size={14} />
-                                                        </button>
-                                                    </>
-                                                )}
-                                            </div>
-                                            
                                             <div className={`flex items-center ${compactTabbedRoom ? 'order-1 gap-2.5 mb-2' : 'gap-4 mb-4'}`}>
                                                 <div
                                                     className={`${compactTabbedRoom ? 'w-11 h-11 rounded-xl text-sm shrink-0' : 'w-14 h-14 rounded-2xl text-lg'} flex items-center justify-center font-black shadow-inner`}
@@ -992,6 +961,55 @@ export const SetupView: React.FC<Props> = ({
                                                     Racha Civil: {vault.metrics.civilStreak}
                                                 </div>
                                             )}
+                                            {/* Acciones al final del DOM: visualmente van
+                                                arriba a la derecha (absolute) o en su fila
+                                                (order-4 en compacto), pero TalkBack debe
+                                                leer nombre/orden/estadísticas antes que
+                                                los botones de cada tarjeta. */}
+                                            <div className={compactTabbedRoom ? 'order-4 mt-2 flex justify-end gap-1.5' : 'absolute top-4 right-4 flex gap-1.5 z-10'}>
+                                                {isEditingPlayers ? (
+                                                    <>
+                                                        <button
+                                                            data-player-action="move-up" data-player-id={p.id} onClick={() => handleMovePlayerWithFocus(idx, -1)}
+                                                            disabled={idx === 0}
+                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                                            style={{ color: theme.text }}
+                                                            title="Mover arriba" aria-label={`Mover a ${p.name} arriba en el orden de paso`}
+                                                        >
+                                                            <ArrowUp size={14} />
+                                                        </button>
+                                                        <button
+                                                            data-player-action="move-down" data-player-id={p.id} onClick={() => handleMovePlayerWithFocus(idx, 1)}
+                                                            disabled={idx === gameState.players.length - 1}
+                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                                            style={{ color: theme.text }}
+                                                            title="Mover abajo" aria-label={`Mover a ${p.name} abajo en el orden de paso`}
+                                                        >
+                                                            <ArrowDown size={14} />
+                                                        </button>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <button
+                                                            onClick={() => onCyclePlayerColor(p.id)}
+                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors"
+                                                            style={{ color: theme.text }}
+                                                            title="Cambiar color" aria-label={`Cambiar color de ${p.name}`}
+                                                        >
+                                                            <Palette size={14} />
+                                                        </button>
+                                                        <button
+                                                            data-player-action="remove" data-player-id={p.id} onClick={() => handleRemovePlayerWithFocus(p.id)}
+                                                            className="w-11 h-11 rounded-xl flex items-center justify-center bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                            style={{ color: alertTextColor(theme.text, 'error') }}
+                                                            title="Eliminar" aria-label={`Eliminar a ${p.name}`}
+                                                        >
+                                                            <X size={14} />
+                                                        </button>
+                                                    </>
+                                                )}
+                                            </div>
+                                            
                                         </div>
                                     );
                                 })}
@@ -1090,7 +1108,7 @@ export const SetupView: React.FC<Props> = ({
                                                                 {mode.name}
                                                             </h4>
                                                             {mode.isNew && (
-                                                                <span className="text-[11px] font-black uppercase bg-emerald-500 text-white px-1.5 py-0.5 rounded-md">
+                                                                <span className="text-[11px] font-black uppercase bg-emerald-700 text-white px-1.5 py-0.5 rounded-md">
                                                                     NUEVO
                                                                 </span>
                                                             )}
@@ -1170,7 +1188,7 @@ export const SetupView: React.FC<Props> = ({
                                                         })}
                                                     </div>
                                                     <p className="text-[11px] font-mono" style={{ color: theme.sub }}>
-                                                        {gameState.settings.memoryModeConfig.wordCount} palabras visibles durante {gameState.settings.memoryModeConfig.displayTime}s
+                                                        {gameState.settings.memoryModeConfig.wordCount} palabras visibles durante {effectiveMemorySeconds(gameState.settings.memoryModeConfig)}s
                                                     </p>
                                                 </div>
                                             )}
@@ -1236,6 +1254,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {activeTab === 'categories' && (
                         <div {...setupTabs.panelProps('categories')} className="animate-in fade-in duration-300">
+                          <OptionalBoundary label="categorías (pestaña)" fallback={<InlineChunkFallback label="las categorías" theme={theme} />}>
                           <Suspense fallback={null}>
                             <CategorySelector
                                 isOpen={true}
@@ -1260,17 +1279,19 @@ export const SetupView: React.FC<Props> = ({
                                 onCategoryPresetsChange={onCategoryPresetsChange}
                             />
                           </Suspense>
+                          </OptionalBoundary>
                         </div>
                     )}
 
                     {activeTab === 'progression' && (
                         <div {...setupTabs.panelProps('progression')} className="animate-in fade-in duration-300">
-                            <Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} /></Suspense>
+                            <OptionalBoundary label="estadísticas" fallback={<InlineChunkFallback label="las estadísticas" theme={theme} />}><Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} /></Suspense></OptionalBoundary>
                         </div>
                     )}
 
                     {activeTab === 'settings' && (
                         <div {...setupTabs.panelProps('settings')} className="animate-in fade-in duration-300">
+                          <OptionalBoundary label="ajustes (pestaña)" fallback={<InlineChunkFallback label="los ajustes" theme={theme} />}>
                           <Suspense fallback={null}>
                             <SettingsDrawer
                                 isOpen={true}
@@ -1290,6 +1311,7 @@ export const SetupView: React.FC<Props> = ({
                                 onDeleteSettingsPreset={onDeleteSettingsPreset || (() => {})}
                             />
                           </Suspense>
+                          </OptionalBoundary>
                         </div>
                     )}
                 </div>
@@ -1445,7 +1467,7 @@ export const SetupView: React.FC<Props> = ({
     }
 
     return (
-        <div className={`flex flex-col h-full relative z-10 animate-in fade-in duration-300 overflow-x-hidden ${isPixelating ? 'animate-dissolve' : ''}`}>
+        <div className="flex flex-col h-full relative z-10 animate-in fade-in duration-300 overflow-x-hidden">
             {gameState.debugState.isEnabled && (
                 <div className="fixed inset-0 pointer-events-none z-[60] border-4 border-amber-500/50" />
             )}
@@ -2126,7 +2148,7 @@ export const SetupView: React.FC<Props> = ({
                             <div className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}>
                                 <Trophy size={16} />
                             </div>
-                            <h1 className="text-lg font-black uppercase tracking-wider break-words">
+                            <h1 tabIndex={-1} data-dialog-initial className="text-lg font-black uppercase tracking-wider break-words">
                                 Progresión de Jugadores
                             </h1>
                         </div>
@@ -2146,7 +2168,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {/* Content */}
                     <div className="flex-1 overflow-y-auto p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] no-scrollbar">
-                        <Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} /></Suspense>
+                        <OptionalBoundary label="estadísticas" fallback={<InlineChunkFallback label="las estadísticas" theme={theme} />}><Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} /></Suspense></OptionalBoundary>
                     </div>
                 </div>
             )}

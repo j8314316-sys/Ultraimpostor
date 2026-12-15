@@ -300,16 +300,30 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                     style={discreetMode || (!player.isImp && !player.isOracle) ? { backgroundColor: theme.border } : undefined} />
             </div>
 
-            {/* MIDDLE SECTION: Word */}
-            <div className="flex-1 flex flex-col items-center justify-center w-full px-4 overflow-visible my-auto mb-8 relative">
+            {/* MIDDLE SECTION: Word. Con texto grande el bloque
+                Oráculo (palabra civil + 3 pistas) desborda la carta
+                de alto fijo y la última opción quedaba recortada
+                por overflow-hidden (23 px en el mejor caso a
+                412×915). La sección se encoge (min-h-0) y desplaza
+                por dentro sin tocar el tamaño de la carta ni crear
+                scroll de página; touch-pan-y deja pasar el gesto
+                pese al touch-none de la carta hold, y el centrado
+                va con my-auto en el hijo (justify-center recortaría
+                la parte superior al desbordar). Clases siempre, no
+                solo en Oráculo: la silueta discreta no cambia. */}
+            <div className="flex-1 min-h-0 flex flex-col w-full px-4 overflow-y-auto overflow-x-hidden touch-pan-y overscroll-contain no-scrollbar mb-8 relative">
+              <div className="my-auto w-full flex flex-col items-center">
                 {player.isOracle && !isOracleSelectionMade && !isTransmitting ? (
                     <div className="w-full flex flex-col gap-2 animate-in fade-in zoom-in duration-300">
                         <p className="text-[11px] font-black uppercase tracking-widest text-center mb-1" style={{ color: theme.text }}>
                             Elige la pista del Impostor
                         </p>
-                        <div className="bg-black/20 p-2 rounded mb-2 border border-white/10">
-                            <p className="text-[10px] text-center text-white/50 mb-1">PALABRA CIVIL</p>
-                            <p className="text-xl font-black text-center text-white break-words">{player.realWord}</p>
+                        {/* Colores de tema como los botones vecinos: el
+                            blanco fijo sobre black/20 era ilegible en
+                            temas claros (1,7:1 en Luminous). */}
+                        <div className="p-2 rounded mb-2 border" style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
+                            <p className="text-[10px] text-center mb-1" style={{ color: theme.sub }}>PALABRA CIVIL</p>
+                            <p className="text-xl font-black text-center break-words" style={{ color: theme.text }}>{player.realWord}</p>
                         </div>
                         {(!oracleOptions || oracleOptions.length === 0) && (
                             <button
@@ -462,6 +476,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         )}
                     </>
                 )}
+              </div>
             </div>
         </div>
     );

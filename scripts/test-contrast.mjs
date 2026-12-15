@@ -106,4 +106,23 @@ for (const file of walk(root).filter((f) => /\.(tsx?|jsx?)$/.test(f))) {
 console.log(`  ${suffixFailures === 0 ? 'OK  ' : 'FALLO'} sin sufijos hex sobre cardBg/border/bg (withAlpha en su lugar)`);
 failures += suffixFailures;
 
+// Caja «PALABRA CIVIL» del Oráculo en carta y badges NUEVO (noche
+// 2026-12-14): blanco fijo sobre black/20 daba 1,7:1 en temas claros
+// y blanco sobre emerald/red-500, 2,5/3,8:1 a 11 px. La caja usa
+// colores de tema (validados arriba en los 28) y los badges, el 700
+// (5,5/6,5:1 con blanco).
+{
+    const role = readFileSync(join(root, 'components/RoleContent.tsx'), 'utf8');
+    const setup = readFileSync(join(root, 'components/views/SetupView.tsx'), 'utf8');
+    const tabs = readFileSync(join(root, 'components/GameModeWithTabs.tsx'), 'utf8');
+    const ok = !role.includes('bg-black/20') &&
+        role.includes('PALABRA CIVIL') &&
+        setup.includes('bg-emerald-700 text-white') &&
+        tabs.includes('bg-red-700 text-white') &&
+        !setup.includes('bg-emerald-500 text-white') &&
+        !tabs.includes('bg-red-500 text-white');
+    console.log(`  ${ok ? 'OK  ' : 'FALLO'} Oráculo en carta con colores de tema y badges NUEVO AA`);
+    if (!ok) failures++;
+}
+
 if (failures > 0) process.exit(1);

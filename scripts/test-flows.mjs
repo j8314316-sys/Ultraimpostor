@@ -371,6 +371,18 @@ console.log('\n== TELEMETRÍA MULTI-IMPOSTOR ==');
     check('telemetría multi-impostor: foto del primer sorteo', ok);
 }
 
+// Carrera salida/nueva partida (noche 2026-12-14): confirmar salir
+// a la sala y pulsar «Nueva partida» en <400 ms no abandona la
+// ronda nueva; el temporizador es cancelable y con guarda de fase.
+{
+    const fs = await import('node:fs');
+    const app = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+    check('salida a la sala cancelable al empezar y con guarda de fase',
+        app.includes('backToSetupTimerRef') &&
+        app.includes('gameStateRef.current.phase !== phaseAtSchedule') &&
+        (app.match(/clearTimeout\(backToSetupTimerRef\.current\)/g) || []).length >= 2);
+}
+
 if (failures > 0) {
     console.log(`\nFlujos: ${failures} FALLOS`);
     process.exit(1);

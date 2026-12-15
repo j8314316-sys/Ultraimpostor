@@ -232,6 +232,24 @@ export const calculateInfinitumWeightValue = (input: InfinitumWeightInput): numb
  * veterano que nunca ha sido impostor, etc.). Los pesos de cuarentena
  * (≈0) no se tocan.
  */
+/**
+ * Peso por racha civil para elegir Oráculo, Arquitecto y receptor de
+ * Renuncia. La racha es pública (se ve en estadísticas), así que el
+ * peso debe informar sin delatar: con el peso lineal anterior
+ * (1 + racha, o racha a secas en el Oráculo) una racha de 15 pesaba
+ * 15-16× una racha 0 y la ausencia de Oráculo señalaba al jugador.
+ * Curva comprimida con asíntota 2,5×: 1 + 1,5·s/(s+4).
+ *   s=0 → 1,00 · s=1 → 1,30 · s=4 → 1,75 · s=8 → 2,00 · s=15 → 2,18
+ * Medido por simulación sembrada en test-balance (mesa de 6, 1
+ * impostor, racha 15 frente a rachas 0): si ese jugador no es el
+ * Oráculo, su probabilidad de ser impostor queda en el 22,3 %
+ * (prior 16,7 %), frente al 37,3 % con el peso lineal anterior.
+ */
+export const streakWeight = (civilStreak: number): number => {
+    const s = Math.max(0, civilStreak);
+    return 1 + 1.5 * s / (s + 4);
+};
+
 export const capWeightsRelative = (weights: number[], maxRatio = 3.5): number[] => {
     const positives = weights.filter(w => w > 0.1).sort((a, b) => a - b);
     if (positives.length === 0) return [...weights];

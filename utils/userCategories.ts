@@ -8,9 +8,9 @@
  * `impostor_user_categories_v1`; el registro en el catálogo vive en
  * categories.ts (`registerUserCategories`).
  */
-import { CategoryData, UserCategory } from '../types';
-import { normalizeCategoryKey, slugifyCategory, wordPairKey } from './categoryId';
-import { stripTextControls } from './identity';
+import { CategoryData, CategoryPreset, UserCategory } from '../types';
+import { normalizeCategoryKey, slugifyCategory } from './categoryId';
+import { stripTextControls, truncateText } from './identity';
 
 export const USER_CATEGORIES_STORAGE_KEY = 'impostor_user_categories_v1';
 export const MAX_USER_CATEGORIES = 30;
@@ -50,26 +50,44 @@ const clean = (value: unknown, max: number): string =>
     // Sin controles/bidi: una categoría importada no debe leerse al
     // revés ni suplantar visualmente a otra en el selector.
     typeof value === 'string'
-        ? stripTextControls(value).trim().replace(/\s+/g, ' ').slice(0, max)
+        ? truncateText(stripTextControls(value).trim().replace(/\s+/g, ' '), max)
         : '';
+
+/**
+ * Clave de unicidad de lo propio: la normalizada, o el texto limpio
+ * en minúsculas si aquella queda vacía. Sin el respaldo, todo nombre
+ * sin letras latinas («🎉», «日本語», «中文») colisionaba en la clave
+ * '' y se fusionaba/rechazaba como si fuera el mismo; igual un par
+ * civ «🎉» / imp «🎲» se rechazaba como «la misma palabra». No se
+ * toca `normalizeCategoryKey` global: los IDs canónicos no cambian.
+ */
+const ownKey = (value: string): string => {
+    const key = normalizeCategoryKey(value);
+    return key || `\u0000${clean(value, MAX_USER_WORD).toLowerCase()}`;
+};
+const ownPairKey = (civ: string, imp: string): string =>
+    `${ownKey(civ)}|${ownKey(imp)}`;
 
 /** Pistas de un par: acepta hints[] o hint suelto, recorta y deduplica. */
 export const pairHints = (pair: CategoryData): string[] => {
+    // Tope de escaneo: un import con 100.000 pistas en un par
+    // congelaba la UI limpiándolas todas para quedarse con 3.
     const raw = [
-        ...(Array.isArray(pair.hints) ? pair.hints : []),
+        ...(Array.isArray(pair.hints) ? pair.hints.slice(0, 12) : []),
         ...(pair.hint ? [pair.hint] : []),
     ];
     const seen = new Set<string>();
     const hints: string[] = [];
     for (const hint of raw) {
+        if (hints.length >= 3) break;
         const value = clean(hint, MAX_USER_HINT);
-        const key = normalizeCategoryKey(value);
+        const key = ownKey(value);
         if (value && !seen.has(key)) {
             seen.add(key);
             hints.push(value);
         }
     }
-    return hints.slice(0, 3);
+    return hints;
 };
 
 export const normalizePair = (pair: CategoryData): CategoryData => ({
@@ -92,12 +110,12 @@ export const validateUserCategory = (
 
     const name = clean(input.name, MAX_USER_CATEGORY_NAME);
     if (!name) errors.push('La categoría necesita un nombre.');
-    const nameKey = normalizeCategoryKey(name);
-    if (name && context.canonicalNames.some(n => normalizeCategoryKey(n) === nameKey)) {
+    const nameKey = ownKey(name);
+    if (name && context.canonicalNames.some(n => ownKey(n) === nameKey)) {
         errors.push(`«${name}» ya existe en el catálogo de Entrevelo. Elige otro nombre.`);
     }
     if (name && context.existing.some(c =>
-        c.id !== context.editingId && normalizeCategoryKey(c.name) === nameKey
+        c.id !== context.editingId && ownKey(c.name) === nameKey
     )) {
         errors.push(`Ya tienes una categoría propia llamada «${name}».`);
     }
@@ -116,7 +134,7 @@ export const validateUserCategory = (
     for (const category of context.existing) {
         if (category.id === context.editingId) continue;
         for (const pair of category.pairs) {
-            otherOwnPairKeys.add(wordPairKey(pair.civ, pair.imp));
+            otherOwnPairKeys.add(ownPairKey(pair.civ, pair.imp));
         }
     }
 
@@ -126,7 +144,7 @@ export const validateUserCategory = (
             errors.push(`${label}: faltan la palabra civil o la del impostor.`);
             return;
         }
-        if (normalizeCategoryKey(pair.civ) === normalizeCategoryKey(pair.imp)) {
+        if (ownKey(pair.civ) === ownKey(pair.imp)) {
             errors.push(`${label}: la palabra civil y la del impostor no pueden ser la misma («${pair.civ}»).`);
         }
         const hints = pair.hints || [];
@@ -140,8 +158,8 @@ export const validateUserCategory = (
             } else if (words.length === 2) {
                 warnings.push(`${label}: la pista «${hint}» tiene dos palabras. Solo debería pasar con nombres propios.`);
             }
-            if (normalizeCategoryKey(hint) === normalizeCategoryKey(pair.civ) ||
-                normalizeCategoryKey(hint) === normalizeCategoryKey(pair.imp)) {
+            if (ownKey(hint) === ownKey(pair.civ) ||
+                ownKey(hint) === ownKey(pair.imp)) {
                 errors.push(`${label}: la pista «${hint}» repite una de las palabras y delataría la ronda.`);
             }
             // «Arroz/Fideo» son dos pistas disfrazadas de una: cada
@@ -150,12 +168,12 @@ export const validateUserCategory = (
                 warnings.push(`${label}: la pista «${hint}» lleva barra; una sola palabra que no distinga civil de impostor funciona mejor.`);
             }
         }
-        const key = wordPairKey(pair.civ, pair.imp);
+        const key = ownPairKey(pair.civ, pair.imp);
         if (seenPairKeys.has(key)) {
             errors.push(`${label}: el par «${pair.civ} / ${pair.imp}» está repetido en esta categoría.`);
         }
         seenPairKeys.add(key);
-        const civKey = normalizeCategoryKey(pair.civ);
+        const civKey = ownKey(pair.civ);
         if (seenCivs.has(civKey)) {
             warnings.push(`${label}: la palabra civil «${pair.civ}» ya aparece en el par ${(seenCivs.get(civKey) ?? 0) + 1}.`);
         } else {
@@ -168,7 +186,7 @@ export const validateUserCategory = (
             warnings.push(`${label}: «${pair.civ} / ${pair.imp}» ya está en otra de tus categorías.`);
         }
         // El par invertido es la misma ronda por otra puerta.
-        const invertedKey = wordPairKey(pair.imp, pair.civ);
+        const invertedKey = ownPairKey(pair.imp, pair.civ);
         if (invertedKey !== key && seenPairKeys.has(invertedKey)) {
             warnings.push(`${label}: «${pair.civ} / ${pair.imp}» es el par anterior invertido; la ronda se repetiría.`);
         } else if (context.canonicalPairKeys?.has(invertedKey)) {
@@ -248,7 +266,7 @@ export const sanitizeUserCategories = (
         }
         if (!validation.value) continue;
         let id = typeof record.id === 'string' ? record.id.trim() : '';
-        if (!id.startsWith('custom:') || seenIds.has(id)) {
+        if (!id.startsWith('custom:') || id.length > 128 || seenIds.has(id)) {
             id = createUserCategoryId(validation.value.name, seenIds);
         }
         seenIds.add(id);
@@ -264,6 +282,30 @@ export const sanitizeUserCategories = (
         });
     }
     return result;
+};
+
+/**
+ * Qué ha descartado el saneado al cargar frente a lo guardado.
+ * Descartar sin decir nada convertía una colisión de nombre tras
+ * actualizar el catálogo (o una pista que ahora delata) en pérdida
+ * silenciosa y permanente al primer guardado de montaje: quien carga
+ * usa esto para respaldar el crudo y avisar una vez.
+ */
+export const countDroppedUserCategoryData = (
+    raw: unknown,
+    sanitized: UserCategory[]
+): { categories: number; pairs: number } => {
+    if (!Array.isArray(raw)) return { categories: 0, pairs: 0 };
+    const rawPairs = raw.reduce((total, entry) => {
+        if (!entry || typeof entry !== 'object') return total;
+        const pairs = (entry as Record<string, unknown>).pairs;
+        return total + (Array.isArray(pairs) ? pairs.length : 0);
+    }, 0);
+    const keptPairs = sanitized.reduce((total, c) => total + c.pairs.length, 0);
+    return {
+        categories: Math.max(0, raw.length - sanitized.length),
+        pairs: Math.max(0, rawPairs - keptPairs),
+    };
 };
 
 /**
@@ -291,6 +333,31 @@ export const pruneCategoryReferences = (
         explorerDeck: refs.explorerDeck.filter(id => id !== deletedId),
         temporaryBlacklist,
     };
+};
+
+/**
+ * Quita una categoría borrada de los conjuntos guardados. Debe
+ * correr en el momento del borrado: el efecto de CategorySelector
+ * que podaba por CATEGORY_ID_SET corría antes que el efecto padre
+ * que re-registra las propias (efectos hijo antes que padre), así
+ * que el ID muerto sobrevivía en los conjuntos hasta el siguiente
+ * cambio de propias — y «resucitaba» si se recreaba una propia con
+ * el mismo nombre (el ID custom:<slug> es determinista).
+ */
+export const pruneCategoryPresets = (
+    presets: CategoryPreset[],
+    deletedId: string
+): CategoryPreset[] => {
+    let changed = false;
+    const next = presets.map(preset => {
+        if (!preset.categories.includes(deletedId)) return preset;
+        changed = true;
+        return {
+            ...preset,
+            categories: preset.categories.filter(id => id !== deletedId),
+        };
+    });
+    return changed ? next : presets;
 };
 
 // ---------------------------------------------------------------------------
@@ -338,7 +405,7 @@ const pairFromUnknown = (raw: unknown): CategoryData | null => {
     const imp = record.imp ?? record.impostor ?? record.impostora;
     const hintsRaw = record.hints ?? record.pistas ?? record.hint ?? record.pista;
     const hints = Array.isArray(hintsRaw)
-        ? hintsRaw.filter((h): h is string => typeof h === 'string')
+        ? hintsRaw.slice(0, 12).filter((h): h is string => typeof h === 'string')
         : typeof hintsRaw === 'string' ? [hintsRaw] : [];
     if (typeof civ !== 'string' || typeof imp !== 'string') return null;
     return { civ, imp, hints };
@@ -413,8 +480,14 @@ export const parseUserCategoriesImport = (
             return;
         }
         const record = entry as Record<string, unknown>;
-        const name = typeof record.name === 'string' ? record.name
-            : typeof record.nombre === 'string' ? record.nombre : '';
+        // Nombre ya truncado: el crudo podía tener 400.000
+        // caracteres y acababa incrustado entero en cada aviso, y
+        // su clave no coincidía con la del nombre guardado (40).
+        const name = clean(
+            typeof record.name === 'string' ? record.name
+                : typeof record.nombre === 'string' ? record.nombre : '',
+            MAX_USER_CATEGORY_NAME
+        );
         const rawPairsAll = Array.isArray(record.pairs) ? record.pairs
             : Array.isArray(record.pares) ? record.pares : [];
         const alreadyOverCap = totalPairsSeen > MAX_IMPORT_TOTAL_PAIRS;
@@ -447,9 +520,9 @@ export const parseUserCategoriesImport = (
             });
         });
 
-        const nameKey = normalizeCategoryKey(name);
+        const nameKey = ownKey(name);
         const mergesWithExisting = context.existing.some(
-            c => normalizeCategoryKey(c.name) === nameKey
+            c => ownKey(c.name) === nameKey
         );
         if (acceptedNames.has(nameKey) && !mergesWithExisting) {
             // Segunda entrada con el mismo nombre en el archivo: se fusiona
@@ -457,14 +530,14 @@ export const parseUserCategoriesImport = (
             // pero validada igual que la primera. Antes entraba sin
             // validar: pistas que delatan la palabra, civ=imp o más de
             // 200 pares quedaban jugables en la sesión.
-            const first = inputs.find(i => normalizeCategoryKey(i.name) === nameKey);
+            const first = inputs.find(i => ownKey(i.name) === nameKey);
             if (first) {
                 const validation = validateUserCategory(
                     { name, pairs },
                     {
                         ...context,
                         existing: context.existing.filter(
-                            c => normalizeCategoryKey(c.name) !== nameKey),
+                            c => ownKey(c.name) !== nameKey),
                     }
                 );
                 warnings.push(...validation.warnings.map(w => `«${name}»: ${w}`));
@@ -474,10 +547,10 @@ export const parseUserCategoriesImport = (
                     }
                     return;
                 }
-                const known = new Set(first.pairs.map(p => wordPairKey(p.civ, p.imp)));
+                const known = new Set(first.pairs.map(p => ownPairKey(p.civ, p.imp)));
                 let skippedOverCap = 0;
                 for (const pair of validation.value.pairs) {
-                    const key = wordPairKey(pair.civ, pair.imp);
+                    const key = ownPairKey(pair.civ, pair.imp);
                     if (known.has(key)) continue;
                     if (first.pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) {
                         skippedOverCap += 1;
@@ -504,11 +577,27 @@ export const parseUserCategoriesImport = (
                 ...context,
                 // Si fusiona con una existente, su nombre no es un conflicto.
                 existing: mergesWithExisting
-                    ? context.existing.filter(c => normalizeCategoryKey(c.name) !== nameKey)
+                    ? context.existing.filter(c => ownKey(c.name) !== nameKey)
                     : context.existing,
             }
         );
         warnings.push(...validation.warnings.map(w => `«${name || `entrada ${index + 1}`}»: ${w}`));
+        if (mergesWithExisting && validation.value) {
+            // El destino se excluyó del contexto para que su nombre no
+            // conflicte, pero sus pares sí cuentan: un invertido
+            // contra ellos entraría sin aviso y la fusión lo omite.
+            const target = context.existing.find(
+                c => ownKey(c.name) === nameKey);
+            const targetKeys = new Set(
+                (target?.pairs || []).map(pair => ownPairKey(pair.civ, pair.imp)));
+            for (const pair of validation.value.pairs) {
+                if (targetKeys.has(ownPairKey(pair.imp, pair.civ)) &&
+                    !targetKeys.has(ownPairKey(pair.civ, pair.imp))) {
+                    warnings.push(
+                        `«${name}»: «${pair.civ} / ${pair.imp}» es el invertido de un par que ya tienes; se omite al fusionar.`);
+                }
+            }
+        }
         if (!validation.value) {
             for (const message of validation.errors) {
                 errors.push({ index, name, message });
@@ -543,15 +632,20 @@ export const mergeUserCategories = (
     const ids = new Set(categories.map(c => c.id));
 
     for (const input of inputs) {
-        const nameKey = normalizeCategoryKey(input.name);
-        const target = categories.find(c => normalizeCategoryKey(c.name) === nameKey);
+        const nameKey = ownKey(input.name);
+        const target = categories.find(c => ownKey(c.name) === nameKey);
         if (target) {
-            const known = new Set(target.pairs.map(p => wordPairKey(p.civ, p.imp)));
+            const known = new Set(target.pairs.map(p => ownPairKey(p.civ, p.imp)));
             let addedPairs = 0;
             let skippedPairs = 0;
             for (const pair of input.pairs) {
-                const key = wordPairKey(pair.civ, pair.imp);
-                if (known.has(key) || target.pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) {
+                const key = ownPairKey(pair.civ, pair.imp);
+                // El invertido de un par del destino es la misma ronda
+                // por otra puerta: se omite como el duplicado (la
+                // validación al importar avisa de cuáles).
+                const invertedKey = ownPairKey(pair.imp, pair.civ);
+                if (known.has(key) || known.has(invertedKey) ||
+                    target.pairs.length >= MAX_PAIRS_PER_USER_CATEGORY) {
                     skippedPairs += 1;
                     continue;
                 }

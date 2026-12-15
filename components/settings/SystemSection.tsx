@@ -4,7 +4,10 @@ import {
 } from 'lucide-react';
 import { ThemeConfig, ThemeName, GameState } from '../../types';
 import { THEMES } from '../../constants';
-import { DEFAULT_SETTINGS, STORAGE_KEY_REDUCED_MOTION } from '../../hooks/useGameState';
+import {
+    DEFAULT_SETTINGS, STORAGE_KEY_REDUCED_MOTION,
+    PerfSnapshot, loadPerfSnapshot, savePerfSnapshot, sanitizePerfSnapshot,
+} from '../../hooks/useGameState';
 import {
     SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle,
 } from './SettingsComponents';
@@ -16,6 +19,7 @@ import {
 } from '../../utils/pwaSupport';
 import { CATEGORY_ID_SET } from '../../categories';
 import { resolveCategoryIdsWithReport } from '../../utils/categoryId';
+import { sanitizeMemoryTimeMultiplier } from '../../utils/memoryTime';
 
 // ---------------------------------------------------------------------------
 // Magistrado: mínimo de jugadores con control real (3–20)
@@ -126,6 +130,8 @@ interface ParsedConfig {
     themeName?: ThemeName;
     volume?: number;
     reducedMotion?: boolean;
+    /** Sub-ajustes originales tras el modo ligero «Siempre». */
+    perfSnapshot?: PerfSnapshot;
     ignoredKeys: number;
     /** Categorías del archivo que no existen en este dispositivo. */
     unknownCategories: number;
@@ -134,7 +140,12 @@ interface ParsedConfig {
 }
 
 /** Valida un JSON de configuración exportado. Lanza Error con motivo legible. */
-const parseConfig = (text: string): ParsedConfig => {
+const parseConfig = (
+    text: string,
+    // Multiplicador actual: una copia antigua sin el campo no debe
+    // resetear la preferencia de accesibilidad de este dispositivo.
+    currentMemoryTimeMultiplier: unknown = 1
+): ParsedConfig => {
     let raw: unknown;
     try {
         raw = JSON.parse(text);
@@ -209,7 +220,9 @@ const parseConfig = (text: string): ParsedConfig => {
             !['easy', 'normal', 'hard', 'extreme'].includes(m.difficulty as string) ||
             typeof m.displayTime !== 'number' || !Number.isFinite(m.displayTime) ||
             typeof m.wordCount !== 'number' || !Number.isFinite(m.wordCount) ||
-            typeof m.highlightIntensity !== 'number' || !Number.isFinite(m.highlightIntensity)) {
+            typeof m.highlightIntensity !== 'number' || !Number.isFinite(m.highlightIntensity) ||
+            ('timeMultiplier' in m && m.timeMultiplier !== 1 &&
+             m.timeMultiplier !== 1.5 && m.timeMultiplier !== 2)) {
             throw new Error('«memoryModeConfig» tiene valores no válidos.');
         }
         // Lista blanca con los mismos rangos que el saneado de
@@ -221,6 +234,9 @@ const parseConfig = (text: string): ParsedConfig => {
             displayTime: Math.min(120, Math.max(1, m.displayTime)),
             wordCount: Math.min(15, Math.max(2, Math.round(m.wordCount))),
             highlightIntensity: Math.min(1, Math.max(0, m.highlightIntensity)),
+            timeMultiplier: sanitizeMemoryTimeMultiplier(
+                m.timeMultiplier, currentMemoryTimeMultiplier
+            ),
         };
     }
     const known = new Set<string>([
@@ -258,6 +274,13 @@ const parseConfig = (text: string): ParsedConfig => {
             throw new Error('«reducedMotion» debería ser verdadero/falso.');
         }
         parsed.reducedMotion = envelope.reducedMotion;
+    }
+    if ('perfSnapshot' in envelope) {
+        const snapshot = sanitizePerfSnapshot(envelope.perfSnapshot);
+        if (!snapshot) {
+            throw new Error('«perfSnapshot» no tiene el formato esperado.');
+        }
+        parsed.perfSnapshot = snapshot;
     }
     return parsed;
 };
@@ -334,6 +357,13 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
         ]) {
             if (key in source) settings[key] = source[key];
         }
+        // En modo ligero «Siempre» los campos exportados ya vienen
+        // aligerados y los originales viven solo en el snapshot
+        // local: sin incluirlo, importar la copia en otro
+        // dispositivo perdía los originales al salir de «Siempre».
+        const perfSnapshot = gameState.settings.performancePreference === 'on'
+            ? loadPerfSnapshot()
+            : null;
         return JSON.stringify({
             app: 'entrevelo',
             kind: 'settings',
@@ -343,6 +373,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
             themeName,
             volume: volume ?? 0.15,
             reducedMotion,
+            ...(perfSnapshot ? { perfSnapshot } : {}),
         }, null, 2);
     };
 
@@ -379,7 +410,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
             return;
         }
         try {
-            const parsed = parseConfig(text);
+            const parsed = parseConfig(text, gameState.settings.memoryModeConfig.timeMultiplier);
             setConfirmingImport(parsed);
             setMessage(null);
         } catch (error) {
@@ -400,6 +431,14 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
             experiencePresetBackup: null,
             experiencePresetApplied: null,
         });
+        // El snapshot que trae la copia manda sobre el que el
+        // reemplazo completo haya conservado/rehacido: es el de los
+        // sub-ajustes originales del dispositivo que exportó.
+        if (parsed.perfSnapshot &&
+            (parsed.settings.performancePreference ??
+                gameState.settings.performancePreference) === 'on') {
+            savePerfSnapshot(parsed.perfSnapshot);
+        }
         if (parsed.themeName) setThemeName(parsed.themeName);
         if (parsed.volume !== undefined && setVolume) setVolume(parsed.volume);
         if (parsed.reducedMotion !== undefined) applyReducedMotion(parsed.reducedMotion);

@@ -10,11 +10,13 @@ import { getNextSifonCandidate } from '../../utils/protocols/sifon';
 import { PrismaDecisionView } from '../PrismaDecisionView';
 
 import { playerColor } from '../../constants';
+import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 import { Smartphone, EyeOff } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
 import { ProtocolExplanationCard } from '../Onboarding';
 import { readableOn, alertTextColor, readableAccent } from '../../utils/color';
 import { useInitialFocus } from '../../hooks/useDialog';
+import { useAutoHideOnBackground } from '../../hooks/useAutoHide';
 import {
     OnboardingState,
     protocolsForPlayer,
@@ -77,10 +79,14 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const [showRenunciaSelection, setShowRenunciaSelection] = useState(false);
     const [confirmAbandon, setConfirmAbandon] = useState(false);
     // Carta realmente visible ahora mismo (manteniendo / deslizada /
-    // memorizando). La explicación de protocolo solo se monta en ese
-    // estado: al soltar u ocultar se desmonta, no queda visible con
-    // la carta tapada como pasaba con hasSeenCurrentCard.
+    // memorizando).
     const [cardVisible, setCardVisible] = useState(false);
+    // Explicación de protocolo tapada por ocultado manual o segundo
+    // plano: se destapa al volver a revelar la carta. Sin esto, la
+    // explicación (que ahora vive tras ver la carta, no solo con ella
+    // visible) quedaría en la miniatura de recientes o a la vista de
+    // quien se acerca cuando el jugador oculta su carta swipe.
+    const [explanationCovered, setExplanationCovered] = useState(false);
     // Ocultar una decisión a la puerta neutra sin perder la selección:
     // la decisión se desmonta (secreto fuera del DOM) y la selección
     // vive aquí hasta reabrir.
@@ -127,12 +133,25 @@ export const RevealingView: React.FC<Props> = React.memo(({
         setIsRenunciaTransitioning(false);
         setShowRenunciaSelection(false);
         setCardVisible(false);
+        setExplanationCovered(false);
         setDecisionHidden(false);
         setSavedArchitectSel(null);
         setSavedRenunciaSel(null);
         setSavedSifonSel(null);
         setSavedPrismaSel(null);
+        // La confirmación de abandono armada no pasa al siguiente
+        // jugador: su temporizador se cancela al cambiar de índice
+        // y sin este reset quedaría armada sin caducidad.
+        setConfirmAbandon(false);
     }, [gameState.currentPlayerIndex]);
+    // Decisión de protocolo en pantalla y app a segundo plano: se
+    // vuelve sola a la puerta neutra (selección conservada), igual
+    // que con el botón «Ocultar» manual.
+    useAutoHideOnBackground(
+        (showArchitectSelection || showSifonSelection ||
+            showPrismaSelection || showRenunciaSelection) && !decisionHidden,
+        () => setDecisionHidden(true)
+    );
     const isParty = gameState.settings.partyMode;
     const discreetMode = gameState.settings.discreetRevealMode ?? true;
     const isMemoryMode = gameState.settings.memoryModeConfig?.enabled;
@@ -236,8 +255,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             color={currentPlayerColor}
             onRevealComplete={(time) => { setCardVisible(false); handleNext(time); }}
-            onRevealStart={() => { setHasSeenCurrentCard(true); setCardVisible(true); }}
-            onRevealHide={() => setCardVisible(false)}
+            onRevealStart={() => { setHasSeenCurrentCard(true); setCardVisible(true); setExplanationCovered(false); }}
+            onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
             settings={gameState.settings}
             isParty={isParty}
             isLastPlayer={isLastPlayer}
@@ -250,7 +269,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
             player={currentPlayer}
             theme={theme}
             color={currentPlayerColor}
-            onRevealStart={() => setCardVisible(true)}
+            onRevealStart={() => { setCardVisible(true); setExplanationCovered(false); }}
+            onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
             onRevealEnd={() => {
                 setCardVisible(false);
                 if (isArchitectCard) {
@@ -343,6 +363,16 @@ export const RevealingView: React.FC<Props> = React.memo(({
     ) : null;
 
     const impostorCount = gameState.gameData.filter(p => p.isImp).length;
+
+    // Con la carta ya tapada tras verla (hold soltado), la
+    // explicación sigue en pantalla: a segundo plano se tapa sola,
+    // igual que la carta. Con la carta visible manda el auto-tapado
+    // de cada carta (onRevealHide cubre la explicación).
+    useAutoHideOnBackground(
+        hasSeenCurrentCard && !cardVisible && !explanationCovered
+            && !!unseenProtocolForPlayer,
+        () => setExplanationCovered(true)
+    );
 
     const protocolExplanation = unseenProtocolForPlayer && onProtocolExplained ? (
         <div className="mt-3 w-full">
@@ -515,12 +545,20 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         : transitioningCard(isRenunciaTransitioning)
                 ) : (
                     // Carta estándar. La filtración se lee dentro de la
-                    // carta (RoleContent/Memoria); la explicación solo
-                    // se monta con la carta realmente visible y se
-                    // desmonta al soltar u ocultar.
+                    // carta (RoleContent/Memoria). La explicación de
+                    // primera vez se monta DESPUÉS de ver la carta
+                    // (hasSeenCurrentCard), no solo con ella visible:
+                    // en hold el dedo está ocupado y al soltar se
+                    // desmontaba sin poder leerla ni pulsar
+                    // «Entendido»; en Memoria competía con la cuenta
+                    // atrás (ahí hasSeen nunca se marca y se difiere,
+                    // como ya se pretendía). En swipe hasSeen se marca
+                    // al revelar y el dedo queda libre. Se tapa al
+                    // ocultar la carta o pasar a segundo plano.
                     <div className="relative w-full">
                         {standardCard}
-                        {cardVisible && protocolExplanation}
+                        {hasSeenCurrentCard && !explanationCovered
+                            && protocolExplanation}
                     </div>
                 )}
             </div>
@@ -562,7 +600,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                         if (confirmAbandon) onAbandonRound();
                         else {
                             setConfirmAbandon(true);
-                            later(() => setConfirmAbandon(false), 10000);
+                            later(() => setConfirmAbandon(false), CONFIRM_WINDOW_MS);
                         }
                     }}
                     className="ev-btn ev-btn-ghost mt-3 shrink-0 min-h-[44px] max-w-full px-4 border text-xs break-words"

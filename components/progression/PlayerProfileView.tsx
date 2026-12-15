@@ -131,7 +131,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                             {progression.rank.icon}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h2 className="text-lg font-black tracking-wider break-words" style={{ color: '#fff' }}>
+                            <h2 tabIndex={-1} data-dialog-initial className="text-lg font-black tracking-wider break-words" style={{ color: '#fff' }}>
                                 {playerName}
                             </h2>
                             <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: rankOnDark }}>

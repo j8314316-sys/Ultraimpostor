@@ -93,6 +93,25 @@ console.log('\n== PRESETS DE EXPERIENCIA ==');
         presets.detectActivePreset(applied.settings, applied.impostorCount) === 'clasico' &&
         applied.settings.discreetRevealMode === true &&
         applied.changes.length > 0);
+    // Ida y vuelta por el saneado real (aplicar/recargar en la app
+    // sanea): el preset sigue activo, no «Personalizado» espurio.
+    const roundTripped = persistence.sanitizeSettings(
+        JSON.parse(JSON.stringify(applied.settings)), defaultSettings());
+    check('preset sigue activo tras sanear/recargar',
+        presets.detectActivePreset(roundTripped, applied.impostorCount) === 'clasico');
+    // Tiempo extra de Memoria ×2: el preset no lo resetea.
+    const withExtra = defaultSettings();
+    withExtra.memoryModeConfig = { ...withExtra.memoryModeConfig, timeMultiplier: 2 };
+    const paranoiaExtra = presets.applyExperiencePreset(withExtra, 1, 'paranoia', {
+        playerCount: 8, magistradoMinPlayers: 6, memoryTimeMultiplier: 2,
+    });
+    check('preset conserva el tiempo extra de Memoria y se detecta activo',
+        paranoiaExtra.settings.memoryModeConfig.timeMultiplier === 2 &&
+        paranoiaExtra.settings.memoryModeConfig.enabled === true &&
+        presets.detectActivePreset(
+            persistence.sanitizeSettings(
+                JSON.parse(JSON.stringify(paranoiaExtra.settings)), defaultSettings()),
+            paranoiaExtra.impostorCount, 8) === 'paranoia');
     const touched = { ...applied.settings, hintMode: !applied.settings.hintMode };
     check('tocar algo tras el preset pasa a Personalizado',
         presets.detectActivePreset(touched, applied.impostorCount) === 'personalizado');
@@ -112,6 +131,19 @@ console.log('\n== PRESETS DE EXPERIENCIA ==');
     check('encadenar presets conserva el respaldo original al deshacer',
         undoneSecond !== null && undoneSecond.impostorCount === 3 &&
         undoneSecond.settings.partyMode === original.partyMode);
+    // Añadir/quitar un jugador sin tocar ajustes no marca
+    // «Personalizado» ni destruye el respaldo al encadenar.
+    check('cambiar la mesa no marca Personalizado ni pierde el respaldo',
+        presets.detectActivePreset(applied.settings, applied.impostorCount, 9) === 'clasico' &&
+        presets.detectActivePreset(applied.settings, applied.impostorCount, 3) === 'clasico');
+    const chainedAfterResize = presets.applyExperiencePreset(
+        applied.settings, applied.impostorCount, 'fiesta', {
+            playerCount: 9, magistradoMinPlayers: 6,
+        });
+    const undoneResize = presets.undoExperiencePreset(
+        chainedAfterResize.settings, chainedAfterResize.impostorCount, 9);
+    check('encadenar tras cambiar la mesa deshace a lo tuyo, no al preset anterior',
+        undoneResize !== null && undoneResize.impostorCount === 3);
 }
 
 console.log('\n== CATEGORÍAS PROPIAS ==');
@@ -230,11 +262,66 @@ const ctx = (existing = [], editingId) => ({
         { name: 'Familia', pairs: [{ civ: 'Pueblo', imp: 'Ciudad', hints: ['Verano'] }, { civ: 'Huerto', imp: 'Jardín', hints: ['Tomates'] }] },
         { name: 'El curro', pairs: [{ civ: 'Jefe', imp: 'Compañero', hints: ['Oficina'] }] },
     ]);
+    const inverted = userCats.parseUserCategoriesImport(JSON.stringify({
+        categories: [{ name: 'Familia', pairs: [
+            { civ: 'Ciudad', imp: 'Pueblo', hint: 'Verano' },
+            { civ: 'Playa', imp: 'Montaña', hint: 'Vacaciones' },
+        ] }],
+    }), ctx(mine));
+    const mergedInverted = userCats.mergeUserCategories(mine, inverted.inputs);
+    check('fusión: invertido contra el destino avisa y se omite',
+        inverted.warnings.some(w => w.includes('invertido')) &&
+        mergedInverted.categories[0].pairs.length === 3 &&
+        mergedInverted.report.mergedInto[0].skippedPairs === 1 &&
+        mergedInverted.report.mergedInto[0].addedPairs === 1,
+        JSON.stringify(inverted.warnings));
     check('fusión: mismo nombre añade solo pares nuevos; nombre nuevo crea categoría',
         mergedNew.categories.length === 2 &&
         mergedNew.categories[0].pairs.length === 3 &&
         mergedNew.report.created.includes('El curro') &&
         mergedNew.categories[1].id === 'custom:el-curro');
+
+    // Nombres sin letras latinas no colisionan en la clave vacía:
+    // «🎉» y «🎲» son categorías distintas, igual «中文»/«日本語», y
+    // un par civ «🎉» / imp «🎲» no es «la misma palabra».
+    const emoji = userCats.parseUserCategoriesImport(JSON.stringify({
+        categories: [
+            { name: '🎉', pairs: [{ civ: '🎉', imp: '🎲', hint: 'Fiesta' }] },
+            { name: '🎲', pairs: [{ civ: 'Uno', imp: 'Dos', hint: 'Número' }] },
+            { name: '中文', pairs: [{ civ: '猫', imp: '狗', hint: '动物' }] },
+            { name: '日本語', pairs: [{ civ: '猫', imp: '犬', hint: '動物' }] },
+        ],
+    }), ctx([]));
+    const emojiMerged = userCats.mergeUserCategories([], emoji.inputs);
+    check('categorías emoji/no latinas no se fusionan ni se rechazan entre sí',
+        emoji.errors.length === 0 && emoji.inputs.length === 4 &&
+        emojiMerged.categories.length === 4,
+        JSON.stringify(emoji.errors));
+    const emojiAgain = userCats.validateUserCategory(
+        { name: '🎉', pairs: [{ civ: 'Uno', imp: 'Dos', hints: ['Número'] }] },
+        ctx(emojiMerged.categories));
+    check('repetir el mismo nombre emoji sí es duplicado',
+        emojiAgain.value === null);
+
+    // Import adversario dentro del tope de bytes: 50.000 pistas en
+    // un par y nombre de 100.000 caracteres no congelan ni se
+    // incrustan enteros en los avisos.
+    const startedAt = Date.now();
+    const hostile = userCats.parseUserCategoriesImport(JSON.stringify({
+        categories: [{
+            name: 'x'.repeat(100_000),
+            pairs: [{ civ: 'Uno', imp: 'Dos', hints: Array(50_000).fill('a') }],
+        }],
+    }), ctx([]));
+    const hostileMs = Date.now() - startedAt;
+    check('import con pistas masivas y nombre gigante: acotado en trabajo y avisos',
+        hostile.inputs.length === 1 &&
+        hostile.inputs[0].name.length <= userCats.MAX_USER_CATEGORY_NAME &&
+        hostile.inputs[0].pairs[0].hints.length <= 3 &&
+        hostile.warnings.every(w => w.length < 500) &&
+        hostile.errors.every(e => e.name.length <= userCats.MAX_USER_CATEGORY_NAME) &&
+        hostileMs < 1000,
+        `${hostileMs} ms`);
 }
 
 console.log('\n== CATEGORÍA PROPIA EN EL REPARTO ==');
@@ -358,6 +445,31 @@ console.log('\n== RESUMEN DE LA NOCHE ==');
     }, now);
     check('datos antiguos: lo reciente se deriva y lo viejo queda fuera de la noche',
         legacy.records.length === 1 && legacy.records[0].id === 'reciente' && legacy.legacyRounds === 1);
+
+    // Sesiones mezcladas (importación/saneado, o logs legacy a 10 h
+    // dentro de la ventana de 12 h) no se resumen como una noche.
+    const mixedStored = night.deriveNightRecords({
+        ...persistence.emptyHistory(),
+        nightRounds: [
+            { ...base, id: 'ayer', timestamp: now - 30 * 3600 * 1000, round: 1 },
+            { ...base, id: 'hoy1', timestamp: now - 3600 * 1000, round: 2 },
+            { ...base, id: 'hoy2', timestamp: now - 1800 * 1000, round: 3 },
+        ],
+        nightRoundsTotal: 99,
+    }, now);
+    check('registros de dos sesiones: solo la última, total sin mezclar',
+        mixedStored.records.map(r => r.id).join() === 'hoy1,hoy2' &&
+        mixedStored.legacyRounds === 1 && mixedStored.totalRounds === 2);
+    const mixedLegacy = night.deriveNightRecords({
+        ...persistence.emptyHistory(),
+        matchLogs: [
+            { id: 'tarde', timestamp: now - 11 * 3600 * 1000, round: 1, category: 'Animales', categoryId: 'animales', word: 'Gato', impostors: ['Ana'], civilians: ['Berto'], isTroll: false, protocols: [] },
+            { id: 'noche', timestamp: now - 3600 * 1000, round: 2, category: 'Animales', categoryId: 'animales', word: 'Perro', impostors: ['Ana'], civilians: ['Berto'], isTroll: false, protocols: [] },
+        ],
+    }, now);
+    check('logs legacy con hueco de sesión no se mezclan en una noche',
+        mixedLegacy.records.length === 1 && mixedLegacy.records[0].id === 'noche' &&
+        mixedLegacy.legacyRounds === 1 && mixedLegacy.totalRounds === 1);
 }
 
 console.log('\n== ONBOARDING CONTEXTUAL ==');

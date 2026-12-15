@@ -175,6 +175,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
 
                 {/* Name */}
                 <h2
+                    tabIndex={-1} data-dialog-initial
                     className="text-2xl font-extrabold text-center break-words max-w-full"
                     style={{
                         color: tierTextColor,

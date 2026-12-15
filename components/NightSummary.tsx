@@ -107,7 +107,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
             >
               <div className="overflow-y-auto no-scrollbar p-5 pb-2">
                 <div className="flex items-start justify-between gap-3 mb-1">
-                    <h2 className="ev-section-title flex items-center gap-2">
+                    <h2 tabIndex={-1} data-dialog-initial className="ev-section-title flex items-center gap-2">
                         <Moon size={20} style={{ color: readableAccent(theme) }} />
                         Resumen de la noche
                     </h2>
@@ -224,8 +224,10 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
                                     {spoilersConfirmed && round.word && (
                                         <p className="text-[11px] mt-1.5 break-words">
                                             Palabra: <strong>«{round.word}»</strong>
-                                            {' · '}Impostor{(round.impostors?.length ?? 0) > 1 ? 'es' : ''}:{' '}
-                                            <strong>{(round.impostors || []).join(', ')}</strong>
+                                            {' · '}{(round.impostors?.length ?? 0) === 0
+                                                ? <strong>sin impostor</strong>
+                                                : <>Impostor{(round.impostors?.length ?? 0) > 1 ? 'es' : ''}:{' '}
+                                                    <strong>{(round.impostors || []).join(', ')}</strong></>}
                                         </p>
                                     )}
                                 </li>

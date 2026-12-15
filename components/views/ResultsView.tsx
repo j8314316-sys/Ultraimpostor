@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, memo } from 'react';
 import { GameState, ThemeConfig, RenunciaDecision, PlayerProgression } from '../../types';
 import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ChevronDown, ArrowRight, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play } from 'lucide-react';
 import { playerColor } from '../../constants';
+import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 
 import { IdentityCard } from '../IdentityCard';
 import { getVault } from '../../utils/core/vault';
@@ -13,6 +14,7 @@ import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 import { categoryDisplayName } from '../../categories';
 import { vibrate } from '../../utils/haptics';
 import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
+import { impostorHintLabel } from '../../utils/resultsLabels';
 
 interface Props {
     gameState: GameState;
@@ -84,10 +86,30 @@ const AmbientClock: React.FC<{
             setSeconds(prev => (prev === total ? prev : total));
             onSecondsRef.current(total);
         };
-        tick();
-        const interval = setInterval(tick, 500);
+        // En segundo plano no se ticka: nadie mira el reloj y el
+        // total se recalcula por marcas de tiempo al volver, sin
+        // perder ni ganar un segundo.
+        let interval: ReturnType<typeof setInterval> | null = null;
+        const startTicking = () => {
+            if (interval !== null || document.hidden) return;
+            tick();
+            interval = setInterval(tick, 500);
+        };
+        const stopTicking = () => {
+            if (interval !== null) {
+                clearInterval(interval);
+                interval = null;
+            }
+        };
+        const onVisibility = () => {
+            if (document.hidden) stopTicking();
+            else startTicking();
+        };
+        startTicking();
+        document.addEventListener('visibilitychange', onVisibility);
         return () => {
-            clearInterval(interval);
+            stopTicking();
+            document.removeEventListener('visibilitychange', onVisibility);
             if (startedAtRef.current !== null) {
                 accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000;
                 startedAtRef.current = null;
@@ -187,7 +209,7 @@ const ReRevealModal: React.FC<{
                     {selectedPlayer ? (
                         <button
                             onClick={() => { setSelectedPlayerId(null); setGateConfirmedFor(null); }}
-                            className="flex items-center gap-2 opacity-70 hover:opacity-100 transition-opacity active:scale-95"
+                            className="flex items-center gap-2 min-h-[44px] px-2 -ml-2 opacity-70 hover:opacity-100 transition-opacity active:scale-95"
                             style={{ color: theme.text }}
                             aria-label="Volver a la lista"
                         >
@@ -197,9 +219,9 @@ const ReRevealModal: React.FC<{
                     ) : (
                         <div className="flex items-center gap-2">
                             <Eye size={16} style={{ color: readableAccent(theme) }} />
-                            <span className="text-sm font-black uppercase tracking-wider" style={{ color: theme.text }}>
+                            <h2 tabIndex={-1} data-dialog-initial className="text-sm font-black uppercase tracking-wider" style={{ color: theme.text }}>
                                 Revisar una carta
-                            </span>
+                            </h2>
                         </div>
                     )}
                     <button
@@ -384,7 +406,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
     const getSuspicionLevel = (time: number): { label: string, color: string, dotColor: string } => {
         if (time === 0) return { label: "-", color: theme.sub, dotColor: '' };
-        // En Memoria todos miran el mismo displayTime: sin etiqueta.
+        // En Memoria todos miran el mismo tiempo efectivo: sin etiqueta.
         if (gameState.settings.memoryModeConfig?.enabled) {
             return { label: "Memoria", color: theme.sub, dotColor: '' };
         }
@@ -448,7 +470,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current);
             confirmTimeoutRef.current = window.setTimeout(() => {
                 setShowMenuConfirm(false);
-            }, 10000);
+            }, CONFIRM_WINDOW_MS);
         }
     };
 
@@ -708,10 +730,17 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 <div className="flex items-center gap-3 mb-4">
                     <Ghost size={16} style={{ color: readableAccent(theme) }} className="opacity-70" />
                     <span className="ev-eyebrow" style={{ color: theme.sub }}>
-                        {impostors.length === 1 ? 'El Impostor era' : 'Los Impostores eran'}
+                        {impostors.length === 0
+                            ? 'Sin impostor esta ronda'
+                            : impostors.length === 1 ? 'El Impostor era' : 'Los Impostores eran'}
                     </span>
                     <div className="h-px flex-1 opacity-20" style={{ backgroundColor: theme.border }} />
                 </div>
+                {impostors.length === 0 && (
+                    <p className="text-sm leading-relaxed" style={{ color: theme.sub }}>
+                        Todos erais civiles: la palabra era la misma para toda la mesa.
+                    </p>
+                )}
                 <div className="space-y-3">
                     {impostors.map((imp, idx) => {
                         const color = playerColor(imp, gameState.gameData.findIndex(p => p.id === imp.id));
@@ -731,9 +760,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 <div className="flex-1">
                                     <p className="text-base font-black" style={{ color: theme.text }}>{imp.name}</p>
                                     <p className="text-[10px] font-mono uppercase" style={{ color: theme.sub }}>
-                                        {imp.word && !imp.word.startsWith('ERES')
-                                            ? `Pista: ${imp.word.replace(/^PISTAS?:\s*/i, '')}`
-                                            : 'Impostor sin pista'}
+                                        {impostorHintLabel(imp.word)}
                                     </p>
                                 </div>
                                 <div
@@ -975,7 +1002,9 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                             <div className="rounded-xl p-2.5 border" style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                                                 <span className="ev-eyebrow block mb-0.5" style={{ color: theme.sub }}>Palabra asignada</span>
                                                 <span className="text-xs font-bold block break-words" style={{ color: theme.text }}>
-                                                    {player.word ? player.word.replace(/^PISTAS?:\s*/i, 'Pista: ') : '—'}
+                                                    {!isImp
+                                                        ? (player.realWord || player.word || '—')
+                                                        : player.word ? player.word.replace(/^PISTAS?:\s*/i, 'Pista: ') : '—'}
                                                 </span>
                                             </div>
                                         </div>
@@ -1054,7 +1083,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         {getPlayerProgression && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); setProfileViewPlayer(player.name); }}
-                                                className="w-full mt-2 py-2 rounded-xl flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider border transition-all active:scale-[0.98]"
+                                                className="w-full mt-2 py-2 min-h-[44px] rounded-xl flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-wider border transition-all active:scale-[0.98]"
                                                 style={{
                                                     backgroundColor: `${theme.accent}10`,
                                                     borderColor: `${theme.accent}30`,

@@ -15,5 +15,9 @@ export const setHapticsEnabled = (enabled: boolean): void => {
 
 export const vibrate = (pattern: number | number[]): void => {
     if (!hapticsEnabled) return;
+    // En segundo plano no se vibra: temporizadores que vencen con
+    // la app oculta (Fiesta, puertas, holds) no deben hacer vibrar
+    // el móvil en el bolsillo. Cancelar (0) sí pasa siempre.
+    if (pattern !== 0 && typeof document !== 'undefined' && document.hidden) return;
     try { navigator.vibrate?.(pattern); } catch { /* sin vibración */ }
 };

@@ -1,6 +1,6 @@
 import { GamePlayer, CategoryData, SifonData, SifonDecision } from '../../types';
 import { shouldApplyDecision } from './decisionGuard';
-import { realHints } from '../lexicon/wordSelection';
+import { pickHints } from '../lexicon/wordSelection';
 
 /**
  * PROTOCOLO SIFÓN
@@ -9,7 +9,10 @@ import { realHints } from '../lexicon/wordSelection';
  * Tres caminos:
  *  - sifon:     El activo obtiene 2 pistas. Sus aliados quedan a ciegas.
  *               Los civiles que revelan DESPUÉS reciben una notificación
- *               de filtración con las pistas exactas (equilibrio de suma cero).
+ *               de filtración con las pistas exactas (equilibrio de suma cero),
+ *               salvo el primer civil tras el sifonador: si este revela el
+ *               primero, ese civil lo identificaría como único anterior.
+ *               Si es el único civil posterior, no hay filtración esa ronda.
  *  - silence:   El activo opera sin pistas. El resto no se ve afectado.
  *  - integrity: El activo conserva su pista estándar y el dilema
  *               se propaga al siguiente impostor elegible (cascada).
@@ -85,10 +88,20 @@ export const applySifonDecision = (
         // --- CONSOLIDACIÓN TOTAL ---
         // El sifonador recibe hasta 2 pistas; sus aliados quedan a ciegas.
         // Los civiles que aún no han revelado reciben la filtración.
-        const hints = realHints(wordPair).slice(0, 2);
+        const hints = pickHints(wordPair, 2);
         const leaked = hints.length > 0 ? hints : ['Sin pista en esta categoría'];
 
         updatedSifonData.leakedHints = leaked;
+
+        // Primer civil tras el sifonador: excluido de la filtración
+        // siempre que haya otro civil posterior que la reciba; si es
+        // el único, la filtración no se entrega (antes que identificar
+        // al sifonador como único jugador anterior).
+        const civiliansAfter = updatedGameData
+            .map((p, idx) => ({ p, idx }))
+            .filter(({ p, idx }) => !p.isImp && idx > activeImpIndex);
+        const excludedCivilIndex = civiliansAfter.length > 0
+            ? civiliansAfter[0].idx : -1;
 
         const siphonerName = gameData.find(p => p.id === sifonData.activePlayerId)?.name || 'Desconocido';
 
@@ -103,8 +116,8 @@ export const applySifonDecision = (
                 updatedSifonData.siphonedImpostorsIds.push(p.id);
                 return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true, oracleChosen: false, oracleTriggered: false, isVanguardia: false };
             }
-            if (!p.isImp && index > activeImpIndex) {
-                // Civil que aún no ha visto su carta: recibe la filtración
+            if (!p.isImp && index > activeImpIndex && index !== excludedCivilIndex) {
+                // Civil posterior no inmediato: recibe la filtración.
                 return { ...p, leakedSifonHints: leaked };
             }
             return p;

@@ -21,10 +21,23 @@ export interface PartyPrompt {
  * mensaje según frecuencia, sin reiniciarse por cambios de fase,
  * intensidad o batería.
  */
+const PROMPT_MS = 8000;
+// Pausa por foco/hover acotada: en revelado el aviso no debe
+// quedarse tapando la carta indefinidamente porque el foco
+// quedó dentro; a los 16 s se reanuda solo.
+const MAX_PAUSE_MS = 16000;
+
 export const usePartyPrompts = (gameState: GameState) => {
     const [partyPrompt, setPartyPrompt] = useState<PartyPrompt | null>(null);
+    const [partyPaused, setPartyPaused] = useState(false);
     const [batteryLevel, setBatteryLevel] = useState(100);
     const promptTimeoutRef = useRef<number | null>(null);
+    const pauseCapRef = useRef<number | null>(null);
+    const deadlineRef = useRef(0);
+    // null = sin caducidad (altavoz retenido); número = ms que
+    // quedan cuando está pausado.
+    const remainingRef = useRef<number | null>(null);
+    const pausedRef = useRef(false);
     const batteryRef = useRef(100);
     const recentTargetIdsRef = useRef<string[]>([]);
     const bagsRef = useRef<Map<string, string[]>>(new Map());
@@ -42,6 +55,9 @@ export const usePartyPrompts = (gameState: GameState) => {
         if (!partyMode) return;
         let cancelled = false;
         const fetchBattery = async () => {
+            // En segundo plano no hace falta el dato: se refresca
+            // al volver (siguiente tick de 60 s en primer plano).
+            if (document.hidden) return;
             const level = await getBatteryLevel();
             if (!cancelled) {
                 batteryRef.current = level;
@@ -53,15 +69,64 @@ export const usePartyPrompts = (gameState: GameState) => {
         return () => { cancelled = true; clearInterval(interval); };
     }, [partyMode]);
 
-    // Ampliar a altavoz a mano: el mensaje se queda hasta descartarlo.
-    const holdPartyMessage = useCallback(() => {
+    const clearTimers = useCallback(() => {
         if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
+        if (pauseCapRef.current) clearTimeout(pauseCapRef.current);
+        promptTimeoutRef.current = null;
+        pauseCapRef.current = null;
     }, []);
 
-    const dismissPartyMessage = useCallback(() => {
-        if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
-        setPartyPrompt(null);
+    const scheduleExpiry = useCallback((ms: number) => {
+        deadlineRef.current = Date.now() + ms;
+        remainingRef.current = ms;
+        promptTimeoutRef.current = window.setTimeout(() => {
+            promptTimeoutRef.current = null;
+            remainingRef.current = null;
+            pausedRef.current = false;
+            setPartyPaused(false);
+            setPartyPrompt(null);
+        }, ms);
     }, []);
+
+    // Pausa al enfocar/hover sobre el aviso (teclado/ratón): quien
+    // está leyendo o a punto de pulsar Ampliar/Descartar no pierde
+    // el mensaje a los 8 s. TalkBack al deslizar no siempre dispara
+    // focusin DOM; Ampliar sigue siendo la vía de lectura completa.
+    const resumePartyMessage = useCallback(() => {
+        if (!pausedRef.current) return;
+        pausedRef.current = false;
+        setPartyPaused(false);
+        if (pauseCapRef.current) clearTimeout(pauseCapRef.current);
+        pauseCapRef.current = null;
+        if (remainingRef.current !== null) scheduleExpiry(remainingRef.current);
+    }, [scheduleExpiry]);
+
+    const pausePartyMessage = useCallback(() => {
+        if (pausedRef.current || remainingRef.current === null ||
+            promptTimeoutRef.current === null) return;
+        remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
+        clearTimeout(promptTimeoutRef.current);
+        promptTimeoutRef.current = null;
+        pausedRef.current = true;
+        setPartyPaused(true);
+        pauseCapRef.current = window.setTimeout(resumePartyMessage, MAX_PAUSE_MS);
+    }, [resumePartyMessage]);
+
+    // Ampliar a altavoz a mano: el mensaje se queda hasta descartarlo.
+    const holdPartyMessage = useCallback(() => {
+        clearTimers();
+        remainingRef.current = null;
+        pausedRef.current = false;
+        setPartyPaused(false);
+    }, [clearTimers]);
+
+    const dismissPartyMessage = useCallback(() => {
+        clearTimers();
+        remainingRef.current = null;
+        pausedRef.current = false;
+        setPartyPaused(false);
+        setPartyPrompt(null);
+    }, [clearTimers]);
 
     const triggerPartyMessage = useCallback((
         phase: PartyMessagePhase,
@@ -69,7 +134,11 @@ export const usePartyPrompts = (gameState: GameState) => {
     ) => {
         const freshState = gameStateRef.current;
         if (!freshState.settings.partyMode) return;
+        // Nadie lo ve en segundo plano y el aviso caducaría oculto;
+        // mejor perderlo que encontrarlo a medias al volver.
+        if (document.hidden) return;
         if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
+        promptTimeoutRef.current = null;
 
         // Categoría pública sin delatar: la de la ronda en curso o,
         // en setup, la única seleccionada si hay filtro de una.
@@ -93,10 +162,20 @@ export const usePartyPrompts = (gameState: GameState) => {
         // mensaje se queda hasta que la mesa lo descarta; en
         // revelado siempre es aviso breve que no tapa la carta.
         const speakerHold = freshState.settings.partySpeakerMode && phase !== 'revealing';
-        if (!speakerHold) {
-            promptTimeoutRef.current = window.setTimeout(() => setPartyPrompt(null), 8000);
+        if (speakerHold) {
+            remainingRef.current = null;
+            pausedRef.current = false;
+            setPartyPaused(false);
+            if (pauseCapRef.current) clearTimeout(pauseCapRef.current);
+            pauseCapRef.current = null;
+        } else if (pausedRef.current) {
+            // Mensaje nuevo con el foco dentro: sigue pausado con
+            // el tiempo completo; el tope de pausa original manda.
+            remainingRef.current = PROMPT_MS;
+        } else {
+            scheduleExpiry(PROMPT_MS);
         }
-    }, []);
+    }, [scheduleExpiry]);
 
     // Mensajes periódicos solo en setup, según frecuencia. Tick
     // estable de 5 s: no se reinicia con cada render ni cambio de
@@ -106,6 +185,14 @@ export const usePartyPrompts = (gameState: GameState) => {
         const tick = setInterval(() => {
             const fresh = gameStateRef.current;
             if (!fresh.settings.partyMode || fresh.phase !== 'setup') return;
+            // En segundo plano (bloqueo, otra app) no se dispara
+            // mensaje ni vibración: el móvil en el bolsillo no debe
+            // vibrar por un aviso de mesa. La cadencia se reinicia
+            // para que al volver no salte uno al instante.
+            if (document.hidden) {
+                lastPeriodicRef.current = Date.now();
+                return;
+            }
             const intervalMs = partyMessageIntervalMs(fresh.settings.partyMessageFrequency ?? 'normal');
             if (intervalMs === null) return;
             if (Date.now() - lastPeriodicRef.current < intervalMs) return;
@@ -119,6 +206,7 @@ export const usePartyPrompts = (gameState: GameState) => {
     // Limpieza al desmontar: ningún timeout huérfano.
     useEffect(() => () => {
         if (promptTimeoutRef.current) clearTimeout(promptTimeoutRef.current);
+        if (pauseCapRef.current) clearTimeout(pauseCapRef.current);
     }, []);
 
     // Apagar Fiesta limpia cualquier mensaje en pantalla.
@@ -126,5 +214,8 @@ export const usePartyPrompts = (gameState: GameState) => {
         if (!partyMode) dismissPartyMessage();
     }, [partyMode, dismissPartyMessage]);
 
-    return { partyPrompt, triggerPartyMessage, dismissPartyMessage, holdPartyMessage, batteryLevel };
+    return {
+        partyPrompt, partyPaused, triggerPartyMessage, dismissPartyMessage,
+        holdPartyMessage, pausePartyMessage, resumePartyMessage, batteryLevel,
+    };
 };

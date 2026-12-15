@@ -67,14 +67,22 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
                   })
                 : [];
 
-        // Foco inicial: el elemento marcado [data-dialog-initial]
-        // (p. ej. el título del onboarding, para que el lector de
-        // pantalla lea el paso y no solo el botón), si no el primer
-        // control, o el propio contenedor.
+        // Foco inicial: el encabezado marcado [data-dialog-initial],
+        // para que el lector de pantalla anuncie qué se ha abierto
+        // y no solo «Cerrar» (la X solía ser el primer enfocable).
+        // Excepciones deliberadas sin marca: formularios que abren
+        // en su campo (guardar conjunto), anuncios con botón
+        // principal enfocado al aparecer (Magistrado) y pantallas
+        // secretas, que no son diálogos y usan foco neutro
+        // (useInitialFocus). Si la marca no es visible de verdad
+        // (drawer aún cerrado, aria-hidden/inert), primer control.
         const preferred = container?.querySelector<HTMLElement>('[data-dialog-initial]');
-        const initial = preferred && preferred.getClientRects().length > 0
-            ? preferred
-            : focusables()[0];
+        const preferredVisible = preferred &&
+            !preferred.closest('[aria-hidden="true"], [inert]') &&
+            preferred.getClientRects().length > 0 &&
+            window.getComputedStyle(preferred).visibility !== 'hidden' &&
+            window.getComputedStyle(preferred).display !== 'none';
+        const initial = preferredVisible ? preferred : focusables()[0];
         if (initial) initial.focus();
         else if (container) {
             container.setAttribute('tabindex', '-1');
@@ -101,10 +109,25 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
             const first = items[0];
             const last = items[items.length - 1];
             const active = document.activeElement as HTMLElement | null;
-            if (e.shiftKey && (active === first || !container.contains(active))) {
+            // El foco inicial suele estar en el título
+            // ([data-dialog-initial], tabIndex -1): no está en
+            // `items` y va antes que el primer control, así que un
+            // Shift+Tab sin interceptar salía del diálogo a la
+            // pantalla de detrás. Igual al final: un elemento
+            // enfocado tras el último control (o el propio
+            // contenedor) escapaba hacia adelante. Si el foco está
+            // entre controles, el Tab natural ya se queda dentro.
+            const inside = !!active && container.contains(active);
+            const itemBefore = inside && items.some(item =>
+                item !== active &&
+                !!(active!.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_PRECEDING));
+            const itemAfter = inside && items.some(item =>
+                item !== active &&
+                !!(active!.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING));
+            if (e.shiftKey && !itemBefore) {
                 e.preventDefault();
                 last.focus();
-            } else if (!e.shiftKey && (active === last || !container.contains(active))) {
+            } else if (!e.shiftKey && !itemAfter) {
                 e.preventDefault();
                 first.focus();
             }
@@ -140,6 +163,9 @@ export function prefersReducedMotion(): boolean {
     }
 }
 
+/** Pila de paneles inline abiertos: Escape cancela solo el último. */
+const inlineAlertStack: symbol[] = [];
+
 /**
  * Alertdialog inline (panel de confirmación dentro de una pantalla,
  * no modal): al abrir enfoca la opción segura ([data-alert-cancel]),
@@ -157,13 +183,6 @@ export function useInlineAlertDialog(
     const onCancelRef = useRef(onCancel);
     onCancelRef.current = onCancel;
 
-    useEffect(() => {
-        if (!open) return;
-        capturedRef.current = document.activeElement as HTMLElement | null;
-        const safe = panelRef.current?.querySelector<HTMLElement>('[data-alert-cancel]');
-        (safe ?? panelRef.current)?.focus();
-    }, [open ]);
-
     const restoreFocus = () => {
         requestAnimationFrame(() => {
             const target = restoreRef?.current ?? capturedRef.current;
@@ -172,9 +191,60 @@ export function useInlineAlertDialog(
     };
 
     const close = (action: () => void) => {
+        // Solo se restaura el foco si estaba dentro del panel (o
+        // perdido en body): si el usuario ya se fue a otro control,
+        // cerrar el panel no debe arrancarle el foco de ahí.
+        const active = document.activeElement;
+        const shouldRestore = !active || active === document.body ||
+            !!panelRef.current?.contains(active);
         action();
-        restoreFocus();
+        if (shouldRestore) restoreFocus();
     };
+    const closeRef = useRef(close);
+    closeRef.current = close;
+
+    useEffect(() => {
+        if (!open) return;
+        capturedRef.current = document.activeElement as HTMLElement | null;
+        const safe = panelRef.current?.querySelector<HTMLElement>('[data-alert-cancel]');
+        (safe ?? panelRef.current)?.focus();
+
+        // Escape cancela el panel esté donde esté el foco dentro de
+        // su diálogo: antes solo lo capturaba el onKeyDown del panel,
+        // así que con el foco en el buscador el Escape cerraba el
+        // drawer entero y la confirmación (restablecer, importar…)
+        // quedaba abierta para la próxima vez que se abriera Ajustes.
+        // Captura en window para ir antes que el listener del diálogo
+        // contenedor (document, captura). Solo responde el panel
+        // abierto más reciente, y nunca si el foco está en otro
+        // diálogo anidado encima (ese Escape es suyo) o si el panel
+        // vive en un drawer cerrado (inert).
+        const token = Symbol('inline-alert');
+        inlineAlertStack.push(token);
+        const onKeyDownCapture = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            if (inlineAlertStack[inlineAlertStack.length - 1] !== token) return;
+            const panel = panelRef.current;
+            if (!panel || panel.closest('[inert]')) return;
+            const target = e.target as HTMLElement | null;
+            if (!panel.contains(target)) {
+                const panelDialog = panel.parentElement
+                    ?.closest('[role="dialog"], [role="alertdialog"]');
+                const targetDialog = target
+                    ?.closest?.('[role="dialog"], [role="alertdialog"]');
+                if (targetDialog && targetDialog !== panelDialog) return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            closeRef.current(() => onCancelRef.current());
+        };
+        window.addEventListener('keydown', onKeyDownCapture, true);
+        return () => {
+            const index = inlineAlertStack.indexOf(token);
+            if (index !== -1) inlineAlertStack.splice(index, 1);
+            window.removeEventListener('keydown', onKeyDownCapture, true);
+        };
+    }, [open ]);
 
     const onKeyDown = (e: React.KeyboardEvent) => {
         if (e.key !== 'Escape') return;
@@ -196,6 +266,9 @@ export function useInlineAlertDialog(
  * nada por sí solo: el lector lee el elemento enfocado, que en el
  * reparto es siempre texto público (nombre de quien recibe el
  * móvil) o ya revelado a su dueño, nunca el secreto antes de tiempo.
+ * En pantallas secretas (decisiones, Oráculo) el foco inicial va a
+ * un contenedor neutro («Decisión privada de…»), no al título que
+ * dice el rol: ese título es la siguiente parada al deslizar.
  */
 export function useInitialFocus<T extends HTMLElement = HTMLElement>(
     key: unknown = true

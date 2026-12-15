@@ -4,6 +4,8 @@ import { Check, AlertTriangle, Fingerprint, Smartphone, EyeOff } from 'lucide-re
 import { vibrate } from '../../utils/haptics';
 import { readableOn, alertTextColor, readableAccent } from '../../utils/color';
 import { useInitialFocus } from '../../hooks/useDialog';
+import { useAutoHideOnBackground } from '../../hooks/useAutoHide';
+import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 
 interface Props {
     oraclePlayerId: string;
@@ -39,10 +41,35 @@ export const OracleSelectionView: React.FC<Props> = ({
     const [isHoldingGate, setIsHoldingGate] = useState(false);
     const [holdProgress, setHoldProgress] = useState(0);
     const [confirmAbandon, setConfirmAbandon] = useState(false);
+    useEffect(() => {
+        if (!confirmAbandon) return;
+        const t = window.setTimeout(() => setConfirmAbandon(false), CONFIRM_WINDOW_MS);
+        return () => clearTimeout(t);
+    }, [confirmAbandon]);
     const gateTimerRef = useRef<number | null>(null);
     const holdIntervalRef = useRef<number | null>(null);
-    const headingRef = useInitialFocus<HTMLHeadingElement>(gateOpen ? 'open' : null);
+    // Foco inicial neutro al abrir la puerta: el título dice «eres
+    // el Oráculo» y el lector lo leería en voz alta sin gesto del
+    // dueño; queda como siguiente parada al deslizar.
+    const shellRef = useInitialFocus<HTMLDivElement>(gateOpen ? 'open' : null);
     const oraclePlayer = players.find(p => p.id === oraclePlayerId);
+
+    // Segundo plano con la puerta abierta (palabra y pistas en
+    // pantalla): se cierra sola, conservando la pista elegida,
+    // igual que con «Ocultar» manual.
+    useAutoHideOnBackground(gateOpen || isHoldingGate, () => {
+        if (gateTimerRef.current) {
+            clearTimeout(gateTimerRef.current);
+            gateTimerRef.current = null;
+        }
+        if (holdIntervalRef.current) {
+            clearInterval(holdIntervalRef.current);
+            holdIntervalRef.current = null;
+        }
+        setIsHoldingGate(false);
+        setHoldProgress(0);
+        setGateOpen(false);
+    });
 
     useEffect(() => () => {
         if (gateTimerRef.current) clearTimeout(gateTimerRef.current);
@@ -54,10 +81,7 @@ export const OracleSelectionView: React.FC<Props> = ({
             type="button"
             onClick={() => {
                 if (confirmAbandon) onAbandonRound();
-                else {
-                    setConfirmAbandon(true);
-                    setTimeout(() => setConfirmAbandon(false), 10000);
-                }
+                else setConfirmAbandon(true);
             }}
             className="ev-btn ev-btn-ghost min-h-[44px] px-4 border text-xs mt-4"
             style={{
@@ -170,11 +194,15 @@ export const OracleSelectionView: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in fade-in duration-500">
+        <div
+            ref={shellRef}
+            tabIndex={-1}
+            role="group"
+            aria-label={`Carta privada de ${oraclePlayer.name}`}
+            className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in fade-in duration-500"
+        >
             <div className="w-full max-w-sm flex items-center justify-between gap-3">
                 <h1
-                    ref={headingRef}
-                    tabIndex={-1}
                     className="text-lg font-extrabold leading-snug break-words min-w-0"
                     style={{ color: theme.text }}
                 >

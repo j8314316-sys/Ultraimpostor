@@ -64,7 +64,7 @@ export function createNewProgression(uid: string): PlayerProgression {
 export function loadAllProgressions(): Record<string, PlayerProgression> {
     // Persistencia versionada (Fase 2): JSON corrupto se respalda y no
     // sobrescribe la progresión; el formato legado se migra al guardar.
-    const { data } = loadVersioned<unknown>(STORAGE_KEY);
+    const { data } = loadVersioned<unknown>(STORAGE_KEY, undefined, 'object');
     if (data === null) return {};
     return sanitizeProgressions(data, createNewProgression);
 }

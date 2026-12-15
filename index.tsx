@@ -5,7 +5,7 @@ import './index.css';
 // Fuentes auto-hospedadas solo woff2 (fonts.css): sin Google Fonts
 // en la primera carga ni sin conexión, y sin .woff muertos en dist.
 import './fonts.css';
-import { registerEntreveloPwa } from './pwa';
+import { registerEntreveloPwa, watchEntreveloPhase } from './pwa';
 import { captureInstallPrompt } from './utils/pwaSupport';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -13,6 +13,10 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 // el registro del SW espera a reposo para no competir con el
 // primer pintado. La actualización sigue diferida a setup.
 captureInstallPrompt();
+// La fase se escucha desde ya: si la mesa empieza antes de que el
+// registro diferido del SW ocurra, la actualización no debe creer
+// que seguimos en setup y recargar a mitad de revelado.
+watchEntreveloPhase();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

@@ -7,6 +7,7 @@ import { ThemeConfig } from '../../types';
 import { Minus, Plus } from 'lucide-react';
 import { vibrate } from '../../utils/haptics';
 import { withAlpha, readableAccent, alertTextColor } from '../../utils/color';
+import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 
 // ---------------------------------------------------------------------------
 // SectionContainer
@@ -152,7 +153,7 @@ export const PremiumToggle: React.FC<{
     useEffect(() => {
         let t: number;
         if (confirming) {
-            t = window.setTimeout(() => setConfirming(false), 10000);
+            t = window.setTimeout(() => setConfirming(false), CONFIRM_WINDOW_MS);
         }
         return () => clearTimeout(t);
     }, [confirming]);

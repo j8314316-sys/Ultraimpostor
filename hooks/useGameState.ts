@@ -13,7 +13,7 @@ import {
 } from '../types';
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
 import { generateGameData } from '../utils/gameLogic';
-import { generateArchitectOptions, realHints } from '../utils/lexicon/wordSelection';
+import { generateArchitectOptions, nextRotationCategory, realHints } from '../utils/lexicon/wordSelection';
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
@@ -29,10 +29,12 @@ import { normalizeCategoryKey, wordPairKey } from '../utils/categoryId';
 import {
     MAX_USER_CATEGORIES,
     USER_CATEGORIES_STORAGE_KEY,
+    countDroppedUserCategoryData,
     createUserCategoryId,
     exportUserCategories,
     mergeUserCategories,
     parseUserCategoriesImport,
+    pruneCategoryPresets,
     pruneCategoryReferences,
     sanitizeUserCategories,
     validateUserCategory,
@@ -62,6 +64,7 @@ import {
     normalizePlayerName,
     sanitizePlayerList,
     stripTextControls,
+    truncateText,
 } from '../utils/identity';
 import { shouldApplyDecision } from '../utils/protocols/decisionGuard';
 import {
@@ -73,6 +76,7 @@ import {
 import {
     InProgressRound,
     StoredPlayerProfile,
+    backupCorruptValue,
     emptyHistory,
     loadVersioned,
     migrateProfiles,
@@ -126,7 +130,8 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
         difficulty: 'normal',
         displayTime: 10,
         wordCount: 5,
-        highlightIntensity: 0.5
+        highlightIntensity: 0.5,
+        timeMultiplier: 1
     },
     categoryRepetitionAvoidance: 'medium',
     rareCategoryBoost: false,
@@ -158,7 +163,7 @@ const STORAGE_KEY_PERF_SNAPSHOT = 'impostor_perf_snapshot_v1';
 export const STORAGE_KEY_REDUCED_MOTION = 'impostor_reduced_motion_v1';
 
 /** Campos que el Modo ligero «Siempre» fuerza mientras está activo. */
-type PerfSnapshot = Pick<
+export type PerfSnapshot = Pick<
     GameState['settings'],
     'impostorEffects' | 'shuffleEnabled' | 'hapticFeedback' | 'holdRevealSpeed'
 >;
@@ -174,21 +179,31 @@ const perfSnapshotOf = (settings: GameState['settings']): PerfSnapshot => ({
     hapticFeedback: settings.hapticFeedback,
     holdRevealSpeed: settings.holdRevealSpeed,
 });
-const loadPerfSnapshot = (): PerfSnapshot | null => {
+/** Valida un snapshot crudo (almacén local o sobre de exportación). */
+export const sanitizePerfSnapshot = (raw: unknown): PerfSnapshot | null => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const parsed = raw as Partial<PerfSnapshot>;
+    if (typeof parsed.impostorEffects !== 'boolean' ||
+        typeof parsed.shuffleEnabled !== 'boolean' ||
+        typeof parsed.hapticFeedback !== 'boolean' ||
+        !['low', 'medium', 'high'].includes(parsed.holdRevealSpeed as string)) {
+        return null;
+    }
+    return {
+        impostorEffects: parsed.impostorEffects,
+        shuffleEnabled: parsed.shuffleEnabled,
+        hapticFeedback: parsed.hapticFeedback,
+        holdRevealSpeed: parsed.holdRevealSpeed as PerfSnapshot['holdRevealSpeed'],
+    };
+};
+export const loadPerfSnapshot = (): PerfSnapshot | null => {
     try {
         const raw = localStorage.getItem(STORAGE_KEY_PERF_SNAPSHOT);
         if (!raw) return null;
-        const parsed = JSON.parse(raw) as Partial<PerfSnapshot>;
-        if (typeof parsed.impostorEffects !== 'boolean' ||
-            typeof parsed.shuffleEnabled !== 'boolean' ||
-            typeof parsed.hapticFeedback !== 'boolean' ||
-            !['low', 'medium', 'high'].includes(parsed.holdRevealSpeed as string)) {
-            return null;
-        }
-        return parsed as PerfSnapshot;
+        return sanitizePerfSnapshot(JSON.parse(raw));
     } catch { return null; }
 };
-const savePerfSnapshot = (snapshot: PerfSnapshot | null): void => {
+export const savePerfSnapshot = (snapshot: PerfSnapshot | null): void => {
     try {
         if (snapshot) localStorage.setItem(STORAGE_KEY_PERF_SNAPSHOT, JSON.stringify(snapshot));
         else localStorage.removeItem(STORAGE_KEY_PERF_SNAPSHOT);
@@ -218,21 +233,40 @@ const getCanonicalPairKeys = (): ReadonlySet<string> => {
 const loadInitialUserCategories = (): {
     categories: UserCategory[];
     unreliable: boolean;
+    droppedOnLoad: boolean;
 } => {
-    const result = loadVersioned<unknown>(USER_CATEGORIES_STORAGE_KEY);
+    const result = loadVersioned<unknown>(USER_CATEGORIES_STORAGE_KEY, undefined, 'array');
+    const categories = sanitizeUserCategories(result.data, CANONICAL_NAMES);
+    const unreliable = userCategoriesLoadIsUnreliable(result);
+    // Saneado que descarta (nombre que ahora colisiona con el
+    // catálogo, pares que ya no validan, topes): el guardado de
+    // montaje escribiría la lista podada y lo descartado se perdería
+    // en silencio. Se respalda el crudo como los corruptos y se
+    // avisa una vez; el resto cargó bien, así que no se bloquean
+    // los demás guardados como en la carga no fiable.
+    const dropped = countDroppedUserCategoryData(result.data, categories);
+    const droppedOnLoad = !unreliable && (dropped.categories > 0 || dropped.pairs > 0);
+    if (droppedOnLoad) {
+        try {
+            const raw = localStorage.getItem(USER_CATEGORIES_STORAGE_KEY);
+            if (raw) backupCorruptValue(localStorage, USER_CATEGORIES_STORAGE_KEY, raw);
+        } catch { /* sin almacenamiento: el aviso sigue saliendo */ }
+    }
     return {
-        categories: sanitizeUserCategories(result.data, CANONICAL_NAMES),
+        categories,
+        droppedOnLoad,
         // Corrupto/futuro/forma inesperada: las propias no se
         // registran y el saneado de los demás almacenes podaría sus
         // referencias custom: en memoria. La bandera bloquea los
         // guardados que harían esa poda permanente en disco.
-        unreliable: userCategoriesLoadIsUnreliable(result),
+        unreliable,
     };
 };
 
 const initialUserCategoriesLoad = loadInitialUserCategories();
 const initialUserCategories = initialUserCategoriesLoad.categories;
 const userCategoriesUnreliable = initialUserCategoriesLoad.unreliable;
+const userCategoriesDroppedOnLoad = initialUserCategoriesLoad.droppedOnLoad;
 // Registro custom: ANTES de sanear historial/ajustes/presets/conjuntos
 // y la ronda restaurada (abajo y en los useState iniciales). El
 // registro ligero ya trae los IDs canónicos del manifiesto; sin este
@@ -241,12 +275,12 @@ const userCategoriesUnreliable = initialUserCategoriesLoad.unreliable;
 registerUserCategories(initialUserCategories);
 
 const loadInitialHistory = (): GameState['history'] => {
-    const { data } = loadVersioned<unknown>(STORAGE_KEY_HISTORY);
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_HISTORY, undefined, 'object');
     return data === null ? emptyHistory() : sanitizeHistory(data);
 };
 
 const loadInitialSettings = (): GameState['settings'] => {
-    const { data } = loadVersioned<unknown>(STORAGE_KEY_SETTINGS);
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_SETTINGS, undefined, 'object');
     return data === null ? DEFAULT_SETTINGS : sanitizeSettings(data, DEFAULT_SETTINGS);
 };
 
@@ -273,7 +307,7 @@ const initialSettings = loadInitialSettings();
 })();
 
 const loadInitialSession = (): { players: Player[]; impostorCount: number } => {
-    const { data } = loadVersioned<unknown>(STORAGE_KEY_SESSION);
+    const { data } = loadVersioned<unknown>(STORAGE_KEY_SESSION, undefined, 'object');
     if (data && typeof data === 'object') {
         const record = data as Record<string, unknown>;
         const players = sanitizePlayerList(record.players);
@@ -301,7 +335,7 @@ const initialHistory = loadInitialHistory();
 const initialSession = loadInitialSession();
 
 const loadInitialOnboarding = (): OnboardingState => {
-    const { data } = loadVersioned<unknown>(ONBOARDING_STORAGE_KEY);
+    const { data } = loadVersioned<unknown>(ONBOARDING_STORAGE_KEY, undefined, 'object');
     const state = data === null ? emptyOnboarding() : sanitizeOnboarding(data);
     // Quien ya ha jugado no necesita la intro de primera vez.
     return initialHistory.roundCounter > 0 && !state.introSeen
@@ -312,9 +346,9 @@ const loadInitialOnboarding = (): OnboardingState => {
 const initialOnboarding = loadInitialOnboarding();
 
 const loadInitialProfiles = (): StoredPlayerProfile[] => {
-    const { data: profilesData } = loadVersioned<unknown>(STORAGE_KEY_PROFILES);
+    const { data: profilesData } = loadVersioned<unknown>(STORAGE_KEY_PROFILES, undefined, 'array');
     const existing = sanitizeProfiles(profilesData);
-    const { data: savedData } = loadVersioned<unknown>(STORAGE_KEY_SAVED_PLAYERS);
+    const { data: savedData } = loadVersioned<unknown>(STORAGE_KEY_SAVED_PLAYERS, undefined, 'array');
     const savedNames = Array.isArray(savedData)
         ? savedData.filter((n): n is string => typeof n === 'string')
         : [];
@@ -339,7 +373,7 @@ const withProfileIds = (players: Player[]): Player[] =>
 // ni se borra; abrir una versión antigua no debe destruirla.
 let inProgressFutureVersion = false;
 const loadRestoredRound = (): InProgressRound | null => {
-    const { data, futureVersion } = loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS);
+    const { data, futureVersion } = loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS, undefined, 'object');
     if (futureVersion) { inProgressFutureVersion = true; return null; }
     if (data === null) return null;
     const round = sanitizeInProgressRound(data);
@@ -386,14 +420,23 @@ const INITIAL_STATE: GameState = {
 export const useGameState = () => {
     const [playerProfiles, setPlayerProfiles] = useState<StoredPlayerProfile[]>(initialProfiles);
     const [settingsPresets, setSettingsPresets] = useState<SettingsPreset[]>(() => {
-        const { data } = loadVersioned<unknown>(STORAGE_KEY_PRESETS);
-        return sanitizeSettingsPresets(data, DEFAULT_SETTINGS);
+        const { data } = loadVersioned<unknown>(STORAGE_KEY_PRESETS, undefined, 'array');
+        // Perfiles guardados antes del tiempo extra de Memoria no
+        // traen el campo: heredan el multiplicador actual, no el de
+        // fábrica, para que cargarlos no resetee la preferencia.
+        return sanitizeSettingsPresets(data, {
+            ...DEFAULT_SETTINGS,
+            memoryModeConfig: {
+                ...DEFAULT_SETTINGS.memoryModeConfig,
+                timeMultiplier: initialSettings.memoryModeConfig.timeMultiplier,
+            },
+        });
     });
     const [userCategories, setUserCategories] = useState<UserCategory[]>(initialUserCategories);
     // Conjuntos de categorías en fuente única: modal e inline ya no
     // tienen fotos separadas que puedan pisarse al cambiar de layout.
     const [categoryPresets, setCategoryPresets] = useState<CategoryPreset[]>(() => {
-        const { data } = loadVersioned<unknown>(STORAGE_KEY_CATEGORY_PRESETS);
+        const { data } = loadVersioned<unknown>(STORAGE_KEY_CATEGORY_PRESETS, undefined, 'array');
         return sanitizeCategoryPresets(data) as CategoryPreset[];
     });
     const [onboarding, setOnboarding] = useState<OnboardingState>(initialOnboarding);
@@ -515,7 +558,12 @@ export const useGameState = () => {
             // sesión y ya se confirmó, retirarla sí es seguro (y
             // necesario: el historial no se está guardando y al
             // reabrir resucitaría como no confirmada).
+            // Con una ronda restaurada pendiente de decidir tampoco se
+            // retira: el diálogo sigue en pantalla y el snapshot es la
+            // única copia si la app se cierra o el SW recarga en setup.
+            // El borrado explícito vive en discard/abandon.
             if ((gameState.phase === 'setup' || gameState.phase === 'results') &&
+                !restoredRound &&
                 !inProgressFutureVersion &&
                 !(userCategoriesUnreliable && !gameState.pendingRound?.confirmed)) {
                 try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
@@ -572,6 +620,7 @@ export const useGameState = () => {
         gameState.sifonData,
         gameState.prismaData,
         gameState.magistradoData,
+        restoredRound,
     ]);
 
     // data-perf (modo ligero efectivo, manual o adaptativo) lo
@@ -678,7 +727,18 @@ export const useGameState = () => {
         ].every(key => key in newSettings);
 
         if (isFullReplace) {
-            savePerfSnapshot(nextPreference === 'on' ? perfSnapshotOf(merged) : null);
+            // Si ya estabas en «Siempre» y sigues en «Siempre», los
+            // campos que trae el reemplazo ya vienen aligerados:
+            // rehacer el snapshot desde ellos perdía los originales
+            // (importar una copia antigua sin snapshot, cargar un
+            // perfil guardado en ligero). Se conserva el existente;
+            // si la copia trae snapshot propio, quien importa lo
+            // restaura después (SystemSection).
+            const keepExisting = nextPreference === 'on' &&
+                prevPreference === 'on' && loadPerfSnapshot() !== null;
+            if (!keepExisting) {
+                savePerfSnapshot(nextPreference === 'on' ? perfSnapshotOf(merged) : null);
+            }
         } else if (nextPreference === 'on' && prevPreference !== 'on') {
             // Entrar en «Siempre»: guardar lo del usuario y aplicar el
             // preset ligero encima.
@@ -712,7 +772,7 @@ export const useGameState = () => {
      * 50 perfiles: nunca se borra el más antiguo en silencio.
      */
     const saveSettingsPreset = useCallback((name: string): boolean => {
-        const trimmed = name.trim().slice(0, 40);
+        const trimmed = truncateText(name.trim(), 40);
         if (!trimmed) return false;
         if (settingsPresets.length >= 50) return false;
         const key = normalizePlayerName(trimmed);
@@ -751,9 +811,17 @@ export const useGameState = () => {
             experiencePresetBackup: null,
             experiencePresetApplied: null,
         };
-        savePerfSnapshot(
-            settings.performancePreference === 'on' ? perfSnapshotOf(settings) : null
-        );
+        // Igual que en el reemplazo completo: un perfil guardado en
+        // «Siempre» trae los campos ya aligerados y no debe pisar
+        // el snapshot con los originales de este dispositivo.
+        const keepExisting = settings.performancePreference === 'on' &&
+            prev.settings.performancePreference === 'on' &&
+            loadPerfSnapshot() !== null;
+        if (!keepExisting) {
+            savePerfSnapshot(
+                settings.performancePreference === 'on' ? perfSnapshotOf(settings) : null
+            );
+        }
         setGameState({ ...prev, settings });
         return { droppedCategories, fellBackToAll };
     }, [settingsPresets, setGameState]);
@@ -936,8 +1004,17 @@ export const useGameState = () => {
                     prev.settings.selectedCategories,
                     prev.history,
                     [result.wordPair.civ],
-                    // Explorador: no ofrecer categorías ya jugadas en el ciclo.
-                    prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []
+                    // Explorador: no ofrecer categorías ya jugadas en el
+                    // ciclo. Rotación: tampoco la de la ronda siguiente.
+                    [
+                        ...(prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []),
+                        ...(prev.settings.rotationMode
+                            ? [nextRotationCategory(
+                                prev.settings.selectedCategories, prev.history,
+                                prev.settings.favoriteCategories || [])].filter(
+                                (c): c is string => !!c)
+                            : []),
+                    ]
                 );
                 pendingRound = {
                     ...pendingRound,
@@ -1000,7 +1077,15 @@ export const useGameState = () => {
             prev.settings.selectedCategories,
             prev.history,
             [...pending.architectOfferedWords, pending.initialWordPair.civ],
-            prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []
+            [
+                ...(prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []),
+                ...(prev.settings.rotationMode
+                    ? [nextRotationCategory(
+                        prev.settings.selectedCategories, prev.history,
+                        prev.settings.favoriteCategories || [])].filter(
+                        (c): c is string => !!c)
+                    : []),
+            ]
         );
         setGameState({
             ...prev,
@@ -1348,6 +1433,8 @@ export const useGameState = () => {
         const result = applyExperiencePreset(prev.settings, prev.impostorCount, presetId, {
             playerCount: prev.players.length,
             magistradoMinPlayers: prev.settings.magistradoMinPlayers,
+            // Preferencia de accesibilidad: el preset no la resetea.
+            memoryTimeMultiplier: prev.settings.memoryModeConfig.timeMultiplier,
             userCategoryIds: userCategories.map(c => c.id),
         });
         setGameState({
@@ -1439,6 +1526,10 @@ export const useGameState = () => {
 
     const deleteUserCategory = useCallback((id: string) => {
         setUserCategories(prev => prev.filter(c => c.id !== id));
+        // Los conjuntos se podan aquí, no en el efecto del selector:
+        // ese efecto corre antes de re-registrar las propias y el ID
+        // borrado aún figuraba como vivo (ver pruneCategoryPresets).
+        setCategoryPresets(prev => pruneCategoryPresets(prev, id));
         const prev = stateRef.current;
         const refs = pruneCategoryReferences({
             selectedCategories: prev.settings.selectedCategories,
@@ -1581,6 +1672,7 @@ export const useGameState = () => {
         currentWordPair,
         restoredRound,
         userCategoriesUnreliable,
+        userCategoriesDroppedOnLoad,
         actions,
     };
 };

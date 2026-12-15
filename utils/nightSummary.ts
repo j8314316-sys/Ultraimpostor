@@ -93,6 +93,22 @@ export const nightTotalAfterAppend = (
  * (últimas 12 h); lo más viejo queda «antes de esta noche» y no se
  * mezcla.
  */
+/**
+ * Última sesión dentro de una lista ordenada: corta por el último
+ * hueco mayor que el de sesión. El hueco solo se aplicaba al añadir
+ * (`appendNightRecord`); unos registros mezclados por importación o
+ * saneado (o logs legacy a 10 h de distancia dentro de la ventana
+ * de 12 h) se resumían como una sola «noche» de dos sesiones.
+ */
+const lastSession = (records: NightRoundRecord[]): NightRoundRecord[] => {
+    for (let i = records.length - 1; i > 0; i--) {
+        if (records[i].timestamp - records[i - 1].timestamp > NIGHT_GAP_MS) {
+            return records.slice(i);
+        }
+    }
+    return records;
+};
+
 export const deriveNightRecords = (
     history: GameState['history'],
     now = Date.now()
@@ -101,22 +117,29 @@ export const deriveNightRecords = (
     if (stored.length > 0) {
         const last = stored[stored.length - 1];
         if (now - last.timestamp <= NIGHT_GAP_MS) {
+            const session = lastSession(stored);
+            const cut = stored.length - session.length;
             return {
-                records: stored,
-                legacyRounds: 0,
-                totalRounds: Math.max(history.nightRoundsTotal || 0, stored.length),
+                records: session,
+                legacyRounds: cut,
+                // Si hubo corte, el total guardado mezclaba sesiones:
+                // manda el sufijo. Sin corte, el total puede superar
+                // el cap de registros conservados.
+                totalRounds: cut > 0
+                    ? session.length
+                    : Math.max(history.nightRoundsTotal || 0, stored.length),
             };
         }
         return { records: [], legacyRounds: stored.length, totalRounds: 0 };
     }
     const logs = history.matchLogs || [];
-    const recent = sortNightRecords(
+    const recent = lastSession(sortNightRecords(
         logs
             .filter(log => log.timestamp <= now + FUTURE_TOLERANCE_MS &&
                 now - log.timestamp <= 12 * 60 * 60 * 1000)
             .map(nightRecordFromLog),
         now
-    );
+    ));
     return {
         records: recent,
         legacyRounds: logs.length - recent.length,
@@ -232,7 +255,9 @@ export const nightSummaryShareText = (
     for (const round of summary.rounds) {
         const base = `· Ronda ${round.round}: ${round.categoryName}${round.isTroll ? ' (Pandora)' : ''}`;
         lines.push(includeSpoilers && round.word
-            ? `${base} — palabra «${round.word}», impostor${(round.impostors?.length ?? 0) > 1 ? 'es' : ''}: ${(round.impostors || []).join(', ')}`
+            ? `${base} — palabra «${round.word}», ${(round.impostors?.length ?? 0) === 0
+                ? 'sin impostor'
+                : `impostor${(round.impostors?.length ?? 0) > 1 ? 'es' : ''}: ${(round.impostors || []).join(', ')}`}`
             : base);
     }
     lines.push('Todos saben la palabra. Menos uno.');

@@ -63,19 +63,19 @@ export const matchesSearch = (query: string, keywords: string): boolean => {
 
 export const SECTION_KEYWORDS = {
     categorias:
-        'categorias logica repeticion anti-repeticion antirepeticion modo rotacion modo explorador mazo rareza seleccion manual favoritas favorita solo favoritas propias personalizadas crear',
+        'categorias logica repeticion anti-repeticion antirepeticion modo rotacion modo explorador mazo rareza seleccion manual favoritas favorita solo favoritas propias personalizadas crear impulso rareza',
     fiesta:
         'fiesta party alcohol sin alcohol intensidad retos voz altavoz mensajes frecuencia aperitivo hora punta after hours resaca camarero vip alguacil bufon cronista anfitrion roles sociales brindis hidratacion agua pausa',
     magistrado:
         'magistrado alcalde minimo jugadores protocolo desempate mesa',
     revelacion:
-        'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol modo discreto secreto haptico vibracion metodo',
+        'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol modo discreto secreto haptico haptica vibracion metodo',
     memoria:
-        'memoria dificultad recordar palabras fugaces retencion',
+        'memoria dificultad recordar palabras fugaces retencion tiempo extra multiplicador accesibilidad lector',
     visual:
         'visual tema temas claro clara oscuro colores estetica apariencia fondo brillo exclusivo sensorial vibrante retro estatico premium',
     interfaz:
-        'interfaz diseno pestanas tabs navegacion nivel popups avisos accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla',
+        'interfaz diseno pestanas tabs navegacion nivel popups avisos accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla silenciar notificaciones prestigio',
     sensorial:
         'sensorial audio volumen sonido musica efectos de impostor particulas pases barajar barajado animacion puerta pasar movil telefono neutro neutra transicion entre jugadores orden jugadores rotar',
     rendimiento:
@@ -85,7 +85,7 @@ export const SECTION_KEYWORDS = {
     sistema:
         'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos privacidad borrar eliminar instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion',
     estadisticas:
-        'estadisticas stats infinitum progreso progresion clasificacion ranking xp historial rondas medallas desbloqueos trofeos objetos',
+        'estadisticas stats infinitum progreso progresion clasificacion ranking xp historial rondas medallas desbloqueos trofeos objetos prestigio rangos sets',
 } as const;
 
 export type SettingsSectionId = keyof typeof SECTION_KEYWORDS;

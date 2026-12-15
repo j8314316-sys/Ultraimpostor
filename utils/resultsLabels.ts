@@ -1,0 +1,16 @@
+/**
+ * Etiqueta de la «pista» del impostor en resultados.
+ *
+ * El campo `word` del impostor no siempre es una pista: Eclipse y
+ * Sifón-Silencio dejan el marcador «MODO FANTASMA — SIN PISTAS» y un
+ * impostor sifonado lleva «Tu compañero impostor X te ha robado la
+ * pista». Anteponer «Pista: » a eso mentía («Pista: MODO FANTASMA —
+ * SIN PISTAS»). Aquí se clasifica antes de etiquetar.
+ */
+export function impostorHintLabel(word: string | undefined | null): string {
+    const text = (word || '').trim();
+    if (!text || text.startsWith('ERES')) return 'Impostor sin pista';
+    if (/^MODO FANTASMA/i.test(text)) return 'Modo fantasma — sin pistas';
+    if (/te ha robado la pista/i.test(text)) return text;
+    return `Pista: ${text.replace(/^PISTAS?:\s*/i, '')}`;
+}

@@ -7,6 +7,7 @@ import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
 import { vibrate } from '../utils/haptics';
+import { useAutoHideOnBackground } from '../hooks/useAutoHide';
 
 interface Props {
     player: GamePlayer;
@@ -14,6 +15,8 @@ interface Props {
     color: string;
     onRevealStart: () => void;
     onRevealEnd: () => void;
+    /** Se llama al taparse sola en segundo plano, sin avanzar. */
+    onRevealHide?: () => void;
     nextAction: (viewTime: number) => void;
     readyForNext: boolean;
     isLastPlayer: boolean;
@@ -39,7 +42,8 @@ export const IdentityCard: React.FC<Props> = ({
     theme, 
     color, 
     onRevealStart, 
-    onRevealEnd, 
+    onRevealEnd,
+    onRevealHide,
     nextAction, 
     readyForNext, 
     isLastPlayer, 
@@ -149,12 +153,10 @@ export const IdentityCard: React.FC<Props> = ({
         window.addEventListener('pointerup', handleGlobalRelease);
         window.addEventListener('touchend', handleGlobalRelease);
         window.addEventListener('pointercancel', handleGlobalRelease);
-        window.addEventListener('blur', handleGlobalRelease);
         return () => {
             window.removeEventListener('pointerup', handleGlobalRelease);
             window.removeEventListener('touchend', handleGlobalRelease);
             window.removeEventListener('pointercancel', handleGlobalRelease);
-            window.removeEventListener('blur', handleGlobalRelease);
         };
     }, [onRevealEnd, player.isOracle, oracleSelectionMade, isHolding]);
 
@@ -212,6 +214,28 @@ export const IdentityCard: React.FC<Props> = ({
         onRevealEnd();
         requestAnimationFrame(applyDragTransform);
     };
+
+    // Segundo plano con la carta abierta: se tapa sin contar como
+    // vista ni avanzar (antes, blur solo soltaba si el dedo seguía
+    // apoyado; la carta del Oráculo bloqueada abierta y el
+    // alternado por teclado/TalkBack quedaban reveladas al volver
+    // —y en la miniatura de recientes—). Al regresar hay que
+    // mantener de nuevo, como si nada hubiera pasado.
+    const coverOnBackground = () => {
+        if (!isHoldingRef.current) return;
+        isPointerDown.current = false;
+        setIsDragging(false);
+        dragPos.current = { x: 0, y: 0 };
+        if (viewStartTime.current > 0) {
+            totalViewTime.current += Date.now() - viewStartTime.current;
+            viewStartTime.current = 0;
+        }
+        isHoldingRef.current = false;
+        setIsHolding(false);
+        onRevealHide?.();
+        requestAnimationFrame(applyDragTransform);
+    };
+    useAutoHideOnBackground(isHolding, coverOnBackground);
 
     const handlePointerDown = (e: React.PointerEvent) => {
         // Con la carta del Oráculo bloqueada abierta, los botones de
@@ -416,7 +440,10 @@ export const IdentityCard: React.FC<Props> = ({
                         style={{
                             boxShadow: idleShadowOuter,
                             opacity: (isHolding || isArchitectLoading) ? 0 : 1,
-                            willChange: 'opacity',
+                            // Sin willChange permanente: la transición
+                            // de opacidad promueve la capa sola y en
+                            // reposo no quedan dos capas de sombra
+                            // retenidas en GPU.
                             borderRadius: theme.radius
                         }}
                     />
@@ -425,7 +452,6 @@ export const IdentityCard: React.FC<Props> = ({
                         style={{
                             boxShadow: revealShadowOuter,
                             opacity: (isHolding || isArchitectLoading) ? 1 : 0,
-                            willChange: 'opacity',
                             borderRadius: theme.radius
                         }}
                     />

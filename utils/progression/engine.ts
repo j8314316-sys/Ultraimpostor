@@ -101,7 +101,7 @@ export function updateCounters(
     // mirada / restaurada) no entra en la ventana de últimas 10.
     const vt = Math.min(Math.max(player.viewTime || 0, 0) / 1000, 120);
     c.totalViewTimeSeconds += vt;
-    // En Memoria el tiempo es el displayTime configurado, igual para
+    // En Memoria el tiempo es el efectivo configurado, igual para
     // todos: no debe alimentar medallas de rápido/lento ni la ventana.
     const memoryRound = !!gameState.settings.memoryModeConfig?.enabled;
     if (!memoryRound && vt > 0) {
