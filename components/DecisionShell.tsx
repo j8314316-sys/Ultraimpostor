@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Fingerprint } from 'lucide-react';
+import { Check, EyeOff, Fingerprint } from 'lucide-react';
 import { ThemeConfig } from '../types';
 import { readableOn } from '../utils/color';
 import { useInitialFocus } from '../hooks/useDialog';
@@ -29,8 +29,16 @@ interface ShellProps {
     note?: React.ReactNode;
     /** Controles extra sobre la barra de confirmar (p. ej. regenerar). */
     extra?: React.ReactNode;
+    /** Dentro de la carcasa de la carta (silueta igualada): mismo
+        marco exterior que una carta normal, opciones compactas y
+        scroll interior si no caben, confirmar fijo al pie del marco. */
+    compact?: boolean;
+    /** Ocultar a la puerta neutra conservando la selección. */
+    onHide?: () => void;
     children: React.ReactNode;
 }
+
+const CompactContext = React.createContext(false);
 
 export const DecisionShell: React.FC<ShellProps> = ({
     theme,
@@ -41,6 +49,8 @@ export const DecisionShell: React.FC<ShellProps> = ({
     onConfirm,
     note,
     extra,
+    compact = false,
+    onHide,
     children,
 }) => {
     // Foco inicial en un contenedor neutro, nunca en el título: el
@@ -55,32 +65,50 @@ export const DecisionShell: React.FC<ShellProps> = ({
             tabIndex={-1}
             role="group"
             aria-label={`Decisión privada de ${playerName}`}
-            className="flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in slide-in-from-bottom-4 duration-500"
+            className={compact
+                ? 'flex flex-col h-full w-full items-center px-4 pt-4 overflow-hidden relative z-10 animate-in fade-in duration-200'
+                : 'flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in slide-in-from-bottom-4 duration-500'}
         >
-            <h3
-                className="w-full max-w-sm text-center text-lg font-extrabold leading-snug break-words"
-                style={{ color: theme.text }}
-            >
-                {playerName} · {heading}
-            </h3>
-
-            <div className="w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4">
-                {children}
+            <div className={`w-full ${compact ? '' : 'max-w-sm'} flex items-start justify-between gap-2`}>
+                <h3
+                    className={`flex-1 text-center font-extrabold leading-snug break-words ${compact ? 'text-sm' : 'text-lg'}`}
+                    style={{ color: theme.text }}
+                >
+                    {playerName} · {heading}
+                </h3>
+                {onHide && (
+                    <button
+                        type="button"
+                        onClick={onHide}
+                        className="ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs shrink-0"
+                        style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
+                    >
+                        <EyeOff size={14} aria-hidden="true" /> Ocultar
+                    </button>
+                )}
             </div>
 
+            <CompactContext.Provider value={compact}>
+            <div className={compact
+                ? 'w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-2 my-3'
+                : 'w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4'}>
+                {children}
+            </div>
+            </CompactContext.Provider>
+
             {note && (
-                <div className="w-full max-w-sm mb-3 text-center text-xs leading-relaxed" style={{ color: theme.text }}>
+                <div className={`w-full ${compact ? '' : 'max-w-sm'} mb-2 text-center ${compact ? 'text-[11px]' : 'text-xs'} leading-relaxed`} style={{ color: theme.text }}>
                     {note}
                 </div>
             )}
-            {extra && <div className="w-full max-w-sm mb-3">{extra}</div>}
+            {extra && <div className={`w-full ${compact ? '' : 'max-w-sm'} mb-2`}>{extra}</div>}
 
             {/* Confirmar fijo abajo: visible siempre, también
                 deshabilitado hasta elegir (sin aria-hidden: el lector
                 debe poder encontrarlo y oír qué falta). */}
             <div
-                className="ev-action-bar w-full max-w-sm mt-auto border-t"
-                style={{ background: theme.bg, borderColor: theme.border }}
+                className={`ev-action-bar w-full ${compact ? '' : 'max-w-sm'} mt-auto border-t`}
+                style={{ background: theme.bg, borderColor: theme.border, paddingBottom: compact ? '0.75rem' : undefined }}
             >
                 <button
                     type="button"
@@ -90,7 +118,7 @@ export const DecisionShell: React.FC<ShellProps> = ({
                         backgroundColor: theme.accent,
                         color: readableOn(theme.accent),
                     }}
-                    className="ev-btn ev-btn-primary w-full min-h-[56px] text-base"
+                    className={`ev-btn ev-btn-primary w-full ${compact ? 'min-h-[48px] text-sm' : 'min-h-[56px] text-base'}`}
                 >
                     {confirmLabel}
                 </button>
@@ -126,6 +154,7 @@ export const DecisionOption: React.FC<OptionProps> = ({
     title,
     description,
 }) => {
+    const compact = React.useContext(CompactContext);
     const ringColor = discreetMode ? theme.accent : protocolColor;
     return (
         <button
@@ -133,7 +162,7 @@ export const DecisionOption: React.FC<OptionProps> = ({
             onClick={onSelect}
             aria-pressed={selected}
             disabled={disabled}
-            className={`ev-inner ev-pressable relative w-full p-4 border text-left ${selected ? 'ev-selected' : ''} ${disabled ? 'opacity-55' : ''}`}
+            className={`ev-inner ev-pressable relative w-full ${compact ? 'p-3' : 'p-4'} border text-left ${selected ? 'ev-selected' : ''} ${disabled ? 'opacity-55' : ''}`}
             style={{
                 '--ev-ring': ringColor,
                 // Borde siempre 2px: al seleccionar no se desplaza el contenido.
@@ -168,10 +197,10 @@ export const DecisionOption: React.FC<OptionProps> = ({
                     </span>
                 )}
             </span>
-            <span className="block text-base font-extrabold leading-snug break-words" style={{ color: theme.text }}>
+            <span className={`block ${compact ? 'text-sm' : 'text-base'} font-extrabold leading-snug break-words`} style={{ color: theme.text }}>
                 {title}
             </span>
-            <span className="block text-xs leading-relaxed mt-1" style={{ color: theme.sub }}>
+            <span className={`block ${compact ? 'text-[11px] leading-snug' : 'text-xs leading-relaxed'} mt-1`} style={{ color: theme.sub }}>
                 {description}
             </span>
             {disabled && (

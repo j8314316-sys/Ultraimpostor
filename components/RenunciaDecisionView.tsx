@@ -15,6 +15,9 @@ interface Props {
   initialSelected?: RenunciaDecision | null;
   onSelectionChange?: (selected: RenunciaDecision | null) => void;
   onDecision: (decision: RenunciaDecision) => void;
+  /** Dentro de la carcasa de la carta (silueta igualada). */
+  compact?: boolean;
+  onHide?: () => void;
 }
 
 export const RenunciaDecisionView: React.FC<Props> = ({
@@ -24,7 +27,9 @@ export const RenunciaDecisionView: React.FC<Props> = ({
   discreetMode = true,
   initialSelected = null,
   onSelectionChange,
-  onDecision
+  onDecision,
+  compact = false,
+  onHide
 }) => {
   const [selected, setSelectedState] = useState<RenunciaDecision | null>(initialSelected);
   const setSelected = (decision: RenunciaDecision) => {
@@ -42,6 +47,8 @@ export const RenunciaDecisionView: React.FC<Props> = ({
     <DecisionShell
       theme={theme}
       discreetMode={discreetMode}
+      compact={compact}
+      onHide={onHide}
       playerName={candidatePlayer.name}
       heading="eres impostor y decides qué hacer con tu plaza"
       confirmLabel={selected ? 'Confirmar y ver tu carta' : 'Elige una opción'}

@@ -15,9 +15,12 @@ interface Props {
     initialSelected?: PrismaDecision | null;
     onSelectionChange?: (selected: PrismaDecision | null) => void;
     onDecision: (decision: PrismaDecision) => void;
+    /** Dentro de la carcasa de la carta (silueta igualada). */
+    compact?: boolean;
+    onHide?: () => void;
 }
 
-export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hintCount = 2, discreetMode = true, initialSelected = null, onSelectionChange, onDecision }) => {
+export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hintCount = 2, discreetMode = true, initialSelected = null, onSelectionChange, onDecision, compact = false, onHide }) => {
     const [selected, setSelectedState] = useState<PrismaDecision | null>(initialSelected);
     const setSelected = (decision: PrismaDecision) => {
         setSelectedState(decision);
@@ -44,6 +47,8 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
         <DecisionShell
             theme={theme}
             discreetMode={discreetMode}
+            compact={compact}
+            onHide={onHide}
             playerName={player.name}
             heading="eres impostor y decides qué hacer con las pistas"
             confirmLabel={!selected ? 'Elige una opción' : selected === 'overload' ? 'Confirmar y ver pistas' : 'Confirmar y ver tu carta'}

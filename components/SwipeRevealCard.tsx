@@ -27,6 +27,14 @@ interface SwipeRevealCardProps {
     isRenunciaPending?: boolean;
     /** Propaga la pista elegida por el Oráculo a los impostores. */
     onOracleConfirm?: (hint: string) => void;
+    /** Decisión especial dentro de la misma carcasa: al completar
+        el deslizamiento se muestra esto en vez del rol (la decisión
+        va antes de ver la palabra, como siempre); al confirmar, el
+        contenido pasa a ser el rol sin cambiar el marco exterior. */
+    decisionContent?: React.ReactNode;
+    /** Renuncia fase 1: avanzar a la decisión sin tapar ni salir de
+        la carcasa (antes caía a carta hold y se delataba). */
+    onRenunciaContinue?: () => void;
 }
 
 const SWIPE_THRESHOLDS = {
@@ -46,7 +54,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     settings,
     isParty,
     isRenunciaPending,
-    onOracleConfirm
+    onOracleConfirm,
+    decisionContent,
+    onRenunciaContinue
 }) => {
     const [isRevealed, setIsRevealed] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -316,6 +326,14 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
 
     const handleProceed = () => {
         if (isExiting) return;
+        // Renuncia: la decisión aparece dentro de esta misma
+        // carcasa revelada; ni se tapa ni se sale, así que de reojo
+        // es el mismo gesto que el de cualquier jugador.
+        if (isRenunciaPending && onRenunciaContinue) {
+            accumulateViewTime();
+            onRenunciaContinue();
+            return;
+        }
         accumulateViewTime();
         // Tapar ANTES de avanzar: el secreto se desmonta en el mismo
         // toque que pulsa Siguiente, no 480 ms despues (salida de
@@ -439,7 +457,9 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                         }}
                     >
                         <div ref={revealedRef} tabIndex={-1} role="group" aria-label="Tu carta" className="h-full w-full py-8 px-6">
-                            {isRevealed ? (
+                            {isRevealed && decisionContent ? (
+                                <div className="absolute inset-0">{decisionContent}</div>
+                            ) : isRevealed ? (
                                 <RoleContent
                                     player={player}
                                     theme={theme}
@@ -496,7 +516,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             </div>
                         )}
 
-                        {isRevealed && isRenunciaPending && (
+                        {isRevealed && isRenunciaPending && !decisionContent && (
                             <div className="absolute top-4 right-4 z-50 animate-in fade-in zoom-in duration-300">
                                 <div className={`px-3 py-1.5 rounded-full border ${(settings.discreetRevealMode ?? true) ? '' : 'border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.3)] bg-purple-500/20'}`}
                             style={(settings.discreetRevealMode ?? true) ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
@@ -507,7 +527,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             </div>
                         )}
 
-                        {isRevealed && (
+                        {isRevealed && !decisionContent && (
                             <div className="absolute bottom-8 left-0 w-full flex justify-center gap-3 animate-in fade-in slide-in-from-bottom duration-500 px-6">
                                 <button
                                     type="button"
@@ -524,7 +544,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                                         style={{ backgroundColor: color, color: readableOn(color) }}
                                         className="ev-btn ev-btn-primary text-sm"
                                     >
-                                        {isRenunciaPending ? 'Continuar' : isLastPlayer ? 'A la mesa' : 'Siguiente jugador'}
+                                        {isLastPlayer ? 'A la mesa' : 'Siguiente jugador'}
                                     </button>
                                 )}
                             </div>

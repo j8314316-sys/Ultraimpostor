@@ -9,6 +9,9 @@ interface Props {
     currentOptions: [{ categoryName: string, wordPair: CategoryData }, { categoryName: string, wordPair: CategoryData }];
     onRegenerate: () => void;
     onConfirm: (selection: { categoryName: string, wordPair: CategoryData }) => void;
+    /** Dentro de la carcasa de la carta (silueta igualada). */
+    compact?: boolean;
+    onHide?: () => void;
     regenCount: number;
     theme: ThemeConfig;
     discreetMode?: boolean;
@@ -19,7 +22,7 @@ interface Props {
 
 // Auth step removed — the Hold-to-Bloom gate in RevealingView.tsx already
 // acts as the privacy barrier. This component shows only the selection screen.
-export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, onRegenerate, onConfirm, regenCount, theme, discreetMode = true, initialSelected = null, onSelectionChange }) => {
+export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, onRegenerate, onConfirm, regenCount, theme, discreetMode = true, initialSelected = null, onSelectionChange, compact = false, onHide }) => {
     const [selectedIndex, setSelectedIndexState] = useState<number | null>(initialSelected);
     const setSelectedIndex = (idx: number | null) => {
         setSelectedIndexState(idx);
@@ -36,6 +39,8 @@ export const ArchitectCuration: React.FC<Props> = ({ architect, currentOptions, 
         <DecisionShell
             theme={theme}
             discreetMode={discreetMode}
+            compact={compact}
+            onHide={onHide}
             playerName={architect.name}
             heading="eres civil y eliges la palabra de la ronda"
             confirmLabel={selectedOption ? 'Confirmar y pasar el móvil' : 'Elige una palabra'}

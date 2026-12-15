@@ -156,7 +156,7 @@ ok(!playerCard.includes('showStats') && playerCard.includes('title={player.name}
 // --- Bloque B (reparto/resultados, continuación 2026-12-14) ---
 const revealingView = read('components/views/RevealingView.tsx');
 const roleContent = read('components/RoleContent.tsx');
-ok(revealingView.includes('hasSeenCurrentCard && !explanationCovered')
+ok(revealingView.includes('(hasSeenCurrentCard || decisionOpen)')
     && !revealingView.includes('hasSeenCurrentCard && hasSifonLeak')
     && !revealingView.includes('postMemoryViewTime'),
     'reparto: explicación tras ver la carta (alcanzable en hold), sin pausa post-Memoria');
@@ -164,8 +164,32 @@ ok(roleContent.includes('Filtración: uno de los impostores tiene estas pistas')
     && memory.includes('Filtración: un impostor tiene'),
     'filtración Sifón/Prisma dentro de la carta (hold/swipe y Memoria)');
 ok(revealingView.includes('decisionHidden') && revealingView.includes('savedSifonSel')
-    && revealingView.includes('> Ocultar'),
+    && read('components/DecisionShell.tsx').includes('> Ocultar'),
     'decisiones: Ocultar a puerta neutra conservando la selección');
+// Silueta igualada (2026-12-15): Arquitecto/Sifón/Prisma/Renuncia
+// usan la carcasa del método elegido y la decisión aparece dentro
+// tras el gesto normal; ninguna rama los cae a carta hold ni a una
+// pantalla de decisión a pantalla completa.
+ok(!revealingView.includes('!isArchitectCard && !isSifonCard')
+    && !revealingView.includes('decisionScreen')
+    && (revealingView.match(/decisionContent=\{decisionContent\}/g) ?? []).length === 3,
+    'silueta: misma carcasa por método con decisión dentro (hold/swipe/Memoria)');
+// Secreto fuera del DOM hasta el gesto también en especiales: la
+// decisión solo se monta revelada (swipe), en paso reveal (Memoria,
+// sin cuenta atrás ni badges) o abierta al soltar (hold).
+ok(read('components/SwipeRevealCard.tsx').includes('isRevealed && decisionContent')
+    && read('components/SwipeRevealCard.tsx').includes('isRevealed && !decisionContent')
+    && memory.includes('decisionContent ? (')
+    && memory.includes('paused || decisionContent')
+    && memory.includes('!paused && !decisionContent && badges.map')
+    && read('components/IdentityCard.tsx').includes('decisionOpen && decisionContent'),
+    'silueta: decisión montada solo tras el gesto, sin badges ni cuenta atrás');
+// Decisión insaltable donde es obligatoria: sin botones de avance
+// con la decisión abierta en swipe/hold y sin memorizar en Memoria.
+ok(read('components/SwipeRevealCard.tsx').includes('onRenunciaContinue')
+    && read('components/IdentityCard.tsx').includes('!decisionOpen) && (!player.isOracle')
+    && revealingView.includes('decisionContent = architectSelection'),
+    'silueta: avance bloqueado hasta decidir, Renuncia sin salir de la carcasa');
 ok(revealingView.includes('playerColor(player, i, theme)') && revealingView.includes(': theme.border'),
     'puntos de progreso: pasado/futuro neutros, activo en color de jugador');
 ok(read('constants.ts').includes('export const playerColor')
@@ -366,8 +390,18 @@ ok(swipe.includes("width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))'")
 // y el cartel sube 32px + ~2 de escala 0.95, quedan ~11px limpios.
 // Antes gap 16 + subida 24 dejaba el cartel montado sobre el borde.
 ok(identity.includes('relative z-20') && identity.includes('-translate-y-8')
-    && identity.includes("'gap-6'") && 24 + 34 - (40 + 485 * 0.03 / 2) > 8,
+    && identity.includes("'gap-6 pt-8'") && 24 + 34 - (40 + 485 * 0.03 / 2) > 8,
     'cartel Tu carta: separación limpia en reposo y al mantener');
+// Cartel cortado por arriba al mantener (OnePlus 9, 2026-12-15):
+// sube 32px (16 en revisión) y necesita ese aire reservado dentro
+// de la carcasa; a 412x915 el total (aire 32 + cartel ~88 + gap 24
+// + carta 485 + gap 24 + botón 56 = 709) cabe en la zona de scroll
+// (915 - raíz 28 - chip/puntos 40 - abandonar 56 = 791) sin scroll.
+ok(identity.includes("'gap-6 pt-8'") && identity.includes("'gap-3 pt-4'")
+    && identity.includes('-translate-y-4')
+    && 32 >= 32 && 16 >= 16
+    && 32 + 88 + 24 + 485 + 24 + 56 < 915 - 28 - 40 - 56,
+    'cartel Tu carta: aire superior reservado, completo al mantener sin scroll');
 // Corte lateral visto en el OnePlus 9 (2026-12-15): la máscara del
 // aura moría en el borde de pantalla, pero el contenedor de scroll
 // recortaba en el borde de la carta (364px), donde la máscara aún

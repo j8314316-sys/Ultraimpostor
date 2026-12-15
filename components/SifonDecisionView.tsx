@@ -16,9 +16,12 @@ interface Props {
     initialSelected?: SifonDecision | null;
     onSelectionChange?: (selected: SifonDecision | null) => void;
     onDecision: (decision: SifonDecision) => void;
+    /** Dentro de la carcasa de la carta (silueta igualada). */
+    compact?: boolean;
+    onHide?: () => void;
 }
 
-export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, hintCount = 2, hasNextCandidate = false, discreetMode = true, initialSelected = null, onSelectionChange, onDecision }) => {
+export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCount, hintCount = 2, hasNextCandidate = false, discreetMode = true, initialSelected = null, onSelectionChange, onDecision, compact = false, onHide }) => {
     const [selected, setSelectedState] = useState<SifonDecision | null>(initialSelected);
     const setSelected = (decision: SifonDecision) => {
         setSelectedState(decision);
@@ -54,6 +57,8 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
         <DecisionShell
             theme={theme}
             discreetMode={discreetMode}
+            compact={compact}
+            onHide={onHide}
             playerName={player.name}
             heading="eres impostor y decides qué hacer con las pistas"
             confirmLabel={selected ? confirmText : 'Elige una opción'}

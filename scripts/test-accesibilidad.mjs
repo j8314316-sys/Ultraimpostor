@@ -67,7 +67,7 @@ ok(css.includes('[data-motion="reduced"]') && css.includes('prefers-reduced-moti
 const identity = read('components/IdentityCard.tsx');
 ok(identity.includes('toggleReveal') && identity.includes('e.detail === 0'),
     'carta hold: Enter/clic de lector alterna revelar/ocultar');
-ok(identity.includes("role={!isHolding && !isOracleLockedOpen ? 'button' : undefined}"),
+ok(identity.includes("role={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? 'button' : undefined}"),
     'carta revelada sin rol botón: el contenido se puede leer');
 ok(identity.includes("'Carta revelada.'") && !/aria-live[^>]*>\s*\{[^}]*player\.(word|role)/.test(identity),
     'aria-live neutro, sin rol/palabra');
@@ -386,7 +386,7 @@ for (const [file, label] of [
        grid.indexOf('{p.name}') < grid.indexOf("'order-4 mt-2"),
         'sala: TalkBack lee nombre/estadísticas antes que las acciones de la tarjeta extendida');
     const revealing = read('components/views/RevealingView.tsx');
-    ok(revealing.includes('hasSeenCurrentCard && !explanationCovered') &&
+    ok(revealing.includes('(hasSeenCurrentCard || decisionOpen)') &&
        !revealing.includes('cardVisible && protocolExplanation'),
         'explicación: tras ver la carta, no solo con ella visible (hold/Memoria)');
     ok((revealing.match(/setExplanationCovered\(true\)/g) || []).length >= 3 &&
