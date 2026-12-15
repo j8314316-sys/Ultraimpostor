@@ -19,6 +19,11 @@ interface Props {
     seed?: string;
     partyAlcoholFree?: boolean;
     discreetMode?: boolean;
+    /** Decisión especial dentro de la misma carcasa Memoria: tras el
+        gesto de mantener se muestra esto en vez de las palabras, sin
+        cuenta atrás ni badges (la decisión va antes de ver la
+        palabra, como siempre); al confirmar empieza la memorización. */
+    decisionContent?: React.ReactNode;
 }
 
 export const MemoryRevealCard: React.FC<Props> = ({
@@ -30,7 +35,8 @@ export const MemoryRevealCard: React.FC<Props> = ({
     onAbandonRound,
     seed,
     partyAlcoholFree = false,
-    discreetMode = true
+    discreetMode = true,
+    decisionContent
 }) => {
     // Segundos reales con el tiempo extra opt-in aplicado: la
     // cuenta, los textos y la barra usan este mismo número.
@@ -101,7 +107,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
     const remainingMsRef = useRef(displaySeconds * 1000);
     const deadlineRef = useRef(0);
     useEffect(() => {
-        if (step !== 'reveal' || paused) return;
+        if (step !== 'reveal' || paused || decisionContent) return;
         const deadline = Date.now() + remainingMsRef.current;
         deadlineRef.current = deadline;
         let doneTimeout: number | undefined;
@@ -130,7 +136,25 @@ export const MemoryRevealCard: React.FC<Props> = ({
             clearInterval(interval);
             if (doneTimeout) clearTimeout(doneTimeout);
         };
-    }, [step, paused, displaySeconds, onMemorized]);
+    }, [step, paused, displaySeconds, onMemorized, decisionContent]);
+
+    const prevDecisionRef = useRef(!!decisionContent);
+    useEffect(() => {
+        const had = prevDecisionRef.current;
+        prevDecisionRef.current = !!decisionContent;
+        if (decisionContent && step === 'done') {
+            // Renuncia: ya memorizó su carta inicial; la decisión se
+            // abre en esta misma carcasa, sin segundo intro.
+            setStep('reveal');
+        } else if (!decisionContent && had && memorizedRef.current) {
+            // Carta final de Renuncia: cuenta atrás nueva, como la
+            // de cualquier jugador.
+            memorizedRef.current = false;
+            remainingMsRef.current = displaySeconds * 1000;
+            setTimeLeft(displaySeconds);
+            setPaused(false);
+        }
+    }, [decisionContent, step, displaySeconds]);
 
     useAutoHideOnBackground(step === 'reveal' || isHolding, () => {
         // Mantener a medias en segundo plano no debe disparar el
@@ -179,7 +203,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
 
     // Estado vacío: sin palabras no hay nada que memorizar; error
     // neutro con salida en vez de una cuenta atrás sobre el vacío.
-    if (wordsToShow.length === 0) {
+    if (wordsToShow.length === 0 && !decisionContent) {
         return (
             <div className="flex flex-col items-center justify-center w-full h-full relative p-6 text-center">
                 <p className="ev-section-title" style={{ color: theme.text }}>
@@ -282,9 +306,14 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         </p>
                     </div>
 
-                    {/* Pausa en segundo plano: ni palabras ni badges;
-                        la cuenta atrás queda congelada. */}
-                    {paused ? (
+                    {/* Decisión especial: mismo marco Memoria, sin
+                        palabras ni badges hasta confirmar. */}
+                    {decisionContent ? (
+                        <div className="order-3 w-full my-4 rounded-xl border-2 overflow-hidden h-[min(28rem,calc(100dvh-18rem))]"
+                            style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}>
+                            {decisionContent}
+                        </div>
+                    ) : paused ? (
                         <div className="order-3 flex-1 w-full flex flex-col items-center justify-center gap-3 my-4 p-6 rounded-xl border-2 text-center"
                             style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}>
                             <Eye size={32} style={{ color: theme.text }} aria-hidden="true" />
@@ -375,7 +404,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         palabras perecederas se leen antes que Nexus/
                         Fiesta/filtraciones, con la cuenta corriendo. */}
                     <div className="order-2 flex flex-wrap justify-center content-start gap-2 mt-1 min-h-[44px] w-full">
-                            {!paused && badges.map(badge => (
+                            {!paused && !decisionContent && badges.map(badge => (
                                 <span
                                     key={badge.label}
                                     className="flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-black uppercase tracking-wider"

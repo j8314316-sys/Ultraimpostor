@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { GamePlayer, ThemeConfig } from '../types';
-import { Fingerprint, Lock, Play, ArrowRight, Eye, MousePointerClick } from 'lucide-react';
+import { Fingerprint, Lock, Play, ArrowRight, Eye, EyeOff, MousePointerClick } from 'lucide-react';
 import { buildOracleOptions } from '../utils/oracleHints';
 import { readableOn } from '../utils/color';
 import { RoleContent } from './RoleContent';
@@ -37,6 +37,12 @@ interface Props {
         baja que la pantalla de revelación (OnePlus 9, 2026-12-15). */
     reviewMode?: boolean;
     specialHoldType?: 'architect' | 'sifon' | 'renuncia' | 'prisma';
+    /** Decisión especial dentro de la misma carcasa hold: mantener
+        muestra la puerta neutra de siempre y al soltar la decisión
+        se abre dentro del marco de la carta; al confirmar, el rol
+        se ve en ese mismo marco sin exigir un segundo hold. */
+    decisionContent?: React.ReactNode;
+    onDecisionOpenChange?: (open: boolean) => void;
 }
 
 export const IdentityCard: React.FC<Props> = ({ 
@@ -60,7 +66,9 @@ export const IdentityCard: React.FC<Props> = ({
     isArchitectLoading = false,
     hideNextAction = false,
     reviewMode = false,
-    specialHoldType
+    specialHoldType,
+    decisionContent,
+    onDecisionOpenChange
 }) => {
     const [isHolding, setIsHolding] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -78,6 +86,13 @@ export const IdentityCard: React.FC<Props> = ({
     const totalViewTime = useRef<number>(0);
 
     const [oracleSelectionMade, setOracleSelectionMade] = useState(false);
+    // Decisión especial abierta dentro del marco y rol final visible
+    // en el marco tras confirmar (sin segundo hold observable).
+    const [decisionOpen, setDecisionOpen] = useState(false);
+    const [roleOpen, setRoleOpen] = useState(false);
+    const [afterDecision, setAfterDecision] = useState(false);
+    const hasHeldRef = useRef(false);
+    const prevDecisionRef = useRef(!!decisionContent);
     const [oracleOptions, setOracleOptions] = useState<string[]>([]);
     const [isTransmitting, setIsTransmitting] = useState(false);
 
@@ -121,6 +136,11 @@ export const IdentityCard: React.FC<Props> = ({
         isPointerDown.current = false;
         setOracleSelectionMade(!!player.oracleHintChosen);
         setIsTransmitting(false);
+        setDecisionOpen(false);
+        setRoleOpen(false);
+        setAfterDecision(false);
+        hasHeldRef.current = false;
+        prevDecisionRef.current = !!decisionContent;
         
         // Activar animación cinematográfica inicial
         setIsIntroAnim(true);
@@ -140,6 +160,23 @@ export const IdentityCard: React.FC<Props> = ({
     }, [player.id]);
 
     useEffect(() => {
+        const had = prevDecisionRef.current;
+        prevDecisionRef.current = !!decisionContent;
+        if (decisionContent && !had && hasHeldRef.current && !isHoldingRef.current) {
+            // Renuncia: ya vio su carta inicial y pulsó avanzar; la
+            // decisión se abre en esta misma carcasa.
+            setDecisionOpen(true);
+            onDecisionOpenChange?.(true);
+        } else if (!decisionContent && had && decisionOpen) {
+            setDecisionOpen(false);
+            onDecisionOpenChange?.(false);
+            setAfterDecision(true);
+            setRoleOpen(true);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [decisionContent]);
+
+    useEffect(() => {
         const handleGlobalRelease = () => {
             if (isPointerDown.current) {
                 isPointerDown.current = false;
@@ -152,6 +189,12 @@ export const IdentityCard: React.FC<Props> = ({
                 }
                 isHoldingRef.current = false;
                 setIsHolding(false);
+                // Soltar con el dedo llega por aquí, no por
+                // endReveal: la decisión también se abre en el marco.
+                if (decisionContent) {
+                    setDecisionOpen(true);
+                    onDecisionOpenChange?.(true);
+                }
                 onRevealEnd();
             }
         };
@@ -163,7 +206,7 @@ export const IdentityCard: React.FC<Props> = ({
             window.removeEventListener('touchend', handleGlobalRelease);
             window.removeEventListener('pointercancel', handleGlobalRelease);
         };
-    }, [onRevealEnd, player.isOracle, oracleSelectionMade, isHolding]);
+    }, [onRevealEnd, player.isOracle, oracleSelectionMade, isHolding, decisionContent, onDecisionOpenChange]);
 
     useEffect(() => {
         if (isHolding && player.isImp && impostorEffectsEnabled && !discreetMode) {
@@ -194,7 +237,8 @@ export const IdentityCard: React.FC<Props> = ({
         // Si el Oráculo ya eligió en la fase previa, su turno de
         // revelado es una carta normal de solo lectura: debe poder
         // abrirla y avanzar como todos.
-        if (isHoldingRef.current) return;
+        if (isHoldingRef.current || decisionOpen || roleOpen) return;
+        hasHeldRef.current = true;
         isHoldingRef.current = true;
         viewStartTime.current = Date.now();
         setIsHolding(true);
@@ -216,6 +260,12 @@ export const IdentityCard: React.FC<Props> = ({
         // alguien se acerca); Siguiente sigue bloqueado hasta que
         // elija, porque readyForNext no se activa sin eleccion.
         setIsHolding(false);
+        if (decisionContent) {
+            // La decisión se abre dentro del marco al soltar: mismo
+            // gesto y misma silueta que soltar una carta normal.
+            setDecisionOpen(true);
+            onDecisionOpenChange?.(true);
+        }
         onRevealEnd();
         requestAnimationFrame(applyDragTransform);
     };
@@ -227,6 +277,7 @@ export const IdentityCard: React.FC<Props> = ({
     // —y en la miniatura de recientes—). Al regresar hay que
     // mantener de nuevo, como si nada hubiera pasado.
     const coverOnBackground = () => {
+        if (roleOpen) { setRoleOpen(false); return; }
         if (!isHoldingRef.current) return;
         isPointerDown.current = false;
         setIsDragging(false);
@@ -240,7 +291,7 @@ export const IdentityCard: React.FC<Props> = ({
         onRevealHide?.();
         requestAnimationFrame(applyDragTransform);
     };
-    useAutoHideOnBackground(isHolding, coverOnBackground);
+    useAutoHideOnBackground(isHolding || roleOpen, coverOnBackground);
 
     const handlePointerDown = (e: React.PointerEvent) => {
         if (!reviewMode && Date.now() - mountedAtRef.current < 350) return;
@@ -317,7 +368,7 @@ export const IdentityCard: React.FC<Props> = ({
         }, 1200);
     };
 
-    const isButtonVisible = (readyForNext && !isHolding && !isDragging) && (!player.isOracle || oracleSelectionMade);
+    const isButtonVisible = ((readyForNext || afterDecision) && !isHolding && !isDragging && !decisionOpen) && (!player.isOracle || oracleSelectionMade);
 
     // Al aparecer SIGUIENTE tras elegir pista del Oráculo, el botón
     // de pista enfocado se desmonta y el foco caía a <body>: se
@@ -367,8 +418,12 @@ export const IdentityCard: React.FC<Props> = ({
             ? 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)'
             : `transform ${transitionDuration} cubic-bezier(0.175, 0.885, 0.32, 1.275)`;
 
+    // Aire superior reservado = subida del cartel al mantener
+    // (32px; 16 en revisión): sin él, cuando el contenido llena
+    // la zona de scroll el cartel elevado sale por el borde
+    // superior y queda recortado (OnePlus 9, 2026-12-15).
     return (
-        <div className={`flex flex-col items-center ${reviewMode ? 'gap-3' : 'gap-6'} w-full max-w-sm z-10 relative`}>
+        <div className={`flex flex-col items-center ${reviewMode ? 'gap-3 pt-4' : 'gap-6 pt-8'} w-full max-w-sm z-10 relative`}>
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
             {/* Al mantener, la carta se eleva 40px (+7,3 de escala):
@@ -469,8 +524,8 @@ export const IdentityCard: React.FC<Props> = ({
                     />
                 </div>
 
-                <div ref={cardRef} role={!isHolding && !isOracleLockedOpen ? 'button' : undefined} tabIndex={isOracleLockedOpen ? -1 : 0} aria-pressed={!isHolding && !isOracleLockedOpen ? false : undefined}
-                    aria-label={!isHolding ? `Carta de ${player.name} oculta. Mantén pulsado para revelar tu rol en secreto, o pulsa Enter para mostrarla y Enter otra vez para ocultarla.` : undefined}
+                <div ref={cardRef} role={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? 'button' : undefined} tabIndex={isOracleLockedOpen || decisionOpen || roleOpen ? -1 : 0} aria-pressed={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? false : undefined}
+                    aria-label={!isHolding && !decisionOpen && !roleOpen ? `Carta de ${player.name} oculta. Mantén pulsado para revelar tu rol en secreto, o pulsa Enter para mostrarla y Enter otra vez para ocultarla.` : undefined}
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
                     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
                     onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}
@@ -494,6 +549,35 @@ export const IdentityCard: React.FC<Props> = ({
                         </div>
                     )}
 
+                    {decisionOpen && decisionContent ? (
+                        <div className="absolute inset-0 z-30 touch-pan-y" onPointerDown={e => e.stopPropagation()}>{decisionContent}</div>
+                    ) : roleOpen ? (
+                        <div className="absolute inset-0 z-10 flex flex-col justify-start pt-8 pb-12 px-6">
+                            <RoleContent
+                                player={player}
+                                theme={theme}
+                                color={roleColor}
+                                isParty={isParty}
+                                partyAlcoholFree={partyAlcoholFree}
+                                isOracleSelectionMade={oracleSelectionMade}
+                                oracleOptions={oracleOptions}
+                                isTransmitting={isTransmitting}
+                                onOracleOptionSelect={handleOracleOptionSelect}
+                                discreetMode={discreetMode}
+                                compact={reviewMode}
+                            />
+                            <div className="absolute bottom-8 left-0 w-full flex justify-center">
+                                <button
+                                    type="button"
+                                    onClick={() => setRoleOpen(false)}
+                                    className="ev-btn ev-btn-ghost border text-sm"
+                                    style={{ borderColor: theme.border, color: theme.sub, backgroundColor: theme.cardBg }}
+                                >
+                                    <EyeOff size={14} aria-hidden="true" /> Ocultar
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
                     <div className={`absolute inset-0 z-10 flex flex-col ${(isHolding || isArchitectLoading) ? (reviewMode ? 'justify-start pt-4 pb-12' : 'justify-start pt-8 pb-12') : 'justify-between py-8'} px-6 transition-none`}>
                         {(!isHolding && !isArchitectLoading) ? (
                             <>
@@ -541,6 +625,7 @@ export const IdentityCard: React.FC<Props> = ({
                             />
                         )}
                     </div>
+                    )}
                     {isHolding && !oracleSelectionMade && !specialHoldType && (
                         <div className="absolute bottom-8 left-0 w-full flex justify-center">
                             <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="ev-chip border text-center">
@@ -567,9 +652,7 @@ export const IdentityCard: React.FC<Props> = ({
                 >
                     <div className="absolute inset-[2px] rounded-full z-0" style={{ backgroundColor: color }} />
                     <span className="relative z-10 tracking-widest">
-                        {isLastPlayer ? 'A la mesa' : (
-                            isRenunciaPending ? 'Continuar' : 'Siguiente jugador'
-                        )}
+                        {isLastPlayer ? 'A la mesa' : 'Siguiente jugador'}
                     </span>
                     {isLastPlayer ? <Play size={20} fill="currentColor" className="relative z-10"/> : <ArrowRight size={20} className="relative z-10"/>}
                 </button>

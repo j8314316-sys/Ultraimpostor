@@ -11,7 +11,7 @@ import { PrismaDecisionView } from '../PrismaDecisionView';
 
 import { playerColor } from '../../constants';
 import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
-import { Smartphone, EyeOff } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import { RenunciaDecisionView } from '../RenunciaDecisionView';
 import { ProtocolExplanationCard } from '../Onboarding';
 import { readableOn, alertTextColor, readableAccent } from '../../utils/color';
@@ -69,14 +69,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
     onOpenManual
 }) => {
     const [hasSeenCurrentCard, setHasSeenCurrentCard] = useState(false);
-    const [isArchitectTransitioning, setIsArchitectTransitioning] = useState(false);
-    const [showArchitectSelection, setShowArchitectSelection] = useState(false);
-    const [isSifonTransitioning, setIsSifonTransitioning] = useState(false);
-    const [showSifonSelection, setShowSifonSelection] = useState(false);
-    const [isPrismaTransitioning, setIsPrismaTransitioning] = useState(false);
-    const [showPrismaSelection, setShowPrismaSelection] = useState(false);
-    const [isRenunciaTransitioning, setIsRenunciaTransitioning] = useState(false);
-    const [showRenunciaSelection, setShowRenunciaSelection] = useState(false);
     const [confirmAbandon, setConfirmAbandon] = useState(false);
     // Carta realmente visible ahora mismo (manteniendo / deslizada /
     // memorizando).
@@ -91,6 +83,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
     // la decisión se desmonta (secreto fuera del DOM) y la selección
     // vive aquí hasta reabrir.
     const [decisionHidden, setDecisionHidden] = useState(false);
+    // Decisión especial abierta dentro de la carcasa del método:
+    // a segundo plano se oculta a la puerta neutra, como antes.
+    const [decisionOpen, setDecisionOpen] = useState(false);
     const [savedArchitectSel, setSavedArchitectSel] = useState<number | null>(null);
     const [savedRenunciaSel, setSavedRenunciaSel] = useState<RenunciaDecision | null>(null);
     const [savedSifonSel, setSavedSifonSel] = useState<SifonDecision | null>(null);
@@ -124,17 +119,10 @@ export const RevealingView: React.FC<Props> = React.memo(({
 
     useEffect(() => {
         setHasSeenCurrentCard(false);
-        setIsArchitectTransitioning(false);
-        setShowArchitectSelection(false);
-        setIsSifonTransitioning(false);
-        setShowSifonSelection(false);
-        setIsPrismaTransitioning(false);
-        setShowPrismaSelection(false);
-        setIsRenunciaTransitioning(false);
-        setShowRenunciaSelection(false);
         setCardVisible(false);
         setExplanationCovered(false);
         setDecisionHidden(false);
+        setDecisionOpen(false);
         setSavedArchitectSel(null);
         setSavedRenunciaSel(null);
         setSavedSifonSel(null);
@@ -148,9 +136,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
     // vuelve sola a la puerta neutra (selección conservada), igual
     // que con el botón «Ocultar» manual.
     useAutoHideOnBackground(
-        (showArchitectSelection || showSifonSelection ||
-            showPrismaSelection || showRenunciaSelection) && !decisionHidden,
-        () => setDecisionHidden(true)
+        decisionOpen && !decisionHidden,
+        () => { setDecisionOpen(false); setDecisionHidden(true); }
     );
     // Abandono armado no sobrevive a un cambio de manos: al pasar a
     // puerta neutra (decision oculta o puerta de paso) se desarma,
@@ -242,96 +229,24 @@ export const RevealingView: React.FC<Props> = React.memo(({
         </div>
     );
 
-    // Tarjeta estándar (compartida por todas las gates)
-    const standardCard = (isMemoryMode && !isArchitectCard && !isSifonCard && !isPrismaCard && !isRenunciaCard) ? (
-        <MemoryRevealCard
-            player={currentPlayer}
-            memoryConfig={gameState.settings.memoryModeConfig}
-            theme={theme}
-            onMemorized={handleMemorized}
-            onRevealStart={() => setCardVisible(true)}
-            onAbandonRound={onAbandonRound}
-            seed={gameState.pendingRound?.id}
-            partyAlcoholFree={gameState.settings.partyAlcoholFree}
-            discreetMode={discreetMode}
-        />
-    ) : (gameState.settings.revealMethod === 'swipe' && !isArchitectCard && !isSifonCard && !isPrismaCard && !isRenunciaCard) ? (
-        <SwipeRevealCard
-            player={currentPlayer}
-            theme={theme}
-            color={currentPlayerColor}
-            onRevealComplete={(time) => { setCardVisible(false); handleNext(time); }}
-            onRevealStart={() => { setHasSeenCurrentCard(true); setCardVisible(true); setExplanationCovered(false); }}
-            onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
-            settings={gameState.settings}
-            isParty={isParty}
-            isLastPlayer={isLastPlayer}
-            isRenunciaPending={isRenunciaPhase1}
-            onOracleConfirm={onOracleConfirm}
-        />
-    ) : (
-        <IdentityCard
-            player={currentPlayer}
-            theme={theme}
-            color={currentPlayerColor}
-            onRevealStart={() => { setCardVisible(true); setExplanationCovered(false); }}
-            onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
-            onRevealEnd={() => {
-                setCardVisible(false);
-                if (isArchitectCard) {
-                    setIsArchitectTransitioning(true);
-                    later(() => {
-                        setShowArchitectSelection(true);
-                        setIsArchitectTransitioning(false);
-                    }, 150);
-                } else if (isSifonCard) {
-                    setIsSifonTransitioning(true);
-                    later(() => {
-                        setShowSifonSelection(true);
-                        setIsSifonTransitioning(false);
-                    }, 150);
-                } else if (isPrismaCard) {
-                    setIsPrismaTransitioning(true);
-                    later(() => {
-                        setShowPrismaSelection(true);
-                        setIsPrismaTransitioning(false);
-                    }, 150);
-                } else if (isRenunciaCard) {
-                    setIsRenunciaTransitioning(true);
-                    later(() => {
-                        setShowRenunciaSelection(true);
-                        setIsRenunciaTransitioning(false);
-                    }, 150);
-                } else if (!currentPlayer.isOracle || currentPlayer.oracleHintChosen) {
-                    // Oráculo que ya eligió en fase previa: al soltar
-                    // su carta normal queda vista y puede avanzar.
-                    setHasSeenCurrentCard(true);
-                }
-            }}
-            nextAction={(time) => { setHasSeenCurrentCard(false); handleNext(time); }}
-            readyForNext={(isArchitectCard || isSifonCard || isPrismaCard || isRenunciaCard) ? false : hasSeenCurrentCard}
-            isLastPlayer={isLastPlayer}
-            isParty={gameState.settings.partyMode}
-            partyAlcoholFree={gameState.settings.partyAlcoholFree}
-            isRenunciaPending={!!(isRenunciaPhase1 || isRenunciaPhase2)}
-            onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
-            impostorEffectsEnabled={gameState.settings.impostorEffects}
-            discreetMode={discreetMode}
-            hapticEnabled={gameState.settings.hapticFeedback}
-            revealSpeed={gameState.settings.holdRevealSpeed}
-            isArchitectLoading={isArchitectTransitioning || isSifonTransitioning || isPrismaTransitioning || isRenunciaTransitioning}
-            specialHoldType={
-                isArchitectCard ? 'architect' :
-                isSifonCard ? 'sifon' :
-                isPrismaCard ? 'prisma' :
-                isRenunciaCard ? 'renuncia' : undefined
-            }
-        />
-    );
+    // Silueta igualada (2026-12-15): la decisión especial vive
+    // dentro de la carcasa del método elegido —tapa swipe, carta
+    // Memoria o carta hold— tras el gesto normal de revelado. Antes
+    // Arquitecto/Sifón/Prisma/Renuncia caían a carta hold y luego a
+    // una pantalla de decisión a pantalla completa: de reojo se
+    // sabía que ese jugador tenía decisión. El orden de información
+    // no cambia: Sifón/Prisma/Arquitecto deciden antes de ver su
+    // palabra y Renuncia después de ver su carta inicial; al
+    // confirmar, el rol se ve en la misma carcasa sin segundo gesto
+    // de revelado observable.
+    const hideDecision = () => { setDecisionOpen(false); setDecisionHidden(true); };
+    const impostorCount = gameState.gameData.filter(p => p.isImp).length;
 
-    const renunciaBack = (
+    const renunciaBack = isRenunciaCard ? (
         <RenunciaDecisionView
             discreetMode={discreetMode}
+            compact
+            onHide={hideDecision}
             initialSelected={savedRenunciaSel}
             onSelectionChange={setSavedRenunciaSel}
             candidatePlayer={currentPlayer}
@@ -349,11 +264,13 @@ export const RevealingView: React.FC<Props> = React.memo(({
             }
             onDecision={(decision) => onRenunciaDecision(decision)}
         />
-    );
+    ) : null;
 
-    const architectSelection = architectOptions ? (
+    const architectSelection = isArchitectCard && architectOptions ? (
         <ArchitectCuration
             discreetMode={discreetMode}
+            compact
+            onHide={hideDecision}
             initialSelected={savedArchitectSel}
             onSelectionChange={setSavedArchitectSel}
             architect={currentPlayer}
@@ -365,7 +282,45 @@ export const RevealingView: React.FC<Props> = React.memo(({
         />
     ) : null;
 
-    const impostorCount = gameState.gameData.filter(p => p.isImp).length;
+    const sifonSelection = sifonPending ? (
+        <SifonDecisionView
+            discreetMode={discreetMode}
+            compact
+            onHide={hideDecision}
+            initialSelected={savedSifonSel}
+            onSelectionChange={setSavedSifonSel}
+            player={currentPlayer}
+            theme={theme}
+            impostorCount={impostorCount}
+            hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
+            hasNextCandidate={getNextSifonCandidate(gameState.gameData, gameState.currentPlayerIndex) !== null}
+            onDecision={(decision) => onSifonDecision(decision, gameState.sifonData?.activePlayerId)}
+        />
+    ) : null;
+
+    const prismaSelection = prismaPending ? (
+        <PrismaDecisionView
+            discreetMode={discreetMode}
+            compact
+            onHide={hideDecision}
+            initialSelected={savedPrismaSel}
+            onSelectionChange={setSavedPrismaSel}
+            player={currentPlayer}
+            theme={theme}
+            isLite={gameState.prismaData?.isLite}
+            hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
+            onDecision={(decision) => onPrismaDecision(decision, gameState.prismaData?.activePlayerId)}
+        />
+    ) : null;
+
+    const decisionContent = architectSelection ?? sifonSelection
+        ?? prismaSelection ?? renunciaBack ?? undefined;
+
+    // Al confirmarse la decisión deja de estar pendiente: la
+    // carcasa pasa a mostrar el rol y el auto-ocultado se desarma.
+    useEffect(() => {
+        if (!decisionContent) setDecisionOpen(false);
+    }, [decisionContent]);
 
     // Con la carta ya tapada tras verla (hold soltado), la
     // explicación sigue en pantalla: a segundo plano se tapa sola,
@@ -388,32 +343,86 @@ export const RevealingView: React.FC<Props> = React.memo(({
         </div>
     ) : null;
 
-    const sifonSelection = sifonPending ? (
-        <SifonDecisionView
+    // Una sola carcasa por método para todos, con o sin decisión.
+    const standardCard = isMemoryMode ? (
+        <MemoryRevealCard
+            player={currentPlayer}
+            memoryConfig={gameState.settings.memoryModeConfig}
+            theme={theme}
+            decisionContent={decisionContent}
+            onMemorized={(time) => {
+                if (isRenunciaPhase1) setDecisionOpen(true);
+                handleMemorized(time);
+            }}
+            onRevealStart={() => {
+                setCardVisible(true);
+                if (decisionContent) setDecisionOpen(true);
+            }}
+            onAbandonRound={onAbandonRound}
+            seed={gameState.pendingRound?.id}
+            partyAlcoholFree={gameState.settings.partyAlcoholFree}
             discreetMode={discreetMode}
-            initialSelected={savedSifonSel}
-            onSelectionChange={setSavedSifonSel}
+        />
+    ) : gameState.settings.revealMethod === 'swipe' ? (
+        <SwipeRevealCard
             player={currentPlayer}
             theme={theme}
-            impostorCount={impostorCount}
-            hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
-            hasNextCandidate={getNextSifonCandidate(gameState.gameData, gameState.currentPlayerIndex) !== null}
-            onDecision={(decision) => onSifonDecision(decision, gameState.sifonData?.activePlayerId)}
+            color={currentPlayerColor}
+            decisionContent={decisionContent}
+            onRenunciaContinue={() => { setDecisionOpen(true); onRenunciaRoleSeen(); }}
+            onRevealComplete={(time) => { setCardVisible(false); handleNext(time); }}
+            onRevealStart={() => {
+                setHasSeenCurrentCard(true);
+                setCardVisible(true);
+                setExplanationCovered(false);
+                if (decisionContent) setDecisionOpen(true);
+            }}
+            onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
+            settings={gameState.settings}
+            isParty={isParty}
+            isLastPlayer={isLastPlayer}
+            isRenunciaPending={isRenunciaPhase1}
+            onOracleConfirm={onOracleConfirm}
         />
-    ) : null;
-
-    const prismaSelection = prismaPending ? (
-        <PrismaDecisionView
-            discreetMode={discreetMode}
-            initialSelected={savedPrismaSel}
-            onSelectionChange={setSavedPrismaSel}
+    ) : (
+        <IdentityCard
             player={currentPlayer}
             theme={theme}
-            isLite={gameState.prismaData?.isLite}
-            hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
-            onDecision={(decision) => onPrismaDecision(decision, gameState.prismaData?.activePlayerId)}
+            color={currentPlayerColor}
+            decisionContent={decisionContent}
+            onDecisionOpenChange={setDecisionOpen}
+            onRevealStart={() => { setCardVisible(true); setExplanationCovered(false); }}
+            onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
+            onRevealEnd={() => {
+                setCardVisible(false);
+                if (!decisionContent
+                    && (!currentPlayer.isOracle || currentPlayer.oracleHintChosen)) {
+                    // Oráculo que ya eligió en fase previa: al soltar
+                    // su carta normal queda vista y puede avanzar.
+                    // Con decisión pendiente la carta aún no se ha
+                    // visto: se abre la decisión dentro del marco.
+                    setHasSeenCurrentCard(true);
+                }
+            }}
+            nextAction={(time) => { setHasSeenCurrentCard(false); handleNext(time); }}
+            readyForNext={hasSeenCurrentCard}
+            isLastPlayer={isLastPlayer}
+            isParty={gameState.settings.partyMode}
+            partyAlcoholFree={gameState.settings.partyAlcoholFree}
+            isRenunciaPending={!!isRenunciaPhase1}
+            onOracleConfirm={(hint) => { setHasSeenCurrentCard(true); onOracleConfirm(hint); }}
+            impostorEffectsEnabled={gameState.settings.impostorEffects}
+            discreetMode={discreetMode}
+            hapticEnabled={gameState.settings.hapticFeedback}
+            revealSpeed={gameState.settings.holdRevealSpeed}
+            specialHoldType={
+                isArchitectCard ? 'architect' :
+                isSifonCard ? 'sifon' :
+                isPrismaCard ? 'prisma' :
+                isRenunciaCard ? 'renuncia' : undefined
+            }
         />
-    ) : null;
+    );
 
     const cardChip = (
         <span
@@ -465,38 +474,6 @@ export const RevealingView: React.FC<Props> = React.memo(({
         </div>
     );
 
-    // Decisión con chip, «Ocultar» a puerta neutra (selección
-    // conservada en este componente, secreto desmontado) y la
-    // explicación de primera vez en su pantalla privada.
-    const decisionScreen = (selection: React.ReactNode) => decisionHidden
-        ? neutralGate(currentPlayer.name, () => setDecisionHidden(false))
-        : (
-            <div className="w-full h-full animate-in fade-in slide-in-from-bottom-4 duration-400 flex flex-col">
-                <div className="flex items-center justify-between gap-3 px-1 pb-2">
-                    {cardChip}
-                    <button
-                        type="button"
-                        onClick={() => setDecisionHidden(true)}
-                        className="ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs"
-                        style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
-                    >
-                        <EyeOff size={14} aria-hidden="true" /> Ocultar
-                    </button>
-                </div>
-                {protocolExplanation}
-                {selection}
-            </div>
-        );
-
-    const transitioningCard = (active: boolean) => (
-        <div
-            className="w-full transition-opacity duration-150 ease-out"
-            style={{ opacity: active ? 0 : 1 }}
-        >
-            {standardCard}
-        </div>
-    );
-
     const architectEmpty = gameState.phase === 'architect'
         && currentPlayer.isArchitect && !architectOptions;
 
@@ -536,48 +513,27 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             Algo falló al repartir. Abandona la ronda y vuelve a empezar desde la sala.
                         </p>
                     </div>
-                ) : isArchitectCard && architectSelection ? (
-                    showArchitectSelection
-                        ? decisionScreen(architectSelection)
-                        : transitioningCard(isArchitectTransitioning)
-                ) : isSifonCard && sifonSelection ? (
-                    showSifonSelection
-                        ? decisionScreen(sifonSelection)
-                        : transitioningCard(isSifonTransitioning)
-                ) : isPrismaCard && prismaSelection ? (
-                    showPrismaSelection
-                        ? decisionScreen(prismaSelection)
-                        : transitioningCard(isPrismaTransitioning)
-                ) : isRenunciaCard && renunciaBack ? (
-                    showRenunciaSelection
-                        ? decisionScreen(renunciaBack)
-                        : transitioningCard(isRenunciaTransitioning)
+                ) : decisionHidden ? (
+                    // Decisión oculta: misma puerta neutra que un pase
+                    // de móvil; al reabrir se repite el gesto del
+                    // método y la selección se conserva.
+                    neutralGate(currentPlayer.name, () => setDecisionHidden(false))
                 ) : (
-                    // Carta estándar. La filtración se lee dentro de la
-                    // carta (RoleContent/Memoria). La explicación de
-                    // primera vez se monta DESPUÉS de ver la carta
-                    // (hasSeenCurrentCard), no solo con ella visible:
-                    // en hold el dedo está ocupado y al soltar se
-                    // desmontaba sin poder leerla ni pulsar
-                    // «Entendido»; en Memoria competía con la cuenta
-                    // atrás (ahí hasSeen nunca se marca y se difiere,
-                    // como ya se pretendía). En swipe hasSeen se marca
-                    // al revelar y el dedo queda libre. Se tapa al
-                    // ocultar la carta o pasar a segundo plano.
+                    // Carcasa del método para todos. La explicación de
+                    // primera vez se monta tras ver la carta o con la
+                    // decisión abierta dentro de la carcasa, y se tapa
+                    // al ocultar o pasar a segundo plano.
                     <div className="relative w-full">
                         {standardCard}
-                        {hasSeenCurrentCard && !explanationCovered
+                        {(hasSeenCurrentCard || decisionOpen)
+                            && !explanationCovered
                             && protocolExplanation}
                     </div>
                 )}
             </div>
             </div>
 
-            {!transitionName && !decisionHidden &&
-             (!isArchitectCard || !showArchitectSelection) &&
-             (!isSifonCard || !showSifonSelection) &&
-             (!isPrismaCard || !showPrismaSelection) &&
-             (!isRenunciaCard || !showRenunciaSelection) && (
+            {!transitionName && !decisionHidden && (
                 <div className="mt-3 flex items-center justify-center gap-3 shrink-0 max-w-full">
                     {cardChip}
                     <div aria-hidden="true" className="flex items-center justify-center gap-1.5 max-w-full flex-wrap">

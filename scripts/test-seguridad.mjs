@@ -216,17 +216,17 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         swipe.includes('if (isExiting || isTransmitting) { setIsRevealed(false); return; }'));
     const identity = read('components/IdentityCard.tsx');
     check('carta hold se tapa en segundo plano (Oráculo y teclado incluidos)',
-        identity.includes('useAutoHideOnBackground(isHolding, coverOnBackground)') &&
+        identity.includes('useAutoHideOnBackground(isHolding || roleOpen, coverOnBackground)') &&
         identity.includes('onRevealHide?.()'));
     const memory = read('components/MemoryRevealCard.tsx');
     check('memoria se pausa y oculta palabras en segundo plano',
         memory.includes('useAutoHideOnBackground(step === \'reveal\' || isHolding') &&
-        memory.includes('{paused ? (') &&
+        memory.includes(') : paused ? (') &&
         memory.includes('remainingMsRef'));
     const revealing = read('components/views/RevealingView.tsx');
     check('decisiones de protocolo vuelven a la puerta en segundo plano',
         revealing.includes('useAutoHideOnBackground(') &&
-        revealing.includes('() => setDecisionHidden(true)'));
+        revealing.includes('setDecisionOpen(false); setDecisionHidden(true)'));
     const oracle = read('components/views/OracleSelectionView.tsx');
     check('fase previa del Oráculo cierra su puerta en segundo plano',
         oracle.includes('useAutoHideOnBackground(gateOpen || isHoldingGate') &&
