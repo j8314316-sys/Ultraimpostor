@@ -230,7 +230,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const auraExplosion = isExiting && (
         <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none overflow-hidden">
             <div
-                style={{ backgroundColor: currentPlayerColor, animation: 'aura-expand 0.6s ease-out forwards' }}
+                style={{ backgroundColor: currentPlayerColor, animation: 'aura-expand 200ms ease-out forwards' }}
                 className="w-64 h-64 rounded-full opacity-40"
             />
         </div>
@@ -617,20 +617,27 @@ export const RevealingView: React.FC<Props> = React.memo(({
             )}
 
             <style>{`
-                .card-enter { animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-                .card-exit { animation: slideOutLeft 0.3s cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+                /* Paso de mano: salida 200ms + entrada 260ms (antes
+                   300+300 con la espera de App: 600ms entre cartas).
+                   Direccion coherente: sale a la izquierda, entra
+                   desde la derecha, como pasar el movil. */
+                .card-enter { animation: slideInRight 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+                .card-exit { animation: slideOutLeft 200ms cubic-bezier(0.7, 0, 0.84, 0) both; }
                 @keyframes slideInRight {
-                    from { opacity: 0; transform: translateX(28px) scale(0.98) rotate(1deg); }
+                    from { opacity: 0; transform: translateX(20px) scale(0.985) rotate(0.6deg); }
                     to { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
                 }
                 @keyframes slideOutLeft {
                     from { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
-                    to { opacity: 0; transform: translateX(-28px) scale(0.98) rotate(-1deg); }
+                    to { opacity: 0; transform: translateX(-20px) scale(0.985) rotate(-0.6deg); }
                 }
+                /* Completa dentro de la salida (200ms): antes duraba
+                   600ms y se desmontaba a mitad, con corte visible,
+                   escalando un circulo solido x20 a pantalla completa. */
                 @keyframes aura-expand {
-                    0% { transform: scale(0.5); opacity: 0; }
-                    30% { opacity: 0.6; }
-                    100% { transform: scale(20); opacity: 0; }
+                    0% { transform: scale(0.6); opacity: 0; }
+                    35% { opacity: 0.35; }
+                    100% { transform: scale(5); opacity: 0; }
                 }
             `}</style>
         </div>

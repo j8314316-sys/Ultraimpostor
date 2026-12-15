@@ -674,7 +674,9 @@ function App() {
                 currentPlayerIndex: nextIndex, pendingNextIndex: null,
             }));
             setIsExiting(false);
-        }, 300);
+            // 200ms = duracion de .card-exit en RevealingView:
+            // cambiar de jugador en cuanto la carta ha salido.
+        }, 200);
     }, [isExiting, triggerPartyMessage, actions, later]);
 
     const handleTransitionConfirm = useCallback(() => {
@@ -1091,7 +1093,7 @@ function App() {
                                 resumeToast(toast.key);
                             }
                         }}
-                        className="pointer-events-auto flex items-center gap-1 pl-4 pr-1.5 py-1.5 rounded-full text-[11px] font-bold shadow-xl text-center max-w-full"
+                        className="pointer-events-auto flex items-center gap-1 pl-4 pr-1.5 py-1.5 rounded-full text-[11px] font-bold shadow-xl text-center max-w-full animate-in fade-in slide-in-from-top-2 duration-300"
                         style={toast.style}
                     >
                         <span aria-hidden="true" className="min-w-0 break-words">{toast.message}</span>
@@ -1109,11 +1111,11 @@ function App() {
 
             {/* Ronda restaurada tras recarga: pantalla neutra anti-spoiler */}
             {restoredRound && gameState.phase === 'setup' && (
-                <div className="absolute inset-0 z-[250] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
+                <div className="absolute inset-0 z-[250] flex justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-300"
                     style={{ backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(14px)' }}>
                     <div ref={restoredDialogRef} role="dialog" aria-modal="true"
                         aria-label={`Ronda en curso recuperada. Pasa el móvil a ${resumePromptFor(restoredRound).nextPlayerName}`}
-                        className="w-full max-w-sm m-auto rounded-3xl border p-6 text-center space-y-4"
+                        className="w-full max-w-sm m-auto rounded-3xl border p-6 text-center space-y-4 animate-in zoom-in-95 fade-in duration-300"
                         style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}>
                         <p className="ev-eyebrow">
                             Ronda en curso recuperada{restoredRound.phase === 'revealing' ? ` · ${resumePromptFor(restoredRound).index + 1}/${resumePromptFor(restoredRound).total}` : ''}

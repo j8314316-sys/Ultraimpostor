@@ -1399,11 +1399,11 @@ export const SetupView: React.FC<Props> = ({
                                         color: active ? readableAccent(theme) : theme.sub
                                     }}
                                 >
-                                    <div className={`transition-all duration-500 ${active && !isCompactUI ? 'scale-110 -translate-y-0.5' : ''}`}>
+                                    <div className={`transition-transform duration-200 ease-out ${active && !isCompactUI ? 'scale-110 -translate-y-0.5' : ''}`}>
                                         {tab.icon}
                                     </div>
                                     <span 
-                                        className="text-[11px] font-black uppercase mt-1 tracking-normal break-words w-full text-center px-0.5 transition-all duration-500"
+                                        className="text-[11px] font-black uppercase mt-1 tracking-normal break-words w-full text-center px-0.5 transition-[opacity,transform] duration-200 ease-out"
                                         style={{ 
                                             opacity: isCompactUI ? 0 : 1, 
                                             maxHeight: isCompactUI ? 0 : '32px',

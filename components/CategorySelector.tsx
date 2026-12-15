@@ -256,7 +256,7 @@ export const CategorySelector: React.FC<Props> = ({
     if (!contentMounted) return null;
 
     const content = (
-        <div style={isInline ? undefined : { background: theme.bg }} className={isInline ? "w-full flex flex-col overflow-visible animate-in fade-in duration-300" : "absolute inset-0 flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 fade-in duration-300"}>
+        <div style={isInline ? undefined : { background: theme.bg }} className={isInline ? "w-full flex flex-col overflow-visible animate-in fade-in duration-300" : "absolute inset-0 flex flex-col overflow-hidden"}>
 
             {/* Floating close button */}
             {!isInline && (
@@ -717,7 +717,7 @@ export const CategorySelector: React.FC<Props> = ({
             aria-modal="true"
             aria-label="Categorías"
             className={`fixed inset-0 z-50 transform transition-transform duration-300 ${
-                isOpen ? 'translate-y-0 visible' : 'translate-y-full invisible'
+                isOpen ? 'translate-y-0 visible ease-out' : 'translate-y-full invisible ease-in'
             }`}
         >
             {content}

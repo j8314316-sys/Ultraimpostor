@@ -443,5 +443,60 @@ ok(!setup.includes('${playerCount} jugadores`}')
     && !setup.includes('px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase shrink-0'),
     'principal: Empezar sin pastilla redundante de jugadores');
 
+
+// Pasada de animaciones (2026-12-15): sistema de movimiento unico.
+// duration-*/delay-* de Tailwind solo fijan transition-*; sobre
+// animate-in deben mandar en la animacion (antes las 110 entradas
+// iban todas a 300ms ease pidieran lo que pidieran), comprimidas
+// a la escala del sistema (max 560ms) para no retrasar el paso
+// del movil. Variantes usadas en componentes, definidas todas.
+ok(css.includes('--ev-ease-out: cubic-bezier(0.16, 1, 0.3, 1)')
+    && css.includes('--ev-dur-base: 260ms')
+    && css.includes('.animate-in {')
+    && css.includes('animation-timing-function: var(--ev-ease-out)'),
+    'animaciones: tokens unicos de curva y duracion');
+for (const [cls, ms] of [['duration-200', '200ms'], ['duration-300', '280ms'],
+    ['duration-500', 'var(--ev-dur-slow)'], ['duration-700', '460ms']]) {
+    ok(css.includes(`.animate-in.${cls} { animation-duration: ${ms}; }`),
+        `animaciones: animate-in ${cls} manda en la animacion (${ms})`);
+}
+ok(css.includes('.animate-in.delay-100 { animation-delay: 60ms; }')
+    && css.includes('.fill-mode-both'),
+    'animaciones: delay de entrada acotado y fill-mode-both definida');
+const variantesUsadas = new Set();
+for (const [, src] of all) {
+    for (const m of src.matchAll(/\b(slide-in-from-[a-z]+(?:-\d+)?|zoom-in(?:-\d+)?|fade-in)\b/g)) {
+        variantesUsadas.add(m[1]);
+    }
+}
+const variantesSinDefinir = [...variantesUsadas].filter(v => !css.includes(`.${v} `) && !css.includes(`.${v} {`));
+ok(variantesSinDefinir.length === 0,
+    `animaciones: variantes de entrada definidas (${[...variantesUsadas].length} usadas${variantesSinDefinir.length ? ', faltan ' + variantesSinDefinir.join(', ') : ''})`);
+// Paso entre cartas: salida 200 + entrada 260, y la espera de App
+// sigue a la salida; nada de 600ms entre manos.
+const app = read('App.tsx');
+ok(revealingView.includes('.card-exit { animation: slideOutLeft 200ms')
+    && revealingView.includes('.card-enter { animation: slideInRight 260ms')
+    && app.includes('200ms = duracion de .card-exit'),
+    'animaciones: paso entre cartas 200+260ms, espera sincronizada');
+ok(!identity.includes("transition: 'all 1.2s") && identity.includes('transform 700ms'),
+    'animaciones: intro del nombre 700ms sin transition-all');
+ok(swipe.includes('transform 380ms') && !swipe.includes('onRevealComplete(totalViewTime.current), 600'),
+    'animaciones: swipe sin 600ms muertos al seguir');
+// Salidas de hojas y micro-interacciones por transform.
+ok(css.includes('.ev-exit-down') && css.includes('.ev-exit-zoom')
+    && manualView.includes('ev-exit-down') && bank.includes('ev-exit-zoom'),
+    'animaciones: manual y banco salen animados, no cortan');
+ok(settingsComponents.includes('translate-x-5') && !settingsComponents.includes("active ? 'left-[24px]'"),
+    'animaciones: interruptor por transform, no animando left');
+// Reposo/ligero/reducido siguen mandando sobre el sistema nuevo:
+// las salidas y entradas son finitas y las reglas globales las
+// anulan; ninguna animacion nueva es infinita.
+ok(!/ev-exit[^{]*\{[^}]*infinite/.test(css)
+    && css.includes('[data-motion="reduced"]')
+    && css.includes('prefers-reduced-motion: reduce')
+    && css.includes('[data-perf="low"] .animate-in'),
+    'animaciones: ligero y movimiento reducido apagan el sistema');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

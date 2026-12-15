@@ -238,19 +238,79 @@
       scale3d(var(--entrevelo-enter-scale, 1), var(--entrevelo-enter-scale, 1), 1);
   }
 }
+/* Sistema de movimiento (pasada de animaciones 2026-12-15):
+   una sola gramática de tiempos y curvas para toda la app.
+   - Entradas: ease-out fuerte (arranca rápido, aterriza suave),
+     180–460 ms según el peso de la superficie; nunca más: el
+     móvil se pasa de mano en mano y esperar a la animación
+     pone la app en medio de la conversación.
+   - Salidas: más cortas que la entrada y acelerando (ease-in).
+   - Presión: 120 ms, respuesta inmediata al dedo.
+   Solo transform/opacity en lo nuevo; modo ligero y movimiento
+   reducido lo apagan arriba (duración ~0 / 80 ms). */
+:root {
+  --ev-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ev-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ev-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ev-dur-press: 120ms;
+  --ev-dur-fast: 180ms;
+  --ev-dur-base: 260ms;
+  --ev-dur-slow: 380ms;
+}
 .animate-in {
   animation-name: entrevelo-enter;
-  animation-duration: 300ms;
-  animation-timing-function: ease;
+  animation-duration: var(--ev-dur-base);
+  animation-timing-function: var(--ev-ease-out);
   animation-fill-mode: both;
 }
+/* Las clases duration/delay de Tailwind solo fijan transition; sobre
+   una entrada con animate-in no hacían nada (110 usos pedían
+   200/500/700 ms y todos entraban a 300 ms ease). Aquí mandan
+   sobre la animación, comprimidas a la escala del sistema:
+   lo pedido como «lento» sigue siendo lento sin pasar de
+   460 ms, y los delays de stagger no dejan la zona en blanco. */
+.animate-in.duration-150 { animation-duration: 150ms; }
+.animate-in.duration-200 { animation-duration: 200ms; }
+.animate-in.duration-300 { animation-duration: 280ms; }
+.animate-in.duration-400 { animation-duration: 340ms; }
+.animate-in.duration-500 { animation-duration: var(--ev-dur-slow); }
+.animate-in.duration-700 { animation-duration: 460ms; }
+.animate-in.duration-1000 { animation-duration: 560ms; }
+.animate-in.delay-100 { animation-delay: 60ms; }
+.animate-in.delay-200 { animation-delay: 100ms; }
+.animate-in.delay-300 { animation-delay: 140ms; }
+.animate-in.delay-500 { animation-delay: 180ms; }
+.fill-mode-both { animation-fill-mode: both; }
 .fade-in { --entrevelo-enter-opacity: 0; }
 .zoom-in { --entrevelo-enter-opacity: 0; --entrevelo-enter-scale: 0.95; }
+.zoom-in-95 { --entrevelo-enter-scale: 0.95; }
 .slide-in-from-bottom { --entrevelo-enter-y: 1rem; }
+.slide-in-from-bottom-2 { --entrevelo-enter-y: 0.5rem; }
+.slide-in-from-bottom-3 { --entrevelo-enter-y: 0.75rem; }
 .slide-in-from-bottom-4 { --entrevelo-enter-y: 1rem; }
+.slide-in-from-top { --entrevelo-enter-y: -1rem; }
 .slide-in-from-top-2 { --entrevelo-enter-y: -0.5rem; }
+.slide-in-from-top-4 { --entrevelo-enter-y: -1rem; }
 .slide-in-from-left { --entrevelo-enter-x: -1rem; }
 .slide-in-from-right { --entrevelo-enter-x: 1rem; }
+
+/* Salidas de hojas/diálogos que antes cortaban en seco al
+   cerrar (manual, banco): 200 ms bajando/fundiendo, sin
+   capturar toques ni foco mientras salen. */
+@keyframes entrevelo-exit-down {
+  to { opacity: 0; transform: translateY(14px); }
+}
+@keyframes entrevelo-exit-zoom {
+  to { opacity: 0; transform: scale(0.97) translateY(8px); }
+}
+.ev-exit-down {
+  animation: entrevelo-exit-down 200ms var(--ev-ease-in) both;
+  pointer-events: none;
+}
+.ev-exit-zoom {
+  animation: entrevelo-exit-zoom 200ms var(--ev-ease-in) both;
+  pointer-events: none;
+}
 
 /* ============================================================
    FASE 4 — Accesibilidad y pulido
@@ -497,7 +557,7 @@ html[data-text="large"] .text-\[11px\] {
   border-radius: var(--ev-radius-inner);
   font-weight: 800;
   letter-spacing: 0.02em;
-  transition: transform 140ms ease, opacity 140ms ease, background-color 140ms ease;
+  transition: transform var(--ev-dur-press) var(--ev-ease-out), opacity var(--ev-dur-press) var(--ev-ease-out), background-color var(--ev-dur-fast) var(--ev-ease-out);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -509,7 +569,7 @@ html[data-text="large"] .text-\[11px\] {
 /* Presionable genérico (tarjetas seleccionables, filas): feedback
    inmediato al tocar, sin hover que en móvil se queda pegado. */
 .ev-pressable {
-  transition: transform 140ms ease, border-color 160ms ease, background-color 160ms ease;
+  transition: transform var(--ev-dur-press) var(--ev-ease-out), border-color var(--ev-dur-fast) var(--ev-ease-out), background-color var(--ev-dur-fast) var(--ev-ease-out);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
