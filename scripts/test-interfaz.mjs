@@ -420,5 +420,28 @@ ok(identity.includes('reviewMode ? -16 : -40') && identity.includes('compact={re
     && roleContent.includes('size={compact ? 36 : 48}'),
     'revisar carta: elevación menor y contenido compacto');
 
+// Detalles pantalla principal (OnePlus 9, 2026-12-15): pastilla
+// resumen opaca (cardBg es cristal translúcido; al hacer scroll se
+// mezclaba con el contenido), nombres sin truncar, versión sin
+// pisar el lema y sin pastilla redundante en Empezar.
+ok(setup.includes('backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.border, color: theme.text, boxShadow')
+    && !setup.includes('backgroundColor: theme.cardBg, borderColor: theme.accent'),
+    'principal: pastilla resumen y autocompletado opacos sobre el scroll');
+const anchoNombre = (412 - 16 - 40 - 12) / 2 - 16 - 24 - 6 - 36;
+ok(playerCard.includes('line-clamp-2') && playerCard.includes("pr-9")
+    && playerCard.includes('absolute right-0 top-1/2')
+    && !playerCard.includes('truncate font-bold')
+    && anchoNombre >= 88,
+    `principal: nombre de jugador cabe o salta de línea (${anchoNombre}px útiles a 412px)`);
+ok((setup.match(/placeholder:text-\[13px\]/g) || []).length >= 2
+    && setup.includes('px-1.5 py-3'),
+    'principal: placeholder Nombre del jugador completo en ambos layouts');
+ok(setup.includes('relative mt-2 mx-auto w-fit px-2 py-0.5')
+    && !setup.includes('absolute -bottom-1 right-3'),
+    'principal: versión bajo el lema, sin solaparlo');
+ok(!setup.includes('${playerCount} jugadores`}')
+    && !setup.includes('px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase shrink-0'),
+    'principal: Empezar sin pastilla redundante de jugadores');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

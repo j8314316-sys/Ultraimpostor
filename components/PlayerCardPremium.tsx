@@ -32,7 +32,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
     >
       <div
         className={`relative overflow-hidden ev-inner transition-colors duration-200 ${
-          compact ? 'p-1.5' : 'p-2.5'
+          compact ? 'p-1.5' : 'p-2'
         } ${isEditing ? 'pr-1' : ''}`}
         style={{
           backgroundColor: avatarColor.bg,
@@ -48,7 +48,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
 
         {/* En edición los controles bajan a su propia fila: la tarjeta
             sigue a media columna y el nombre no queda aplastado. */}
-        <div className={`relative z-10 flex items-center pl-1 ${compact ? 'gap-1.5' : 'gap-2'} ${isEditing ? 'flex-wrap' : ''}`}>
+        <div className={`relative z-10 flex items-center ${compact ? 'gap-1.5' : 'gap-1.5'} ${isEditing ? 'flex-wrap' : ''}`}>
           <span
             aria-label={`Posición ${index + 1} en el orden de paso`}
             title={`Orden de paso: ${index + 1}`}
@@ -58,7 +58,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
             {index + 1}
           </span>
 
-          <span title={player.name} className="flex-1 min-w-0 truncate font-bold text-sm leading-tight" style={{ color: avatarColor.text }}>
+          <span title={player.name} className={`flex-1 min-w-0 font-bold text-sm leading-tight break-words line-clamp-2 ${isEditing ? '' : 'pr-9'}`} style={{ color: avatarColor.text }}>
             {player.name}
           </span>
 
@@ -114,7 +114,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
               type="button"
               aria-label={`Quitar a ${player.name}`} data-player-action="remove" data-player-id={player.id}
               onClick={(e) => { e.stopPropagation(); onRemove(player.id); }}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-md flex items-center justify-center opacity-80 hover:opacity-100 transition-all duration-200 hover:bg-white/20 active:scale-90 shrink-0"
+              className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-md flex items-center justify-center opacity-80 hover:opacity-100 transition-all duration-200 hover:bg-white/20 active:scale-90 shrink-0"
               style={{ color: avatarColor.text }}
             >
               <X size={14} strokeWidth={3} />

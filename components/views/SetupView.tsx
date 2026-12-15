@@ -627,7 +627,7 @@ export const SetupView: React.FC<Props> = ({
         <p
             role="status"
             className="pointer-events-none mb-2 mx-auto w-fit max-w-full px-3.5 py-1.5 rounded-full border text-xs font-bold text-center"
-            style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
+            style={{ backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.border, color: theme.text, boxShadow: '0 6px 18px -6px rgba(0,0,0,0.35)' }}
         >
             {tableSummary}
         </p>
@@ -812,7 +812,7 @@ export const SetupView: React.FC<Props> = ({
                                                 )}
                                             </div>
                                             <label htmlFor="player-name-input-tabbed" className="sr-only">Nombre del jugador</label>
-                                            <input id="player-name-input-tabbed" role="combobox" aria-expanded={showAutocomplete && autocompleteResults.length > 0} aria-controls="player-name-listbox-tabbed" aria-activedescendant={autocompleteIndex >= 0 ? `player-name-option-tabbed-${autocompleteIndex}` : undefined} aria-autocomplete="list" aria-invalid={!!validationError} aria-describedby={validationError ? 'player-name-error-tabbed' : undefined} value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={handlePlayerNameKeyDown} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} maxLength={20} enterKeyHint="done" autoCapitalize="words" className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-80 disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
+                                            <input id="player-name-input-tabbed" role="combobox" aria-expanded={showAutocomplete && autocompleteResults.length > 0} aria-controls="player-name-listbox-tabbed" aria-activedescendant={autocompleteIndex >= 0 ? `player-name-option-tabbed-${autocompleteIndex}` : undefined} aria-autocomplete="list" aria-invalid={!!validationError} aria-describedby={validationError ? 'player-name-error-tabbed' : undefined} value={newPlayerName} onChange={(e) => setNewPlayerName(e.target.value)} onKeyDown={handlePlayerNameKeyDown} onFocus={() => { if (autocompleteTimeoutRef.current) clearTimeout(autocompleteTimeoutRef.current); if (newPlayerName.length >= 1) setShowAutocomplete(true); setShowSaveInBank(false); }} onBlur={() => { autocompleteTimeoutRef.current = window.setTimeout(() => setShowAutocomplete(false), 200); }} placeholder="Nombre del jugador..." disabled={playerCount >= MAX_PLAYERS} maxLength={20} enterKeyHint="done" autoCapitalize="words" className="flex-1 min-w-0 bg-transparent px-1.5 py-3 outline-none text-sm font-bold placeholder:opacity-80 placeholder:text-[13px] disabled:opacity-50" style={{ color: theme.text }} autoComplete="off" />
                                             {newPlayerName.length > 0 && ( <span className="self-center text-[11px] font-mono shrink-0" style={{ color: theme.sub }}>{newPlayerName.length}/20</span> )}
                                             <button onClick={e => handleAddPlayer(e.detail === 0)} aria-label="Añadir jugador" disabled={playerCount >= MAX_PLAYERS || !!validationError || newPlayerName.trim().length < 2} className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg" style={{ backgroundColor: playerCount >= MAX_PLAYERS || validationError || newPlayerName.trim().length < 2 ? theme.border : theme.accent, color: playerCount >= MAX_PLAYERS || validationError || newPlayerName.trim().length < 2 ? theme.sub : readableOn(theme.accent) }} >
                                                 <Check size={20} strokeWidth={3} />
@@ -834,7 +834,7 @@ export const SetupView: React.FC<Props> = ({
                                         </div>
                                     )}
                                     {showAutocomplete && autocompleteResults.length > 0 && (
-                                        <div id="player-name-listbox-tabbed" role="listbox" aria-label="Jugadores de tu banco" className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: theme.cardBg, borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
+                                        <div id="player-name-listbox-tabbed" role="listbox" aria-label="Jugadores de tu banco" className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
                                             <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                                 <Database size={10} style={{ color: readableAccent(theme) }} />
                                                 <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>Desde tu banco</span>
@@ -1349,33 +1349,6 @@ export const SetupView: React.FC<Props> = ({
                                         {isParty ? 'El botellón' : 'Empezar'}
                                         <ChevronRight strokeWidth={4} size={16} />
                                     </span>
-                                    {isValidToStart && (
-                                        <div
-                                            className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase shrink-0 flex items-center gap-1.5"
-                                            style={{ backgroundColor: readableOn(theme.accent), color: readableAccent(theme) }}
-                                        >
-                                            <span className="flex items-center gap-1">
-                                                <Users size={10} className="opacity-70" />
-                                                {playerCount}
-                                            </span>
-                                            
-                                            {modes.filter(m => m.isActive && !m.isDisabled).length > 0 && (
-                                                <>
-                                                    <span className="w-1 h-1 rounded-full bg-white/30" />
-                                                    <div className="flex items-center gap-0.5 opacity-80">
-                                                        {modes.filter(m => m.isActive && !m.isDisabled).slice(0, 3).map(m => (
-                                                            <div key={m.id} className="scale-75">
-                                                                {m.icon}
-                                                            </div>
-                                                        ))}
-                                                        {modes.filter(m => m.isActive && !m.isDisabled).length > 3 && (
-                                                            <span className="text-[7px] ml-0.5 opacity-70">+{modes.filter(m => m.isActive && !m.isDisabled).length - 3}</span>
-                                                        )}
-                                                    </div>
-                                                </>
-                                            )}
-                                        </div>
-                                    )}
                                 </div>
                             </button>
                             {!isValidToStart && (
@@ -1520,7 +1493,7 @@ export const SetupView: React.FC<Props> = ({
 
                         {/* Badge versión */}
                         <div
-                            className="absolute -bottom-1 right-3 px-2 py-0.5 rounded-full border text-[11px] font-mono"
+                            className="relative mt-2 mx-auto w-fit px-2 py-0.5 rounded-full border text-[11px] font-mono"
                             style={{ background: theme.bg, borderColor: theme.border, color: theme.sub, opacity: 0.35 }}
                         >
                             v12.5
@@ -1775,7 +1748,7 @@ export const SetupView: React.FC<Props> = ({
                                     maxLength={20}
                                     enterKeyHint="done"
                                     autoCapitalize="words"
-                                    className="flex-1 min-w-0 bg-transparent px-4 py-3 outline-none text-sm font-bold placeholder:opacity-80 disabled:opacity-50"
+                                    className="flex-1 min-w-0 bg-transparent px-1.5 py-3 outline-none text-sm font-bold placeholder:opacity-80 placeholder:text-[13px] disabled:opacity-50"
                                     style={{ color: theme.text }}
                                     autoComplete="off"
                                 />
@@ -1830,7 +1803,7 @@ export const SetupView: React.FC<Props> = ({
                                 role="listbox"
                                 aria-label="Jugadores de tu banco"
                                 className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300"
-                                style={{ backgroundColor: theme.cardBg, borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
+                                style={{ backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
                             >
                                 <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                     <Database size={10} style={{ color: readableAccent(theme) }} />
@@ -2093,15 +2066,6 @@ export const SetupView: React.FC<Props> = ({
                                     <ChevronRight strokeWidth={4} size={20} style={{ color: isValidToStart ? readableOn(theme.accent) : '#e2e8f0' }} />
                                 </span>
                             </div>
-                            {/* Badge — oculto en pantallas muy pequeñas */}
-                            {isValidToStart && (
-                                <div
-                                    className="hidden min-[380px]:block absolute right-4 px-3 py-1 rounded-full text-[11px] font-black uppercase shrink-0"
-                                    style={{ backgroundColor: readableOn(theme.accent), color: readableAccent(theme) }}
-                                >
-                                    {`${playerCount} jugadores`}
-                                </div>
-                            )}
                         </div>
                     </button>
                     {!isValidToStart && (
