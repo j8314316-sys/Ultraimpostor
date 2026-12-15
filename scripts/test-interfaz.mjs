@@ -365,6 +365,26 @@ ok(swipe.includes("width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))'")
 // la carta elevada (40px) no lo tape ni quede por detrás.
 ok(identity.includes('relative z-20') && identity.includes('-translate-y-6'),
     'cartel Tu carta: elevado y por encima al mantener pulsado');
+// Corte lateral visto en el OnePlus 9 (2026-12-15): la máscara del
+// aura moría en el borde de pantalla, pero el contenedor de scroll
+// recortaba en el borde de la carta (364px), donde la máscara aún
+// era opaca: línea recta visible en hold y aura del botón «A la
+// mesa» cortada igual. Aritmética a 412px: margen lateral 24px;
+// aura se extiende 18px y muere a alfa 0 ahí (6px antes del borde);
+// sombra hold alcance 14px + escala 1.03 (5,5px/lado) = 19,5 < 24;
+// botón max-w-xs (320px) margen 46px, sombra alcance 12px.
+const margen = (412 - 364) / 2;
+ok(margen === 24 && 18 < margen && 14 + 364 * 0.03 / 2 < margen
+    && 18 - 6 < (412 - 320) / 2,
+    'auras: alcance (aura 18, sombra hold 19,5, botón 12) muere dentro del margen');
+ok(revealingView.includes('w-[calc(100%+3rem)] -mx-6 px-6 overflow-y-auto overflow-x-hidden'),
+    'revelación: el recorte va al borde de pantalla, no al de la carta');
+ok(identity.includes("left: -18") && identity.includes('black 18px')
+    && swipe.includes("left: '-18px'") && swipe.includes('black 18px')
+    && !identity.includes('black 24px') && !swipe.includes('black 24px'),
+    'aura hold/swipe: muere 6px antes del borde de pantalla');
+ok(identity.includes('0 0 18px -6px') && !identity.includes('0 0 20px ${color}'),
+    'botón A la mesa: aura contenida sin línea de corte');
 ok(!memory.includes('pt-[calc(1.5rem+env(safe-area-inset-top))]'),
     'Memoria: sin doble padding/safe-area con la raíz');
 for (const f of ['components/DecisionShell.tsx', 'components/views/OracleSelectionView.tsx']) {

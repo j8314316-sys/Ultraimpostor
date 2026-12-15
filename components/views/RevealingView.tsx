@@ -508,7 +508,13 @@ export const RevealingView: React.FC<Props> = React.memo(({
             {/* PartyNotification vive solo en App (una instancia): aquí
                 duplicaba el prompt y el TTS durante el revelado. */}
 
-            <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden flex flex-col">
+            {/* Zona de scroll a todo el ancho de pantalla (-mx-6 compensa
+                el px-6 de la raíz y el px-6 propio restaura la columna
+                de 364px): el recorte overflow-x queda en el borde de
+                pantalla, no en el borde de la carta. Antes recortaba
+                justo donde la máscara del aura aún era opaca y se veía
+                la línea de corte en el OnePlus 9 (2026-12-15). */}
+            <div className="flex-1 min-h-0 w-[calc(100%+3rem)] -mx-6 px-6 overflow-y-auto overflow-x-hidden flex flex-col">
             <div
                 key={gameState.currentPlayerIndex + (transitionName || '')}
                 className={`w-full max-w-sm m-auto flex flex-col items-center justify-center py-1 ${isExiting ? 'card-exit' : 'card-enter'}`}
