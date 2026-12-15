@@ -180,7 +180,7 @@ const ReRevealModal: React.FC<{
         ? gameState.gameData.find(p => p.id === selectedPlayerId) ?? null
         : null;
     const selectedPlayerColor = selectedPlayer
-        ? playerColor(selectedPlayer, gameState.gameData.findIndex(p => p.id === selectedPlayerId))
+        ? playerColor(selectedPlayer, gameState.gameData.findIndex(p => p.id === selectedPlayerId), theme)
         : '#ffffff';
     const dialogRef = useDialogA11y(true, onClose);
     const gateButtonRef = useInitialFocus<HTMLButtonElement>(
@@ -317,7 +317,7 @@ const ReRevealModal: React.FC<{
                             Ojo: esta lista permite abrir la carta de cualquier jugador, también las ajenas. Solo con acuerdo de la mesa.
                         </p>
                         {gameState.gameData.map((player, idx) => {
-                            const color = playerColor(player, idx);
+                            const color = playerColor(player, idx, theme);
                             return (
                                 <button
                                     key={player.id}
@@ -744,7 +744,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 )}
                 <div className="space-y-3">
                     {impostors.map((imp, idx) => {
-                        const color = playerColor(imp, gameState.gameData.findIndex(p => p.id === imp.id));
+                        const color = playerColor(imp, gameState.gameData.findIndex(p => p.id === imp.id), theme);
                         return (
                             <div
                                 key={imp.id}

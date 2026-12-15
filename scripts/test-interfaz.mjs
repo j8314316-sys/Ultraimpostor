@@ -166,11 +166,11 @@ ok(roleContent.includes('Filtración: uno de los impostores tiene estas pistas')
 ok(revealingView.includes('decisionHidden') && revealingView.includes('savedSifonSel')
     && revealingView.includes('> Ocultar'),
     'decisiones: Ocultar a puerta neutra conservando la selección');
-ok(revealingView.includes('playerColor(player, i)') && revealingView.includes(': theme.border'),
+ok(revealingView.includes('playerColor(player, i, theme)') && revealingView.includes(': theme.border'),
     'puntos de progreso: pasado/futuro neutros, activo en color de jugador');
 ok(read('constants.ts').includes('export const playerColor')
-    && read('App.tsx').includes('playerColor(player, gameState.currentPlayerIndex)'),
-    'color de jugador único vía playerColor(player, index)');
+    && read('App.tsx').includes('playerColor(player, gameState.currentPlayerIndex, theme)'),
+    'color de jugador único vía playerColor(player, index, theme)');
 
 const shell = read('components/DecisionShell.tsx');
 ok(shell.includes('ev-action-bar') && shell.includes('discreetMode ? <Fingerprint')
@@ -327,7 +327,7 @@ ok(onboarding.includes('orden de jugadores del menú principal')
     && onboarding.includes('suspended') && (onboarding.match(/Saltar/g) || []).length >= 1
     && !read('App.tsx').includes('dismissIntro(); openManual'),
     'onboarding: orden de paso, Saltar siempre y Manual sin quemar la intro');
-ok(bank.includes('getPlayerColorForName(name)') && bank.includes('data-dialog-initial')
+ok(bank.includes('getPlayerColorForName(name, theme)') && bank.includes('data-dialog-initial')
     && profile.includes('Perfil de jugador') && profile.includes('grid grid-cols-3')
     && profile.includes('Sin desbloquear') && !profile.includes('PERFIL DE AGENTE'),
     'banco/perfil: avatar estable, sin robar teclado, colectables legibles');
@@ -518,8 +518,28 @@ ok(setup.includes("milestone === MAX_PLAYERS") && setup.includes("translateX(-10
 const visualEngine = read('components/settings/VisualEngineSection.tsx');
 ok(visualEngine.includes('cardSurface(tConfig') && visualEngine.includes('inkOnBackground(tConfig, tConfig.text)'),
     'temas: miniaturas con tarjeta/acento/tinta distinguibles');
-ok(playerCard.includes('border: `1px solid ${avatarColor.text}59`'),
-    'temas: tarjeta de jugador con borde de separacion sin tenirse');
+ok(playerCard.includes('border: `1px solid ${avatarColor.text}59`')
+    && playerCard.includes('getPlayerColor(colorIndex, theme)')
+    && playerCard.includes("avatarColor.text === '#000000'"),
+    'temas: tarjeta de jugador tenida segun el tema, con borde y distintivo legibles');
+// El tinte llega a todas las superficies de color de jugador:
+// principal (tarjeta, sala extendida, autocompletado), banco,
+// carta/puntos de revelacion y resultados. Sin tema en la llamada
+// volveria el color fijo saturado de antes del 2026-12-15.
+const tintSites = [
+    ['components/views/SetupView.tsx', 'getPlayerColor(colorIndex, theme)'],
+    ['components/views/SetupView.tsx', 'getPlayerColor(idx, theme)'],
+    ['components/PlayerBank.tsx', 'getPlayerColorForName(name, theme)'],
+    ['App.tsx', 'playerColor(player, gameState.currentPlayerIndex, theme)'],
+    ['components/views/RevealingView.tsx', 'playerColor(player, i, theme)'],
+    ['components/views/ResultsView.tsx', 'playerColor(player, idx, theme)'],
+    ['components/views/ResultsView.tsx', 'playerColor(imp, gameState.gameData.findIndex(p => p.id === imp.id), theme)'],
+    ['components/SwipeRevealCard.tsx', 'readableInkOnCard(theme, color)'],
+];
+ok(tintSites.every(([f, marker]) => read(f).includes(marker))
+    && !all.some(([, src]) => src.split('\n').some((line) =>
+        /(getPlayerColor|playerColor)\(/.test(line) && !line.includes(', theme)'))),
+    'temas: tinte de jugador en principal, banco, revelacion y resultados');
 
 // Logros (auditoria en vivo 2026-12-15): perfil opaco, sin iconos
 // placeholder, medallas agrupadas con desbloqueadas primero y

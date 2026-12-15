@@ -172,7 +172,7 @@ export const PlayerBank: React.FC<Props> = ({
                         filteredPlayers.map((name) => {
                             const inGame = isPlayerInGame(name);
                             const isDeleting = confirmDelete === name;
-                            const avatarColor = getPlayerColorForName(name);
+                            const avatarColor = getPlayerColorForName(name, theme);
 
                             return (
                                 <div 
@@ -185,7 +185,7 @@ export const PlayerBank: React.FC<Props> = ({
                                 >
                                     <div className="flex items-center gap-3 overflow-hidden">
                                         <div 
-                                            className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 font-black text-sm"
+                                            className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 font-black text-sm transition-colors duration-200"
                                             style={{ 
                                                 backgroundColor: avatarColor.bg, 
                                                 color: avatarColor.text 

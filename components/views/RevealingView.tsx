@@ -588,7 +588,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                                         // Pasado/futuro neutros de tema; solo
                                         // el activo lleva su color de jugador.
                                         backgroundColor: isActive
-                                            ? playerColor(player, i)
+                                            ? playerColor(player, i, theme)
                                             : theme.border,
                                         opacity: isActive ? 1 : 0.55,
                                     }}

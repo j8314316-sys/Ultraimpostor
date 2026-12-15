@@ -198,10 +198,22 @@ export const readableAccent = (theme: {
     text: string;
     cardBg: string;
     bg: string;
-}): string => {
-    const accent = parseColor(theme.accent);
+}): string => readableInkOnCard(theme, theme.accent);
+
+/**
+ * Igual que readableAccent pero para cualquier color usado como
+ * texto sobre la tarjeta del tema (p. ej. la inicial del jugador
+ * en la carta swipe: con el tinte pastel caía a ~1,1:1 en temas
+ * claros). Mezcla hacia theme.text hasta AA contra la peor parada.
+ */
+export const readableInkOnCard = (theme: {
+    text: string;
+    cardBg: string;
+    bg: string;
+}, color: string): string => {
+    const accent = parseColor(color);
     const text = parseColor(theme.text);
-    if (!accent || !text) return theme.accent;
+    if (!accent || !text) return color;
     const stops = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || [])
         .map(hex => parseColor(hex))
         .filter((c): c is NonNullable<typeof c> => c !== null);
@@ -233,6 +245,109 @@ export const readableAccent = (theme: {
         b += (text.b - b) * 0.12;
     }
     return theme.text;
+};
+
+/**
+ * Color de jugador teñido según el tema (decisión de Jose
+ * 2026-12-15). Antes las tarjetas iban con el color saturado fijo
+ * en los 28 temas: chocaban con los pasteles (Alma de Seda,
+ * Nebulosa, Neumorphic) y el rojo se fundía en 007/Crimson.
+ *
+ * La identidad manda: el tono (hue) no se toca —azul sigue azul,
+ * rojo sigue rojo—; lo que se armoniza es saturación y luminosidad
+ * contra la paleta del tema:
+ * - Polaridad por la luminancia de theme.text (texto oscuro ⇒
+ *   superficies claras): en temas claros la tarjeta sube a
+ *   luminosidad pastel (0,67) y en oscuros se queda en 0,55.
+ * - Saturación objetivo según la del acento del tema (pastel en
+ *   temas apagados, neón contenido en terminales), modulada por la
+ *   saturación propia de cada color para no aplanarlos.
+ * - La luminosidad propia de cada color se conserva atenuada y se
+ *   suma un escalón determinista por índice: los pares de tono
+ *   cercano (violeta/índigo, esmeralda/teal, ámbar/naranja) quedan
+ *   separados también por luminosidad en cualquier tema.
+ * - Si el tono cae sobre el acento del tema (rojo en 007/Crimson,
+ *   verde en Turing/Terminal, fucsia en Nightclub), la luminosidad
+ *   se aleja en proporción a la cercanía para no fundirse con los
+ *   elementos de acento.
+ * - Al final se empuja la luminancia fuera de la zona muerta de
+ *   readableOn hasta que el nombre supera 4,85:1 (margen sobre el
+ *   AA de 4,5 para el velo blanco decorativo de la tarjeta).
+ *
+ * Verificado por aritmética en test-contrast: en los 28 temas,
+ * nombre ≥4,85:1, distancia CIELAB mínima entre jugadores ≥12 y
+ * contra cualquier parada del fondo ≥18.
+ */
+const rgbToHsl = (r: number, g: number, b: number): { h: number; s: number; l: number } => {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+    const l = (max + min) / 2;
+    if (max === min) return { h: 0, s: 0, l };
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h: number;
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+    else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+    else h = ((rn - gn) / d + 4) * 60;
+    return { h, s, l };
+};
+
+const hslToHex = (h: number, s: number, l: number): string => {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [rn, gn, bn] =
+        h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+        : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return `#${[rn, gn, bn]
+        .map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0'))
+        .join('')}`;
+};
+
+export const tintedPlayerColor = (
+    theme: { accent: string; text: string },
+    baseColor: string,
+    index: number
+): { bg: string; text: '#000000' | '#ffffff' } => {
+    const base = parseColor(baseColor);
+    const accent = parseColor(theme.accent);
+    const themeText = parseColor(theme.text);
+    if (!base || !accent || !themeText) {
+        return { bg: baseColor, text: readableOn(baseColor) };
+    }
+    const light = luminance(themeText.r, themeText.g, themeText.b) < 0.18;
+    const accentHsl = rgbToHsl(accent.r, accent.g, accent.b);
+    const baseHsl = rgbToHsl(base.r, base.g, base.b);
+
+    let s = light
+        ? Math.min(0.68, Math.max(0.55, 0.50 + 0.30 * accentHsl.s))
+        : Math.min(0.82, Math.max(0.56, 0.52 + 0.28 * accentHsl.s));
+    s *= 0.88 + 0.18 * baseHsl.s;
+
+    const slot = ((index % 12) + 12) % 12;
+    let l = (light ? 0.67 : 0.55)
+        + (baseHsl.l - 0.55) * 0.55
+        + (((slot * 6) % 9) - 4) * 0.022;
+
+    const hueGap = Math.min(
+        Math.abs(baseHsl.h - accentHsl.h),
+        360 - Math.abs(baseHsl.h - accentHsl.h)
+    );
+    if (accentHsl.s > 0.4 && hueGap < 22) {
+        l += (1 - hueGap / 22) * (light ? -0.09 : 0.08);
+    }
+
+    l = Math.min(0.84, Math.max(0.34, l));
+    s = Math.min(0.95, Math.max(0.3, s));
+
+    let bg = hslToHex(baseHsl.h, s, l);
+    for (let i = 0; i < 5; i++) {
+        if (Math.max(contrastRatio('#000000', bg), contrastRatio('#ffffff', bg)) >= 4.85) break;
+        const parsed = parseColor(bg);
+        l += parsed && luminance(parsed.r, parsed.g, parsed.b) > 0.183 ? 0.02 : -0.02;
+        bg = hslToHex(baseHsl.h, s, Math.min(0.86, Math.max(0.32, l)));
+    }
+    return { bg, text: readableOn(bg) };
 };
 
 export const readableOnDark = (color: string): string => {
