@@ -138,7 +138,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                                 <p className="text-sm font-black" style={{ color: theme.text }}>
                                     Modo ligero
                                 </p>
-                                <p className="text-[10px] leading-snug mt-0.5" style={{ color: theme.sub }}>
+                                <p className="text-[11px] leading-snug mt-0.5" style={{ color: theme.sub }}>
                                     Reduce el trabajo gráfico y de proceso. En automático se activa solo si el dispositivo va lento de forma sostenida.
                                 </p>
                             </div>
@@ -155,7 +155,7 @@ export const PerformanceSection: React.FC<Props & { searchQuery?: string }> = ({
                         </div>
                         <p
                             role="status"
-                            className="text-[10px] leading-snug mt-3 px-3 py-2 rounded-xl border font-medium"
+                            className="text-[11px] leading-snug mt-3 px-3 py-2 rounded-xl border font-medium"
                             style={{
                                 color: theme.text,
                                 borderColor: `${theme.accent}35`,

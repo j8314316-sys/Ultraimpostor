@@ -41,7 +41,7 @@ import {
 import { vibrate } from '../../utils/haptics';
 import { armedDebugForces } from '../../utils/debugForces';
 import { APP_VERSION } from '../../utils/appVersion';
-import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
+import { readableOn, withAlpha, alertTextColor, readableAccent, cardSurface, inkOnBackground } from '../../utils/color';
 import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 import { useTabList } from '../../hooks/useTabList';
 
@@ -550,7 +550,7 @@ export const SetupView: React.FC<Props> = ({
             onClick={() => setShowNightSummary(true)}
             className="w-full flex items-center justify-center gap-2 py-3.5 rounded-[24px] border text-[11px] font-black uppercase tracking-wider active:scale-95 transition-transform"
             style={{
-                backgroundColor: withAlpha(theme.cardBg, 'F5'),
+                backgroundColor: cardSurface(theme, 'F5'),
                 borderColor: theme.border,
                 color: theme.text,
             }}
@@ -635,7 +635,7 @@ export const SetupView: React.FC<Props> = ({
         <p
             role="status"
             className="pointer-events-none mb-2 mx-auto w-fit max-w-full px-3.5 py-1.5 rounded-full border text-xs font-bold text-center"
-            style={{ backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.border, color: theme.text, boxShadow: '0 6px 18px -6px rgba(0,0,0,0.35)' }}
+            style={{ backgroundColor: cardSurface(theme, 1), borderColor: theme.border, color: theme.text, boxShadow: '0 6px 18px -6px rgba(0,0,0,0.35)' }}
         >
             {tableSummary}
         </p>
@@ -704,7 +704,7 @@ export const SetupView: React.FC<Props> = ({
                 )}
                 {centinelaVisible && (
                     <div className="fixed right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[61] pointer-events-none px-2.5 py-1 rounded-full border-2 animate-in zoom-in duration-300"
-                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F0'), borderColor: theme.accent }}>
+                        style={{ backgroundColor: cardSurface(theme, 'F0'), borderColor: theme.accent }}>
                         <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>
                             CENTINELA{armedForces.length > 0 ? ` · ${armedForces.length} forzado${armedForces.length === 1 ? '' : 's'}` : ''}
                         </span>
@@ -716,10 +716,10 @@ export const SetupView: React.FC<Props> = ({
                         <div {...setupTabs.panelProps('players')} className="space-y-6 pt-4 px-1 animate-in fade-in duration-300">
                             {/* Header */}
                             <div>
-                                <h3 className="ev-section-title" style={{ color: theme.text }}>
+                                <h3 className="ev-section-title" style={{ color: inkOnBackground(theme, theme.text) }}>
                                     Sala de jugadores
                                 </h3>
-                                <p className="text-xs mt-0.5" style={{ color: theme.sub }}>
+                                <p className="text-xs mt-0.5" style={{ color: inkOnBackground(theme, theme.sub) }}>
                                     El móvil pasará en este orden
                                 </p>
                             </div>
@@ -727,7 +727,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Impostores Count selector */}
                             <div 
                                 className="ev-card p-5 border relative overflow-hidden"
-                                style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
+                                style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
                             >
                                 <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
                                 
@@ -772,7 +772,7 @@ export const SetupView: React.FC<Props> = ({
                             {/* Add Player Input */}
                             <div 
                                 className="ev-card p-5 border relative overflow-visible"
-                                style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
+                                style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 10px 30px -10px rgba(0,0,0,0.1)' }}
                             >
                                 <div className="flex items-center justify-between mb-4 relative z-10">
                                     <div className="flex items-center gap-2">
@@ -814,7 +814,7 @@ export const SetupView: React.FC<Props> = ({
                                                     <span className="text-xs font-extrabold">Banco</span>
                                                 </button>
                                                 {showSaveInBank && (
-                                                    <div className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200" style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, minWidth: '160px' }}>
+                                                    <div className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200" style={{ backgroundColor: cardSurface(theme, 'F8'), borderColor: theme.accent, minWidth: '160px' }}>
                                                         <button onClick={() => { setShowBank(true); setShowSaveInBank(false); }} className="w-full px-4 py-2.5 text-left flex items-center gap-2 hover:bg-white/10 transition-colors">
                                                             <Database size={13} style={{ color: readableAccent(theme) }} />
                                                             <span className="text-xs font-bold" style={{ color: theme.text }}>Ver banco</span>
@@ -850,7 +850,7 @@ export const SetupView: React.FC<Props> = ({
                                         </div>
                                     )}
                                     {showAutocomplete && autocompleteResults.length > 0 && (
-                                        <div id="player-name-listbox-tabbed" role="listbox" aria-label="Jugadores de tu banco" className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
+                                        <div id="player-name-listbox-tabbed" role="listbox" aria-label="Jugadores de tu banco" className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300" style={{ backgroundColor: cardSurface(theme, 1), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}>
                                             <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                                 <Database size={10} style={{ color: readableAccent(theme) }} />
                                                 <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: readableAccent(theme) }}>Desde tu banco</span>
@@ -906,7 +906,7 @@ export const SetupView: React.FC<Props> = ({
                                             key={p.id}
                                             className={`ev-card border relative overflow-hidden transition-all duration-300 animate-in slide-in-from-bottom-3 duration-300 ${compactTabbedRoom ? 'p-3 flex flex-col' : 'p-5 hover:scale-[1.01]'}`}
                                             style={{
-                                                backgroundColor: withAlpha(theme.cardBg, 'F5'),
+                                                backgroundColor: cardSurface(theme, 'F5'),
                                                 borderColor: `${avatarColor.bg}40`,
                                                 boxShadow: `0 10px 30px -10px ${avatarColor.bg}15`
                                             }}
@@ -1052,7 +1052,7 @@ export const SetupView: React.FC<Props> = ({
                                         type="button"
                                         onClick={onOpenHowToPlay}
                                         className="ev-card ev-pressable p-4 border text-left min-h-[72px]"
-                                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border }}
+                                        style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border }}
                                     >
                                         <BookOpen size={18} style={{ color: readableAccent(theme) }} />
                                         <span className="text-sm font-extrabold block mt-2" style={{ color: theme.text }}>Cómo se juega</span>
@@ -1062,7 +1062,7 @@ export const SetupView: React.FC<Props> = ({
                                         type="button"
                                         onClick={() => { setActiveTab('progression'); vibrate(10); }}
                                         className="ev-card ev-pressable p-4 border text-left min-h-[72px]"
-                                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border }}
+                                        style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border }}
                                     >
                                         <Trophy size={18} style={{ color: readableAccent(theme) }} />
                                         <span className="text-sm font-extrabold block mt-2" style={{ color: theme.text }}>Progresión</span>
@@ -1076,10 +1076,10 @@ export const SetupView: React.FC<Props> = ({
                     {activeTab === 'protocols' && (
                         <div {...setupTabs.panelProps('protocols')} className="space-y-6 pt-4 px-1 animate-in fade-in duration-300">
                             <div>
-                                <h3 className="ev-section-title" style={{ color: theme.text }}>
+                                <h3 className="ev-section-title" style={{ color: inkOnBackground(theme, theme.text) }}>
                                     Protocolos y modos
                                 </h3>
-                                <p className="text-xs mt-0.5" style={{ color: theme.sub }}>
+                                <p className="text-xs mt-0.5" style={{ color: inkOnBackground(theme, theme.sub) }}>
                                     Activa solo lo que la mesa quiera
                                 </p>
                             </div>
@@ -1102,7 +1102,7 @@ export const SetupView: React.FC<Props> = ({
                                                 mode.isDisabled && !mode.isActive ? '' : 'hover:scale-[1.01]'
                                             }`}
                                             style={{ 
-                                                backgroundColor: mode.isActive ? `${theme.accent}08` : withAlpha(theme.cardBg, 'F5'), 
+                                                backgroundColor: mode.isActive ? `${theme.accent}08` : cardSurface(theme, 'F5'), 
                                                 borderColor: mode.isActive ? theme.accent : theme.border,
                                                 boxShadow: mode.isActive ? `0 10px 30px -10px ${theme.accent}20` : 'none'
                                             }}
@@ -1387,7 +1387,7 @@ export const SetupView: React.FC<Props> = ({
                         className="max-w-md mx-auto rounded-full border flex items-center justify-around px-4 shadow-lg relative overflow-hidden transition-all duration-500"
                         style={{
                             height: isCompactUI ? '48px' : '64px',
-                            backgroundColor: theme.cardBg,
+                            backgroundColor: cardSurface(theme, 'F2'),
                             borderColor: theme.border,
                             boxShadow: '0 20px 40px -10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)'
                         }}
@@ -1489,12 +1489,19 @@ export const SetupView: React.FC<Props> = ({
                             style={{ background: `radial-gradient(ellipse 120% 80%, ${theme.accent}60 0%, transparent 70%)` }}
                         />
 
+                        {/* key por tema + sin transition-all: al cambiar de
+                            tema, transicionar el degradado con
+                            background-clip:text dejaba el título como
+                            bloque sólido sin letras hasta recargar
+                            (auditoría en vivo 2026-12-15). Solo se
+                            transiciona el transform del hover. */}
                         <h1
+                            key={themeName}
                             onClick={handleLogoTap}
-                            className="relative text-4xl sm:text-6xl font-black italic tracking-tighter select-none cursor-pointer transition-all duration-300 hover:scale-105 active:scale-95 px-6 py-3"
+                            className="relative text-4xl sm:text-6xl font-black italic tracking-tighter leading-tight select-none cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95 px-6 py-3"
                             style={{
                                 fontFamily: theme.font,
-                                background: `linear-gradient(135deg, ${theme.text} 0%, ${theme.accent} 100%)`,
+                                background: `linear-gradient(135deg, ${inkOnBackground(theme, theme.text, 3)} 0%, ${inkOnBackground(theme, theme.accent, 3)} 100%)`,
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                                 backgroundClip: 'text',
@@ -1503,14 +1510,16 @@ export const SetupView: React.FC<Props> = ({
                         >
                             ENTREVELO
                         </h1>
-                        <p className="relative text-sm font-semibold text-center -mt-1" style={{ color: theme.sub }}>
+                        <p className="relative text-sm font-semibold text-center leading-snug mt-1" style={{ color: inkOnBackground(theme, theme.sub) }}>
                             Todos saben la palabra. Menos uno.
                         </p>
 
-                        {/* Badge versión */}
+                        {/* Badge versión: superficie opaca y tinta de
+                            tarjeta; antes opacity 0.35 sobre el fondo
+                            lo hacía ilegible en casi todos los temas. */}
                         <div
-                            className="relative mt-2 mx-auto w-fit px-2 py-0.5 rounded-full border text-[11px] font-mono"
-                            style={{ background: theme.bg, borderColor: theme.border, color: theme.sub, opacity: 0.35 }}
+                            className="relative mt-2 mx-auto w-fit px-2 py-0.5 rounded-full border text-[11px] font-mono font-bold"
+                            style={{ backgroundColor: cardSurface(theme, 'E6'), borderColor: theme.border, color: theme.sub }}
                         >
                             v{APP_VERSION}
                         </div>
@@ -1546,7 +1555,7 @@ export const SetupView: React.FC<Props> = ({
                             <div className="absolute -top-3 -right-3 animate-in zoom-in duration-300">
                                 <div
                                     className="relative px-3 py-1.5 rounded-xl border-2"
-                                    style={{ backgroundColor: withAlpha(theme.cardBg, 'F0'), borderColor: theme.accent, boxShadow: `0 0 20px ${theme.accent}60, inset 0 1px 0 rgba(255,255,255,0.2)` }}
+                                    style={{ backgroundColor: cardSurface(theme, 'F0'), borderColor: theme.accent, boxShadow: `0 0 20px ${theme.accent}60, inset 0 1px 0 rgba(255,255,255,0.2)` }}
                                 >
                                     <div
                                         className="absolute inset-0 rounded-xl opacity-50"
@@ -1586,7 +1595,7 @@ export const SetupView: React.FC<Props> = ({
                 {/* ─── JUGADORES ───────────────────────────────────────── */}
                 <div
                     className="ev-card p-5 border relative overflow-visible"
-                    style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
+                    style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
                 >
                     <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
 
@@ -1644,13 +1653,26 @@ export const SetupView: React.FC<Props> = ({
                                 />
                             ))}
                         </div>
-                        {/* Labels de milestones */}
-                        <div className="relative h-4 mt-0.5">
+                        {/* Labels de milestones: 3 y 4 van pegados
+                            (15 % y 20 % de la barra) y se separan hacia
+                            fuera; el 20 se alinea a la derecha para no
+                            salirse de la tarjeta. */}
+                        <div className="relative h-4 mt-0.5" aria-hidden="true">
                             {[MIN_PLAYERS, RECOMMENDED_PLAYERS.min, RECOMMENDED_PLAYERS.max, MAX_PLAYERS].map((milestone, i) => (
                                 <span
                                     key={i}
-                                    className="absolute text-[11px] font-mono -translate-x-1/2"
-                                    style={{ left: `${(milestone / MAX_PLAYERS) * 100}%`, color: theme.sub }}
+                                    className="absolute text-[11px] font-mono"
+                                    style={{
+                                        left: `${(milestone / MAX_PLAYERS) * 100}%`,
+                                        color: theme.sub,
+                                        transform: milestone === MAX_PLAYERS
+                                            ? 'translateX(-100%)'
+                                            : milestone === MIN_PLAYERS
+                                                ? 'translateX(-100%)'
+                                                : milestone === RECOMMENDED_PLAYERS.min
+                                                    ? 'translateX(2px)'
+                                                    : 'translateX(-50%)',
+                                    }}
                                 >
                                     {milestone}
                                 </span>
@@ -1712,7 +1734,7 @@ export const SetupView: React.FC<Props> = ({
                                     {showSaveInBank && (
                                         <div
                                             className="absolute top-full left-0 mt-2 rounded-xl border shadow-xl z-50 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200"
-                                            style={{ backgroundColor: withAlpha(theme.cardBg, 'F8'), borderColor: theme.accent, minWidth: '160px' }}
+                                            style={{ backgroundColor: cardSurface(theme, 'F8'), borderColor: theme.accent, minWidth: '160px' }}
                                         >
                                             <button
                                                 onClick={() => { setShowBank(true); setShowSaveInBank(false); }}
@@ -1821,7 +1843,7 @@ export const SetupView: React.FC<Props> = ({
                                 role="listbox"
                                 aria-label="Jugadores de tu banco"
                                 className="absolute top-full left-0 right-0 mt-2 rounded-2xl border overflow-hidden z-50 animate-in slide-in-from-top-4 fade-in duration-300"
-                                style={{ backgroundColor: withAlpha(theme.cardBg, 1), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
+                                style={{ backgroundColor: cardSurface(theme, 1), borderColor: theme.accent, boxShadow: `0 20px 60px -15px ${theme.accent}30, 0 0 0 1px ${theme.accent}10 inset` }}
                             >
                                 <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: `${theme.accent}10`, borderColor: withAlpha(theme.border, '50') }}>
                                     <Database size={10} style={{ color: readableAccent(theme) }} />
@@ -1957,7 +1979,7 @@ export const SetupView: React.FC<Props> = ({
                 {/* ─── MODOS ───────────────────────────────────────────── */}
                 <div
                     className="ev-card p-5 border relative overflow-hidden"
-                    style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
+                    style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, borderRadius: '24px', boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)' }}
                 >
                     <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ background: `radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%)` }} />
                     <div className="flex items-center gap-2 mb-4 relative z-10">
@@ -1976,7 +1998,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={onOpenCategories}
                         className="relative ev-card ev-pressable p-4 border overflow-hidden group text-left"
-                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
+                        style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
                             <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
@@ -1992,7 +2014,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={onOpenSettings}
                         className="relative ev-card ev-pressable p-4 border overflow-hidden group text-left"
-                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
+                        style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
                             <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: theme.border }}>
@@ -2009,7 +2031,7 @@ export const SetupView: React.FC<Props> = ({
                         <button
                             onClick={onOpenHowToPlay}
                             className="relative ev-card ev-pressable p-4 border overflow-hidden group text-left"
-                            style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
+                            style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                         >
                             <div className="relative z-10 flex flex-col justify-between h-full">
                                 <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
@@ -2026,7 +2048,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={() => setShowProgressionModal(true)}
                         className={`${onOpenHowToPlay ? '' : 'col-span-2'} relative ev-card ev-pressable p-4 border overflow-hidden group text-left`}
-                        style={{ backgroundColor: withAlpha(theme.cardBg, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
+                        style={{ backgroundColor: cardSurface(theme, 'F5'), borderColor: theme.border, boxShadow: '0 10px 40px -10px rgba(0,0,0,0.2)', minHeight: '102px' }}
                     >
                         <div className="relative z-10 flex flex-col justify-between h-full">
                             <div className="p-2 rounded-xl w-fit" style={{ backgroundColor: `${theme.accent}15` }}>
@@ -2043,8 +2065,8 @@ export const SetupView: React.FC<Props> = ({
 
             {/* ─── BOTÓN START (Mejora 7) ──────────────────────────────── */}
             <div
-                className="fixed bottom-0 left-0 w-full px-6 pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))] z-30 pointer-events-none"
-                style={{ background: `linear-gradient(to top, ${withAlpha(theme.cardBg, 'F2')} 55%, transparent)` }}
+                className="fixed bottom-0 left-0 w-full px-6 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] z-30 pointer-events-none"
+                style={{ background: `linear-gradient(to top, ${cardSurface(theme, 1)} 82%, transparent)` }}
             >
                 <div className="max-w-md mx-auto relative group">
                     {tableSummaryBlock}
@@ -2123,7 +2145,7 @@ export const SetupView: React.FC<Props> = ({
                         className="flex items-center justify-between px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))] border-b shrink-0"
                         style={{
                             borderColor: theme.border,
-                            backgroundColor: withAlpha(theme.cardBg, 'F5')
+                            backgroundColor: cardSurface(theme, 'F5')
                         }}
                     >
                         <div className="flex items-center gap-3 min-w-0">

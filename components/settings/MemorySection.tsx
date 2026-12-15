@@ -161,7 +161,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                             style={{ backgroundColor: 'rgba(220,38,38,0.1)', borderColor: 'rgba(220,38,38,0.3)' }}
                         >
                             <Zap size={16} className="shrink-0 mt-0.5" style={{ color: alertTextColor(theme.text, 'error') }} />
-                            <p className="text-[10px] font-bold leading-relaxed" style={{ color: alertTextColor(theme.text, 'error') }}>
+                            <p className="text-[11px] font-bold leading-relaxed" style={{ color: alertTextColor(theme.text, 'error') }}>
                                 Modo extremo sin ayuda visual. Deberás confiar en tu memoria y contexto para identificar la palabra correcta.
                             </p>
                         </div>

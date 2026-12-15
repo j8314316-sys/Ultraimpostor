@@ -12,7 +12,7 @@ import {
     SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle,
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { readableOn, withAlpha, readableAccent, alertTextColor } from '../../utils/color';
+import { readableOn, withAlpha, readableAccent, alertTextColor, cardSurface } from '../../utils/color';
 import { useInlineAlertDialog } from '../../hooks/useDialog';
 import {
     subscribeInstallState, getInstallState, promptInstall, currentInstallAdvice,
@@ -65,7 +65,7 @@ export const MagistradoSection: React.FC<{
                         <p className="text-sm font-bold break-words" style={{ color: theme.text }}>
                             Jugadores mínimos
                         </p>
-                        <p className="text-[10px] leading-snug break-words" style={{ color: theme.sub }}>
+                        <p className="text-[11px] leading-snug break-words" style={{ color: theme.sub }}>
                             {`El Magistrado se puede activar con ${min} o más jugadores (ahora hay ${players} en la mesa${players >= min ? ': ya se puede activar' : `: faltan ${min - players}`}).`}
                             El protocolo se enciende en Protocolos; el desempate se
                             resuelve en la mesa, la app solo reparte el rol.
@@ -524,7 +524,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         Instalar Entrevelo
                     </p>
                     {installAdvice === 'installed' && (
-                        <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                        <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                             Entrevelo está instalada en este dispositivo: se abre a
                             pantalla completa y funciona sin conexión tras la primera
                             carga. Las actualizaciones se aplican solas al volver a la
@@ -533,7 +533,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     )}
                     {installAdvice === 'prompt' && (
                         <>
-                            <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                            <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                                 Instálala para abrirla a pantalla completa desde el
                                 icono, sin barras del navegador, y jugar sin conexión
                                 tras la primera carga.
@@ -552,14 +552,14 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         </>
                     )}
                     {installAdvice === 'ios-manual' && (
-                        <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                        <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                             En iPhone/iPad: toca «Compartir» en Safari y luego «Añadir a
                             pantalla de inicio». Quedará instalada a pantalla completa
                             y funcionará sin conexión tras la primera carga.
                         </p>
                     )}
                     {installAdvice === 'browser-menu' && (
-                        <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                        <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                             Desde el menú del navegador, elige «Instalar aplicación» o
                             «Añadir a pantalla de inicio» para abrirla a pantalla
                             completa y jugar sin conexión tras la primera carga.
@@ -571,7 +571,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     <p className="text-sm font-bold" style={{ color: theme.text }}>
                         Copia de configuración
                     </p>
-                    <p className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                    <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                         Exporta ajustes, tema y volumen a un JSON para guardarlos o
                         pasarlos a otro dispositivo. No incluye jugadores,
                         historial ni palabras; sí los identificadores de las
@@ -620,7 +620,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         placeholder='{"app":"entrevelo","kind":"settings",…}'
                         className="w-full px-3 py-2 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2"
                         style={{
-                            backgroundColor: withAlpha(theme.cardBg, '80'),
+                            backgroundColor: cardSurface(theme, '80'),
                             borderColor: withAlpha(theme.border, '40'),
                             color: theme.text,
                             '--tw-ring-color': `${theme.accent}50`,
@@ -683,7 +683,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     <p className="text-sm font-bold" style={{ color: theme.text }}>
                         Restablecer ajustes
                     </p>
-                    <p id={resetDescId} className="text-[10px] leading-snug" style={{ color: theme.sub }}>
+                    <p id={resetDescId} className="text-[11px] leading-snug" style={{ color: theme.sub }}>
                         Vuelve a los valores de fábrica (tema y volumen incluidos).
                         No borra jugadores, perfiles guardados ni historial.
                     </p>

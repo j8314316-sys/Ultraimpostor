@@ -1116,6 +1116,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 <PlayerProfileView
                     playerName={profileViewPlayer}
                     progression={getPlayerProgression(profileViewPlayer)}
+                    vault={getVault(statsKeyForName(profileViewPlayer), gameState.history.playerStats)}
                     theme={theme}
                     onClose={() => setProfileViewPlayer(null)}
                 />

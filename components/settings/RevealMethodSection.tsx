@@ -1,5 +1,5 @@
 import React from 'react';
-import { readableAccent } from '../../utils/color';
+import { readableOn } from '../../utils/color';
 import { MousePointer2, ChevronUp, Hand, Smartphone, Eye, EyeOff, Turtle, PersonStanding, Zap } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
@@ -79,7 +79,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
                             {method.badge && !isActive && (
                                 <div
                                     className="absolute top-3 right-3 px-2 py-0.5 rounded-lg text-[11px] font-black"
-                                    style={{ backgroundColor: `${theme.accent}30`, color: readableAccent(theme) }}
+                                    style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                                 >
                                     {method.badge}
                                 </div>

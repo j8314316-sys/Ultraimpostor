@@ -78,8 +78,8 @@ export function xpToNextLevel(xp: number, era: ProgressionEra): { current: numbe
 
 // --- BASE RANKS (25 ranks, levels 1-100) ---
 const BASE_RANKS: { maxLevel: number; title: string; icon: string; color: string; glow?: boolean; special?: string }[] = [
-    { maxLevel: 4, title: 'RECLUTA SIN NOMBRE', icon: '⬜', color: '#9ca3af' },
-    { maxLevel: 8, title: 'CONTACTO INICIAL', icon: '⬜', color: '#d1d5db' },
+    { maxLevel: 4, title: 'RECLUTA SIN NOMBRE', icon: '🌱', color: '#9ca3af' },
+    { maxLevel: 8, title: 'CONTACTO INICIAL', icon: '📡', color: '#d1d5db' },
     { maxLevel: 12, title: 'AGENTE NOVATO', icon: '🔵', color: '#60a5fa' },
     { maxLevel: 16, title: 'OPERATIVO EN PRÁCTICAS', icon: '🔵', color: '#3b82f6' },
     { maxLevel: 20, title: 'INFILTRADO', icon: '🔵', color: '#2563eb' },

@@ -125,4 +125,64 @@ failures += suffixFailures;
     if (!ok) failures++;
 }
 
+// Superficie opaca y tinta sobre fondo (auditoría en vivo
+// 2026-12-15): cardSurface compone cardBg sobre la primera parada
+// del fondo; text/sub deben cumplir AA sobre esa composición en
+// los 28 temas (antes withAlpha(cardBg,'F5') volvía blanco sólido
+// el cristal de Aura/Deep Space: blanco sobre blanco). Y la tinta
+// de cabecera ajustada por inkOnBackground debe llegar a 4,5:1
+// contra la primera parada (Jardín de Cristal estaba a 1,05:1).
+{
+    let surfaceFailures = 0;
+    const inkAdjusted = (theme, color, min = 4.5) => {
+        const stops = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || []).map(rgb);
+        const stop = stops[0];
+        let c = rgb(color).map(Number);
+        const ratioStop = (x) => ratio(x, stop);
+        if (ratioStop(c) >= min) return c;
+        const target = luminance(stop) < 0.18 ? 255 : 0;
+        for (let i = 0; i < 40; i++) {
+            c = c.map(v => v + (target - v) * 0.14);
+            if (ratioStop(c) >= min) break;
+        }
+        return c;
+    };
+    for (const [, name, body] of themes) {
+        const get = (key) => (body.match(new RegExp(`${key}:\\s*"([^"]+)"`)) || [])[1];
+        const [bg, card, text, sub] = ['bg', 'cardBg', 'text', 'sub'].map(get);
+        if (!bg || !text || !sub) continue;
+        const stop = rgb((bg.match(/#[0-9a-fA-F]{6}/g) || [])[0]);
+        const cm = (card || '').match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/);
+        const surface = cm
+            ? [1, 2, 3].map(i => Number(cm[i]) * Number(cm[4]) + stop[i - 1] * (1 - Number(cm[4])))
+            : stop;
+        for (const [label, fg] of [['text', text], ['sub', sub]]) {
+            const value = ratio(rgb(fg), surface);
+            if (value < 4.5) {
+                surfaceFailures++;
+                console.log(`  FALLO ${name} ${label} sobre cardSurface: ${value.toFixed(2)}:1 < 4,5:1`);
+            }
+        }
+        const inkRatio = ratio(inkAdjusted({ bg }, sub), stop);
+        if (inkRatio < 4.5) {
+            surfaceFailures++;
+            console.log(`  FALLO ${name} tinta de cabecera sobre fondo: ${inkRatio.toFixed(2)}:1 < 4,5:1`);
+        }
+    }
+    console.log(`  ${surfaceFailures === 0 ? 'OK  ' : 'FALLO'} cardSurface e inkOnBackground AA en los 28 temas`);
+    failures += surfaceFailures;
+
+    // Ningún panel puede volver a subir el alfa del cristal.
+    let alphaFailures = 0;
+    for (const file of walk(root).filter((f) => /\.(tsx?|jsx?)$/.test(f) && !f.endsWith('utils/color.ts'))) {
+        const text = readFileSync(file, 'utf8');
+        if (/withAlpha\(theme\.cardBg/.test(text)) {
+            alphaFailures++;
+            console.log(`  FALLO withAlpha(theme.cardBg) en ${file.replace(root, '')}: usa cardSurface`);
+        }
+    }
+    console.log(`  ${alphaFailures === 0 ? 'OK  ' : 'FALLO'} sin withAlpha sobre cardBg (cardSurface en su lugar)`);
+    failures += alphaFailures;
+}
+
 if (failures > 0) process.exit(1);

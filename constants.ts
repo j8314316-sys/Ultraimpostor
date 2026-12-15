@@ -359,7 +359,10 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         sub: "#5F5F68", 
         radius: "3rem", 
         font: "'Inter', sans-serif", 
-        border: "rgba(255, 255, 255, 0.8)",
+        // Borde visible: el blanco al 80 % sobre #e0e5ec fundía las
+        // tarjetas con el fondo (auditoría en vivo 2026-12-15).
+        border: "rgba(107, 122, 144, 0.4)",
+        shadow: "8px 8px 16px rgba(163, 177, 198, 0.45), -8px -8px 16px rgba(255, 255, 255, 0.7)",
         particleType: 'circle'
     },
     noir: { 

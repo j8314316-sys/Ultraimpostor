@@ -11,7 +11,7 @@ import { GameState, TrollScenario, ThemeConfig, InfinityVault } from '../types';
 
 import { ownValue, statsKeyForName } from '../utils/identity';
 import { buildHistoryCsv, historyWithoutRound } from '../utils/historyExport';
-import { readableOn, withAlpha, readableAccent } from '../utils/color';
+import { readableOn, withAlpha, readableAccent, cardSurface } from '../utils/color';
 import { useDialogA11y } from '../hooks/useDialog';
 import { useTabList } from '../hooks/useTabList';
 import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
@@ -149,7 +149,7 @@ export const DebugConsole: React.FC<Props> = ({
             <div 
                 className="flex items-center justify-between px-4 py-2 rounded-t-xl border-2 transition-colors duration-200"
                 style={{
-                    backgroundColor: overlayMode ? withAlpha(theme.cardBg, '40') : theme.cardBg,
+                    backgroundColor: overlayMode ? cardSurface(theme, '40') : theme.cardBg,
                     backdropFilter: overlayMode ? 'blur(4px)' : 'none',
                     borderColor: theme.accent,
                     boxShadow: `0 0 20px ${theme.accent}50`
@@ -222,7 +222,7 @@ export const DebugConsole: React.FC<Props> = ({
                 <div 
                     className={`border-2 border-t-0 rounded-b-xl overflow-hidden transition-opacity duration-200 ${overlayMode ? 'pointer-events-none' : ''}`}
                     style={{
-                        backgroundColor: overlayMode ? withAlpha(theme.cardBg, '40') : withAlpha(theme.cardBg, 'f5'),
+                        backgroundColor: overlayMode ? cardSurface(theme, '40') : cardSurface(theme, 'f5'),
                         borderColor: theme.accent,
                         backdropFilter: overlayMode ? 'blur(4px)' : 'blur(20px)',
                         opacity: overlayMode ? 0.85 : 1

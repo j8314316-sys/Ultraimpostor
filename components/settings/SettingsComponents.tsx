@@ -6,7 +6,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
 import { Minus, Plus } from 'lucide-react';
 import { vibrate } from '../../utils/haptics';
-import { withAlpha, readableAccent, alertTextColor } from '../../utils/color';
+import { withAlpha, readableAccent, alertTextColor, cardSurface } from '../../utils/color';
 import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 
 // ---------------------------------------------------------------------------
@@ -67,7 +67,7 @@ export const ContentCard: React.FC<{
     <div
         className="ev-card p-4 sm:p-5 border relative overflow-hidden"
         style={{
-            backgroundColor: variant === 'glass' ? withAlpha(theme.cardBg, '40') : withAlpha(theme.cardBg, 'F5'),
+            backgroundColor: variant === 'glass' ? cardSurface(theme, '40') : cardSurface(theme, 'F5'),
             borderColor: theme.border,
             boxShadow: '0 20px 60px -15px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)'
         }}
@@ -204,9 +204,9 @@ export const PremiumToggle: React.FC<{
                     // en ambos estados; el mando blanco se distingue.
                     // Deshabilitado no es un apagado más: pista rayada y
                     // borde discontinuo, inconfundible sin depender del color.
-                    backgroundColor: active && !disabled ? theme.accent : withAlpha(theme.sub, '59'),
+                    backgroundColor: active && !disabled ? theme.accent : withAlpha(theme.sub, '8C'),
                     backgroundImage: disabled
-                        ? `repeating-linear-gradient(45deg, transparent 0 5px, ${withAlpha(theme.sub, '59')} 5px 7px)`
+                        ? `repeating-linear-gradient(45deg, transparent 0 5px, ${withAlpha(theme.sub, '8C')} 5px 7px)`
                         : undefined,
                     border: `1px ${disabled ? 'dashed' : 'solid'} ${active && !disabled ? theme.accent : theme.sub}`,
                     boxShadow: active && !disabled
@@ -218,7 +218,7 @@ export const PremiumToggle: React.FC<{
                     className={`absolute top-1/2 left-1 -translate-y-1/2 w-6 h-6 rounded-full transition-transform duration-200 ease-out shadow-[0_2px_4px_rgba(0,0,0,0.2)] group-active:scale-90 flex items-center justify-center ${
                         active ? 'translate-x-5' : 'translate-x-0'
                     }`}
-                    style={{ backgroundColor: confirming ? '#ef4444' : disabled ? 'transparent' : 'white', border: `1px ${disabled ? 'dashed' : 'solid'} ${withAlpha(theme.sub, '80')}` }}
+                    style={{ backgroundColor: confirming ? '#ef4444' : disabled ? withAlpha(theme.sub, '66') : 'white', border: `1.5px ${disabled ? 'dashed' : 'solid'} ${theme.sub}` }}
                 >
                     {active && !confirming && (
                         <div className="w-1.5 h-1.5 rounded-full bg-current opacity-20" style={{ color: readableAccent(theme) }} />

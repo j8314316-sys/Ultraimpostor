@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { ThemeConfig, PlayerProgression, MedalTier } from '../../types';
-import { X, Trophy, Award, Package, Star } from 'lucide-react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { ThemeConfig, PlayerProgression, MedalTier, InfinityVault } from '../../types';
+import { X, Trophy, Award, Package, Star, Lock } from 'lucide-react';
 import { xpToNextLevel } from '../../utils/progression/xpCurves';
 import { MEDALS } from '../../utils/progression/medals';
 import { TROPHIES } from '../../utils/progression/trophies';
@@ -14,7 +14,17 @@ interface Props {
     playerName: string;
     theme: ThemeConfig;
     onClose: () => void;
+    /** Historial del jugador: progreso real hacia cada medalla. */
+    vault?: InfinityVault;
 }
+
+const MEDAL_BLOCK_LABELS: Record<string, string> = {
+    A: 'Presencia y participación',
+    B: 'Rol de impostor',
+    C: 'Rol civil',
+    D: 'Categorías y palabras',
+    E: 'Eventos especiales y rareza',
+};
 
 const TIER_COLORS: Record<MedalTier, string> = {
     locked: '#4b5563',
@@ -30,16 +40,33 @@ const ERA_LABELS: Record<string, string> = {
     supremo: 'Estado Supremo',
 };
 
-export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, theme, onClose }) => {
+export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, theme, onClose, vault }) => {
     const dialogRef = useDialogA11y(true, onClose);
     const [activeSection, setActiveSection] = useState<'medals' | 'trophies' | 'collectibles'>('medals');
     const tabs = useTabList(['medals', 'trophies', 'collectibles'] as const, activeSection, setActiveSection);
     const [medalFilter, setMedalFilter] = useState<'all' | 'bronze' | 'silver' | 'gold'>('all');
+    const scrollRef = useRef<HTMLDivElement>(null);
+    // Cambiar de pestaña o filtro entra por arriba, no a mitad de lista.
+    useEffect(() => {
+        scrollRef.current?.scrollTo({ top: 0 });
+    }, [activeSection, medalFilter]);
     const { current, needed, progress } = xpToNextLevel(progression.xp, progression.era);
     const isSupremo = progression.era === 'supremo';
 
     const medalStats = useMemo(() => {
-        const all = MEDALS.map(m => ({ ...m, tier: progression.medals[m.id] || 'locked' as MedalTier }));
+        const all = MEDALS.map(m => {
+            const tier = progression.medals[m.id] || 'locked' as MedalTier;
+            // Progreso real si hay historial; sin vault, solo umbrales.
+            let value: number | null = null;
+            if (vault) {
+                try { value = m.getValue(progression.counters, vault); } catch { value = null; }
+            }
+            const nextThreshold = tier === 'locked' ? m.bronze
+                : tier === 'bronze' ? m.silver
+                : tier === 'silver' ? m.gold
+                : null;
+            return { ...m, tier, value, nextThreshold };
+        });
         return {
             all,
             bronze: all.filter(m => m.tier === 'bronze').length,
@@ -47,7 +74,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             gold: all.filter(m => m.tier === 'gold').length,
             unlocked: all.filter(m => m.tier !== 'locked').length,
         };
-    }, [progression.medals]);
+    }, [progression.medals, progression.counters, vault]);
 
     const trophyList = useMemo(() => {
         return TROPHIES.map(t => ({
@@ -77,10 +104,41 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
         return medalStats.all.filter(m => m.tier === medalFilter);
     }, [medalStats, medalFilter]);
 
+    // Agrupadas por bloque con encabezado; dentro de cada bloque,
+    // las desbloqueadas primero (la única ganada no queda enterrada
+    // en la posición 60 de una rejilla sin orden).
+    const medalGroups = useMemo(() => {
+        const tierRank: Record<MedalTier, number> = { gold: 0, silver: 1, bronze: 2, locked: 3 };
+        return Object.keys(MEDAL_BLOCK_LABELS)
+            .map(block => ({
+                block,
+                label: MEDAL_BLOCK_LABELS[block],
+                medals: filteredMedals
+                    .filter(m => m.block === block)
+                    .sort((a, b) => tierRank[a.tier] - tierRank[b.tier]),
+            }))
+            .filter(group => group.medals.length > 0);
+    }, [filteredMedals]);
+
+    // Trofeos agrupados por serie, desbloqueados primero en cada una.
+    const trophyGroups = useMemo(() => {
+        const series: string[] = [];
+        for (const t of trophyList) if (!series.includes(t.series)) series.push(t.series);
+        return series.map(name => ({
+            name,
+            trophies: trophyList
+                .filter(t => t.series === name)
+                .sort((a, b) => Number(b.unlocked) - Number(a.unlocked)),
+        }));
+    }, [trophyList]);
+
     // Superficie fija casi negra: acento y rango se aclaran hasta
     // leerse (los acentos de temas claros caían a ~3:1 como texto).
     const accentOnDark = readableOnDark(theme.accent);
     const rankOnDark = readableOnDark(progression.rank.color);
+    // Perfiles guardados con el placeholder antiguo ⬜.
+    const rankIcon = progression.rank.icon === '⬜' ? '🌱' : progression.rank.icon;
+    const rankTitle = progression.rank.title.replace(/^⬜\s*/, '');
 
     return (
         <div
@@ -89,7 +147,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             aria-modal="true"
             aria-label={`Perfil de ${playerName}`}
             className="fixed inset-0 z-[250] flex flex-col"
-            style={{ backgroundColor: 'rgba(0,0,0,0.96)' }}
+            style={{ backgroundColor: '#0a0a0c' }}
         >
             {/* Header */}
             <div className="flex items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
@@ -128,7 +186,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                 filter: progression.rank.glow ? `drop-shadow(0 0 12px ${progression.rank.color})` : 'none'
                             }}
                         >
-                            {progression.rank.icon}
+                            {rankIcon}
                         </div>
                         <div className="flex-1 min-w-0">
                             <h2 tabIndex={-1} data-dialog-initial className="text-lg font-black tracking-wider break-words" style={{ color: '#fff' }}>
@@ -143,7 +201,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                     {/* Rank title */}
                     <div className="mb-3">
                         <p className="text-xs font-black uppercase tracking-wider break-words" style={{ color: rankOnDark }}>
-                            {progression.rank.title}
+                            {rankTitle}
                         </p>
                     </div>
 
@@ -238,7 +296,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             </div>
 
             {/* Content */}
-            <div tabIndex={0} role="region" aria-label="Perfil del jugador" data-scroll-region className="flex-1 overflow-y-auto px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] no-scrollbar">
+            <div ref={scrollRef} tabIndex={0} role="region" aria-label="Perfil del jugador" data-scroll-region className="flex-1 overflow-y-auto px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] no-scrollbar">
                 {/* Medals section */}
                 {activeSection === 'medals' && (
                     <div {...tabs.panelProps('medals')} className="space-y-3 animate-in fade-in duration-200">
@@ -257,7 +315,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                         color: medalFilter === f ? filterColor : '#cbd5e1',
                                     }}
                                 >
-                                    {f === 'all' ? `Todas (${medalStats.unlocked})` : f === 'bronze' ? `Bronce (${medalStats.bronze})` : f === 'silver' ? `Plata (${medalStats.silver})` : `Oro (${medalStats.gold})`}
+                                    {f === 'all' ? `Todas (${medalStats.unlocked}/${MEDALS.length})` : f === 'bronze' ? `Bronce (${medalStats.bronze})` : f === 'silver' ? `Plata (${medalStats.silver})` : `Oro (${medalStats.gold})`}
                                 </button>
                                 );
                             })}
@@ -268,60 +326,89 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                 Sin medallas en este nivel todavía.
                             </p>
                         )}
-                        <div className="grid grid-cols-3 gap-2">
-                            {filteredMedals.map(medal => {
-                                const isLocked = medal.tier === 'locked';
-                                const color = TIER_COLORS[medal.tier];
-                                return (
-                                    <div
-                                        key={medal.id}
-                                        className="p-3 rounded-xl border text-center"
-                                        style={{
-                                            backgroundColor: isLocked ? 'rgba(255,255,255,0.02)' : `${color}08`,
-                                            borderColor: isLocked ? 'rgba(255,255,255,0.05)' : `${color}30`,
-                                        }}
-                                    >
-                                        <div className="text-xl mb-1" style={{ filter: !isLocked ? `drop-shadow(0 0 4px ${color})` : 'none' }}>
-                                            {medal.tier === 'gold' ? '🥇' : medal.tier === 'silver' ? '🥈' : medal.tier === 'bronze' ? '🥉' : '🔒'}
-                                        </div>
-                                        <p className="text-[11px] font-bold leading-tight break-words" style={{ color: isLocked ? '#cbd5e1' : readableOnDark(color) }}>
-                                            {medal.name}
-                                        </p>
-                                        <p className="text-[11px] font-semibold mt-0.5" style={{ color: '#cbd5e1' }}>
-                                            {medal.tier === 'gold' ? 'Oro' : medal.tier === 'silver' ? 'Plata' : medal.tier === 'bronze' ? 'Bronce' : 'Sin desbloquear'}
-                                        </p>
-                                        <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
-                                            {`Bronce ${medal.bronze} · Plata ${medal.silver}${medal.gold !== null ? ` · Oro ${medal.gold}` : ''}`}
-                                        </p>
-                                    </div>
-                                );
-                            })}
-                        </div>
+                        {medalGroups.map(group => (
+                            <div key={group.block} className="space-y-2">
+                                <h3 className="ev-eyebrow pt-2" style={{ color: '#cbd5e1' }}>
+                                    {group.label} · {group.medals.filter(m => m.tier !== 'locked').length}/{group.medals.length}
+                                </h3>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {group.medals.map(medal => {
+                                        const isLocked = medal.tier === 'locked';
+                                        const color = TIER_COLORS[medal.tier];
+                                        return (
+                                            <div
+                                                key={medal.id}
+                                                className="p-3 rounded-xl border text-center"
+                                                style={{
+                                                    backgroundColor: isLocked ? 'rgba(255,255,255,0.02)' : `${color}1f`,
+                                                    borderColor: isLocked ? 'rgba(255,255,255,0.08)' : `${color}80`,
+                                                    opacity: isLocked ? 0.75 : 1,
+                                                }}
+                                            >
+                                                <div className="text-xl mb-1 flex items-center justify-center" style={{ filter: !isLocked ? `drop-shadow(0 0 4px ${color})` : 'none', color: '#94a3b8' }}>
+                                                    {medal.tier === 'gold' ? '🥇' : medal.tier === 'silver' ? '🥈' : medal.tier === 'bronze' ? '🥉' : <Lock size={18} aria-hidden="true" />}
+                                                </div>
+                                                <p className="text-[11px] font-bold leading-tight break-words" style={{ color: isLocked ? '#cbd5e1' : readableOnDark(color) }}>
+                                                    {medal.name}
+                                                </p>
+                                                <p className="text-[11px] font-semibold mt-0.5" style={{ color: isLocked ? '#94a3b8' : readableOnDark(color) }}>
+                                                    {medal.tier === 'gold' ? '🥇 Oro' : medal.tier === 'silver' ? '🥈 Plata' : medal.tier === 'bronze' ? '🥉 Bronce' : 'Sin desbloquear'}
+                                                </p>
+                                                {medal.value !== null && medal.nextThreshold !== null ? (
+                                                    <>
+                                                        <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} role="progressbar" aria-valuemin={0} aria-valuemax={medal.nextThreshold} aria-valuenow={Math.min(medal.value, medal.nextThreshold)} aria-label={`Progreso de ${medal.name}`}>
+                                                            <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.round((medal.value / medal.nextThreshold) * 100))}%`, backgroundColor: isLocked ? '#94a3b8' : color }} />
+                                                        </div>
+                                                        <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
+                                                            {`${medal.value.toLocaleString()} / ${medal.nextThreshold.toLocaleString()}`}
+                                                        </p>
+                                                    </>
+                                                ) : (
+                                                    <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
+                                                        {medal.tier === 'gold' || medal.nextThreshold === null
+                                                            ? 'Nivel máximo'
+                                                            : `Bronce ${medal.bronze} · Plata ${medal.silver}${medal.gold !== null ? ` · Oro ${medal.gold}` : ''}`}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 )}
 
                 {/* Trophies section */}
                 {activeSection === 'trophies' && (
                     <div {...tabs.panelProps('trophies')} className="space-y-2 animate-in fade-in duration-200">
-                        {trophyList.map(trophy => (
-                            <div
-                                key={trophy.id}
-                                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border"
-                                style={{
-                                    backgroundColor: trophy.unlocked ? `${theme.accent}08` : 'rgba(255,255,255,0.02)',
-                                    borderColor: trophy.unlocked ? `${theme.accent}30` : 'rgba(255,255,255,0.05)',
-                                }}
-                            >
-                                <span className="text-lg">{trophy.unlocked ? '🏆' : '🔒'}</span>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-[10px] font-black uppercase tracking-wider break-words" style={{ color: trophy.unlocked ? '#fff' : '#cbd5e1' }}>
-                                        {trophy.name}
-                                    </p>
-                                    <p className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
-                                        {trophy.series} · +{trophy.xpReward} XP
-                                    </p>
-                                </div>
-                                {trophy.unlocked && <Star size={12} className="shrink-0" style={{ color: accentOnDark }} />}
+                        {trophyGroups.map(group => (
+                            <div key={group.name} className="space-y-2">
+                                <h3 className="ev-eyebrow pt-2" style={{ color: '#cbd5e1' }}>
+                                    {group.name} · {group.trophies.filter(t => t.unlocked).length}/{group.trophies.length}
+                                </h3>
+                                {group.trophies.map(trophy => (
+                                    <div
+                                        key={trophy.id}
+                                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl border"
+                                        style={{
+                                            backgroundColor: trophy.unlocked ? `${theme.accent}1a` : 'rgba(255,255,255,0.02)',
+                                            borderColor: trophy.unlocked ? `${theme.accent}66` : 'rgba(255,255,255,0.08)',
+                                            opacity: trophy.unlocked ? 1 : 0.75,
+                                        }}
+                                    >
+                                        <span className="text-lg flex items-center" style={{ color: '#94a3b8' }}>{trophy.unlocked ? '🏆' : <Lock size={16} aria-hidden="true" />}</span>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-[11px] font-black uppercase tracking-wider break-words" style={{ color: trophy.unlocked ? '#fff' : '#cbd5e1' }}>
+                                                {trophy.name}
+                                            </p>
+                                            <p className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
+                                                {trophy.unlocked ? `Desbloqueado · +${trophy.xpReward} XP` : `Sin desbloquear · +${trophy.xpReward} XP al conseguirlo`}
+                                            </p>
+                                        </div>
+                                        {trophy.unlocked && <Star size={14} className="shrink-0" style={{ color: accentOnDark }} />}
+                                    </div>
+                                ))}
                             </div>
                         ))}
                     </div>
@@ -330,6 +417,9 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                 {/* Collectibles section */}
                 {activeSection === 'collectibles' && (
                     <div {...tabs.panelProps('collectibles')} className="space-y-4 animate-in fade-in duration-200">
+                        <p className="text-xs leading-relaxed flex items-center gap-1.5" style={{ color: '#cbd5e1' }}>
+                            <Lock size={12} aria-hidden="true" /> Aún por descubrir: se revelan al completar rondas y protocolos. Los conseguidos muestran su icono y nombre.
+                        </p>
                         {setList.map(set => (
                             <div key={set.id} className="rounded-2xl border overflow-hidden" style={{ borderColor: set.isComplete ? `${theme.accent}40` : 'rgba(255,255,255,0.05)' }}>
                                 <div
@@ -361,7 +451,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                                 backgroundColor: item.unlocked ? 'rgba(255,255,255,0.05)' : 'transparent',
                                             }}
                                         >
-                                            <span className="text-2xl" aria-hidden="true">{item.unlocked ? item.icon : '🔒'}</span>
+                                            <span className="text-2xl flex items-center" style={{ color: '#94a3b8' }} aria-hidden="true">{item.unlocked ? item.icon : <Lock size={20} />}</span>
                                             <span className="text-[11px] font-bold text-center leading-tight break-words w-full px-0.5" style={{ color: item.unlocked ? '#fff' : '#cbd5e1' }}>
                                                 {item.unlocked ? item.name : 'Sin desbloquear'}
                                             </span>
