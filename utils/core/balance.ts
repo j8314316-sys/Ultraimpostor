@@ -250,6 +250,76 @@ export const streakWeight = (civilStreak: number): number => {
     return 1 + 1.5 * s / (s + 4);
 };
 
+/**
+ * Arquitecto = primer jugador (propuesta de Jose, 2026-12-15): solo
+ * puede serlo quien abre el orden de revelado, y si ese jugador es
+ * impostor el Arquitecto no salta esa ronda. La fuga a resolver es
+ * la ausencia: si el Arquitecto saliera siempre que el primero es
+ * civil, que no salga delataría que es impostor. Por eso el salto
+ * es probabilístico con q acotada para que, en el peor caso (la
+ * mesa infiere perfectamente si hubo decisión), la probabilidad de
+ * que el primero sea impostor dado que no saltó suba como máximo
+ * 4 puntos sobre el prior k/n:
+ *   P(imp | ausencia) = π / (π + (1-π)(1-q)) ≤ π + 0,04
+ * Mesa de 6 con 1 impostor: q ≤ 0,232 y la ausencia deja al primero
+ * en 20,7 % frente al prior 16,7 % (con q=1 sería 100 %).
+ * Cuando salta, la mesa puede inferir que el primero es civil: es
+ * la información que la propuesta acepta, la misma que hoy da saber
+ * quién decide en fase previa.
+ */
+export const architectAbsencePosterior = (
+    playerCount: number,
+    impostorCount: number,
+    triggerProbability: number
+): number => {
+    const prior = Math.min(0.95, Math.max(0.01,
+        impostorCount / Math.max(2, playerCount)));
+    const q = Math.min(1, Math.max(0, triggerProbability));
+    return prior / (prior + (1 - prior) * (1 - q));
+};
+
+/** q máxima del Arquitecto para que la ausencia suba ≤4 puntos el prior. */
+export const architectTriggerCap = (
+    playerCount: number,
+    impostorCount: number
+): number => {
+    const prior = Math.min(0.95, Math.max(0.01,
+        impostorCount / Math.max(2, playerCount)));
+    const posteriorCap = Math.min(0.99, prior + 0.04);
+    return Math.max(0, 1 - (prior * (1 - posteriorCap)) /
+        (posteriorCap * (1 - prior)));
+};
+
+/**
+ * Oráculo previo al impostor con margen (propuesta de Jose,
+ * 2026-12-15): decide en su turno natural, antes de que revele el
+ * primer impostor, con al menos un jugador entre medias (distancia
+ * ≥2) para que no sea «el siguiente es el impostor». Dos fugas a
+ * acotar en el peor caso (identidad/ausencia inferidas por tiempo):
+ * - Presencia: saber quién es el Oráculo acota al impostor a las
+ *   posiciones posteriores al margen. Se aplana eligiendo al
+ *   Oráculo con peso decreciente por posición (0,65^índice, además
+ *   del peso por racha) y haciendo la probabilidad de salto
+ *   proporcional al nº de elegibles: así P(Oráculo=o | impostor=i)
+ *   crece con i en vez de concentrarse en i=o+2.
+ * - Ausencia: si el impostor va primero o segundo no hay margen y
+ *   el Oráculo no puede salir; el salto probabilístico (≤85 %, y
+ *   menor cuanto menos margen hay) hace la ausencia ambigua.
+ * Cifras exactas por enumeración (1 impostor, sin exclusiones):
+ * mesa de 6, frecuencia 39 %, si se supiera el Oráculo la posición
+ * más probable del impostor promedia 36 % (prior 16,7 %; hoy, con
+ * fase previa nombrada y Oráculo en cualquier civil, 20 % seguro);
+ * si se supiera la ausencia, P(impostor en las 2 primeras) = 55 %
+ * (prior 33 %). En el flujo real la decisión va dentro de la
+ * carcasa sin anunciar, así que el canal es solo el tiempo que
+ * tarda cada turno, como en el resto de decisiones.
+ */
+export const ORACLE_MIN_DISTANCE = 2;
+export const oracleTriggerProbability = (eligibleCount: number): number =>
+    Math.min(0.85, 0.25 * Math.max(0, eligibleCount));
+export const oraclePositionWeight = (index: number): number =>
+    Math.pow(0.65, Math.max(0, index));
+
 export const capWeightsRelative = (weights: number[], maxRatio = 3.5): number[] => {
     const positives = weights.filter(w => w > 0.1).sort((a, b) => a - b);
     if (positives.length === 0) return [...weights];

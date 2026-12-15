@@ -27,6 +27,9 @@ interface SwipeRevealCardProps {
     isRenunciaPending?: boolean;
     /** Propaga la pista elegida por el Oráculo a los impostores. */
     onOracleConfirm?: (hint: string) => void;
+    /** Pistas reales candidatas del Oráculo (0 si la categoría no
+        tiene); sin esto la carta inventaba candidatas. */
+    oracleHints?: string[];
     /** Decisión especial dentro de la misma carcasa: al completar
         el deslizamiento se muestra esto en vez del rol (la decisión
         va antes de ver la palabra, como siempre); al confirmar, el
@@ -55,6 +58,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     isParty,
     isRenunciaPending,
     onOracleConfirm,
+    oracleHints,
     decisionContent,
     onRenunciaContinue
 }) => {
@@ -118,11 +122,12 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         setIsTransmitting(false);
         totalViewTime.current = 0;
 
-        // Reset siempre: sin opciones heredadas del jugador anterior,
-        // y con fallback de 3 pistas si la palabra no da de sí.
+        // Reset siempre: sin opciones heredadas del jugador anterior.
+        // Pistas reales del reparto; el fallback solo cubre rondas
+        // restauradas sin datos de Oráculo.
         setOracleOptions(
             player.isOracle && !player.isImp
-                ? buildOracleOptions(player.category, player.realWord)
+                ? (oracleHints ?? buildOracleOptions(player.category, player.realWord))
                 : []
         );
 

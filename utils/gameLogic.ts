@@ -17,7 +17,7 @@ import { isEligibleForPrisma } from './protocols/prisma';
 import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints, architectAvailableWordCount, nextRotationCategory } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
 import { clampImpostorCount, createPlayerId, normalizePlayerName, stableHistoryKey, statsKeyForName } from './identity';
-import { capWeightsRelative, streakWeight, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT, MAGISTRADO_TRIGGER_PROBABILITY } from './core/balance';
+import { capWeightsRelative, streakWeight, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT, MAGISTRADO_TRIGGER_PROBABILITY, ORACLE_MIN_DISTANCE, oracleTriggerProbability, oraclePositionWeight } from './core/balance';
 
 interface GameConfig {
     players: Player[];
@@ -671,12 +671,18 @@ export const generateGameData = (config: GameConfig): {
         }
     }
 
-    // --- PROTOCOLO ARQUITECTO (Fase 2: selección justa) ---
-    // Antes solo podía ser players[0] si era civil. Ahora el candidato
-    // se elige entre todos los civiles elegibles (sin alcalde si hay
-    // alternativa) con peso por racha civil previa. Elige la palabra
-    // en una fase previa de decisión y revela su carta en su turno de
-    // setup, sin reordenar el paso del móvil.
+    // --- PROTOCOLO ARQUITECTO (primer jugador, propuesta de Jose
+    // 2026-12-15) ---
+    // Solo puede ser Arquitecto quien abre el orden de revelado: así
+    // decide la palabra en su turno natural, dentro de la carcasa de
+    // su carta, sin fase previa que rompa el orden. Si el primer
+    // jugador es impostor (uno de ellos, con varios) no hay
+    // Arquitecto esa ronda; tampoco si es el alcalde (ya es civil
+    // anunciado y no acumula decisiones). La ausencia es ambigua:
+    // el salto es probabilístico con q acotada en balance.ts para
+    // que no delate al primero como impostor. El forzado Centinela
+    // salta el sorteo, pero no la regla: con el primero impostor o
+    // alcalde no hay Arquitecto ni forzado.
     let isArchitectTriggered = false;
     let architectId: string | undefined;
 
@@ -696,102 +702,75 @@ export const generateGameData = (config: GameConfig): {
             ...(categorySettings?.explorerMode ? (history.explorerDeck || []) : []),
             ...(rotationNext ? [rotationNext] : []),
         ]);
-    if ((useArchitectMode || debugOverrides?.forceArchitect) && players.length > 0 && architectAvailable >= 2) {
-        let eligible = players.filter(p =>
-            !selectedIds.includes(p.id) && p.id !== alcaldePlayer?.id
-        );
-        if (eligible.length === 0) {
-            eligible = players.filter(p => !selectedIds.includes(p.id));
-        }
-        if (eligible.length > 0) {
-            const weighted = eligible.map(p => ({
-                player: p,
-                // Peso comprimido: la racha es pública y no debe delatar.
-                weight: streakWeight(getVault(statsKeyForName(p.name), priorStats).metrics.civilStreak),
-            }));
-            const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
-            let ticket = Math.random() * totalWeight;
-            let candidate = weighted[weighted.length - 1].player;
-            for (const item of weighted) {
-                ticket -= item.weight;
-                if (ticket <= 0) { candidate = item.player; break; }
-            }
-            const streak = getVault(statsKeyForName(candidate.name), priorStats).metrics.civilStreak;
-            if (debugOverrides?.forceArchitect || calculateArchitectTrigger(history, streak)) {
-                isArchitectTriggered = true;
-                architectId = candidate.id;
-            }
+    const firstPlayer = players[0];
+    if ((useArchitectMode || debugOverrides?.forceArchitect) &&
+        firstPlayer && architectAvailable >= 2 &&
+        !selectedIds.includes(firstPlayer.id) &&
+        firstPlayer.id !== alcaldePlayer?.id) {
+        if (debugOverrides?.forceArchitect ||
+            calculateArchitectTrigger(history, players.length, impostorCount)) {
+            isArchitectTriggered = true;
+            architectId = firstPlayer.id;
         }
     }
 
     let oracleId: string | undefined;
     let oracleSetup: OracleSetupData | undefined;
-    
+
     if (useOracleMode && useHintMode && players.length > 2) {
-        // La decisión del Oráculo ocurre en una fase previa, antes de
-        // revelar a nadie, así que puede ser cualquier civil. Limitarlo
-        // a quienes preceden al primer impostor filtraba que todo ese
-        // prefijo de setup era civil; y su ausencia delataba que el
-        // primer jugador probablemente era impostor. La aparición se
-        // sortea con una probabilidad independiente de las posiciones
-        // (parecida a la frecuencia histórica 1 - impostores/jugadores)
-        // para que ni su identidad ni su ausencia digan nada del orden.
-        const oracleChance = Math.min(0.85, Math.max(
-            0.5, 1 - impostorCount / players.length));
-        if (Math.random() < oracleChance) {
-            const civilians = players.filter(p => !selectedIds.includes(p.id));
-            let potentialOracles = civilians.filter(
-                p => p.id !== architectId && p.id !== alcaldePlayer?.id);
-            if (potentialOracles.length === 0) {
-                potentialOracles = civilians.filter(p => p.id !== architectId);
+        // Oráculo previo al impostor con margen (propuesta de Jose,
+        // 2026-12-15): decide la pista en su turno natural, dentro
+        // de la carcasa de su carta, antes de que revele el primer
+        // impostor y con al menos un jugador entre medias
+        // (ORACLE_MIN_DISTANCE), para que no sea «el siguiente es el
+        // impostor». Sin fase previa que rompa el orden ni anuncie
+        // quién decide. La probabilidad de salto crece con el nº de
+        // elegibles y el peso decrece con la posición (balance.ts):
+        // así ni la presencia ni la ausencia acotan demasiado al
+        // impostor en el peor caso de que la mesa infiera la
+        // decisión por el tiempo del turno. Si el primer impostor
+        // va primero o segundo no hay margen: no hay Oráculo, y la
+        // ausencia queda ambigua porque el salto nunca es seguro.
+        // Con varios impostores manda el primero en revelar: la
+        // pista se elige antes de que ninguno vea su carta.
+        const firstImpostorIndex = players.findIndex(p => selectedIds.includes(p.id));
+        const eligibleOracles = players
+            .map((p, index) => ({ player: p, index }))
+            .filter(({ player, index }) =>
+                firstImpostorIndex - index >= ORACLE_MIN_DISTANCE &&
+                !selectedIds.includes(player.id) &&
+                player.id !== architectId &&
+                player.id !== alcaldePlayer?.id);
+        if (eligibleOracles.length > 0 &&
+            Math.random() < oracleTriggerProbability(eligibleOracles.length)) {
+            const oracleWeights = eligibleOracles.map(({ player, index }) => ({
+                player,
+                // Racha comprimida (pública, no debe delatar) por
+                // peso de posición decreciente (aplana el posterior
+                // del impostor dado el Oráculo; ver balance.ts).
+                weight: streakWeight(
+                    getVault(statsKeyForName(player.name), priorStats).metrics.civilStreak
+                ) * oraclePositionWeight(index),
+            }));
+            const totalWeight = oracleWeights.reduce((sum, w) => sum + w.weight, 0);
+            let ticket = Math.random() * totalWeight;
+            let chosenOracle = oracleWeights[oracleWeights.length - 1].player;
+            for (const item of oracleWeights) {
+                ticket -= item.weight;
+                if (ticket <= 0) { chosenOracle = item.player; break; }
             }
-            if (potentialOracles.length === 0) potentialOracles = civilians;
-
-            if (potentialOracles.length > 0) {
-                const oracleWeights = potentialOracles.map(p => {
-                    const key = statsKeyForName(p.name);
-                    const vault = getVault(key, priorStats);
-                    return {
-                        player: p,
-                        weight: streakWeight(vault.metrics.civilStreak)
-                    };
-                });
-
-                const totalWeight = oracleWeights.reduce((sum, w) => sum + w.weight, 0);
-                let ticket = Math.random() * totalWeight;
-                let chosenOracle: Player | undefined;
-
-                for (const item of oracleWeights) {
-                    ticket -= item.weight;
-                    if (ticket <= 0) {
-                        chosenOracle = item.player;
-                        break;
-                    }
-                }
-
-                if (!chosenOracle && oracleWeights.length > 0) {
-                    chosenOracle = oracleWeights[oracleWeights.length - 1].player;
-                }
-
-                if (chosenOracle) {
-                    oracleId = chosenOracle.id;
-
-                    const hints = shuffleArray(realHints(wordPair)).slice(0, 3);
-
-                    // Setup siempre que hay Oráculo, también con 0
-                    // pistas (categoría propia sin pistas): la fase
-                    // previa se cierra con «continuar sin pista» y la
-                    // elección llega a todos los impostores antes del
-                    // revelado. Sin setup, el Oráculo elegía en su
-                    // carta entre opciones inventadas y los impostores
-                    // anteriores ya habían revelado otra cosa.
-                    oracleSetup = {
-                        oraclePlayerId: oracleId,
-                        availableHints: hints,
-                        civilWord: wordPair.civ
-                    };
-                }
-            }
+            oracleId = chosenOracle.id;
+            // Datos de la decisión (no una fase): pistas reales de la
+            // palabra provisional; si el Arquitecto cambia la palabra
+            // en su turno, el hook regenera las candidatas. También
+            // con 0 pistas (categoría propia sin pistas): la carta
+            // del Oráculo se cierra con «continuar sin pista» y nadie
+            // elige opciones inventadas.
+            oracleSetup = {
+                oraclePlayerId: oracleId,
+                availableHints: shuffleArray(realHints(wordPair)).slice(0, 3),
+                civilWord: wordPair.civ
+            };
         }
     }
 
@@ -883,9 +862,10 @@ export const generateGameData = (config: GameConfig): {
     // 2026-12-13): gamePlayers conserva el orden de `players` y ningún
     // protocolo lo reordena. Renuncia/Sifón/Prisma calculan su
     // elegibilidad (receptor posterior, último impostor…) sobre ese
-    // orden fijo. El Arquitecto elige la palabra en una fase previa
-    // de decisión (como el Oráculo) y después revela su carta en su
-    // turno de setup, igual que todos.
+    // orden fijo. Arquitecto (primer jugador) y Oráculo (previo al
+    // primer impostor con margen) deciden dentro de la carcasa de
+    // su carta en su turno de setup, igual que todos: no hay fase
+    // previa que rompa el orden.
 
     let renunciaData: RenunciaData | undefined;
     let renunciaTelemetry: ReturnType<typeof calculateRenunciaProbability>['telemetry'] | undefined;

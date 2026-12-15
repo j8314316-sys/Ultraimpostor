@@ -148,6 +148,9 @@ export const presetAvailability = (
     if (presetId === 'paranoia' && snapshot.impostorCount < 2) {
         notes.push(`Con ${players} jugadores el dilema es Prisma (1 impostor); Renuncia y Sifón llegan desde 6.`);
     }
+    if ((presetId === 'fiesta' || presetId === 'paranoia') && players < 6) {
+        notes.push('En mesa pequeña el Oráculo sale menos: necesita ir antes del impostor con margen, y el Arquitecto solo puede ser el primer jugador.');
+    }
     if (presetId === 'paranoia' && players < 5) {
         notes.push('Mesa pequeña con varios papeles especiales: por eliminación puede deducirse quién es impostor.');
     }

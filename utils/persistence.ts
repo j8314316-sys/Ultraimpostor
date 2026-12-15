@@ -1471,9 +1471,9 @@ export interface InProgressRound {
  * «pasa el móvil a X». No contiene rol ni palabra de nadie.
  */
 export const resumePromptFor = (round: InProgressRound): { nextPlayerName: string; index: number; total: number } => {
-    // En fase Oráculo el móvil va al Oráculo, no a quien toque en el
-    // orden de revelado (currentPlayerIndex puede ser 0 u otro). En
-    // fase Arquitecto, currentPlayerIndex ya es el Arquitecto.
+    // Solo en rondas restauradas de la fase previa antigua el móvil
+    // va al Oráculo fuera de orden; en el flujo actual decide en su
+    // turno y currentPlayerIndex ya es quien toca.
     const oracleName = round.phase === 'oracle' && round.oracleSetup
         ? round.gameData.find(p => p.id === round.oracleSetup!.oraclePlayerId)?.name
         : undefined;
@@ -1518,9 +1518,9 @@ const sanitizeMemoryConfig = (raw: unknown): PendingRound['memoryModeConfig'] =>
 const sanitizeOracleSetup = (raw: unknown, validIds: Set<string>): GameState['oracleSetup'] => {
     const data = asRecord(raw);
     if (typeof data.oraclePlayerId !== 'string' || !validIds.has(data.oraclePlayerId)) return undefined;
-    // 0 pistas es legítimo (categoría propia sin pistas): la fase
-    // previa se cierra con «continuar sin pista». Descartar el setup
-    // por eso dejaba la fase Oráculo sin datos → pantalla en blanco.
+    // 0 pistas es legítimo (categoría propia sin pistas): la carta
+    // del Oráculo se cierra con «continuar sin pista». Descartar el
+    // setup por eso dejaba la decisión sin datos.
     const availableHints = asStringArray(data.availableHints, 3).filter(h => h.trim());
     if (typeof data.civilWord !== 'string' || !data.civilWord) return undefined;
     return { oraclePlayerId: data.oraclePlayerId, availableHints, civilWord: data.civilWord };
@@ -1849,9 +1849,25 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         nextIndex = null;
     }
     if (phase !== 'architect' && pendingRound.architectOptions) {
-        // Opciones vivas fuera de su fase reabrirían la elección a
-        // mitad de revelado: tras confirmar ya van a null.
-        pendingRound.architectOptions = null;
+        // En el flujo actual el Arquitecto es el primer jugador y
+        // decide dentro de su carcasa en el turno 0: ahí las
+        // opciones vivas son legítimas. Fuera de ese punto
+        // reabrirían la elección a mitad de revelado (tras confirmar
+        // ya van a null), así que se retiran y la ronda sigue con la
+        // palabra provisional repartida.
+        const architectInTurn = phase === 'revealing' && index === 0 &&
+            architects.length === 1 && gameData[0]?.isArchitect;
+        if (!architectInTurn) {
+            pendingRound.architectOptions = null;
+            if (phase === 'revealing' && index === 0) {
+                isArchitectRound = false;
+                for (const p of gameData) p.isArchitect = false;
+                pendingRound.architectId = undefined;
+            }
+        } else {
+            isArchitectRound = true;
+            pendingRound.architectId = architects[0].id;
+        }
     }
     if (phase === 'oracle') {
         index = 0;

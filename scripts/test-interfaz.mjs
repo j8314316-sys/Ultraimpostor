@@ -644,5 +644,22 @@ ok(read('utils/partyLogic.ts').includes('battery !== null')
     && read('utils/partyLogic.ts').includes('ROMPEHIELOS'),
     'pulido: Fiesta no inventa bateria y concordancia de la una/rondas');
 
+// Arquitecto primer jugador y Oraculo previo con margen (Jose,
+// 2026-12-15): sin fases previas al generar, decision en su turno.
+const gameStateSrc = read('hooks/useGameState.ts');
+ok(gameStateSrc.includes("phase: 'revealing',\n                gameData: result.players,")
+    && !gameStateSrc.includes("result.oracleSetup ? 'oracle' : 'revealing'")
+    && !gameStateSrc.includes("result.isArchitectTriggered\n                    ? 'architect'"),
+    'orden: generar ronda no entra en fase previa de Arquitecto/Oraculo');
+ok(revealingView.includes('oracleMemoryPending')
+    && revealingView.includes('<OracleDecisionView')
+    && revealingView.includes('oracleHints={oracleHints}'),
+    'orden: Oraculo decide en su turno (Memoria en carcasa, hold/swipe con pistas reales)');
+const manualSrc = read('components/manual/manualData.ts');
+ok(!manualSrc.includes('Única excepción al orden')
+    && manualSrc.includes('Solo puede serlo el primer jugador')
+    && manualSrc.includes('con al menos un jugador de margen'),
+    'orden: manual sin excepcion antigua y con la regla nueva veraz');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

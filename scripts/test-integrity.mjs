@@ -142,8 +142,11 @@ console.log('\n== ARQUITECTO ==');
     }
     check('opciones del Arquitecto respetan blacklist/exhaustión y no se repiten', respects);
 
-    // Selección justa: con forceArchitect, no siempre players[0].
-    const architectIds = new Set();
+    // Regla de Jose (2026-12-15): el Arquitecto solo puede ser el
+    // primer jugador; si es impostor no salta ni forzado. El orden
+    // de paso sigue siendo el de setup.
+    let architectOk = true;
+    let architectRounds = 0;
     let orderKept = true;
     for (let i = 0; i < 60; i++) {
         const h = persistence.emptyHistory();
@@ -151,17 +154,25 @@ console.log('\n== ARQUITECTO ==');
             useArchitectMode: true,
             debugOverrides: { forceArchitect: true },
         }));
-        if (r.pendingRound.architectId) architectIds.add(r.pendingRound.architectId);
+        const arch = r.players.find(p => p.isArchitect);
+        if (arch) {
+            architectRounds++;
+            if (arch.id !== players[0].id || arch.isImp) architectOk = false;
+        } else if (!r.players[0].isImp) {
+            // Forzado con el primero civil: debe saltar siempre.
+            architectOk = false;
+        }
         if (r.players.some((p, i) => p.id !== players[i].id)) orderKept = false;
     }
-    check('Arquitecto no es casi siempre players[0] y el orden de paso es el de setup',
-        architectIds.size >= 3 && orderKept, `candidatos distintos=${architectIds.size}`);
+    check('Arquitecto solo el primer jugador, nunca impostor, y orden de setup intacto',
+        architectOk && architectRounds > 0 && orderKept,
+        `rondas con Arquitecto=${architectRounds}/60`);
 
     // Palabra elegida marcada; descartada no quemada.
     const h = persistence.emptyHistory();
     const r = gameLogic.generateGameData(baseConfig(h, {
         useArchitectMode: true,
-        debugOverrides: { forceArchitect: true },
+        debugOverrides: { forceArchitect: true, forceImpostorIds: ['p4', 'p5'] },
     }));
     const options = wordSelection.generateArchitectOptions([], h, [r.wordPair.civ]);
     const chosen = options[0];

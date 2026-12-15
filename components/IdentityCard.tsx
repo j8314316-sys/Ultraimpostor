@@ -24,6 +24,9 @@ interface Props {
     partyAlcoholFree?: boolean;
     onOracleConfirm?: (hint: string) => void;
     isRenunciaPending?: boolean;
+    /** Pistas reales candidatas del Oráculo (0 si la categoría no
+        tiene); sin esto la carta inventaba candidatas. */
+    oracleHints?: string[];
     impostorEffectsEnabled?: boolean;
     /** Modo discreto (defecto): mismo color/vibración/efectos para todos los roles. */
     discreetMode?: boolean;
@@ -58,6 +61,7 @@ export const IdentityCard: React.FC<Props> = ({
     isParty, 
     partyAlcoholFree = false,
     onOracleConfirm,
+    oracleHints,
     isRenunciaPending,
     impostorEffectsEnabled = true,
     discreetMode = true,
@@ -148,11 +152,12 @@ export const IdentityCard: React.FC<Props> = ({
             setIsIntroAnim(false);
         }, 800);
 
-        // Reset siempre: sin opciones heredadas del jugador anterior,
-        // y con fallback de 3 pistas si la palabra no da de sí.
+        // Reset siempre: sin opciones heredadas del jugador anterior.
+        // Pistas reales del reparto; el fallback solo cubre rondas
+        // restauradas sin datos de Oráculo.
         setOracleOptions(
             player.isOracle && !player.isImp
-                ? buildOracleOptions(player.category, player.realWord)
+                ? (oracleHints ?? buildOracleOptions(player.category, player.realWord))
                 : []
         );
 

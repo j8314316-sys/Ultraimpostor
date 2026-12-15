@@ -276,14 +276,15 @@ console.log('\n== NOCHE: PROTOCOLOS DE DECISIÓN ==');
     }
     check('Sifón nunca es gratis (siempre hay civil posterior)', sifonGratis === 0);
 
-    // Oráculo sin fuga de prefijo: puede salir tras el primer
-    // impostor y puede no salir aunque el primer jugador sea civil.
-    // Antes, su identidad confirmaba civiles y su ausencia señalaba
-    // al primer jugador.
+    // Oráculo previo al impostor con margen (Jose, 2026-12-15):
+    // siempre civil, al menos un jugador entre él y el primer
+    // impostor, y ausencia ambigua (puede no salir aunque haya
+    // margen de sobra). Mesa de 6 con 2 impostores: frecuencia
+    // esperada ~16 % (el primer impostor suele ir pronto).
     const oracleSnap = { ...baseSnap, oracleMode: true };
     let oracleRounds = 0;
-    let oracleAfterFirstImp = 0;
-    let noOracleFirstCivil = 0;
+    let oracleMarginBroken = 0;
+    let noOracleWithMargin = 0;
     let oracleNotCivil = 0;
     for (let i = 0; i < 400; i++) {
         const r = gameLogic.generateGameData(configFromSnapshot(
@@ -293,15 +294,18 @@ console.log('\n== NOCHE: PROTOCOLOS DE DECISIÓN ==');
         if (oracleIndex >= 0) {
             oracleRounds++;
             if (r.players[oracleIndex].isImp) oracleNotCivil++;
-            if (oracleIndex > firstImpIndex) oracleAfterFirstImp++;
-        } else if (!r.players[0].isImp) {
-            noOracleFirstCivil++;
+            if (firstImpIndex - oracleIndex < 2) oracleMarginBroken++;
+            if (!r.oracleSetup || r.oracleSetup.oraclePlayerId !== r.players[oracleIndex].id) {
+                oracleMarginBroken++;
+            }
+        } else if (firstImpIndex >= 3) {
+            noOracleWithMargin++;
         }
     }
-    check('Oráculo: siempre civil, sin fuga de prefijo ni de ausencia',
-        oracleRounds > 100 && oracleAfterFirstImp > 20 &&
-        noOracleFirstCivil > 20 && oracleNotCivil === 0,
-        `rondas=${oracleRounds} trasImpostor=${oracleAfterFirstImp} ausenciaConPrimerCivil=${noOracleFirstCivil}`);
+    check('Oráculo: civil, previo al primer impostor con margen y ausencia ambigua',
+        oracleRounds > 30 && oracleMarginBroken === 0 &&
+        noOracleWithMargin > 20 && oracleNotCivil === 0,
+        `rondas=${oracleRounds} margenRoto=${oracleMarginBroken} ausenciaConMargen=${noOracleWithMargin}`);
 
     // Memoria ya no anula Oráculo/Vanguardia (preset Paranoia veraz):
     // la pista prometida se muestra en la carta de memoria.
@@ -320,7 +324,7 @@ console.log('\n== NOCHE: PROTOCOLOS DE DECISIÓN ==');
         if (r.players.some(p => !p.memoryWords?.length)) memoryWordsOk = false;
     }
     check('Memoria + Oráculo/Vanguardia: ambos pueden salir',
-        memoryOracle > 50 && memoryVanguardia > 5 && memoryWordsOk,
+        memoryOracle > 15 && memoryVanguardia > 5 && memoryWordsOk,
         `oráculo=${memoryOracle} vanguardia=${memoryVanguardia}`);
 
     // Troll Civil Solitario no determinista con rachas empatadas y
