@@ -20,3 +20,30 @@
 @font-face { font-family: 'Space Grotesk'; font-style: normal; font-display: swap; font-weight: 700; src: url('./node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Lora'; font-style: normal; font-display: swap; font-weight: 400; src: url('./node_modules/@fontsource/lora/files/lora-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Lora'; font-style: normal; font-display: swap; font-weight: 700; src: url('./node_modules/@fontsource/lora/files/lora-latin-700-normal.woff2') format('woff2'); }
+/* Fuentes generales elegibles en Ajustes > Visual (Jose, 2026-12-16).
+   Sora es la predeterminada y va en el precache; Manrope, Plus Jakarta
+   Sans, Figtree e Inter se descargan al elegirlas o al ver el selector
+   y quedan en caché runtime (ver vite.config.ts). Pesos que usa la
+   interfaz: 400/600/700 y 800/900 para titulares. Sora, Manrope y
+   Plus Jakarta Sans no tienen 900 real: se declara con su 800 para
+   que font-black no sintetice un falso negrita. */
+@font-face { font-family: 'Sora'; font-style: normal; font-display: swap; font-weight: 400; src: url('./node_modules/@fontsource/sora/files/sora-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Sora'; font-style: normal; font-display: swap; font-weight: 600; src: url('./node_modules/@fontsource/sora/files/sora-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Sora'; font-style: normal; font-display: swap; font-weight: 700; src: url('./node_modules/@fontsource/sora/files/sora-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Sora'; font-style: normal; font-display: swap; font-weight: 800; src: url('./node_modules/@fontsource/sora/files/sora-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Sora'; font-style: normal; font-display: swap; font-weight: 900; src: url('./node_modules/@fontsource/sora/files/sora-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-display: swap; font-weight: 400; src: url('./node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-display: swap; font-weight: 600; src: url('./node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-display: swap; font-weight: 700; src: url('./node_modules/@fontsource/manrope/files/manrope-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-display: swap; font-weight: 800; src: url('./node_modules/@fontsource/manrope/files/manrope-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-display: swap; font-weight: 900; src: url('./node_modules/@fontsource/manrope/files/manrope-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-display: swap; font-weight: 400; src: url('./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-display: swap; font-weight: 600; src: url('./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-display: swap; font-weight: 700; src: url('./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-display: swap; font-weight: 800; src: url('./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-display: swap; font-weight: 900; src: url('./node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-style: normal; font-display: swap; font-weight: 400; src: url('./node_modules/@fontsource/figtree/files/figtree-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-style: normal; font-display: swap; font-weight: 600; src: url('./node_modules/@fontsource/figtree/files/figtree-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-style: normal; font-display: swap; font-weight: 700; src: url('./node_modules/@fontsource/figtree/files/figtree-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-style: normal; font-display: swap; font-weight: 800; src: url('./node_modules/@fontsource/figtree/files/figtree-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-style: normal; font-display: swap; font-weight: 900; src: url('./node_modules/@fontsource/figtree/files/figtree-latin-900-normal.woff2') format('woff2'); }

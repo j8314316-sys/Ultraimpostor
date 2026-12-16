@@ -143,6 +143,7 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     performanceMode: false,
     performancePreference: 'auto',
     largeText: false,
+    uiFont: 'sora',
     highContrast: false,
     useSifonMode: false,
     usePrismaMode: false,

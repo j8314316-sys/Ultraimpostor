@@ -1260,6 +1260,11 @@ export const sanitizeSettings = (
         performancePreference,
         largeText: asBool(s.largeText, false),
         highContrast: asBool(s.highContrast, false),
+        // Sin valor guardado o corrupto: Sora, la predeterminada
+        // nueva también para instalaciones existentes (Jose).
+        uiFont: asEnum(
+            s.uiFont, ['sora', 'manrope', 'jakarta', 'figtree', 'inter'] as const, 'sora'
+        ),
         useSifonMode: asBool(s.useSifonMode, false),
         usePrismaMode: asBool(s.usePrismaMode, false),
         usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),

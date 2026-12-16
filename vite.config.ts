@@ -58,7 +58,24 @@ export default defineConfig({
         // Los splash de iOS (apple-touch-startup-image) los cachea
         // iOS al instalar desde el enlace de index.html: precachearlos
         // inflaría la descarga de todos por unos PNG que solo usa iOS.
-        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'splash-*.png'],
+        // Fuentes generales no predeterminadas (Manrope, Plus Jakarta
+        // Sans, Figtree e Inter clásica): fuera del precache para no
+        // inflar la primera instalación; se descargan al elegirlas o
+        // al ver el selector y quedan en caché runtime (abajo). Sora,
+        // la predeterminada, sí va en el precache.
+        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'splash-*.png',
+          '**/manrope-*.woff2', '**/plus-jakarta-sans-*.woff2', '**/figtree-*.woff2', '**/inter-*.woff2'],
+        runtimeCaching: [
+          {
+            urlPattern: /\.woff2$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'entrevelo-fuentes',
+              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
         // El chunk de categorías supera el límite por defecto de Workbox
         // (2 MB) en cuanto crece el banco de palabras; sin esto quedaría
         // fuera del precache en silencio y la app fallaría sin conexión.

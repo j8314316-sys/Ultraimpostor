@@ -31,6 +31,9 @@ export interface ThemeConfig {
     pulseInterval?: number;
 }
 
+/** Fuente general de la interfaz, cambiable en Ajustes > Visual. */
+export type UiFontId = 'sora' | 'manrope' | 'jakarta' | 'figtree' | 'inter';
+
 export type ThemeName = 'aura' | 'luminous' | 'silk_soul' | 'nebula_dream' | 'crystal_garden' | 'aurora_borealis' | 'liquid_gold' | 'luminescent_ocean' | 'zen_sunset' | 'midnight' | 'bond' | 'turing' | 'solar' | 'illojuan' | 'obsidian' | 'cyber' | 'material' | 'zenith' | 'protocol' | 'ethereal' | 'terminal84' | 'soft' | 'noir' | 'paper' | 'space' | 'nightclub' | 'clean_dark' | 'clean_light';
 
 export interface CuratedCollection {
@@ -514,6 +517,9 @@ export interface GameState {
         largeText?: boolean;
         /** Fase 4: contraste reforzado de textos atenuados. */
         highContrast?: boolean;
+        /** Fuente general de la interfaz (Sora de fábrica). Los temas
+         *  con fuente propia la conservan en títulos y cartas. */
+        uiFont?: UiFontId;
         /** Protocolo SIFÓN: dilema del prisionero asimétrico entre impostores */
         useSifonMode: boolean;
         /** Protocolo PRISMA: dilema del infiltrado solitario */

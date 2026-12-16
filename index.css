@@ -248,6 +248,15 @@
    - Presión: 120 ms, respuesta inmediata al dedo.
    Solo transform/opacity en lo nuevo; modo ligero y movimiento
    reducido lo apagan arriba (duración ~0 / 80 ms). */
+/* Fuente general elegible en Ajustes > Visual (Sora de fábrica).
+   App.tsx fija --ev-ui-font según el ajuste; los temas con fuente
+   propia la siguen poniendo en títulos y cartas vía theme.font. */
+:root {
+  --ev-ui-font: 'Sora', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body {
+  font-family: var(--ev-ui-font);
+}
 :root {
   --ev-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ev-ease-in: cubic-bezier(0.7, 0, 0.84, 0);

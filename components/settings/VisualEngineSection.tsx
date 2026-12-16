@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Monitor } from 'lucide-react';
-import { ThemeConfig, ThemeName } from '../../types';
+import { ThemeConfig, ThemeName, UiFontId } from '../../types';
+import { UI_FONTS } from '../../utils/uiFont';
 import { THEMES } from '../../constants';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
@@ -11,8 +12,10 @@ export const VisualEngineSection: React.FC<{
     themeName: ThemeName;
     setThemeName: (name: ThemeName) => void;
     theme: ThemeConfig;
+    uiFont: UiFontId;
+    onUiFont: (font: UiFontId) => void;
     searchQuery?: string;
-}> = ({ themeName, setThemeName, theme, searchQuery = '' }) => {
+}> = ({ themeName, setThemeName, theme, uiFont, onUiFont, searchQuery = '' }) => {
     // Hooks SIEMPRE antes de cualquier retorno: si no, buscar (y dejar
     // de coincidir) cambia el número de hooks y React rompe la pantalla.
     const [activeTab, setActiveTab] = useState<ThemeCategory>(() => getThemeCategory(themeName));
@@ -29,6 +32,7 @@ export const VisualEngineSection: React.FC<{
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.visual)) return null;
 
     return (
+        <>
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<Monitor size={16} />}
@@ -134,5 +138,55 @@ export const VisualEngineSection: React.FC<{
                 </div>
             </ContentCard>
         </SectionContainer>
+
+        <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-200 fill-mode-both">
+            <SectionHeader
+                icon={<Monitor size={16} />}
+                title="Fuente general"
+                subtitle="Para toda la interfaz; cada tema conserva la suya en títulos y cartas"
+                theme={theme}
+            />
+            <ContentCard theme={theme}>
+                <div role="radiogroup" aria-label="Fuente general de la interfaz" className="space-y-2">
+                    {UI_FONTS.map(f => {
+                        const isActive = uiFont === f.id;
+                        return (
+                            <button
+                                key={f.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={isActive}
+                                aria-label={`Fuente ${f.name}${isActive ? ' (activa)' : ''}`}
+                                onClick={() => onUiFont(f.id)}
+                                className="w-full min-h-[56px] text-left rounded-2xl border px-4 py-3 transition-colors duration-200"
+                                style={{
+                                    borderColor: isActive ? theme.accent : withAlpha(theme.border, '50'),
+                                    backgroundColor: isActive ? `${theme.accent}14` : 'transparent',
+                                    color: theme.text,
+                                }}
+                            >
+                                <span className="flex items-baseline justify-between gap-3">
+                                    <span className="text-base font-extrabold leading-tight" style={{ fontFamily: f.stack }}>
+                                        {f.name}
+                                    </span>
+                                    {isActive && (
+                                        <span className="text-[11px] font-extrabold shrink-0" style={{ color: readableAccent(theme) }}>
+                                            Activa
+                                        </span>
+                                    )}
+                                </span>
+                                <span className="block text-sm leading-snug mt-0.5" style={{ fontFamily: f.stack, color: theme.sub }}>
+                                    Todos saben la palabra. Menos uno.
+                                </span>
+                                <span className="block text-[11px] leading-snug mt-0.5" style={{ color: theme.sub }}>
+                                    {f.hint}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </ContentCard>
+        </SectionContainer>
+        </>
     );
 };
