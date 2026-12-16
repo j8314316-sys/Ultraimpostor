@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+// Capa Material Design (M3): inerte sin data-material en <html>.
+import './material.css';
 // Fuentes auto-hospedadas solo woff2 (fonts.css): sin Google Fonts
 // en la primera carga ni sin conexión, y sin .woff muertos en dist.
 import './fonts.css';

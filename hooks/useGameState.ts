@@ -144,6 +144,8 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     performancePreference: 'auto',
     largeText: false,
     uiFont: 'sora',
+    materialDesign: false,
+    materialScheme: 'auto',
     highContrast: false,
     useSifonMode: false,
     usePrismaMode: false,

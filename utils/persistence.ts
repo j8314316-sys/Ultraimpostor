@@ -1265,6 +1265,11 @@ export const sanitizeSettings = (
         uiFont: asEnum(
             s.uiFont, ['sora', 'manrope', 'jakarta', 'figtree', 'inter'] as const, 'sora'
         ),
+        // Material Design: apagado de fábrica; clave corrupta no lo enciende.
+        materialDesign: asBool(s.materialDesign, false),
+        materialScheme: asEnum(
+            s.materialScheme, ['auto', 'light', 'dark'] as const, 'auto'
+        ),
         useSifonMode: asBool(s.useSifonMode, false),
         usePrismaMode: asBool(s.usePrismaMode, false),
         usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),

@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Monitor } from 'lucide-react';
-import { ThemeConfig, ThemeName, UiFontId } from '../../types';
+import { MaterialScheme, ThemeConfig, ThemeName, UiFontId } from '../../types';
 import { UI_FONTS } from '../../utils/uiFont';
 import { THEMES } from '../../constants';
-import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
+import { SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle, SegmentedControl } from './SettingsComponents';
 import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { withAlpha, readableAccent, cardSurface, inkOnBackground } from '../../utils/color';
 import { useTabList } from '../../hooks/useTabList';
@@ -14,8 +14,12 @@ export const VisualEngineSection: React.FC<{
     theme: ThemeConfig;
     uiFont: UiFontId;
     onUiFont: (font: UiFontId) => void;
+    materialDesign: boolean;
+    onMaterialDesign: (on: boolean) => void;
+    materialScheme: MaterialScheme;
+    onMaterialScheme: (scheme: MaterialScheme) => void;
     searchQuery?: string;
-}> = ({ themeName, setThemeName, theme, uiFont, onUiFont, searchQuery = '' }) => {
+}> = ({ themeName, setThemeName, theme, uiFont, onUiFont, materialDesign, onMaterialDesign, materialScheme, onMaterialScheme, searchQuery = '' }) => {
     // Hooks SIEMPRE antes de cualquier retorno: si no, buscar (y dejar
     // de coincidir) cambia el número de hooks y React rompe la pantalla.
     const [activeTab, setActiveTab] = useState<ThemeCategory>(() => getThemeCategory(themeName));
@@ -33,6 +37,47 @@ export const VisualEngineSection: React.FC<{
 
     return (
         <>
+        <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both">
+            <SectionHeader
+                icon={<Monitor size={16} />}
+                title="Material Design"
+                subtitle="La interfaz completa en Material 3: componentes, forma, movimiento y sensación"
+                theme={theme}
+            />
+            <ContentCard theme={theme}>
+                <SettingRow
+                    title="Modo Material Design"
+                    subtitle={materialDesign
+                        ? 'Activo en toda la app. Tu tema y tu fuente se conservan y vuelven al apagarlo.'
+                        : 'Sustituye el tema visual por Material 3 en todas las pantallas, sin tocar tu tema ni tu fuente guardados.'}
+                    action={
+                        <PremiumToggle
+                            active={materialDesign}
+                            onClick={() => onMaterialDesign(!materialDesign)}
+                            theme={theme}
+                        />
+                    }
+                    theme={theme}
+                    noBorder={!materialDesign}
+                />
+                {materialDesign && (
+                    <div className="pt-3">
+                        <p className="text-xs leading-snug mb-2" style={{ color: theme.sub }}>
+                            Esquema de color. Automático sigue la luz de tu tema guardado.
+                        </p>
+                        <SegmentedControl
+                            options={['auto', 'light', 'dark'] as const}
+                            value={materialScheme}
+                            onChange={onMaterialScheme}
+                            labels={{ auto: 'Automático', light: 'Claro', dark: 'Oscuro' }}
+                            theme={theme}
+                            ariaLabel="Esquema de color Material Design"
+                        />
+                    </div>
+                )}
+            </ContentCard>
+        </SectionContainer>
+
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
             <SectionHeader
                 icon={<Monitor size={16} />}

@@ -1476,7 +1476,7 @@ export const SetupView: React.FC<Props> = ({
                     <div
                         {...setupTabs.tabListProps}
                         aria-label="Secciones de la pantalla principal"
-                        className="max-w-md mx-auto rounded-full border flex items-center justify-around px-4 shadow-lg relative overflow-hidden transition-all duration-500"
+                        className="md-nav-bar max-w-md mx-auto rounded-full border flex items-center justify-around px-4 shadow-lg relative overflow-hidden transition-all duration-500"
                         style={{
                             height: isCompactUI ? '48px' : '64px',
                             backgroundColor: cardSurface(theme, 'F2'),
@@ -2170,7 +2170,7 @@ export const SetupView: React.FC<Props> = ({
                     <button
                         onClick={onStartGame}
                         disabled={!isValidToStart}
-                        className="relative w-full h-16 pointer-events-auto rounded-full overflow-hidden transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 group"
+                        className="md-start-fab relative w-full h-16 pointer-events-auto rounded-full overflow-hidden transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 group"
                         style={{
                             backgroundColor: !isValidToStart ? '#334155' : theme.accent,
                             boxShadow: isValidToStart
