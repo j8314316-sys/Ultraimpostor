@@ -133,7 +133,7 @@ export const VisualEngineSection: React.FC<{
                                 aria-pressed={isActive}
                                 aria-label={`Tema ${tConfig.name}${isActive ? ' (activo)' : ''}`}
                                 onClick={() => setThemeName(t)}
-                                className={`relative group h-24 rounded-2xl border overflow-hidden transition-all duration-500 ${
+                                className={`md-no-fill relative group h-24 rounded-2xl border overflow-hidden transition-all duration-500 ${
                                     isActive
                                         ? 'ring-2 ring-offset-2 ring-offset-black/50 scale-[1.02]'
                                         : 'hover:scale-[0.98]'

@@ -230,7 +230,7 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                     {/* Tabs - Only show if not searching */}
                     {!searching && (
-                        <div {...tabs.tabListProps} aria-label="Secciones de ajustes" className="flex gap-2 overflow-x-auto no-scrollbar mt-3">
+                        <div {...tabs.tabListProps} aria-label="Secciones de ajustes" className="md-tabs flex gap-2 overflow-x-auto no-scrollbar mt-3">
                             {TABS.map(tab => (
                                 <button
                                     key={tab.id}
@@ -328,7 +328,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                 {searching && !searchHasResults && (
                     <div
                         role="status"
-                        className="p-6 rounded-3xl border text-center space-y-3"
+                        className="md-empty-state p-6 rounded-3xl border text-center space-y-3"
                         style={{ backgroundColor: cardSurface(theme, '80'), borderColor: withAlpha(theme.border, '40') }}
                     >
                         <p className="text-sm font-bold break-words" style={{ color: theme.text }}>

@@ -618,7 +618,7 @@ export const CategorySelector: React.FC<Props> = ({
                         )}
 
                         {searchQuery && filteredCategories.length === 0 && (
-                            <div className="text-center py-12 px-4">
+                            <div className="md-empty-state text-center py-12 px-4">
                                 <p className="text-xs font-bold break-words" style={{ color: theme.text }}>Sin resultados para «{searchQuery}»</p>
                                 <p className="text-[11px] mt-1" style={{ color: theme.sub }}>Prueba con otra palabra o limpia la búsqueda para ver todos los temas.</p>
                             </div>
@@ -629,7 +629,7 @@ export const CategorySelector: React.FC<Props> = ({
             {/* Footer */}
             {!isInline && (
                 <div
-                    className="absolute bottom-0 left-0 right-0 z-20 px-4 sm:px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pointer-events-none transition-all duration-300"
+                    className="md-category-footer absolute bottom-0 left-0 right-0 z-20 px-4 sm:px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pointer-events-none transition-all duration-300"
                     style={!isGradientBg ? {
                         background: `linear-gradient(to top, ${theme.bg} 40%, ${withAlpha(theme.bg, 'CC')} 80%, transparent 100%)`
                     } : undefined}
@@ -651,7 +651,7 @@ export const CategorySelector: React.FC<Props> = ({
                             onClick={onClose}
                             style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
                             className={`
-                                py-4 rounded-full font-extrabold text-base shadow-2xl min-h-[56px]
+                                md-category-done py-4 rounded-full font-extrabold text-base shadow-2xl min-h-[56px]
                                 active:scale-95 transition-all hover:brightness-110 flex items-center justify-center gap-2
                                 ${isScrolled ? 'flex-1' : 'w-full'}
                             `}

@@ -151,7 +151,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-40 w-full animate-in slide-in-from-top duration-700">
                     <div className="flex flex-col items-center">
                         <div 
-                            className="flex items-center gap-2 px-4 py-2 rounded-full shadow-lg border-b-2"
+                            className="md-alcalde-badge flex items-center gap-2 px-4 py-2 rounded-full shadow-lg border-b-2"
                             style={{
                                 backgroundColor: discreetMode ? theme.cardBg : 'rgba(255, 215, 0, 0.2)',
                                 borderColor: discreetMode ? theme.border : '#FFD700',

@@ -93,10 +93,10 @@ export function ChunkFallback({
             role="alertdialog"
             aria-modal="true"
             aria-label={`No se pudo cargar ${label}`}
-            className="fixed inset-0 z-[210] flex items-center justify-center p-6"
+            className="md-error-boundary fixed inset-0 z-[210] flex items-center justify-center p-6"
             style={{ backgroundColor: 'rgba(0,0,0,0.82)', color: '#f8fafc' }}
         >
-            <div className="w-full max-w-sm text-center space-y-4">
+            <div className="md-error-panel w-full max-w-sm text-center space-y-4">
                 <p className="ev-eyebrow" style={{ color: '#e8c574' }}>
                     Entrevelo
                 </p>

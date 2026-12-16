@@ -136,7 +136,7 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
             </button>
 
             <div
-                className={`flex flex-col items-center gap-6 w-full max-w-xs mx-4 my-auto rounded-[2rem] border px-6 py-8 shadow-2xl transition-all duration-300 ${
+                className={`md-unlock flex flex-col items-center gap-6 w-full max-w-xs mx-4 my-auto rounded-[2rem] border px-6 py-8 shadow-2xl transition-all duration-300 ${
                     isExiting ? 'opacity-0 scale-95 translate-y-4' : 'opacity-100 scale-100 translate-y-0'
                 }`}
                 style={{ animation: !isExiting ? 'fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1)' : 'none', backgroundColor: '#0f172a', borderColor: `${tierColor}66` }}

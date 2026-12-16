@@ -157,7 +157,7 @@ export const PlayerBank: React.FC<Props> = ({
                 {/* List */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-2 no-scrollbar" role="list" aria-label="Jugadores guardados">
                     {filteredPlayers.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-center py-10">
+                        <div className="md-empty-state flex flex-col items-center justify-center h-full text-center py-10">
                             <Database size={48} strokeWidth={1} className="mb-4 opacity-30" style={{ color: theme.text }} />
                             <p className="text-sm font-bold" style={{ color: theme.text }}>
                                 {searchQuery ? 'Sin resultados' : 'El banco está vacío'}
@@ -177,7 +177,7 @@ export const PlayerBank: React.FC<Props> = ({
                             return (
                                 <div 
                                     key={name}
-                                    className="group flex items-center justify-between p-2 pl-3 rounded-xl border transition-all hover:border-white/20 hover:bg-white/5 active:border-white/20 active:bg-white/5"
+                                    className="md-bank-row group flex items-center justify-between p-2 pl-3 rounded-xl border transition-all hover:border-white/20 hover:bg-white/5 active:border-white/20 active:bg-white/5"
                                     style={{ 
                                         backgroundColor: theme.cardBg,
                                         borderColor: isDeleting ? '#ef4444' : theme.border
@@ -185,7 +185,7 @@ export const PlayerBank: React.FC<Props> = ({
                                 >
                                     <div className="flex items-center gap-3 overflow-hidden">
                                         <div 
-                                            className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0 font-black text-sm transition-colors duration-200"
+                                            className="md-bank-avatar w-11 h-11 rounded-lg flex items-center justify-center shrink-0 font-black text-sm transition-colors duration-200"
                                             style={{ 
                                                 backgroundColor: avatarColor.bg, 
                                                 color: avatarColor.text 

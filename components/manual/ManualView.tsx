@@ -349,7 +349,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           ))}
 
           {filteredSections.length === 0 && (
-            <div className="text-center py-16 flex flex-col items-center gap-4">
+            <div className="md-empty-state text-center py-16 flex flex-col items-center gap-4">
               <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ backgroundColor: theme.cardBg }}>
                 <Search size={32} style={{ color: theme.sub }} aria-hidden="true" />
               </div>

@@ -739,5 +739,109 @@ ok(['light', 'dark'].every(scheme => [
 ].every(([fg, bg]) => ratioM(tokenM(scheme, fg), tokenM(scheme, bg)) >= 4.5)),
     'material: pares de roles con texto en contraste AA en claro y oscuro');
 
+ok(materialCss.includes('--md-surface-dim') && materialCss.includes('backdrop-filter: none')
+    && materialCss.includes('.rounded-3xl') && materialCss.includes('.shadow-2xl')
+    && materialCss.includes('button:active { transform: none; }'),
+    'material: restos pre-M3 neutralizados (blur, sombras, radios, escala)');
+
+ok(materialCss.includes('.md-tile-selected') && materialCss.includes('.md-protocol-switch')
+    && materialCss.includes('.md-segmented') && materialCss.includes('input[type="search"]')
+    && read('components/views/SetupView.tsx').includes('md-start-fab ${fabCompact'),
+    'material: seleccion sin falsos positivos, FAB en pestanas, search y segmented M3');
+
+ok(materialCss.includes('.md-wordmark') && materialCss.includes('.md-nav-dot { display: none; }')
+    && materialCss.includes('.md-water'),
+    'material: cabecera plana, nav sin doble indicador y pausa de agua en roles');
+
+ok(materialCss.includes('.md-tabs [role="tab"][aria-selected="true"]::before')
+    && materialCss.includes('.md-sheet-handle::before')
+    && read('components/SettingsDrawer.tsx').includes('md-tabs flex'),
+    'material: tabs primarias con indicador, asa de hoja y snackbar M3');
+
+ok(materialCss.includes('.md-preset-recommended .ev-btn-primary')
+    && materialCss.includes('.md-player-card'),
+    'material: solo el preset recomendado filled y tarjeta de jugador plana');
+
+ok(materialCss.includes('.md-mode-tabs') && materialCss.includes('.md-stepper')
+    && materialCss.includes('.md-name-field:focus-within'),
+    'material: modos segmented, stepper outlined y nombre outlined');
+
+ok(materialCss.includes('.bg-white\\/5') && materialCss.includes('--md-error-container) !important')
+    && materialCss.includes('.bg-black\\/60 { background-color: var(--md-scrim)'),
+    'material: translucidos y tintes semanticos a roles, velo scrim');
+
+ok(materialCss.includes('.md-segmented-control > button[aria-checked="true"]::before')
+    && read('components/settings/SettingsComponents.tsx').includes('md-segmented-control flex'),
+    'material: segmented de ajustes outlined con check');
+
+ok(materialCss.includes('.premium-border > .opacity-20 { display: none; }')
+    && materialCss.includes('background-color: var(--md-surface-container-low) !important'),
+    'material: carta tonal plana sin degradado ni ruido, geometria intacta');
+
+ok(materialCss.includes('.md-profile') && materialCss.includes('.md-unlock'),
+    'material: perfil y desbloqueos en roles en claro y oscuro');
+
+ok(materialCss.includes('.md-tile-selected::before')
+    && materialCss.includes('[role="switch"][aria-checked="true"] > div::after'),
+    'material: check en tile seleccionada y en mando de switch');
+
+ok(materialCss.includes('[role="switch"]::before')
+    && materialCss.includes('.ev-btn svg { width: 18px'),
+    'material: switch 52x32 centrado e icono de boton etiquetado 18');
+
+ok(materialCss.includes('.md-name-label') && materialCss.includes(':placeholder-shown')
+    && read('components/views/SetupView.tsx').includes('md-name-label'),
+    'material: label flotante visible en el campo de nombre');
+ok(materialCss.includes('.md-magistrado-cta') && materialCss.includes('--md-tertiary-container) !important')
+    && read('components/MagistradoAnnouncement.tsx').includes('md-magistrado'),
+    'material: Magistrado en roles terciarios, sin dorado fijo');
+ok(materialCss.includes('.md-decrypt-bg') && materialCss.includes('.md-alcalde-badge')
+    && read('components/views/ResultsView.tsx').includes('md-decrypt'),
+    'material: descifrar tonal terciario e insignia de alcalde en roles');
+
+ok(materialCss.includes('.md-fab-compact') && read('components/views/SetupView.tsx').includes('fabCompact')
+    && read('components/views/SetupView.tsx').includes('md-fab-label'),
+    'material: extended FAB se encoge a FAB al hacer scroll, etiqueta en el DOM');
+
+ok(materialCss.includes('.md-error-panel') && materialCss.includes('.md-prestige')
+    && read('components/ErrorBoundary.tsx').includes('md-error-boundary'),
+    'material: error y prestigio en roles, sin pizarra fija');
+
+ok(materialCss.includes('.md-empty-state') && materialCss.includes('.md-menu [role="option"]')
+    && read('components/PlayerBank.tsx').includes('md-empty-state'),
+    'material: estados vacios y menus con patron M3');
+
+ok(materialCss.includes('[data-inline-alert] button[data-alert-cancel]')
+    && materialCss.includes('--md-error) !important'),
+    'material: confirmaciones como dialogo M3, destructiva en rol error');
+
+ok(materialCss.includes('.md-setting-row') && materialCss.includes('.md-row-leading')
+    && read('components/settings/SettingsComponents.tsx').includes('md-setting-row'),
+    'material: filas de ajustes como items de lista M3');
+
+ok(materialCss.includes('[role="progressbar"] > div')
+    && materialCss.includes('--md-surface-container-highest) !important'),
+    'material: progreso lineal M3, pista e indicador en roles');
+
+ok(materialCss.includes('.md-nav-bar::before') && materialCss.includes('--md-nav-index')
+    && read('components/views/SetupView.tsx').includes('--md-nav-index'),
+    'material: indicador de navigation bar deslizante 64x32');
+
+ok(materialCss.includes('@keyframes md-sheet-in') && materialCss.includes('@keyframes md-snackbar-in')
+    && materialCss.includes('md-dialog-in'),
+    'material: entradas de hoja, dialogo y snackbar emphasized');
+
+ok(materialCss.includes('.md-centinela > div') && materialCss.includes('.md-troll')
+    && materialCss.includes('.md-party-toast') && materialCss.includes('.bg-black\\/80'),
+    'material: Centinela, Pandora, Fiesta y velos scrim en roles');
+
+ok(materialCss.includes('.md-prestige h1') && materialCss.includes('.md-unlock .ev-btn')
+    && materialCss.includes('.md-profile [style*="rgba(255, 255, 255"]'),
+    'material: prestigio, desbloqueo y perfil legibles en claro');
+
+ok(materialCss.includes('[aria-invalid="true"]') && materialCss.includes('ul[role="alert"]')
+    && materialCss.includes('.animate-spin'),
+    'material: error y carga con patron M3');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

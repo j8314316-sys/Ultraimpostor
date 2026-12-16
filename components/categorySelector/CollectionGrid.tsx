@@ -58,7 +58,7 @@ export const CollectionGrid: React.FC<Props> = ({ selectedCategories, theme, onT
                                 ? ', marcada; tocar para desmarcar'
                                 : ', tocar para marcar'}`}
                         onClick={() => onToggleCollection(col.id)}
-                        className="group relative w-full p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] overflow-hidden flex flex-col h-full"
+                        className="md-tile group relative w-full p-4 rounded-2xl border text-left transition-all duration-300 active:scale-[0.98] overflow-hidden flex flex-col h-full"
                         style={{
                             backgroundColor: active ? `${theme.accent}15` : theme.cardBg,
                             borderColor: active ? theme.accent : theme.border,

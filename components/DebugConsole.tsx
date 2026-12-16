@@ -138,7 +138,7 @@ export const DebugConsole: React.FC<Props> = ({
         <div
             role="region"
             aria-label="Consola Centinela de depuración"
-            className={`fixed z-[9999] animate-in fade-in slide-in-from-top-2 duration-300 ${isMinimized ? 'w-auto' : 'w-[min(90vw,42rem)]'}`}
+            className={`md-centinela fixed z-[9999] animate-in fade-in slide-in-from-top-2 duration-300 ${isMinimized ? 'w-auto' : 'w-[min(90vw,42rem)]'}`}
             style={{
                 left: 'max(1.25rem, env(safe-area-inset-left))',
                 top: 'calc(1.25rem + env(safe-area-inset-top))',

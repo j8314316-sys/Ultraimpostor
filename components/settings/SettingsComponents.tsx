@@ -64,7 +64,7 @@ export const ContentCard: React.FC<{
     theme: ThemeConfig;
 }> = ({ children, theme }) => (
     <div
-        className="ev-card p-4 sm:p-5 border relative overflow-hidden"
+        className="md-content-card ev-card p-4 sm:p-5 border relative overflow-hidden"
         style={{
             // Superficie opaca unica: la variante cristal con alfa 40
             // dejaba el texto a 1,74:1 en crystal_garden.
@@ -95,13 +95,13 @@ export const SettingRow: React.FC<{
     noBorder?: boolean;
 }> = ({ icon, iconColor, title, subtitle, badge, action, theme, noBorder = false }) => (
     <div
-        className={`flex items-center justify-between gap-4 py-3 ${!noBorder ? 'border-b' : ''} last:border-0`}
+        className={`md-setting-row flex items-center justify-between gap-4 py-3 ${!noBorder ? 'border-b' : ''} last:border-0`}
         style={{ borderColor: withAlpha(theme.border, '30') }}
     >
         <div className="flex items-center gap-3 flex-1 min-w-0">
             {icon && (
                 <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    className="md-row-leading w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                     style={{ backgroundColor: `${iconColor || theme.accent}15`, color: iconColor || readableAccent(theme) }}
                 >
                     {icon}
@@ -288,7 +288,7 @@ export const AudioWaveform: React.FC<{
                 if (e.key === 'Home') { e.preventDefault(); onChange(0); }
                 if (e.key === 'End') { e.preventDefault(); onChange(1); }
             }}
-            className="relative h-11 min-h-[44px] flex-1 min-w-0 flex items-center gap-1 cursor-pointer select-none touch-none"
+            className="md-volume relative h-11 min-h-[44px] flex-1 min-w-0 flex items-center gap-1 cursor-pointer select-none touch-none"
             onPointerDown={e => {
                 rectRef.current = ref.current?.getBoundingClientRect() ?? null;
                 lastSentRef.current = volume;
@@ -366,7 +366,7 @@ export const SegmentedControl = <T extends string>({
     <div
         role="radiogroup"
         aria-label={ariaLabel}
-        className={wrap ? "grid grid-cols-3 gap-1.5 p-1.5 rounded-xl border" : "flex gap-1.5 p-1.5 rounded-xl border"}
+        className={wrap ? "md-segmented-control grid grid-cols-3 gap-1.5 p-1.5 rounded-xl border" : "md-segmented-control flex gap-1.5 p-1.5 rounded-xl border"}
         style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
     >
         {options.map((opt, i) => (
@@ -414,7 +414,7 @@ export const IconSegmentedControl = <T extends string>({
     <div
         role="radiogroup"
         aria-label={ariaLabel}
-        className="flex gap-1 p-1 rounded-xl border"
+        className="md-segmented-control flex gap-1 p-1 rounded-xl border"
         style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
     >
         {options.map((opt, i) => (

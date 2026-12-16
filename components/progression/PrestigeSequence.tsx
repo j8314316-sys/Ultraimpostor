@@ -69,7 +69,7 @@ export const PrestigeSequence: React.FC<Props> = ({ playerName, newEra, prestige
             role="dialog"
             aria-modal="true"
             aria-label={`${msg.title}: ${playerName}`}
-            className="fixed inset-0 z-[350] flex flex-col items-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
+            className="md-prestige fixed inset-0 z-[350] flex flex-col items-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto"
             style={{ backgroundColor: '#000' }}
         >
             {phase === 'flash' && (
