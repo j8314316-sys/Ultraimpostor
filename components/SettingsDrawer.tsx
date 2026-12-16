@@ -270,7 +270,7 @@ export const SettingsDrawer: React.FC<Props> = ({
 
                 {(searching || activeTab === 'Visual') && (
                     <div {...(searching ? {} : tabs.panelProps('Visual'))} className="space-y-6">
-                        <VisualEngineSectionM themeName={themeName} setThemeName={setThemeName} theme={theme} searchQuery={deferredSearchQuery} />
+                        <VisualEngineSectionM themeName={themeName} setThemeName={setThemeName} theme={theme} uiFont={gameState.settings.uiFont ?? 'sora'} onUiFont={(uiFont) => onUpdateSettings({ uiFont })} searchQuery={deferredSearchQuery} />
                         <InterfaceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <SensorialSectionM gameState={gameState} theme={theme} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                     </div>

@@ -73,7 +73,7 @@ export const SECTION_KEYWORDS = {
     memoria:
         'memoria dificultad recordar palabras fugaces retencion tiempo extra multiplicador accesibilidad lector',
     visual:
-        'visual tema temas claro clara oscuro colores estetica apariencia fondo brillo exclusivo sensorial vibrante retro estatico premium',
+        'visual tema temas claro clara oscuro colores estetica apariencia fondo brillo exclusivo sensorial vibrante retro estatico premium fuente fuentes tipografia letra sora manrope jakarta figtree inter',
     interfaz:
         'interfaz diseno pestanas tabs navegacion nivel popups avisos accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla silenciar notificaciones prestigio',
     sensorial:

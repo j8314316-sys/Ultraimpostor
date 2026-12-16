@@ -661,5 +661,27 @@ ok(!manualSrc.includes('Única excepción al orden')
     && manualSrc.includes('con al menos un jugador de margen'),
     'orden: manual sin excepcion antigua y con la regla nueva veraz');
 
+// Fuentes generales elegibles (Jose, 2026-12-16): Sora de fábrica,
+// cuatro opciones + Inter clásica, temas con fuente propia intactos.
+const uiFontSrc = read('utils/uiFont.ts');
+const fontsCss = read('fonts.css');
+ok(uiFontSrc.includes("DEFAULT_UI_FONT: UiFontId = 'sora'")
+    && read('hooks/useGameState.ts').includes("uiFont: 'sora'")
+    && read('utils/persistence.ts').includes("['sora', 'manrope', 'jakarta', 'figtree', 'inter']"),
+    'fuentes: Sora predeterminada y saneado con las cinco opciones');
+ok(['Sora', 'Manrope', 'Plus Jakarta Sans', 'Figtree', 'Inter'].every(f =>
+        fontsCss.includes(`font-family: '${f}'`))
+    && !fontsCss.includes("format('woff')"),
+    'fuentes: las cinco familias declaradas solo woff2');
+ok(uiFontSrc.includes("theme.font.includes(\"'Inter'\") ? uiFontStack(uiFont) : theme.font")
+    && read('App.tsx').includes('resolveThemeFont(base, uiFont)')
+    && read('App.tsx').includes('applyUiFont(uiFont)'),
+    'fuentes: temas Inter heredan la general y el resto conserva la suya');
+ok(read('components/settings/VisualEngineSection.tsx').includes('role="radiogroup"')
+    && read('components/settings/VisualEngineSection.tsx').includes('Todos saben la palabra. Menos uno.')
+    && read('vite.config.ts').includes("'**/manrope-*.woff2'")
+    && read('vite.config.ts').includes("cacheName: 'entrevelo-fuentes'"),
+    'fuentes: selector accesible con ejemplo y no predeterminadas fuera del precache');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

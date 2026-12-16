@@ -13,6 +13,7 @@ import { useDialogA11y } from './hooks/useDialog';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { OptionalBoundary, ChunkFallback } from './components/ErrorBoundary';
 import { corruptLoadWarningMessage, resumePromptFor, sanitizeHistory, sanitizeSettings, storageWarningMessage } from './utils/persistence';
+import { applyUiFont, resolveThemeFont, sanitizeUiFont } from './utils/uiFont';
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayerList } from './utils/identity';
@@ -237,7 +238,16 @@ function App() {
         } catch { return 0.15; }
     });
 
-    const theme = useMemo(() => getTheme(themeName), [themeName]);
+    // Fuente general elegida en Ajustes > Visual (Sora de fábrica).
+    // Se aplica al instante vía variable CSS; los temas con fuente
+    // propia la conservan y los que usaban Inter heredan esta.
+    const uiFont = sanitizeUiFont(gameState.settings.uiFont);
+    useEffect(() => { applyUiFont(uiFont); }, [uiFont]);
+    const theme = useMemo(() => {
+        const base = getTheme(themeName);
+        const font = resolveThemeFont(base, uiFont);
+        return font === base.font ? base : { ...base, font };
+    }, [themeName, uiFont]);
 
     // Barra de estado del navegador/PWA a juego con el tema visible:
     // la meta estática es negra (splash) y con temas claros quedaba

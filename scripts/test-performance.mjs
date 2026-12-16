@@ -224,8 +224,8 @@ const indexTsx = read('index.tsx');
 const fontsCss = read('fonts.css');
 check('fuentes: index.tsx sin CSS de @fontsource, con fonts.css',
     !indexTsx.includes('@fontsource/') && indexTsx.includes("import './fonts.css'"));
-check('fuentes: 17 @font-face y solo woff2',
-    (fontsCss.match(/@font-face/g) || []).length === 17 &&
+check('fuentes: 37 @font-face y solo woff2',
+    (fontsCss.match(/@font-face/g) || []).length === 37 &&
     !/\.woff'/.test(fontsCss) && !fontsCss.includes("format('woff')"));
 
 // Arranque de useGameState: claves de pares perezosas y ajustes una vez.
