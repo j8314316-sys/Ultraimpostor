@@ -1,7 +1,25 @@
-// Genera los iconos PWA de Entrevelo (carta + velo + ojo entrevisto)
-// sin dependencias: rasterizador mínimo + codificador PNG con zlib de Node.
-// Los PNG/ICO resultantes van a public/ y no se versionan (ver .gitignore);
-// se regeneran en cada `npm run build` / `npm run dev`.
+// Genera los iconos PWA de Entrevelo: el velo circular con el ojo
+// dorado entrevisto, elegido por Jose el 2026-12-16 (propuesta 2
+// «velo» de las sugerencias de icono; imagen de referencia generada
+// fuera del repo). Se recrea proceduralmente, sin dependencias:
+// rasterizador mínimo + codificador PNG con zlib de Node, igual que
+// el icono anterior (carta + velo + ojo). Así el script regenera
+// todo en cada `npm run build` / `npm run dev` sin versionar
+// binarios (los PNG/ICO de public/ están en .gitignore) y el motivo
+// sale nítido a cualquier tamaño.
+//
+// Composición por destino:
+// - icon-512 / icon-192 / apple-touch (purpose any): el círculo del
+//   velo aprovecha todo el lienzo, tangente a los bordes, sobre
+//   negro (el background_color del manifest).
+// - icon-maskable-512: el círculo ocupa el 80 % central (zona
+//   segura maskable) y el negro rellena hasta los bordes sin
+//   costuras, para que cualquier recorte (círculo, squircle) lo
+//   deje entero.
+// - favicon.ico (64/32/16): variante simplificada y más cerrada
+//   (ojo más grande, bordes más gruesos, sin pliegues ni rayos)
+//   para que el ojo se lea a 16 px.
+// - splash-*.png de iOS: icono centrado sobre negro.
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -48,88 +66,182 @@ function encodePng(width, height, rgba) {
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw, { level: 9 })),
+    chunk('IDAT', deflateSync(raw, { level: 6 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
 
-// --- Dibujo (coordenadas normalizadas 0..1, supersampling x3) --------------
-function roundedRectDist(x, y, x0, y0, x1, y1, r) {
-  const cx = Math.max(x0 + r, Math.min(x, x1 - r));
-  const cy = Math.max(y0 + r, Math.min(y, y1 - r));
-  return Math.hypot(x - cx, y - cy) - r;
+// --- Dibujo del velo (coordenadas del motivo 0..1) -------------------------
+// El círculo del velo tiene centro (0.5, 0.5) y radio 0.5 en el
+// espacio del motivo; `scale` es la fracción del lienzo que ocupa
+// su diámetro (1 = tangente a los bordes, 0.8 = zona segura).
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const smoothstep = (a, b, v) => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const mix = (a, b, t) => a + (b - a) * t;
+const mixColor = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+
+// Semiancho de la abertura del velo a cada altura: nace en el ápice
+// superior y se abre hacia abajo, como en la imagen de referencia.
+const APEX_Y = 0.035;
+function openingHalfWidth(y) {
+  const t = clamp01((y - APEX_Y) / (1.02 - APEX_Y));
+  return Math.min(0.36, 0.438 * Math.pow(t, 1.93));
 }
-function blend(dst, i, [r, g, b], a) {
-  dst[i] = dst[i] * (1 - a) + r * a;
-  dst[i + 1] = dst[i + 1] * (1 - a) + g * a;
-  dst[i + 2] = dst[i + 2] * (1 - a) + b * a;
-  dst[i + 3] = 255;
+function openingSlope(y) {
+  const t = clamp01((y - APEX_Y) / (1.02 - APEX_Y));
+  return (0.438 * 1.93 * Math.pow(t, 0.93)) / (1.02 - APEX_Y);
 }
-function renderRgba(size, contentScale = 1) {
-  const SS = 3;
-  const S = size * SS;
-  const px = new Float32Array(S * S * 4);
-  const gold = [232, 197, 116];
-  const violet = [139, 92, 246];
-  for (let j = 0; j < S; j++) {
-    for (let i = 0; i < S; i++) {
-      // coordenadas del contenido (con escala para maskable safe-zone)
-      const x = 0.5 + (i / S - 0.5) / contentScale;
-      const y = 0.5 + (j / S - 0.5) / contentScale;
-      const idx = (j * S + i) * 4;
-      // fondo negro con resplandor violeta/dorado
-      const glowV = Math.max(0, 1 - Math.hypot(x - 0.68, y - 0.34) * 1.6);
-      const glowG = Math.max(0, 1 - Math.hypot(x - 0.2, y - 0.72) * 1.9);
-      px[idx] = 4 + violet[0] * glowV * 0.16 + gold[0] * glowG * 0.1;
-      px[idx + 1] = 4 + violet[1] * glowV * 0.16 + gold[1] * glowG * 0.08;
-      px[idx + 2] = 8 + violet[2] * glowV * 0.2 + gold[2] * glowG * 0.05;
-      px[idx + 3] = 255;
 
-      // carta
-      const card = roundedRectDist(x, y, 0.24, 0.13, 0.76, 0.87, 0.045);
-      if (card < 0) blend(px, idx, [10, 10, 16], 0.92);
-      if (Math.abs(card) < 0.006) blend(px, idx, gold, 0.95);
-      const inner = roundedRectDist(x, y, 0.275, 0.165, 0.725, 0.835, 0.035);
-      if (Math.abs(inner) < 0.0022) blend(px, idx, gold, 0.55);
+// Parámetros que solo dependen de la fila, calculados una vez por
+// fila: el generador corre en cada build y no debe tardar segundos.
+function rowParams(y) {
+  return {
+    y,
+    w: openingHalfWidth(y),
+    slope: openingSlope(y),
+    veil: mixColor([27, 31, 50], [7, 8, 15], smoothstep(0.05, 0.95, y)),
+    opening: mixColor([10, 10, 18], [3, 3, 7], smoothstep(0.1, 0.9, y)),
+    foldFade: smoothstep(0.18, 0.38, y) * (1 - smoothstep(0.82, 0.98, y)),
+    foldBend: 0.05 * Math.pow(Math.max(0, y - 0.3), 2),
+    vignette: smoothstep(0.78, 1, y) * 0.55,
+    // El ribete se afina hacia el ápice para que nazca en punta,
+    // como en la referencia, y no en dos puntas romas.
+    apexTaper: 0.25 + 0.75 * smoothstep(APEX_Y, APEX_Y + 0.14, y),
+  };
+}
+const FOLDS = [[0.07, 0.025, 0.62], [0.15, 0.04, 0.54], [0.24, 0.055, 0.46]];
 
-      // ojo entrevisto (antes del velo, que lo cubre parcialmente)
-      const ex = 0.585, ey = 0.4;
-      const eyeD = Math.hypot((x - ex) / 0.115, (y - ey) / 0.062);
-      if (eyeD < 1) blend(px, idx, [226, 220, 240], 0.96);
-      const irisD = Math.hypot(x - ex, y - ey);
-      if (irisD < 0.045) blend(px, idx, violet, 0.98);
-      if (irisD < 0.02) blend(px, idx, [5, 5, 10], 1);
-      if (Math.hypot(x - (ex - 0.014), y - (ey - 0.016)) < 0.008) blend(px, idx, [255, 255, 255], 0.95);
-      if (Math.abs(eyeD - 1) < 0.06) blend(px, idx, [20, 16, 28], 0.8);
+function shadeMotif(x, row, favicon) {
+  const { y, w } = row;
+  // Fuera del círculo: negro del manifest, sin halos.
+  const dx = x - 0.5;
+  const dy = y - 0.5;
+  const r = Math.hypot(dx, dy);
+  if (r > 0.5) return [0, 0, 0];
 
-      // velo diagonal translúcido con pliegues
-      const veilEdge = 0.98 - y * 0.62; // x del borde del velo a esta altura
-      if (x > veilEdge - 0.34 && card < 0.02) {
-        const fold = 0.5 + 0.5 * Math.sin((x + y * 0.62) * 46);
-        blend(px, idx, [38, 34, 48], 0.42 + fold * 0.16);
+  const adx = Math.abs(dx);
+  const inOpening = adx < w;
+
+  // Base: velo azul marino con degradado vertical; la abertura es
+  // casi negra con resplandor cálido alrededor del ojo.
+  let col = inOpening ? [...row.opening] : [...row.veil];
+
+  // Pliegues del telón: bandas oscuras curvas paralelas al borde
+  // de la abertura (fuera en el favicon, donde solo ensuciarían).
+  if (!favicon && !inOpening && row.foldFade > 0) {
+    for (const [offset, width, alpha] of FOLDS) {
+      const d = Math.abs(adx - (w + offset + row.foldBend));
+      if (d < width * 3) {
+        const a = alpha * row.foldFade * Math.exp(-(d * d) / (2 * width * width));
+        col = mixColor(col, [4, 5, 10], a);
       }
-      if (Math.abs(x - (veilEdge - 0.34)) < 0.004 && card < 0) blend(px, idx, [200, 190, 220], 0.35);
     }
   }
-  // downsample
-  const out = Buffer.alloc(size * size * 4);
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const o = (j * size + i) * 4;
+
+  // Ojo entrevisto, centrado en la abertura.
+  const eyeCy = 0.505;
+  const eyeHw = favicon ? 0.185 : 0.125;
+  const eyeHh = favicon ? 0.098 : 0.062;
+  const eyeDx = dx / eyeHw;
+  const eyeHalfH = Math.abs(eyeDx) < 1 ? eyeHh * Math.pow(1 - eyeDx * eyeDx, 0.62) : 0;
+  const eyeDy = Math.abs(y - eyeCy);
+  const inEye = Math.abs(eyeDx) < 1 && eyeDy < eyeHalfH;
+
+  // Resplandor cálido del ojo sobre la abertura y los rayos que
+  // caen desde él entre los bordes del velo.
+  const eyeDist = Math.hypot(dx, y - eyeCy);
+  const glow = eyeDist < 0.55 ? Math.exp(-(eyeDist * eyeDist) / (2 * 0.17 * 0.17)) : 0;
+  col = mixColor(col, [122, 84, 32], glow * 0.4);
+  if (!favicon && inOpening && y > eyeCy + 0.03) {
+    const angle = Math.atan2(dx, y - eyeCy);
+    if (Math.abs(angle) < 0.95) {
+      const stripe = Math.pow(0.5 + 0.5 * Math.cos(angle * 36), 6);
+      const a = stripe * 0.32 * Math.exp(-eyeDist * 2.1) * smoothstep(0.03, 0.1, y - eyeCy);
+      col = mixColor(col, [232, 197, 116], a);
+    }
+  }
+
+  // Interior del ojo: oscuro con luz cálida; pupila vertical clara.
+  if (inEye) {
+    col = mixColor([16, 12, 8], [58, 40, 16], glow);
+    const pupil = Math.hypot(dx / (favicon ? 0.026 : 0.017), (y - eyeCy) / (favicon ? 0.062 : 0.047));
+    if (pupil < 1) col = mixColor([255, 214, 110], [255, 250, 205], 1 - pupil);
+  }
+
+  // Bordes dorados: contorno del ojo y ribetes del velo. El dorado
+  // brilla más cerca del ojo, como en la referencia.
+  const gold = mixColor([198, 152, 74], [255, 224, 150], glow);
+  const eyeEdge = Math.abs(eyeDy - eyeHalfH);
+  const eyeStroke = favicon ? 0.02 : 0.013;
+  if (Math.abs(eyeDx) < 1.06 && eyeEdge < eyeStroke) {
+    col = mixColor(col, gold, smoothstep(eyeStroke, eyeStroke * 0.35, eyeEdge));
+  }
+  const edgeDist = Math.abs(adx - w) / Math.sqrt(1 + row.slope * row.slope);
+  const edgeStroke = (favicon ? 0.02 : 0.011) * row.apexTaper;
+  if (y > APEX_Y && edgeDist < edgeStroke) {
+    col = mixColor(col, gold, smoothstep(edgeStroke, edgeStroke * 0.35, edgeDist));
+  }
+
+  // Viñeta inferior y filo del círculo apenas más claro que el
+  // negro, para que el círculo se lea sobre fondos oscuros.
+  col = mixColor(col, [2, 2, 5], row.vignette);
+  col = mixColor(col, [44, 48, 70], smoothstep(0.492, 0.5, r) * 0.5);
+  return col;
+}
+
+function renderMaster(size, { scale = 1, favicon = false, ss = 2 } = {}) {
+  const SS = ss; // supersampling
+  const S = size * SS;
+  const px = new Float32Array(S * S * 4);
+  for (let j = 0; j < S; j++) {
+    const y = 0.5 + ((j + 0.5) / S - 0.5) / scale;
+    const row = rowParams(y);
+    for (let i = 0; i < S; i++) {
+      const x = 0.5 + ((i + 0.5) / S - 0.5) / scale;
+      const [r, g, b] = shadeMotif(x, row, favicon);
+      const idx = (j * S + i) * 4;
+      px[idx] = r;
+      px[idx + 1] = g;
+      px[idx + 2] = b;
+      px[idx + 3] = 255;
+    }
+  }
+  return downsample(px, S, size);
+}
+
+// Reducción por media de área (de un buffer cuadrado flotante o
+// de bytes a otro tamaño cuadrado menor).
+function downsample(src, srcSize, dstSize) {
+  const out = Buffer.alloc(dstSize * dstSize * 4);
+  const ratio = srcSize / dstSize;
+  for (let j = 0; j < dstSize; j++) {
+    const y0 = j * ratio;
+    const y1 = y0 + ratio;
+    for (let i = 0; i < dstSize; i++) {
+      const x0 = i * ratio;
+      const x1 = x0 + ratio;
+      const o = (j * dstSize + i) * 4;
       for (let c = 0; c < 4; c++) {
         let sum = 0;
-        for (let dj = 0; dj < SS; dj++)
-          for (let di = 0; di < SS; di++)
-            sum += px[((j * SS + dj) * S + i * SS + di) * 4 + c];
-        out[o + c] = Math.round(sum / (SS * SS));
+        let area = 0;
+        for (let sy = Math.floor(y0); sy < Math.ceil(y1); sy++) {
+          const wy = Math.min(y1, sy + 1) - Math.max(y0, sy);
+          for (let sx = Math.floor(x0); sx < Math.ceil(x1); sx++) {
+            const wx = Math.min(x1, sx + 1) - Math.max(x0, sx);
+            sum += src[(sy * srcSize + sx) * 4 + c] * wx * wy;
+            area += wx * wy;
+          }
+        }
+        out[o + c] = Math.round(sum / area);
       }
     }
   }
   return out;
 }
-function render(size, contentScale = 1) {
-  return encodePng(size, size, renderRgba(size, contentScale));
-}
+const resize = (rgba, from, to) => (from === to ? rgba : downsample(rgba, from, to));
 
 // --- Splash de iOS (apple-touch-startup-image) ------------------------------
 // Safari ignora el splash del manifest: sin estas imágenes la PWA
@@ -137,9 +249,9 @@ function render(size, contentScale = 1) {
 // imagen cuyo tamaño coincide exactamente con el dispositivo (media
 // query en index.html); las demás ni se descargan. No van al
 // precache (globIgnores en vite.config): iOS las cachea al instalar.
-// Composición: icono grande centrado sobre el negro del manifest,
-// con el borde del cuadrado difuminado para que el resplandor del
-// icono no recorte contra el fondo.
+// Composición: el círculo del velo grande centrado sobre el negro
+// del manifest; como el fondo del icono ya es ese negro, no hay
+// costura que difuminar.
 const SPLASH_SIZES = [
   [1290, 2796], // iPhone 14/15/16 Pro Max (430×932 @3)
   [1179, 2556], // iPhone 14/15/16 Pro (393×852 @3)
@@ -154,66 +266,89 @@ const SPLASH_SIZES = [
 ];
 function renderSplash(width, height, icon, iconSize) {
   const out = Buffer.alloc(width * height * 4);
-  const bg = [4, 4, 8];
-  const draw = Math.round(width * 0.66);
+  for (let p = 0; p < width * height; p++) out[p * 4 + 3] = 255; // negro opaco
+  const draw = Math.round(width * 0.78);
   const x0 = Math.round((width - draw) / 2);
   const y0 = Math.round((height - draw) / 2);
-  const feather = Math.max(8, draw * 0.04);
-  const sample = (u, v, c) => {
-    const fx = Math.min(iconSize - 1.001, Math.max(0, u * iconSize - 0.5));
-    const fy = Math.min(iconSize - 1.001, Math.max(0, v * iconSize - 0.5));
-    const ix = Math.floor(fx), iy = Math.floor(fy);
-    const tx = fx - ix, ty = fy - iy;
-    const p = (dx, dy) => icon[((iy + dy) * iconSize + ix + dx) * 4 + c];
-    return p(0, 0) * (1 - tx) * (1 - ty) + p(1, 0) * tx * (1 - ty) +
-      p(0, 1) * (1 - tx) * ty + p(1, 1) * tx * ty;
-  };
-  for (let j = 0; j < height; j++) {
-    for (let i = 0; i < width; i++) {
-      const o = (j * width + i) * 4;
-      const lx = i - x0, ly = j - y0;
-      let r = bg[0], g = bg[1], b = bg[2];
-      if (lx >= 0 && lx < draw && ly >= 0 && ly < draw) {
-        const edge = Math.min(lx, ly, draw - 1 - lx, draw - 1 - ly);
-        const a = Math.min(1, Math.max(0, edge / feather));
-        const u = (lx + 0.5) / draw, v = (ly + 0.5) / draw;
-        r = bg[0] * (1 - a) + sample(u, v, 0) * a;
-        g = bg[1] * (1 - a) + sample(u, v, 1) * a;
-        b = bg[2] * (1 - a) + sample(u, v, 2) * a;
+  // Mapas bilineales por eje, calculados una vez (esto corre en
+  // cada build para 10 tamaños de splash).
+  const axis = new Array(draw);
+  for (let i = 0; i < draw; i++) {
+    const f = Math.min(iconSize - 1.001, Math.max(0, ((i + 0.5) / draw) * iconSize - 0.5));
+    const idx = Math.floor(f);
+    axis[i] = [idx, f - idx];
+  }
+  for (let j = 0; j < draw; j++) {
+    const [iy, ty] = axis[j];
+    const rowA = iy * iconSize;
+    const rowB = (iy + 1) * iconSize;
+    for (let i = 0; i < draw; i++) {
+      const [ix, tx] = axis[i];
+      const o = ((y0 + j) * width + x0 + i) * 4;
+      const p00 = (rowA + ix) * 4;
+      const p10 = p00 + 4;
+      const p01 = (rowB + ix) * 4;
+      const p11 = p01 + 4;
+      for (let c = 0; c < 3; c++) {
+        out[o + c] = Math.round(
+          icon[p00 + c] * (1 - tx) * (1 - ty) + icon[p10 + c] * tx * (1 - ty) +
+          icon[p01 + c] * (1 - tx) * ty + icon[p11 + c] * tx * ty,
+        );
       }
-      out[o] = Math.round(r);
-      out[o + 1] = Math.round(g);
-      out[o + 2] = Math.round(b);
-      out[o + 3] = 255;
     }
   }
   return encodePng(width, height, out);
 }
 
+// Un maestro por variante; el resto son reducciones suyas. El
+// maestro «any» va a 1024 sin supersampling: la reducción por
+// media de área a 512/192/180 ya antialiasa, y el splash lo usa
+// casi a tamaño real. Así el generador no añade segundos al build.
+const masterAny = renderMaster(1024, { ss: 1 });
+const masterMaskable = renderMaster(512, { scale: 0.8 });
+// Favicon algo más cerrado que el icono: el círculo rebasa el
+// lienzo y el ojo gana presencia a 16-32 px.
+const masterFavicon = renderMaster(256, { scale: 1.08, favicon: true });
+
 const files = [
-  ['icon-512.png', render(512)],
-  ['icon-192.png', render(192)],
-  ['apple-touch-icon.png', render(180)],
-  ['icon-maskable-512.png', render(512, 0.8)],
+  ['icon-512.png', encodePng(512, 512, resize(masterAny, 1024, 512))],
+  ['icon-192.png', encodePng(192, 192, resize(masterAny, 1024, 192))],
+  ['apple-touch-icon.png', encodePng(180, 180, resize(masterAny, 1024, 180))],
+  ['icon-maskable-512.png', encodePng(512, 512, masterMaskable)],
 ];
 for (const [name, data] of files) {
   writeFileSync(join(publicDir, name), data);
   console.log(`public/${name} (${data.length} bytes)`);
 }
-// favicon.ico con PNG embebido de 64px
-const favPng = render(64);
-const ico = Buffer.alloc(6 + 16);
-ico.writeUInt16LE(0, 0); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4);
-ico[6] = 64; ico[7] = 64; ico[8] = 0; ico[9] = 0;
-ico.writeUInt16LE(1, 10); ico.writeUInt16LE(32, 12);
-ico.writeUInt32LE(favPng.length, 14); ico.writeUInt32LE(22, 18);
-writeFileSync(join(publicDir, 'favicon.ico'), Buffer.concat([ico, favPng]));
-console.log(`public/favicon.ico (${22 + favPng.length} bytes)`);
 
-// Splash iOS: un solo render grande del icono, compuesto por tamaño.
-const splashIcon = renderRgba(1024);
+// favicon.ico con PNG embebidos de 64, 32 y 16 px (variante
+// simplificada, para que el ojo se lea en la pestaña).
+const favSizes = [64, 32, 16];
+const favPngs = favSizes.map(s => encodePng(s, s, resize(masterFavicon, 256, s)));
+const icoHeader = Buffer.alloc(6 + 16 * favSizes.length);
+icoHeader.writeUInt16LE(0, 0);
+icoHeader.writeUInt16LE(1, 2);
+icoHeader.writeUInt16LE(favSizes.length, 4);
+let icoOffset = icoHeader.length;
+favSizes.forEach((s, i) => {
+  const e = 6 + 16 * i;
+  icoHeader[e] = s;
+  icoHeader[e + 1] = s;
+  icoHeader[e + 2] = 0;
+  icoHeader[e + 3] = 0;
+  icoHeader.writeUInt16LE(1, e + 4);
+  icoHeader.writeUInt16LE(32, e + 6);
+  icoHeader.writeUInt32LE(favPngs[i].length, e + 8);
+  icoHeader.writeUInt32LE(icoOffset, e + 12);
+  icoOffset += favPngs[i].length;
+});
+const ico = Buffer.concat([icoHeader, ...favPngs]);
+writeFileSync(join(publicDir, 'favicon.ico'), ico);
+console.log(`public/favicon.ico (${ico.length} bytes)`);
+
+// Splash iOS desde el maestro «any».
 for (const [w, h] of SPLASH_SIZES) {
-  const data = renderSplash(w, h, splashIcon, 1024);
+  const data = renderSplash(w, h, masterAny, 1024);
   writeFileSync(join(publicDir, `splash-${w}x${h}.png`), data);
   console.log(`public/splash-${w}x${h}.png (${data.length} bytes)`);
 }

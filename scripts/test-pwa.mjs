@@ -129,6 +129,14 @@ check('splash iOS: enlaces = tamaños generados (10)',
 check('apple-touch-icon y metas iOS presentes',
     indexHtml.includes('rel="apple-touch-icon"') &&
     indexHtml.includes('apple-mobile-web-app-capable'));
+// Icono «velo» elegido por Jose (2026-12-16): círculo tangente en
+// purpose any, 80 % central en maskable (zona segura) y favicon
+// simplificado multita­maño para que el ojo se lea a 16 px.
+check('icono velo: maskable en zona segura 80% y favicon 64/32/16',
+    generator.includes('velo circular') &&
+    generator.includes('renderMaster(512, { scale: 0.8 })') &&
+    generator.includes('const favSizes = [64, 32, 16]') &&
+    generator.includes('favicon: true'));
 
 // --- App: aviso multi-pestaña sin pisar, theme-color dinámico ---
 const appTsx = read('App.tsx');
