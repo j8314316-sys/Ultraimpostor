@@ -34,6 +34,9 @@ export interface ThemeConfig {
 /** Fuente general de la interfaz, cambiable en Ajustes > Visual. */
 export type UiFontId = 'sora' | 'manrope' | 'jakarta' | 'figtree' | 'inter';
 
+/** Esquema del modo Material Design (M3): automático sigue la luz del tema guardado. */
+export type MaterialScheme = 'auto' | 'light' | 'dark';
+
 export type ThemeName = 'aura' | 'luminous' | 'silk_soul' | 'nebula_dream' | 'crystal_garden' | 'aurora_borealis' | 'liquid_gold' | 'luminescent_ocean' | 'zen_sunset' | 'midnight' | 'bond' | 'turing' | 'solar' | 'illojuan' | 'obsidian' | 'cyber' | 'material' | 'zenith' | 'protocol' | 'ethereal' | 'terminal84' | 'soft' | 'noir' | 'paper' | 'space' | 'nightclub' | 'clean_dark' | 'clean_light';
 
 export interface CuratedCollection {
@@ -520,6 +523,10 @@ export interface GameState {
         /** Fuente general de la interfaz (Sora de fábrica). Los temas
          *  con fuente propia la conservan en títulos y cartas. */
         uiFont?: UiFontId;
+        /** Modo Material Design (M3): capa de diseño completa sobre la app. Por defecto desactivado; al apagarlo vuelve el tema y la fuente guardados. */
+        materialDesign?: boolean;
+        /** Esquema M3: automático, claro u oscuro. */
+        materialScheme?: MaterialScheme;
         /** Protocolo SIFÓN: dilema del prisionero asimétrico entre impostores */
         useSifonMode: boolean;
         /** Protocolo PRISMA: dilema del infiltrado solitario */

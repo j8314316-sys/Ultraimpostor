@@ -683,5 +683,61 @@ ok(read('components/settings/VisualEngineSection.tsx').includes('role="radiogrou
     && read('vite.config.ts').includes("cacheName: 'entrevelo-fuentes'"),
     'fuentes: selector accesible con ejemplo y no predeterminadas fuera del precache');
 
+// Material Design (Jose, 2026-12-16): capa M3 conmutable, tema y
+// fuente guardados se conservan y vuelven al apagarlo.
+const materialSrc = read('utils/material.ts');
+const materialCss = read('material.css');
+const appSrcM = read('App.tsx');
+ok(read('hooks/useGameState.ts').includes('materialDesign: false')
+    && read('utils/persistence.ts').includes('materialDesign: asBool(s.materialDesign, false)')
+    && read('utils/persistence.ts').includes("['auto', 'light', 'dark']"),
+    'material: apagado de fabrica y saneado de clave y esquema');
+ok(appSrcM.includes('materialDesign ? materialTheme(materialScheme, uiFont)')
+    || appSrcM.includes('if (materialDesign) return materialTheme(materialScheme, uiFont)'),
+    'material: los roles M3 sustituyen al tema en todas las pantallas');
+ok(appSrcM.includes('applyMaterialMode(materialDesign, materialScheme)')
+    && materialSrc.includes("root.removeAttribute('data-material')")
+    && !appSrcM.includes('setThemeName(material'),
+    'material: apagar retira la capa sin tocar tema ni fuente guardados');
+ok(['--md-primary', '--md-on-primary', '--md-primary-container', '--md-secondary-container',
+    '--md-tertiary-container', '--md-surface', '--md-surface-container-highest',
+    '--md-on-surface-variant', '--md-outline-variant', '--md-inverse-surface',
+    '--md-shape-xl', '--md-elev-3', '--md-ease-emphasized']
+    .every(tok => materialCss.includes(tok))
+    && materialCss.includes('[data-material-scheme="dark"]'),
+    'material: tokens de roles, forma, elevacion y movimiento en claro y oscuro');
+ok(materialCss.includes('.ev-btn-primary') && materialCss.includes('.md-start-fab')
+    && materialCss.includes('[role="switch"]') && materialCss.includes('input[type="range"]')
+    && materialCss.includes('[data-toast]') && materialCss.includes('.md-nav-bar')
+    && materialCss.includes('::after') && materialCss.includes('opacity: 0.12'),
+    'material: anatomia M3 de botones, FAB, switch, slider, snackbar, nav y ripple');
+ok(read('components/settings/VisualEngineSection.tsx').includes('Modo Material Design')
+    && read('components/settings/VisualEngineSection.tsx').includes('Automático')
+    && read('index.tsx').includes("import './material.css'"),
+    'material: ajuste en Visual con esquema y capa importada');
+// Contraste AA de los pares de roles que llevan texto (aritmetica).
+const lumM = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const c = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+    return 0.2126 * c((n >> 16) & 255) + 0.7152 * c((n >> 8) & 255) + 0.0722 * c(n & 255);
+};
+const ratioM = (a, b) => {
+    const [hi, lo] = [lumM(a), lumM(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+};
+const tokenM = (scheme, name) => {
+    const block = materialSrc.split(scheme + ': {')[1] ?? '';
+    return block.match(new RegExp(name + ": '(#[0-9A-Fa-f]{6})'"))?.[1] ?? '#000000';
+};
+ok(['light', 'dark'].every(scheme => [
+    ['onPrimary', 'primary'], ['onPrimaryContainer', 'primaryContainer'],
+    ['onSecondaryContainer', 'secondaryContainer'],
+    ['onTertiaryContainer', 'tertiaryContainer'],
+    ['onSurface', 'surface'], ['onSurfaceVariant', 'surface'],
+    ['onSurface', 'surfaceContainerLow'], ['inverseOnSurface', 'inverseSurface'],
+    ['onErrorContainer', 'errorContainer'],
+].every(([fg, bg]) => ratioM(tokenM(scheme, fg), tokenM(scheme, bg)) >= 4.5)),
+    'material: pares de roles con texto en contraste AA en claro y oscuro');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

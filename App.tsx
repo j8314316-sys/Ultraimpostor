@@ -14,6 +14,7 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { OptionalBoundary, ChunkFallback } from './components/ErrorBoundary';
 import { corruptLoadWarningMessage, resumePromptFor, sanitizeHistory, sanitizeSettings, storageWarningMessage } from './utils/persistence';
 import { applyUiFont, resolveThemeFont, sanitizeUiFont } from './utils/uiFont';
+import { applyMaterialMode, materialTheme, resolveMaterialScheme, sanitizeMaterialScheme } from './utils/material';
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
 import { sanitizePlayerList } from './utils/identity';
@@ -243,11 +244,24 @@ function App() {
     // propia la conservan y los que usaban Inter heredan esta.
     const uiFont = sanitizeUiFont(gameState.settings.uiFont);
     useEffect(() => { applyUiFont(uiFont); }, [uiFont]);
+    // Modo Material Design (M3): sustituye el tema visual por los
+    // roles M3 en todas las pantallas y enciende la capa de
+    // componentes de material.css. Tema y fuente guardados no se
+    // tocan: al apagarlo, la app vuelve exactamente a como estaba.
+    const materialDesign = gameState.settings.materialDesign === true;
+    const materialScheme = resolveMaterialScheme(
+        sanitizeMaterialScheme(gameState.settings.materialScheme),
+        getTheme(themeName),
+    );
+    useEffect(() => {
+        applyMaterialMode(materialDesign, materialScheme);
+    }, [materialDesign, materialScheme]);
     const theme = useMemo(() => {
+        if (materialDesign) return materialTheme(materialScheme, uiFont);
         const base = getTheme(themeName);
         const font = resolveThemeFont(base, uiFont);
         return font === base.font ? base : { ...base, font };
-    }, [themeName, uiFont]);
+    }, [themeName, uiFont, materialDesign, materialScheme]);
 
     // Barra de estado del navegador/PWA a juego con el tema visible:
     // la meta estática es negra (splash) y con temas claros quedaba
@@ -749,7 +763,7 @@ function App() {
                     ? 'linear-gradient(135deg, rgba(255,255,255,0.15), transparent)'
                     : (themeName === 'luminous' ? 'linear-gradient(135deg, rgba(0,0,0,0.1), transparent)' : 'none')
             } as React.CSSProperties}
-            className={`w-full h-full relative overflow-hidden transition-colors duration-700 ${(themeName === 'aura' || themeName === 'luminous') ? 'aura-mode' : ''}`}
+            className={`w-full h-full relative overflow-hidden transition-colors duration-700 ${(!materialDesign && (themeName === 'aura' || themeName === 'luminous')) ? 'aura-mode' : ''}`}
         >
             <OptionalBoundary label="fondo">
             <Suspense fallback={null}>

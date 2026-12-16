@@ -1,0 +1,525 @@
+/* ============================================================
+   MODO MATERIAL DESIGN (Material 3 · m3.material.io)
+   Capa de diseño completa, conmutable con data-material="on"
+   en <html> (App.tsx). No es un tema de colores: tokens por
+   roles, forma, elevación tonal, state layers, ripple,
+   movimiento emphasized y anatomía de componentes M3 sobre la
+   gramática ev-* existente. Al retirar el atributo, la app
+   vuelve exactamente al tema y la fuente guardados.
+   Semilla: violeta primario + dorado terciario (icono velo).
+   Sin animaciones infinitas nuevas: el ripple y las entradas
+   son finitos; modo ligero y movimiento reducido los apagan
+   con las reglas de index.css.
+   ============================================================ */
+
+/* ---------- Tokens: esquema claro ---------- */
+[data-material="on"] {
+  --md-primary: #5B4CAD;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #E9DEFF;
+  --md-on-primary-container: #22005D;
+  --md-secondary: #625B71;
+  --md-on-secondary: #FFFFFF;
+  --md-secondary-container: #E8DEF8;
+  --md-on-secondary-container: #1D192B;
+  --md-tertiary: #7D5700;
+  --md-on-tertiary: #FFFFFF;
+  --md-tertiary-container: #FFDEA8;
+  --md-on-tertiary-container: #271900;
+  --md-error: #BA1A1A;
+  --md-on-error: #FFFFFF;
+  --md-error-container: #FFDAD6;
+  --md-on-error-container: #410002;
+  --md-surface: #FEF7FF;
+  --md-on-surface: #1D1B20;
+  --md-on-surface-variant: #49454F;
+  --md-surface-container-lowest: #FFFFFF;
+  --md-surface-container-low: #F7F2FA;
+  --md-surface-container: #F3EDF7;
+  --md-surface-container-high: #ECE6F0;
+  --md-surface-container-highest: #E6E0E9;
+  --md-outline: #79747E;
+  --md-outline-variant: #CAC4D0;
+  --md-inverse-surface: #322F35;
+  --md-inverse-on-surface: #F5EFF7;
+  --md-inverse-primary: #CFBCFF;
+  --md-scrim: rgba(0, 0, 0, 0.32);
+  /* Forma M3: extra-small 4, small 8, medium 12, large 16,
+     extra-large 28, full. */
+  --md-shape-xs: 4px;
+  --md-shape-sm: 8px;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-xl: 28px;
+  /* Elevación M3: tonal primero, sombra corta después. */
+  --md-elev-0: none;
+  --md-elev-1: 0 1px 2px rgba(0,0,0,0.18), 0 1px 3px 1px rgba(0,0,0,0.12);
+  --md-elev-2: 0 1px 2px rgba(0,0,0,0.18), 0 2px 6px 2px rgba(0,0,0,0.12);
+  --md-elev-3: 0 4px 8px 3px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.18);
+  /* Movimiento emphasized de M3. */
+  --md-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-ease-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-ease-emphasized-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* El sistema de movimiento de la app pasa a hablar M3. */
+  --ev-ease-out: var(--md-ease-emphasized-decel);
+  --ev-ease-in: var(--md-ease-emphasized-accel);
+  --ev-ease-in-out: var(--md-ease-emphasized);
+  --ev-radius-card: var(--md-shape-md);
+  --ev-radius-inner: var(--md-shape-md);
+  --ev-shadow-card: var(--md-elev-1);
+  --ev-shadow-pop: var(--md-elev-3);
+  --ev-press-scale: 1;
+  color-scheme: light;
+}
+
+/* ---------- Tokens: esquema oscuro ---------- */
+[data-material="on"][data-material-scheme="dark"] {
+  --md-primary: #CFBCFF;
+  --md-on-primary: #381E72;
+  --md-primary-container: #4F378B;
+  --md-on-primary-container: #EADDFF;
+  --md-secondary: #CCC2DC;
+  --md-on-secondary: #332D41;
+  --md-secondary-container: #4A4458;
+  --md-on-secondary-container: #E8DEF8;
+  --md-tertiary: #E7C365;
+  --md-on-tertiary: #3E2E00;
+  --md-tertiary-container: #594400;
+  --md-on-tertiary-container: #FFDEA8;
+  --md-error: #FFB4AB;
+  --md-on-error: #690005;
+  --md-error-container: #93000A;
+  --md-on-error-container: #FFDAD6;
+  --md-surface: #141218;
+  --md-on-surface: #E6E0E9;
+  --md-on-surface-variant: #CAC4D0;
+  --md-surface-container-lowest: #0F0D13;
+  --md-surface-container-low: #1D1B20;
+  --md-surface-container: #211F26;
+  --md-surface-container-high: #2B2930;
+  --md-surface-container-highest: #36343B;
+  --md-outline: #938F99;
+  --md-outline-variant: #49454F;
+  --md-inverse-surface: #E6E0E9;
+  --md-inverse-on-surface: #322F35;
+  --md-inverse-primary: #5B4CAD;
+  color-scheme: dark;
+}
+
+/* ---------- Superficie y tipografía (escala M3) ---------- */
+[data-material="on"] body {
+  background-color: var(--md-surface);
+  color: var(--md-on-surface);
+  letter-spacing: 0.01em;
+}
+/* headline-small / title-large de la escala M3. */
+[data-material="on"] .ev-section-title {
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 2rem;
+}
+/* label-medium. */
+[data-material="on"] .ev-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+/* body-medium. */
+[data-material="on"] .ev-lead {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  letter-spacing: 0.015em;
+}
+[data-material="on"] ::selection {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+@media (pointer: fine) {
+  [data-material="on"] * {
+    scrollbar-color: var(--md-outline-variant) transparent;
+  }
+}
+
+/* ---------- State layers + ripple ----------
+   Hover 8 %, foco 10 %, presión 12 % del color de contenido,
+   como manda M3; el ripple nace del centro y muere al soltar.
+   Solo transform/opacity: barato y finito. */
+[data-material="on"] :where(button, [role="button"], [role="tab"], [role="radio"], [role="switch"], [role="option"]):not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+[data-material="on"] :where(button, [role="button"]):not(:disabled) {
+  -webkit-tap-highlight-color: transparent;
+}
+[data-material="on"] :where(.ev-btn, .ev-pressable, [role="tab"], [role="radio"], [role="option"]) {
+  overflow: hidden;
+  isolation: isolate;
+}
+[data-material="on"] :where(.ev-btn, .ev-pressable, [role="tab"], [role="radio"], [role="option"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at center, currentColor 0%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+  transition: opacity 300ms var(--md-ease-standard), transform 300ms var(--md-ease-standard);
+}
+[data-material="on"] :where(.ev-btn, .ev-pressable, [role="tab"], [role="radio"], [role="option"]):active:not(:disabled)::after {
+  opacity: 0.12;
+  transform: scale(1.6);
+  transition-duration: 120ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-material="on"] :where(.ev-btn, .ev-pressable):hover:not(:disabled) {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent), color-mix(in srgb, currentColor 8%, transparent));
+    transform: none;
+  }
+}
+[data-material="on"] :focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Botones M3: filled / tonal / outlined / text ----------
+   Altura 40, forma full, label-large (14/500). La jerarquía de
+   la app se traduce: primario = filled, ev-btn a secas = tonal,
+   fantasma con borde = outlined, fantasma sin borde = text. */
+[data-material="on"] .ev-btn {
+  min-height: 2.5rem;
+  padding: 0.625rem 1.5rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.006em;
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  box-shadow: var(--md-elev-0);
+  transition: background-color 200ms var(--md-ease-standard), box-shadow 200ms var(--md-ease-standard), opacity 200ms var(--md-ease-standard);
+}
+[data-material="on"] .ev-btn:active:not(:disabled) { transform: none; }
+[data-material="on"] .ev-btn:disabled { opacity: 0.38; }
+[data-material="on"] .ev-btn-primary {
+  background-color: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+  box-shadow: var(--md-elev-1);
+}
+[data-material="on"] .ev-btn-ghost {
+  background-color: transparent;
+  color: var(--md-primary);
+  box-shadow: none;
+}
+[data-material="on"] .ev-btn-ghost.border {
+  border: 1px solid var(--md-outline) !important;
+}
+/* Extended FAB: la acción principal de la barra inferior crece
+   a 56 de alto, radio large y primary-container, como M3. */
+[data-material="on"] .ev-action-bar .ev-btn-primary {
+  min-height: 3.5rem;
+  padding: 1rem 1.5rem;
+  border-radius: var(--md-shape-lg);
+  background-color: var(--md-primary-container) !important;
+  color: var(--md-on-primary-container) !important;
+  box-shadow: var(--md-elev-3);
+  font-size: 0.875rem;
+}
+/* Icon buttons: circulares, objetivo 48. */
+[data-material="on"] button[aria-label]:not(.ev-btn):not([role="switch"]):not([role="tab"]):not([role="radio"]) {
+  border-radius: 999px;
+}
+
+/* ---------- Cards M3: filled / outlined, elevación tonal ---------- */
+[data-material="on"] .ev-card {
+  border-radius: var(--md-shape-md);
+  background-color: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: var(--md-elev-0);
+}
+[data-material="on"] .ev-inner {
+  border-radius: var(--md-shape-md);
+  background-color: var(--md-surface-container);
+}
+[data-material="on"] .ev-selected {
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+  background-color: var(--md-secondary-container);
+}
+
+/* ---------- Chips M3: assist/filter, radio small, alto 32 ---------- */
+[data-material="on"] .ev-chip {
+  min-height: 2rem;
+  padding: 0.375rem 1rem;
+  border-radius: var(--md-shape-sm);
+  border: 1px solid var(--md-outline-variant);
+  background-color: transparent;
+  color: var(--md-on-surface-variant);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.006em;
+}
+
+/* ---------- Switch M3: pista 52x32, mando 16→24, icono al encender ---------- */
+[data-material="on"] [role="switch"] {
+  width: 52px !important;
+  height: 32px !important;
+  min-height: 48px;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+[data-material="on"] [role="switch"][aria-checked="true"] {
+  background-color: var(--md-primary) !important;
+  border: 2px solid var(--md-primary) !important;
+}
+[data-material="on"] [role="switch"][aria-checked="false"] {
+  background-color: var(--md-surface-container-highest) !important;
+  border: 2px solid var(--md-outline) !important;
+}
+[data-material="on"] [role="switch"] > div {
+  width: 16px !important;
+  height: 16px !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition: transform 200ms var(--md-ease-emphasized), width 200ms var(--md-ease-emphasized), height 200ms var(--md-ease-emphasized), background-color 200ms var(--md-ease-standard) !important;
+}
+[data-material="on"] [role="switch"][aria-checked="false"] > div {
+  background-color: var(--md-outline) !important;
+  transform: translate(2px, -50%) !important;
+}
+[data-material="on"] [role="switch"][aria-checked="true"] > div {
+  width: 24px !important;
+  height: 24px !important;
+  background-color: var(--md-on-primary) !important;
+  transform: translate(20px, -50%) !important;
+}
+[data-material="on"] [role="switch"]:disabled {
+  opacity: 0.38;
+}
+
+/* ---------- Slider M3 ---------- */
+[data-material="on"] input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--md-surface-container-highest);
+  accent-color: var(--md-primary);
+}
+[data-material="on"] input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 4px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--md-primary);
+  border: none;
+  box-shadow: 0 0 0 6px var(--md-surface);
+  cursor: pointer;
+}
+[data-material="on"] input[type="range"]::-moz-range-thumb {
+  width: 4px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--md-primary);
+  border: none;
+  cursor: pointer;
+}
+
+/* ---------- Text fields M3: filled, indicador inferior ---------- */
+[data-material="on"] :where(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  background-color: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  border: none;
+  border-bottom: 1px solid var(--md-on-surface-variant);
+  border-radius: var(--md-shape-xs) var(--md-shape-xs) 0 0;
+  padding: 0.75rem 1rem;
+  caret-color: var(--md-primary);
+  transition: border-color 200ms var(--md-ease-standard), background-color 200ms var(--md-ease-standard);
+}
+[data-material="on"] :where(input, textarea, select):focus {
+  outline: none;
+  border-bottom: 2px solid var(--md-primary);
+  background-color: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-highest));
+}
+[data-material="on"] :where(input, textarea)::placeholder {
+  color: var(--md-on-surface-variant);
+  opacity: 1;
+}
+/* Checkbox y radio con color primario. */
+[data-material="on"] input[type="checkbox"],
+[data-material="on"] input[type="radio"] {
+  accent-color: var(--md-primary);
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- Tabs M3: indicador activo 3px, label-medium ---------- */
+[data-material="on"] [role="tablist"] {
+  background-color: var(--md-surface-container) !important;
+  border-radius: var(--md-shape-lg) !important;
+  box-shadow: none !important;
+}
+[data-material="on"] [role="tab"] {
+  border-radius: var(--md-shape-lg);
+  font-weight: 500;
+  letter-spacing: 0.006em;
+  color: var(--md-on-surface-variant);
+}
+[data-material="on"] [role="tab"][aria-selected="true"] {
+  color: var(--md-primary);
+  background-color: var(--md-secondary-container);
+}
+
+/* ---------- Segmented buttons / selección: contenedor secundario ---------- */
+[data-material="on"] [aria-pressed="true"]:not(.ev-btn-primary) {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  border-color: var(--md-outline) !important;
+}
+[data-material="on"] [role="radio"][aria-checked="true"] {
+  background-color: var(--md-secondary-container) !important;
+  border-color: var(--md-primary) !important;
+}
+
+/* ---------- Dialogs y bottom sheets M3: radio extra-large ---------- */
+[data-material="on"] .ev-dialog {
+  border-radius: var(--md-shape-xl);
+  background-color: var(--md-surface-container-high);
+  box-shadow: var(--md-elev-3);
+  border: none;
+}
+[data-material="on"] [role="dialog"] {
+  border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+}
+@media (min-width: 640px) {
+  [data-material="on"] [role="dialog"] {
+    border-radius: var(--md-shape-xl);
+  }
+}
+
+/* ---------- Snackbar M3: superficie inversa, radio extra-small ---------- */
+[data-material="on"] [data-toast] {
+  background-color: var(--md-inverse-surface) !important;
+  color: var(--md-inverse-on-surface) !important;
+  border: none !important;
+  border-radius: var(--md-shape-xs) !important;
+  box-shadow: var(--md-elev-3);
+  font-size: 0.875rem;
+  letter-spacing: 0.015em;
+}
+
+/* ---------- Menús y listas M3 ---------- */
+[data-material="on"] :where([role="menu"], [role="listbox"]) {
+  background-color: var(--md-surface-container) !important;
+  border: 1px solid var(--md-outline-variant) !important;
+  border-radius: var(--md-shape-md) !important;
+  box-shadow: var(--md-elev-2);
+  padding: 0.5rem 0;
+}
+[data-material="on"] :where([role="menuitem"], [role="option"]) {
+  min-height: 3rem;
+  padding: 0.75rem 1rem;
+  color: var(--md-on-surface);
+}
+[data-material="on"] hr {
+  border: none;
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+/* ---------- Progress indicators M3 ---------- */
+[data-material="on"] [role="progressbar"] {
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--md-surface-container-highest);
+  overflow: hidden;
+}
+[data-material="on"] [role="progressbar"] > * {
+  background-color: var(--md-primary) !important;
+  border-radius: 999px;
+}
+
+/* ---------- Navigation bar / barra de acción: superficie contenedor ---------- */
+[data-material="on"] .ev-action-bar {
+  background-color: var(--md-surface-container);
+  border-top: 1px solid var(--md-outline-variant);
+  padding-left: 1rem;
+  padding-right: 1rem;
+  margin-left: -1rem;
+  margin-right: -1rem;
+}
+
+/* ---------- Movimiento M3: entradas emphasized, salidas accel ---------- */
+[data-material="on"] .animate-in {
+  animation-timing-function: var(--md-ease-emphasized-decel);
+}
+[data-material="on"] .slide-in-from-bottom,
+[data-material="on"] .slide-in-from-bottom-2,
+[data-material="on"] .slide-in-from-bottom-3,
+[data-material="on"] .slide-in-from-bottom-4 {
+  --entrevelo-enter-y: 1.5rem;
+}
+[data-material="on"] .ev-exit-down,
+[data-material="on"] .ev-exit-zoom {
+  animation-timing-function: var(--md-ease-emphasized-accel);
+  animation-duration: 200ms;
+}
+/* La carta de revelación se viste M3 (radio extra-large, elevación
+   tonal) sin tocar su geometría: mismo ancho, misma silueta. */
+[data-material="on"] .premium-border {
+  border-radius: var(--md-shape-xl) !important;
+}
+
+/* ---------- Navigation bar M3 (layout por pestañas) ----------
+   Barra de superficie contenedor a todo el ancho útil, destino
+   activo con indicador pastilla secondary-container. Solo
+   presentación: mismos destinos, ningún paso nuevo en mesa. */
+[data-material="on"] .md-nav-bar {
+  background-color: var(--md-surface-container) !important;
+  border: none !important;
+  border-radius: var(--md-shape-xl) !important;
+  box-shadow: var(--md-elev-2) !important;
+}
+[data-material="on"] .md-nav-bar [role="tab"] {
+  border-radius: 999px;
+  min-height: 3rem;
+}
+[data-material="on"] .md-nav-bar [role="tab"][aria-selected="true"] {
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* ---------- Extended FAB de Empezar ----------
+   La acción principal de la principal como extended FAB M3:
+   56 de alto, radio large, primary-container, elevación 3.
+   Mismo sitio y mismo toque: el flujo de mesa no cambia. */
+[data-material="on"] .md-start-fab {
+  height: 3.5rem !important;
+  border-radius: var(--md-shape-lg) !important;
+  background-color: var(--md-primary-container) !important;
+  box-shadow: var(--md-elev-3) !important;
+}
+[data-material="on"] .md-start-fab:disabled {
+  background-color: var(--md-surface-container-highest) !important;
+  box-shadow: var(--md-elev-0) !important;
+  opacity: 0.38;
+}
+[data-material="on"] .md-start-fab span {
+  color: var(--md-on-primary-container) !important;
+  font-weight: 500;
+  letter-spacing: 0.006em;
+}
+
+/* ---------- Hojas y diálogos: panel, no velo ----------
+   El role=dialog suele ser el velo a pantalla completa; el
+   panel es su hijo. Radio extra-large y superficie alta M3. */
+[data-material="on"] [role="dialog"] {
+  border-radius: 0;
+}
+[data-material="on"] [role="dialog"] > div {
+  border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+}
+@media (min-width: 640px) {
+  [data-material="on"] [role="dialog"] > div {
+    border-radius: var(--md-shape-xl);
+  }
+}
