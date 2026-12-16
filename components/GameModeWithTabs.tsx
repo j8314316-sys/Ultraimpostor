@@ -76,7 +76,7 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
         <div className="space-y-4 animate-in fade-in duration-300">
             {/* Tab Navigation: etiqueta de texto siempre visible,
                 no solo emoji (en táctil no hay hover que la revele). */}
-            <div {...tabs.tabListProps} aria-label="Grupos de modos" className="flex gap-2">
+            <div {...tabs.tabListProps} aria-label="Grupos de modos" className="md-mode-tabs flex gap-2">
                 {(Object.keys(TABS) as TabId[]).map(tabId => {
                     const tab = TABS[tabId];
                     const isActive = activeTab === tabId;

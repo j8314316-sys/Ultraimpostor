@@ -146,7 +146,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             role="dialog"
             aria-modal="true"
             aria-label={`Perfil de ${playerName}`}
-            className="fixed inset-0 z-[250] flex flex-col"
+            className="md-profile fixed inset-0 z-[250] flex flex-col"
             style={{ backgroundColor: '#0a0a0c' }}
         >
             {/* Header */}

@@ -154,7 +154,7 @@ export const PartyNotification: React.FC<Props> = ({
             className="w-full max-w-sm relative my-4 z-50 pointer-events-auto animate-in fade-in slide-in-from-top-2 duration-300"
         >
             <div
-                className="p-4 border-l-4 relative overflow-hidden rounded-r-2xl shadow-lg"
+                className="md-party-toast p-4 border-l-4 relative overflow-hidden rounded-r-2xl shadow-lg"
                 style={{
                     borderLeftColor: theme.accent,
                     backgroundColor: theme.cardBg,

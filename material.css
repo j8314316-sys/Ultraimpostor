@@ -523,3 +523,1184 @@
     border-radius: var(--md-shape-xl);
   }
 }
+
+/* ============================================================
+   PROFUNDIZACIÓN 2026-12-16 (sesión 2 h): restos pre-M3.
+   La gramática anterior (sombras duras, blur, radios 24/32,
+   pesos 800/900, tracking de grito, escala al presionar) se
+   traduce a M3 en todas las pantallas, sin tocar geometría de
+   carta ni silueta. Solo bajo data-material: apagar restaura.
+   ============================================================ */
+
+/* Tokens que faltaban: surface-dim/bright y fixed. */
+[data-material="on"] {
+  --md-surface-dim: #DED8E1;
+  --md-surface-bright: #FEF7FF;
+  --md-primary-fixed: #E9DEFF;
+  --md-on-primary-fixed: #22005D;
+  --md-tertiary-fixed: #FFDEA8;
+  --md-on-tertiary-fixed: #271900;
+  --md-dur-short: 150ms;
+  --md-dur-medium: 300ms;
+  --md-dur-long: 500ms;
+}
+[data-material="on"][data-material-scheme="dark"] {
+  --md-surface-dim: #141218;
+  --md-surface-bright: #3B383E;
+  --md-primary-fixed: #E9DEFF;
+  --md-on-primary-fixed: #22005D;
+  --md-tertiary-fixed: #FFDEA8;
+  --md-on-tertiary-fixed: #271900;
+}
+
+/* Forma: los radios de la gramática anterior (16/24/32) pasan a
+   la escala M3 (12 tarjetas, 16 contenedores, 28 hojas). */
+[data-material="on"] .rounded-lg { border-radius: var(--md-shape-md); }
+[data-material="on"] .rounded-xl { border-radius: var(--md-shape-md); }
+[data-material="on"] .rounded-2xl { border-radius: var(--md-shape-md); }
+[data-material="on"] .rounded-3xl { border-radius: var(--md-shape-lg); }
+[data-material="on"] .rounded-t-3xl { border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0; }
+[data-material="on"] .rounded-b-3xl { border-radius: 0 0 var(--md-shape-xl) var(--md-shape-xl); }
+
+/* Elevación tonal: fuera sombras duras y de color de Tailwind;
+   queda la sombra corta M3 según el nivel que pedía la clase. */
+[data-material="on"] :where(.shadow-sm, .shadow) { box-shadow: var(--md-elev-1); }
+[data-material="on"] :where(.shadow-md, .shadow-lg) { box-shadow: var(--md-elev-2); }
+[data-material="on"] :where(.shadow-xl, .shadow-2xl) { box-shadow: var(--md-elev-3); }
+[data-material="on"] .shadow-none { box-shadow: none; }
+[data-material="on"] [class*="shadow-["] { box-shadow: var(--md-elev-1); }
+
+/* M3 no usa cristal: fuera backdrop-blur en superficies. El velo
+   de diálogos queda scrim plano al 32 %. */
+[data-material="on"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Tipografía M3: pesos 400/500, sin gritos en mayúsculas ni
+   tracking ancho; la jerarquía la dan tamaño y color de rol. */
+[data-material="on"] :where(.font-black, .font-extrabold, .font-bold) { font-weight: 500; }
+[data-material="on"] .ev-eyebrow {
+  text-transform: none;
+  font-weight: 500;
+}
+[data-material="on"] :where(.tracking-widest, .tracking-wider, .tracking-wide) { letter-spacing: 0.006em; }
+[data-material="on"] .uppercase { text-transform: none; }
+
+/* Presión M3: state layer, no escala. Fuera active:scale-* y
+   hover que levanta; el ripple ya cuenta el toque. */
+[data-material="on"] button:active { transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  [data-material="on"] :where(.ev-pressable, .ev-btn):hover { transform: none; }
+}
+
+/* Objetivos táctiles M3: icon buttons de 40 visuales con área
+   de 48 donde la clase pedía 44 (w-11/h-11). */
+[data-material="on"] button.w-11.h-11 {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* Iconos a 24 (tamaño M3) en botones y navegación. */
+[data-material="on"] :where(.ev-btn, .md-nav-bar, .md-start-fab) svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+/* Divisores inset de lista M3. */
+[data-material="on"] .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+/* Pasada 2: selección M3 sin falsos positivos. El relleno
+   secondary-container es para segmented/chips; tiles de
+   categoría, favorita, switch de protocolo y botones de
+   mantener no se rellenan por aria-pressed. */
+[data-material="on"] .md-tile[aria-pressed="true"] {
+  background-color: transparent !important;
+  color: inherit !important;
+}
+[data-material="on"] .md-tile-selected {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+[data-material="on"] .md-shine { display: none; }
+[data-material="on"] .md-start-fab svg {
+  color: var(--md-on-primary-container) !important;
+}
+[data-material="on"] .md-start-fab:disabled span {
+  color: var(--md-on-surface) !important;
+  opacity: 0.38;
+}
+
+/* Cards: el inline de la gramática anterior (radio 24, sombra
+   0 20px 60px) no pisa la card M3; el anillo de seleccionado
+   se conserva combinándolo. */
+[data-material="on"] .ev-card {
+  border-radius: var(--md-shape-md) !important;
+  box-shadow: var(--md-elev-0) !important;
+  background-color: var(--md-surface-container-low) !important;
+}
+[data-material="on"] .ev-card.ev-selected {
+  background-color: var(--md-secondary-container) !important;
+  box-shadow: inset 0 0 0 2px var(--md-primary) !important;
+}
+
+/* Search bar M3: pastilla surface-container-high, sin indicador
+   inferior, hueco para icono y botón de limpiar. */
+[data-material="on"] input[type="search"] {
+  border: none;
+  border-radius: 999px;
+  background-color: var(--md-surface-container-high);
+  min-height: 3.5rem;
+  padding-left: 3rem !important;
+  padding-right: 3.5rem !important;
+}
+[data-material="on"] input[type="search"]:focus {
+  border-bottom: none;
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+}
+
+/* Diálogos centrados: radio xl en las cuatro esquinas y
+   superficie alta; las hojas pegadas abajo conservan 28/0. */
+[data-material="on"] [role="dialog"] > .m-auto {
+  border-radius: var(--md-shape-xl) !important;
+  background-color: var(--md-surface-container-high) !important;
+  border: none !important;
+  box-shadow: var(--md-elev-3) !important;
+}
+[data-material="on"] .md-no-fill[aria-pressed="true"],
+[data-material="on"] [data-md-favorite][aria-pressed="true"] {
+  background-color: var(--md-surface-container-low) !important;
+  color: var(--md-on-surface) !important;
+  border-color: var(--md-outline-variant) !important;
+}
+/* Switch de protocolo con anatomía M3: pista 52x32, mando
+   16 apagado / 24 encendido, sin halo del relleno genérico. */
+[data-material="on"] .md-protocol-switch[aria-pressed="true"] {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+[data-material="on"] .md-protocol-switch > span {
+  width: 52px !important;
+  height: 32px !important;
+  box-shadow: none !important;
+}
+[data-material="on"] .md-protocol-switch[aria-pressed="true"] > span {
+  background-color: var(--md-primary) !important;
+  border-color: var(--md-primary) !important;
+}
+[data-material="on"] .md-protocol-switch[aria-pressed="false"] > span {
+  background-color: var(--md-surface-container-highest) !important;
+  border: 2px solid var(--md-outline) !important;
+}
+[data-material="on"] .md-protocol-switch > div {
+  box-shadow: none !important;
+  transition: left 200ms var(--md-ease-emphasized), width 200ms var(--md-ease-emphasized), height 200ms var(--md-ease-emphasized);
+}
+[data-material="on"] .md-protocol-switch[aria-pressed="true"] > div {
+  width: 24px !important;
+  height: 24px !important;
+  left: 24px !important;
+  background-color: var(--md-on-primary) !important;
+}
+[data-material="on"] .md-protocol-switch[aria-pressed="false"] > div {
+  width: 16px !important;
+  height: 16px !important;
+  left: 8px !important;
+  background-color: var(--md-outline) !important;
+}
+/* Segmented M3: contenedor outlined, segmentos de 40 con
+   divisores; el activo lleva secondary-container (regla
+   aria-pressed) y check vía ::before. */
+[data-material="on"] .md-segmented {
+  background-color: transparent !important;
+  border: 1px solid var(--md-outline) !important;
+  border-radius: 999px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden;
+}
+[data-material="on"] .md-segmented > button {
+  min-height: 40px;
+  border-radius: 0 !important;
+  font-size: 0.875rem;
+  text-transform: none;
+}
+[data-material="on"] .md-segmented > button + button {
+  border-left: 1px solid var(--md-outline);
+}
+[data-material="on"] .md-segmented > button[aria-pressed="true"]::before {
+  content: "✓ ";
+  font-weight: 500;
+}
+
+/* Pasada 3: cabecera y navigation bar M3. Wordmark plano
+   display sin degradado/halo/drop-shadow solo en M3; versión
+   como assist chip; Fiesta en tertiary-container. */
+[data-material="on"] .md-halo { display: none; }
+[data-material="on"] .md-wordmark {
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  background-clip: initial !important;
+  -webkit-text-fill-color: var(--md-on-surface) !important;
+  color: var(--md-on-surface) !important;
+  filter: none !important;
+}
+[data-material="on"] .md-wordmark:hover,
+[data-material="on"] .md-wordmark:active { transform: none; }
+[data-material="on"] .md-version-chip {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  border: none !important;
+  border-radius: var(--md-shape-sm) !important;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.25rem 0.75rem;
+}
+/* Navigation bar: sin doble indicador (punto), etiqueta
+   label-medium en frase, icono 24 sin escala, color de rol
+   que el inline no pisa. */
+[data-material="on"] .md-nav-dot { display: none; }
+[data-material="on"] .md-nav-bar [role="tab"] {
+  color: var(--md-on-surface-variant) !important;
+  box-shadow: none !important;
+}
+[data-material="on"] .md-nav-bar [role="tab"][aria-selected="true"] {
+  color: var(--md-on-secondary-container) !important;
+}
+[data-material="on"] .md-nav-bar [role="tab"] svg {
+  width: 24px;
+  height: 24px;
+}
+[data-material="on"] .md-nav-bar [role="tab"] > div { transform: none !important; }
+[data-material="on"] .md-nav-bar [role="tab"] span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0.006em;
+}
+[data-material="on"] .md-nav-bar {
+  background-color: var(--md-surface-container) !important;
+  box-shadow: var(--md-elev-2) !important;
+}
+/* Pausa de agua en roles M3, no pizarra/azul hex. */
+[data-material="on"] .md-water {
+  background-color: var(--md-surface) !important;
+  color: var(--md-on-surface);
+}
+[data-material="on"] .md-water h2 { color: var(--md-on-surface) !important; font-weight: 500; }
+[data-material="on"] .md-water p { color: var(--md-on-surface-variant) !important; }
+[data-material="on"] .md-water svg { color: var(--md-tertiary) !important; filter: none !important; }
+[data-material="on"] .md-water [role="progressbar"] {
+  height: 4px;
+  background-color: var(--md-surface-container-highest) !important;
+}
+[data-material="on"] .md-water [role="progressbar"] > div {
+  background-color: var(--md-primary) !important;
+}
+[data-material="on"] .md-water .ev-btn-primary {
+  background-color: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+}
+[data-material="on"] .md-water .ev-btn-primary:disabled {
+  background-color: var(--md-surface-container-highest) !important;
+  color: var(--md-on-surface) !important;
+  opacity: 0.38;
+}
+
+/* Pasada 4: tabs primarias M3, snackbar y search sin inline. */
+[data-material="on"] input[type="search"] {
+  background-color: var(--md-surface-container-high) !important;
+  color: var(--md-on-surface) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+[data-material="on"] .md-tabs {
+  background-color: transparent !important;
+  border-bottom: 1px solid var(--md-surface-container-highest);
+  border-radius: 0 !important;
+  gap: 0 !important;
+}
+[data-material="on"] .md-tabs [role="tab"] {
+  position: relative;
+  min-height: 4rem;
+  border: none !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  color: var(--md-on-surface-variant) !important;
+}
+[data-material="on"] .md-tabs [role="tab"][aria-selected="true"] {
+  color: var(--md-primary) !important;
+}
+[data-material="on"] .md-tabs [role="tab"][aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 3.5rem;
+  max-width: 80%;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background-color: var(--md-primary);
+  transform: translateX(-50%);
+}
+[data-material="on"] .md-tabs [role="tab"] svg { width: 24px; height: 24px; }
+[data-material="on"] .md-tabs [role="tab"] span {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+/* Snackbar M3: 48 mínimo, acción en inverse-primary. */
+[data-material="on"] [data-toast] {
+  min-height: 3rem;
+  padding: 0.75rem 1rem !important;
+  border-radius: var(--md-shape-xs) !important;
+}
+[data-material="on"] [data-toast] button {
+  color: var(--md-inverse-primary) !important;
+  font-weight: 500;
+  min-width: 48px;
+  min-height: 48px;
+}
+/* Asa de bottom sheet donde la hoja va pegada abajo. */
+[data-material="on"] .md-sheet-handle::before {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 4px;
+  margin: 8px auto 4px;
+  border-radius: 999px;
+  background-color: var(--md-outline-variant);
+}
+
+/* Pasada 5: jerarquía en presets y tarjeta de jugador plana.
+   Solo el preset recomendado lleva filled; el resto, tonal.
+   La tarjeta teñida conserva el tono del jugador (decisión de
+   Jose) pero pierde degradado, puntos y sombra de color. */
+[data-material="on"] .ev-card .ev-btn-primary {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  box-shadow: none !important;
+}
+[data-material="on"] .md-preset-recommended .ev-btn-primary {
+  background-color: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+  box-shadow: var(--md-elev-1) !important;
+}
+[data-material="on"] .ev-card .ev-btn-primary:disabled {
+  background-color: var(--md-surface-container-highest) !important;
+  color: var(--md-on-surface) !important;
+  opacity: 0.38;
+}
+[data-material="on"] .ev-chip {
+  min-height: 2rem;
+  border-radius: var(--md-shape-sm);
+}
+[data-material="on"] .ev-chip svg { width: 18px; height: 18px; }
+[data-material="on"] .md-player-card {
+  border-radius: var(--md-shape-md) !important;
+  box-shadow: none !important;
+  border: 1px solid var(--md-outline-variant) !important;
+}
+[data-material="on"] .md-player-card > div[aria-hidden],
+[data-material="on"] .md-player-card > div.absolute { display: none; }
+[data-material="on"] .md-player-card button {
+  border-radius: 999px;
+  background-color: transparent !important;
+}
+
+/* Pasada 6: grupos de modos como segmented, stepper y campo
+   de nombre outlined. Fuera losas bg-black/25 en claro. */
+[data-material="on"] .md-mode-tabs {
+  border: 1px solid var(--md-outline);
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 0 !important;
+  background-color: transparent !important;
+}
+[data-material="on"] .md-mode-tabs [role="tab"] {
+  border: none !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  color: var(--md-on-surface-variant) !important;
+  box-shadow: none !important;
+  min-height: 40px;
+}
+[data-material="on"] .md-mode-tabs [role="tab"] + [role="tab"] {
+  border-left: 1px solid var(--md-outline) !important;
+}
+[data-material="on"] .md-mode-tabs [role="tab"][aria-selected="true"] {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+}
+[data-material="on"] .md-mode-tabs [role="tab"][aria-selected="true"]::before {
+  content: "✓";
+  font-weight: 500;
+}
+[data-material="on"] .md-stepper {
+  background-color: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+[data-material="on"] .md-stepper button {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--md-outline);
+  border-radius: 999px;
+  color: var(--md-primary) !important;
+  font-weight: 500;
+}
+[data-material="on"] .md-stepper button:disabled { opacity: 0.38; }
+/* Campo de nombre: un solo contenedor outlined M3; el input
+   interior deja de ser caja gris dentro de caja. */
+[data-material="on"] .md-name-field {
+  background-color: transparent !important;
+  border: 1px solid var(--md-outline) !important;
+  border-radius: var(--md-shape-xs) !important;
+  box-shadow: none !important;
+}
+[data-material="on"] .md-name-field:focus-within {
+  border: 2px solid var(--md-primary) !important;
+}
+[data-material="on"] .md-name-field input {
+  background-color: transparent !important;
+  border-bottom: none !important;
+}
+
+/* Pasada 7: utilidades translúcidas y tintes semánticos a
+   roles. bg-white/5 era invisible en claro y bg-black/25 una
+   losa; error/tertiary sustituyen a rojo/ámbar/verde Tailwind.
+   Los velos de diálogo (bg-black/60) quedan scrim. */
+[data-material="on"] :where(.bg-white\/5, .bg-white\/10, .bg-black\/10, .bg-black\/20, .bg-black\/25) {
+  background-color: var(--md-surface-container) !important;
+}
+[data-material="on"] :where(.bg-white\/20, .bg-black\/30) {
+  background-color: var(--md-surface-container-high) !important;
+}
+[data-material="on"] :where(.border-white\/5, .border-white\/10, .border-white\/20) {
+  border-color: var(--md-outline-variant) !important;
+}
+[data-material="on"] :where(.bg-red-500\/10, .bg-red-500\/15, .bg-red-500\/20) {
+  background-color: var(--md-error-container) !important;
+  color: var(--md-on-error-container);
+}
+[data-material="on"] :where(.text-red-300, .text-red-500) { color: var(--md-error) !important; }
+[data-material="on"] :where(.bg-amber-500\/10, .bg-green-500\/10, .bg-green-500\/20) {
+  background-color: var(--md-tertiary-container) !important;
+  color: var(--md-on-tertiary-container);
+}
+[data-material="on"] :where(.text-amber-500, .text-green-300, .text-green-400, .text-green-500) {
+  color: var(--md-tertiary) !important;
+}
+[data-material="on"] .bg-black\/60 { background-color: var(--md-scrim) !important; }
+/* Loading indicator M3: arco primario sobre pista tenue. */
+[data-material="on"] .animate-spin {
+  border-color: var(--md-surface-container-highest) !important;
+  border-top-color: var(--md-primary) !important;
+}
+/* Movimiento M3: duraciones short/medium/long y emphasized en
+   transiciones de contenedor; nada por encima de 500 ms salvo
+   gestos de carta, que mandan ellos. */
+[data-material="on"] :where(.transition-all, .transition-colors, .transition-transform, .transition-opacity) {
+  transition-timing-function: var(--md-ease-emphasized);
+}
+[data-material="on"] .duration-500 { transition-duration: var(--md-dur-long); animation-duration: var(--md-dur-long); }
+[data-material="on"] :where(.duration-700, .duration-1000) {
+  transition-duration: var(--md-dur-long);
+  animation-duration: var(--md-dur-long);
+}
+
+/* Pasada 8: segmented de ajustes y listas M3. */
+[data-material="on"] .md-segmented-control {
+  background-color: transparent !important;
+  border: 1px solid var(--md-outline) !important;
+  border-radius: 999px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  overflow: hidden;
+}
+[data-material="on"] .md-segmented-control.grid {
+  border-radius: var(--md-shape-lg) !important;
+}
+[data-material="on"] .md-segmented-control > button {
+  min-height: 40px;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  color: var(--md-on-surface-variant) !important;
+  box-shadow: none !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+[data-material="on"] .md-segmented-control > button + button {
+  border-left: 1px solid var(--md-outline);
+}
+[data-material="on"] .md-segmented-control > button[aria-checked="true"] {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+}
+[data-material="on"] .md-segmented-control > button[aria-checked="true"]::before {
+  content: "✓ ";
+  font-weight: 500;
+}
+[data-material="on"] .md-content-card > div.absolute { display: none; }
+/* Slider de volumen: pista M3 de 4 con hueco de mando; las
+   barras de onda se aplanan a segmentos de pista. */
+[data-material="on"] .md-volume { gap: 2px; }
+[data-material="on"] .md-volume > div {
+  height: 4px !important;
+  transform: none !important;
+  border-radius: 999px;
+}
+[data-material="on"] .md-volume > div[style*="opacity: 0.3"] {
+  background-color: var(--md-surface-container-highest) !important;
+  opacity: 1 !important;
+}
+
+/* Pasada 9: carta de revelación M3 sin tocar geometría.
+   Superficie tonal plana, sin degradado ni ruido; el aura de
+   rol se suaviza (sigue muriendo antes del borde, silueta y
+   secreto intactos) y el cartel pasa a forma large. */
+[data-material="on"] .premium-border {
+  background-image: none !important;
+  background-color: var(--md-surface-container-low) !important;
+  border: 1px solid var(--md-outline-variant) !important;
+  box-shadow: var(--md-elev-1) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-material="on"] .premium-border > .opacity-20 { display: none; }
+[data-material="on"] .rounded-\[2rem\] { border-radius: var(--md-shape-lg); }
+/* Footer de categorías como barra M3 y banco como lista. */
+[data-material="on"] .md-category-footer {
+  background: var(--md-surface-container) !important;
+  border-top: 1px solid var(--md-outline-variant);
+}
+[data-material="on"] .md-category-footer > div.absolute { display: none; }
+[data-material="on"] .md-category-done {
+  background-color: var(--md-primary-container) !important;
+  color: var(--md-on-primary-container) !important;
+  border-radius: var(--md-shape-lg) !important;
+  box-shadow: var(--md-elev-3) !important;
+  font-weight: 500;
+  min-height: 56px;
+}
+[data-material="on"] .md-bank-row {
+  background-color: var(--md-surface-container-low) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--md-outline-variant) !important;
+  border-radius: 0 !important;
+  min-height: 72px;
+  padding-left: 16px;
+}
+[data-material="on"] .md-bank-avatar {
+  border-radius: 999px !important;
+  width: 40px;
+  height: 40px;
+  font-weight: 500;
+}
+
+/* Pasada 10: perfil y desbloqueos en roles (antes panel
+   siempre negro, ilegible como M3 claro). Medallas conservan
+   su color de rango como acento, no como fondo. */
+[data-material="on"] .md-profile {
+  background-color: var(--md-surface) !important;
+  color: var(--md-on-surface);
+}
+[data-material="on"] .md-profile :where(p, span, h2, h3, button) {
+  color: var(--md-on-surface) !important;
+}
+[data-material="on"] .md-profile .ev-eyebrow {
+  color: var(--md-on-surface-variant) !important;
+}
+[data-material="on"] .md-unlock {
+  background-color: var(--md-surface-container-high) !important;
+  border: none !important;
+  border-radius: var(--md-shape-xl) !important;
+  box-shadow: var(--md-elev-3) !important;
+  color: var(--md-on-surface);
+}
+[data-material="on"] .md-unlock :where(p, span, h2, h3) {
+  color: var(--md-on-surface) !important;
+}
+
+/* Pasada 11: check de selección y de switch M3. */
+[data-material="on"] .md-tile-selected::before {
+  content: "✓";
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--md-on-secondary-container);
+  pointer-events: none;
+}
+[data-material="on"] [role="switch"][aria-checked="true"] > div::after {
+  content: "✓";
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 500;
+  color: var(--md-on-primary-container);
+}
+[data-material="on"] [role="switch"] > div > div { display: none; }
+
+/* Pasada 12 (auditorías): P0 de geometría y selectores.
+   Switch: objetivo 52x48 con pista visual 52x32 centrada vía
+   ::before; mando 16→24 con respiro de 4. Icon-buttons solo
+   los de verdad (44/48), no tarjetas con aria-label. Icono de
+   botón etiquetado 18, de icon button/nav/FAB 24. */
+[data-material="on"] [role="switch"] {
+  width: 52px !important;
+  height: 48px !important;
+  min-height: 48px;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+[data-material="on"] [role="switch"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 52px;
+  height: 32px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+[data-material="on"] [role="switch"][aria-checked="true"]::before {
+  background-color: var(--md-primary);
+  border: 2px solid var(--md-primary);
+}
+[data-material="on"] [role="switch"][aria-checked="false"]::before {
+  background-color: var(--md-surface-container-highest);
+  border: 2px solid var(--md-outline);
+}
+[data-material="on"] [role="switch"][aria-checked="false"] > div {
+  transform: translate(8px, -50%) !important;
+}
+[data-material="on"] [role="switch"][aria-checked="true"] > div {
+  transform: translate(24px, -50%) !important;
+}
+[data-material="on"] button[aria-label]:not(.w-11):not(.w-12):not(.ev-btn) {
+  border-radius: var(--md-shape-md);
+}
+[data-material="on"] .ev-btn svg { width: 18px; height: 18px; }
+[data-material="on"] :where(.md-nav-bar, .md-start-fab) svg { width: 24px; height: 24px; }
+[data-material="on"] .md-no-fill[aria-pressed="true"] {
+  background-color: revert !important;
+  color: revert !important;
+  border-color: revert !important;
+}
+
+/* Pasada 13 (continuación): label flotante del campo de nombre,
+   Magistrado y descifrar en roles terciarios/tonales. El dorado
+   fijo #FFD700 y el cristal del descifrar eran gramática anterior:
+   en M3 el terciario es el dorado de la semilla, con su contenedor. */
+/* Label flotante outlined: en reposo manda el placeholder; al
+   enfocar o con texto, la etiqueta sube a la muesca del borde
+   (label-small M3, fondo surface para cortar el contorno). */
+[data-material="on"] .md-name-field .md-name-label {
+  position: absolute;
+  left: 12px;
+  top: 0;
+  transform: translateY(-50%);
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 4px;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  color: var(--md-on-surface-variant);
+  background-color: var(--md-surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-dur-short, 150ms) var(--md-ease-emphasized);
+  z-index: 2;
+}
+[data-material="on"] .md-name-field:focus-within .md-name-label,
+[data-material="on"] .md-name-field:has(input:not(:placeholder-shown)) .md-name-label {
+  opacity: 1;
+}
+[data-material="on"] .md-name-field:focus-within .md-name-label {
+  color: var(--md-primary);
+}
+[data-material="on"] .md-name-field input::placeholder {
+  color: var(--md-on-surface-variant);
+  opacity: 1;
+  font-weight: 400;
+}
+/* Error del campo en rol error, no rojo fijo. */
+[data-material="on"] .md-name-field:has(input[aria-invalid="true"]) {
+  border-color: var(--md-error) !important;
+}
+[data-material="on"] .md-name-field:has(input[aria-invalid="true"]) .md-name-label {
+  color: var(--md-error);
+}
+
+/* Magistrado: diálogo M3 sobre scrim, terciario como acento.
+   Sin resplandores ni negro fijo: legible en claro y oscuro. */
+[data-material="on"] .md-magistrado {
+  background-color: var(--md-scrim) !important;
+}
+[data-material="on"] .md-magistrado-panel,
+[data-material="on"] .md-magistrado-fanfare {
+  background-color: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border-radius: var(--md-shape-xl);
+  box-shadow: var(--md-elev-3);
+  padding: 24px;
+}
+[data-material="on"] .md-magistrado :where(div, span, p, button) {
+  text-shadow: none !important;
+}
+[data-material="on"] .md-magistrado svg {
+  color: var(--md-tertiary) !important;
+  filter: none !important;
+}
+[data-material="on"] .md-magistrado-panel > div:first-child > div:first-child,
+[data-material="on"] .md-magistrado-fanfare > div {
+  color: var(--md-tertiary) !important;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+[data-material="on"] .md-magistrado-panel > div:first-child > div:last-child {
+  background-color: var(--md-tertiary) !important;
+}
+[data-material="on"] .md-magistrado-alcalde {
+  background-color: var(--md-tertiary-container) !important;
+  border: none !important;
+  border-radius: var(--md-shape-lg) !important;
+  box-shadow: none !important;
+  color: var(--md-on-tertiary-container);
+}
+[data-material="on"] .md-magistrado-alcalde :where(div, span) {
+  color: var(--md-on-tertiary-container) !important;
+}
+[data-material="on"] .md-magistrado-panel :where(.rounded-xl.border) {
+  background-color: var(--md-surface-container) !important;
+  border-color: var(--md-outline-variant) !important;
+  border-radius: var(--md-shape-md) !important;
+}
+[data-material="on"] .md-magistrado-panel :where(div, span) {
+  color: var(--md-on-surface) !important;
+}
+[data-material="on"] .md-magistrado-alcalde :where(div, span) {
+  color: var(--md-on-tertiary-container) !important;
+}
+[data-material="on"] .md-magistrado-cta {
+  background-color: var(--md-tertiary) !important;
+  color: var(--md-on-tertiary) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--md-elev-1) !important;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  min-height: 56px;
+}
+[data-material="on"] .md-magistrado-fanfare button {
+  color: var(--md-primary) !important;
+  font-weight: 500;
+  min-height: 48px;
+}
+/* Insignia de alcalde en la carta: chip terciario M3. */
+[data-material="on"] .md-alcalde-badge {
+  background-color: var(--md-tertiary-container) !important;
+  border: none !important;
+  box-shadow: var(--md-elev-1) !important;
+}
+[data-material="on"] .md-alcalde-badge :where(span, svg) {
+  color: var(--md-on-tertiary-container) !important;
+}
+
+/* Descifrar (mantener pulsado): botón tonal grande M3. El
+   progreso de la pulsación es el relleno terciario; sin cristal
+   ni resplandor, y sin escala al presionar. */
+[data-material="on"] .md-decrypt {
+  border-radius: 999px;
+}
+[data-material="on"] .md-decrypt-bg {
+  background-color: var(--md-tertiary-container) !important;
+  border: none !important;
+  border-radius: 999px !important;
+  box-shadow: var(--md-elev-1) !important;
+}
+[data-material="on"] .md-decrypt-progress {
+  background: var(--md-tertiary) !important;
+  border-radius: 999px !important;
+  opacity: 0.35;
+}
+[data-material="on"] .md-decrypt-icon {
+  background-color: var(--md-tertiary) !important;
+  color: var(--md-on-tertiary) !important;
+  border: none !important;
+}
+[data-material="on"] .md-decrypt :where(span) {
+  color: var(--md-on-tertiary-container) !important;
+  text-shadow: none !important;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  font-weight: 500;
+}
+
+/* Pasada 14: extended FAB que se encoge a FAB al hacer scroll
+   (patrón M3). Mismo botón y mismo toque; solo pierde la
+   etiqueta y se ancla a la derecha, sin tapar más contenido
+   que antes. La etiqueta sigue en el DOM para el lector. */
+[data-material="on"] .md-start-fab {
+  transition: width var(--md-dur-medium, 300ms) var(--md-ease-emphasized),
+    margin var(--md-dur-medium, 300ms) var(--md-ease-emphasized),
+    border-radius var(--md-dur-medium, 300ms) var(--md-ease-emphasized);
+}
+[data-material="on"] .md-start-fab.md-fab-compact {
+  width: 56px !important;
+  margin-left: auto;
+  display: block;
+  border-radius: var(--md-shape-lg) !important;
+}
+[data-material="on"] .md-start-fab .md-fab-label {
+  transition: opacity var(--md-dur-short, 150ms) var(--md-ease-emphasized);
+}
+[data-material="on"] .md-start-fab.md-fab-compact .md-fab-label {
+  display: none;
+}
+[data-material="on"] .md-start-fab.md-fab-compact svg {
+  width: 24px;
+  height: 24px;
+}
+[data-material="on"] .md-start-fab.md-fab-compact .md-fab-icon {
+  width: 24px !important;
+  opacity: 1 !important;
+}
+
+/* Pasada 15 (auditoría estática 412x915, sin navegador en esta
+   máquina): últimos paneles fijos sin roles. ErrorBoundary y
+   PrestigeSequence eran velo negro con texto pizarra fijo: en M3
+   claro deben ser diálogo/hoja en roles, no pizarra. */
+[data-material="on"] .md-error-boundary {
+  background-color: var(--md-scrim) !important;
+  color: var(--md-on-surface) !important;
+}
+[data-material="on"] .md-error-panel {
+  background-color: var(--md-surface-container-high);
+  border-radius: var(--md-shape-xl);
+  box-shadow: var(--md-elev-3);
+  padding: 24px;
+}
+[data-material="on"] .md-error-panel :where(p, h2) {
+  color: var(--md-on-surface) !important;
+}
+[data-material="on"] .md-error-panel .ev-eyebrow {
+  color: var(--md-error) !important;
+}
+[data-material="on"] .md-error-panel .ev-btn-primary {
+  background-color: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+}
+[data-material="on"] .md-prestige {
+  background-color: var(--md-surface) !important;
+  color: var(--md-on-surface);
+}
+[data-material="on"] .md-prestige p {
+  color: var(--md-on-surface-variant) !important;
+}
+
+/* Pasada 16: estados vacíos y menús con patrón M3. Vacío:
+   icono en círculo secondary-container, title-medium y
+   body-medium en variante; acción tonal. Menú: superficie
+   contenedor, radio small, elevación 2, ítems de 48. */
+[data-material="on"] .md-empty-state {
+  color: var(--md-on-surface);
+}
+[data-material="on"] .md-empty-state svg {
+  color: var(--md-on-secondary-container) !important;
+  opacity: 1 !important;
+}
+[data-material="on"] .md-empty-state > div:first-child {
+  background-color: var(--md-secondary-container) !important;
+}
+[data-material="on"] .md-empty-state p:first-of-type {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--md-on-surface) !important;
+}
+[data-material="on"] .md-empty-state p {
+  color: var(--md-on-surface-variant) !important;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+[data-material="on"] .md-empty-state .ev-btn {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  border: none !important;
+  border-radius: 999px;
+  font-weight: 500;
+}
+[data-material="on"] .md-menu {
+  background-color: var(--md-surface-container) !important;
+  border: none !important;
+  border-radius: var(--md-shape-sm) !important;
+  box-shadow: var(--md-elev-2) !important;
+  padding: 8px 0;
+}
+[data-material="on"] .md-menu [role="option"] {
+  min-height: 48px;
+  padding: 0 12px;
+  color: var(--md-on-surface) !important;
+  border-bottom: none !important;
+}
+[data-material="on"] .md-menu [role="option"][aria-selected="true"] {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+}
+/* Presión M3 sin escala en filas de lista y tarjetas: la capa
+   de estado ya marca; fuera cualquier active:scale residual. */
+[data-material="on"] :where(.md-bank-row, .md-player-card, .md-content-card):active {
+  transform: none !important;
+}
+
+/* Pasada 17: confirmaciones como diálogo M3 y movimiento de
+   contenedor emphasized. La confirmación destructiva usa el rol
+   error; cancelar es botón de texto, como manda M3. */
+[data-material="on"] [data-inline-alert] {
+  background-color: var(--md-surface-container-high) !important;
+  border: none !important;
+  border-radius: var(--md-shape-xl) !important;
+  box-shadow: var(--md-elev-3);
+  padding: 24px !important;
+}
+[data-material="on"] [data-inline-alert] p {
+  color: var(--md-on-surface) !important;
+  font-weight: 500;
+}
+[data-material="on"] [data-inline-alert] button {
+  border-radius: 999px !important;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  min-height: 48px;
+}
+[data-material="on"] [data-inline-alert] button:not([data-alert-cancel]) {
+  background-color: var(--md-error) !important;
+  color: var(--md-on-error) !important;
+  border: none !important;
+}
+[data-material="on"] [data-inline-alert] button[data-alert-cancel] {
+  background-color: transparent !important;
+  color: var(--md-primary) !important;
+  border: none !important;
+}
+/* Contenedor: presets y hojas entran con emphasized decel y
+   desplazamiento corto; sin escala de zoom de la gramática
+   anterior. Movimiento reducido y ligero lo apagan en index.css. */
+[data-material="on"] .animate-in {
+  animation-timing-function: var(--md-ease-emphasized-decel) !important;
+}
+[data-material="on"] .zoom-in-95,
+[data-material="on"] .zoom-in {
+  animation-name: fade-in !important;
+}
+
+/* Pasada 18: filas de ajustes como ítems de lista M3. Leading
+   circular de 40 en secondary-container, headline body-large,
+   supporting body-medium en variante, divisor inset tras el
+   leading. La acción trailing conserva su objetivo de 48. */
+[data-material="on"] .md-setting-row {
+  min-height: 56px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-bottom-color: var(--md-outline-variant) !important;
+}
+[data-material="on"] .md-row-leading {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+}
+[data-material="on"] .md-row-leading svg { width: 24px; height: 24px; }
+[data-material="on"] .md-setting-row span {
+  letter-spacing: 0.015em;
+}
+
+/* Pasada 19: indicadores de progreso lineales M3. Pista de 4 en
+   surface-container-highest, indicador primario con extremos
+   redondos. Los temporizadores de carta conservan su ritmo: solo
+   cambia la piel, no la duración ni la geometría de la carta. */
+[data-material="on"] [role="progressbar"] {
+  height: 4px !important;
+  background-color: var(--md-surface-container-highest) !important;
+  border-radius: 999px;
+  overflow: hidden;
+}
+[data-material="on"] [role="progressbar"] > div {
+  background-color: var(--md-primary) !important;
+  background-image: none !important;
+  border-radius: 999px;
+  height: 100%;
+}
+
+/* Pasada 20: motion de contenedor y continuidad M3.
+   Indicador de navigation bar que se desplaza entre destinos
+   (pastilla secondary-container de 64x32 tras el icono, como
+   manda M3), entradas de hoja/diálogo/snackbar emphasized y
+   foco con state layer. Sin animaciones infinitas; movimiento
+   reducido y ligero lo apagan en index.css. */
+[data-material="on"] .md-nav-bar { position: relative; }
+[data-material="on"] .md-nav-bar::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: calc(1rem + var(--md-nav-index, 0) * ((100% - 2rem) / 5) + ((100% - 2rem) / 5 - 4rem) / 2);
+  width: 4rem;
+  height: 2rem;
+  border-radius: 999px;
+  background-color: var(--md-secondary-container);
+  transition: left 300ms var(--md-ease-emphasized);
+  pointer-events: none;
+}
+[data-material="on"] .md-nav-bar [role="tab"] { position: relative; z-index: 1; background-color: transparent !important; }
+[data-material="on"] .md-nav-bar [role="tab"][aria-selected="true"] { color: var(--md-on-secondary-container); }
+[data-material="on"] .md-nav-dot { display: none; }
+@keyframes md-sheet-in {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes md-dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes md-snackbar-in {
+  from { opacity: 0; transform: translateY(1rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+[data-material="on"] [role="dialog"] > div {
+  animation: md-sheet-in 400ms var(--md-ease-emphasized-decel);
+}
+@media (min-width: 640px) {
+  [data-material="on"] [role="dialog"] > div {
+    animation-name: md-dialog-in;
+    animation-duration: 300ms;
+  }
+}
+[data-material="on"] [data-toast] {
+  animation: md-snackbar-in 300ms var(--md-ease-emphasized-decel);
+}
+/* Panel de pestaña: fade-through corto al cambiar de destino. */
+[data-material="on"] [role="tabpanel"].animate-in {
+  animation-duration: 200ms;
+}
+/* Foco M3: anillo primario + state layer, sin outline del sistema. */
+[data-material="on"] :focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+  background-image: linear-gradient(color-mix(in srgb, var(--md-primary) 10%, transparent), color-mix(in srgb, var(--md-primary) 10%, transparent));
+}
+
+/* Pasada 21: barrido de restos en pantallas secundarias.
+   Auditoría propia (Antigravity sin cuota): inline y variantes
+   que la neutralización por clases no alcanzaba. Legibilidad
+   en claro primero: prestigio, desbloqueo, perfil, manual,
+   Centinela, velos scrim y tabs con inline. */
+[data-material="on"] .bg-black\/80,
+[data-material="on"] .bg-black\/90 { background-color: var(--md-scrim) !important; }
+[data-material="on"] [class*="tracking-["] { letter-spacing: 0.006em !important; }
+[data-material="on"] .animate-pulse { animation: none !important; }
+[data-material="on"] .font-semibold { font-weight: 500; }
+[data-material="on"] .rounded-md { border-radius: var(--md-shape-sm) !important; }
+[data-material="on"] .rounded-sm { border-radius: var(--md-shape-xs) !important; }
+@media (hover: hover) {
+  [data-material="on"] button:hover { transform: none !important; filter: none; }
+}
+/* Tabs: el inline no derrota la selección M3. */
+[data-material="on"] [role="tab"][aria-selected="true"] {
+  background-color: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  border-bottom: none !important;
+}
+/* Prestigio legible en claro, sin flash ni glow infinito. */
+[data-material="on"] .md-prestige h1,
+[data-material="on"] .md-prestige h2 { color: var(--md-on-surface) !important; text-shadow: none !important; }
+[data-material="on"] .md-prestige .ev-btn { color: var(--md-primary) !important; border-color: var(--md-outline) !important; }
+[data-material="on"] .md-prestige [style*="drop-shadow"] { filter: none !important; animation: none !important; }
+/* Desbloqueo: CTA filled, cerrar visible, sin glow. */
+[data-material="on"] .md-unlock .ev-btn { background-color: var(--md-primary) !important; color: var(--md-on-primary) !important; border: none !important; }
+[data-material="on"] .md-unlock [style*="drop-shadow"] { filter: none !important; animation: none !important; }
+[data-material="on"] .md-unlock [style*="text-shadow"], [data-material="on"] .md-prestige [style*="text-shadow"] { text-shadow: none !important; }
+/* Perfil: translúcidos blancos a contenedor tonal en claro. */
+[data-material="on"] .md-profile [style*="rgba(255, 255, 255"] {
+  background-color: var(--md-surface-container-low) !important;
+  border-color: var(--md-outline-variant) !important;
+}
+[data-material="on"] .md-profile [style*="drop-shadow"] { filter: none !important; }
+/* Manual: resaltado y código en roles. */
+[data-material="on"] mark { background-color: var(--md-tertiary-container) !important; color: var(--md-on-tertiary-container) !important; }
+/* Pausa de agua: círculos en terciario. */
+[data-material="on"] .md-water .bg-blue-500\/10,
+[data-material="on"] .md-water .bg-blue-500\/20 { background-color: var(--md-tertiary-container) !important; }
+/* Paletas residuales a roles. */
+[data-material="on"] .bg-pink-500\/10, [data-material="on"] .bg-blue-500\/10,
+[data-material="on"] .bg-violet-500\/10 { background-color: var(--md-tertiary-container) !important; }
+[data-material="on"] .border-pink-500\/30, [data-material="on"] .border-red-500\/30,
+[data-material="on"] .border-amber-500\/30 { border-color: var(--md-outline-variant) !important; }
+[data-material="on"] .bg-red-600, [data-material="on"] .bg-red-500 { background-color: var(--md-error) !important; color: var(--md-on-error) !important; }
+/* Centinela, Pandora y Fiesta en roles, sin cristal inline. */
+[data-material="on"] .md-centinela > div {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: var(--md-surface-container-high) !important;
+  border: 1px solid var(--md-outline-variant) !important;
+  box-shadow: var(--md-elev-3) !important;
+}
+[data-material="on"] .md-troll {
+  background: var(--md-tertiary-container) !important;
+  border: none !important;
+  backdrop-filter: none !important;
+  border-radius: var(--md-shape-md) !important;
+}
+[data-material="on"] .md-troll > .absolute { display: none; }
+[data-material="on"] .md-party-toast {
+  background-color: var(--md-inverse-surface) !important;
+  color: var(--md-inverse-on-surface) !important;
+  border: none !important;
+  border-radius: var(--md-shape-xs) !important;
+  box-shadow: var(--md-elev-3) !important;
+}
+
+/* Pasada 22: menús, error y carga con patrón M3. */
+[data-material="on"] :where([role="menuitem"], [role="option"]) {
+  border-radius: 0;
+  letter-spacing: 0.015em;
+}
+[data-material="on"] :where([role="menuitem"], [role="option"]):hover {
+  background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+[data-material="on"] [aria-invalid="true"] {
+  border-color: var(--md-error) !important;
+  outline-color: var(--md-error);
+}
+[data-material="on"] [role="alert"]:not([data-inline-alert]) {
+  color: var(--md-on-error-container) !important;
+}
+[data-material="on"] ul[role="alert"] {
+  background-color: var(--md-error-container) !important;
+  border: none !important;
+  border-radius: var(--md-shape-md) !important;
+  padding: 12px 16px !important;
+}
+/* Indicador de carga circular M3: pista contenedor, arco primario. */
+[data-material="on"] .animate-spin {
+  border-color: var(--md-surface-container-highest) !important;
+  border-top-color: var(--md-primary) !important;
+}

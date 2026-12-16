@@ -81,7 +81,7 @@ const CategoryTile = memo(({
                             ? ', marcada; tocar para desmarcar'
                             : ', sin marcar; tocar para marcar'}`}
                 onClick={() => { if (!isBlacklisted) onToggleCategory(cat); }}
-                className={`relative w-full flex flex-col items-center justify-center transition-transform ${isBlacklisted ? 'cursor-not-allowed' : 'active:scale-95 cursor-pointer'} ${isCompactMode ? 'flex-1 px-1 pb-1 pt-5' : 'min-h-[68px] px-2 pb-2 pt-6'}`}
+                className={`md-tile ${isActive && !noFilter ? 'md-tile-selected' : ''} relative w-full flex flex-col items-center justify-center transition-transform ${isBlacklisted ? 'cursor-not-allowed' : 'active:scale-95 cursor-pointer'} ${isCompactMode ? 'flex-1 px-1 pb-1 pt-5' : 'min-h-[68px] px-2 pb-2 pt-6'}`}
             >
                 {/* Word Count Badge */}
                 <span
@@ -138,7 +138,7 @@ const CategoryTile = memo(({
                         <button
                             type="button"
                             aria-pressed={isFavorite}
-                            aria-label={isFavorite ? `Quitar ${displayName} de favoritas` : `Marcar ${displayName} como favorita`}
+                            data-md-favorite="" aria-label={isFavorite ? `Quitar ${displayName} de favoritas` : `Marcar ${displayName} como favorita`}
                             onClick={() => onToggleFavoriteCategory(cat)}
                             className="w-11 h-11 shrink-0 rounded-full border flex items-center justify-center hover:scale-110 focus-visible:scale-110 transition-transform active:scale-110"
                             style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}

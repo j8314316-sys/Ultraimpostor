@@ -39,13 +39,13 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
             role="dialog"
             aria-modal="true"
             aria-label={`Magistrado: ${alcaldeName} es el alcalde`}
-            className="fixed inset-0 z-[200] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-700"
+            className="md-magistrado fixed inset-0 z-[200] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-700"
             onClick={phase === 'fanfare' ? () => setPhase('main') : undefined}
             style={{ backgroundColor: 'rgba(0, 0, 0, 0.95)' }}>
             
             {phase === 'fanfare' ? (
                 // Fase 1: Fanfare dramática
-                <div className="text-center animate-in zoom-in duration-500 my-auto">
+                <div className="md-magistrado-fanfare text-center animate-in zoom-in duration-500 my-auto">
                     <Crown 
                         size={100} 
                         className="mx-auto mb-4"
@@ -68,7 +68,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                 </div>
             ) : (
                 // Fase 2: Revelación y explicación
-                <div className="max-w-lg w-full text-center space-y-6 animate-in slide-in-from-bottom duration-500 my-auto">
+                <div className="md-magistrado-panel max-w-lg w-full text-center space-y-6 animate-in slide-in-from-bottom duration-500 my-auto">
                     {/* Título */}
                     <div>
                         <div
@@ -89,7 +89,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                     </div>
                     
                     {/* Nombre del Alcalde */}
-                    <div className="py-6 px-8 rounded-xl border-2"
+                    <div className="md-magistrado-alcalde py-6 px-8 rounded-xl border-2"
                         style={{
                             backgroundColor: 'rgba(15,23,42,0.88)',
                             borderColor: '#FFD700',
@@ -156,7 +156,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                     <button
                         ref={continueRef}
                         onClick={onContinue}
-                        className="w-full py-4 rounded-xl font-bold text-lg uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98]"
+                        className="md-magistrado-cta w-full py-4 rounded-xl font-bold text-lg uppercase tracking-wider transition-all hover:scale-[1.02] active:scale-[0.98]"
                         style={{
                             backgroundColor: '#FFD700',
                             color: '#000',

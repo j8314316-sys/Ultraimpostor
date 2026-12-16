@@ -102,7 +102,7 @@ export const NightSummary: React.FC<Props> = ({ gameState, theme, onClose, exclu
             aria-label="Resumen de la noche"
         >
             <div
-                className="w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border animate-in slide-in-from-bottom duration-300"
+                className="md-sheet-handle w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border animate-in slide-in-from-bottom duration-300"
                 style={{ backgroundColor: theme.cardBg, borderColor: theme.border, color: theme.text }}
             >
               <div className="overflow-y-auto no-scrollbar p-5 pb-2">

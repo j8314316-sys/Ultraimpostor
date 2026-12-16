@@ -33,7 +33,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
       className={`relative group min-w-0 max-w-full animate-in slide-in-from-left fade-in duration-300 ${className || ''}`}
     >
       <div
-        className={`relative overflow-hidden ev-inner transition-colors duration-200 ${
+        className={`md-player-card relative overflow-hidden ev-inner transition-colors duration-200 ${
           compact ? 'p-1.5' : 'p-2'
         } ${isEditing ? 'pr-1' : ''}`}
         style={{

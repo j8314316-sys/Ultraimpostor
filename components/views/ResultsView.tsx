@@ -554,7 +554,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             aria-label="Mantén pulsado para revelar la palabra y los impostores, o pulsa Enter para revelarlos directamente"
                             aria-pressed={isHoldingDecrypt}
                             onClick={e => { if (e.detail === 0) decryptNow(); }}
-                            className="group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
+                            className="md-decrypt group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
                             onPointerDown={handlePointerDown}
                             onPointerUp={handlePointerUpOrLeave}
                             onPointerLeave={handlePointerUpOrLeave}
@@ -568,7 +568,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         >
                             {/* Glassmorphic Background */}
                             <div 
-                                className="absolute inset-0 transition-all duration-300"
+                                className="md-decrypt-bg absolute inset-0 transition-all duration-300"
                                 style={{
                                     backgroundColor: isHoldingDecrypt ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.08)',
                                                               border: `1.5px solid ${isHoldingDecrypt ? theme.accent : theme.border}`,
@@ -581,7 +581,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
                             {/* GPU-Accelerated Progress Bar */}
                             <div 
-                                className="absolute inset-0 origin-left transition-transform"
+                                className="md-decrypt-progress absolute inset-0 origin-left transition-transform"
                                 style={{
                                     transform: isHoldingDecrypt ? 'scaleX(1)' : 'scaleX(0)',
                                     transition: isHoldingDecrypt ? 'transform 1000ms linear' : 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
@@ -601,7 +601,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                         }}
                                     />
                                     <div 
-                                        className="relative z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300"
+                                        className="md-decrypt-icon relative z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300"
                                         style={{
                                             backgroundColor: isHoldingDecrypt ? theme.accent : theme.cardBg,
                                             color: isHoldingDecrypt ? readableOn(theme.accent) : theme.text,
@@ -856,7 +856,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             {/* TROLL EVENT BANNER */}
             {isTroll && (
                 <div 
-                    className="relative overflow-hidden rounded-2xl border-2 p-5 animate-in fade-in slide-in-from-top duration-700 w-full max-w-sm mb-6"
+                    className="md-troll relative overflow-hidden rounded-2xl border-2 p-5 animate-in fade-in slide-in-from-top duration-700 w-full max-w-sm mb-6"
                     style={{
                         borderColor: theme.accent,
                         background: `linear-gradient(135deg, ${theme.accent}15, ${theme.cardBg})`,

@@ -181,7 +181,7 @@ export const PresetsScreen: React.FC<Props> = memo(({
                         return (
                             <article
                                 key={preset.id}
-                                className={`ev-card p-5 border relative overflow-hidden ${isActive ? 'ev-selected' : ''}`}
+                                className={`ev-card p-5 border relative overflow-hidden ${isActive ? 'ev-selected' : ''} ${isRecommended ? 'md-preset-recommended' : ''}`}
                                 style={{
                                     backgroundColor: cardSurface(theme, 'F5'),
                                     borderColor: isRecommended || isActive ? theme.accent : theme.border,
