@@ -785,6 +785,16 @@ ok(materialCss.includes('.md-tile-selected::before')
     && materialCss.includes('[role="switch"][aria-checked="true"] > div::after'),
     'material: check en tile seleccionada y en mando de switch');
 
+ok(materialCss.includes('.ev-cat-tile-ring { display: none; }')
+    && materialCss.includes('.ev-cat-tile-selected')
+    && read('components/categorySelector/CategoryGrid.tsx').includes('ev-cat-tile-ring'),
+    'material: tile de categoria con una sola senal de seleccion');
+
+ok(materialCss.includes('.ev-manual-search {')
+    && materialCss.includes('.ev-manual-search-clear')
+    && read('components/manual/ManualView.tsx').includes('ev-manual-search'),
+    'material: buscador del manual en una sola pastilla, sin doble caja');
+
 ok(materialCss.includes('[role="switch"]::before')
     && materialCss.includes('.ev-btn svg { width: 18px'),
     'material: switch 52x32 centrado e icono de boton etiquetado 18');
