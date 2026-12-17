@@ -626,6 +626,19 @@
   color: var(--md-on-secondary-container) !important;
   box-shadow: inset 0 0 0 2px var(--md-primary);
 }
+/* Tile de categoría: una sola señal de selección. El botón ya
+   lleva fondo secondary-container, anillo primario y check; el
+   contenedor y el anillo interno de la gramática anterior se
+   apagan para no duplicarla. Sin filtro (todas en juego) queda
+   solo el borde tenue del contenedor. */
+[data-material="on"] .ev-cat-tile-ring { display: none; }
+[data-material="on"] .ev-cat-tile:not(.ev-cat-tile-blocked) {
+  border-color: var(--md-outline-variant) !important;
+}
+[data-material="on"] .ev-cat-tile-selected {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
 [data-material="on"] .md-shine { display: none; }
 [data-material="on"] .md-start-fab svg {
   color: var(--md-on-primary-container) !important;
@@ -662,6 +675,38 @@
   border-bottom: none;
   outline: 2px solid var(--md-primary);
   outline-offset: -2px;
+}
+/* Buscador del manual: el envoltorio con borde de la gramática
+   anterior desaparece y la pastilla M3 es la única caja; icono
+   y botón de limpiar flotan dentro de ella. */
+[data-material="on"] .ev-manual-search {
+  position: relative;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+[data-material="on"] .ev-manual-search > svg {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+[data-material="on"] .ev-manual-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+[data-material="on"] .ev-manual-search:has(.ev-manual-search-clear) input[type="search"] {
+  padding-right: 6.5rem !important;
+}
+[data-material="on"] .ev-manual-search-clear {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none !important;
+  background: transparent !important;
 }
 
 /* Diálogos centrados: radio xl en las cuatro esquinas y

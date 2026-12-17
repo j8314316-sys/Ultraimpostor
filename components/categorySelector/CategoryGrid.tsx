@@ -64,6 +64,7 @@ const CategoryTile = memo(({
                 containIntrinsicSize: isCompactMode ? 'auto 64px' : 'auto 112px',
             }}
             className={`
+                ev-cat-tile ${isBlacklisted ? 'ev-cat-tile-blocked' : ''} ${isActive && !noFilter && !isBlacklisted ? 'ev-cat-tile-selected' : ''}
                 group relative w-full rounded-xl border font-black text-center select-none
                 transition-colors duration-150 flex flex-col overflow-hidden
                 ${isCompactMode ? 'h-16 text-[11px]' : 'text-[11px]'}
@@ -112,7 +113,7 @@ const CategoryTile = memo(({
                 {isActive && !isBlacklisted && (
                     <span
                         aria-hidden="true"
-                        className="absolute inset-0 border-2 rounded-xl pointer-events-none"
+                        className="ev-cat-tile-ring absolute inset-0 border-2 rounded-xl pointer-events-none"
                         style={{ borderColor: theme.accent }}
                     />
                 )}

@@ -169,7 +169,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
 
   const searchField = (id: string, placeholder: string) => (
     <div
-      className="flex items-center gap-2 px-3 rounded-xl border"
+      className="ev-manual-search flex items-center gap-2 px-3 rounded-xl border"
       style={{ background: theme.bg, borderColor: theme.border }}
     >
       <Search size={16} style={{ color: theme.sub }} aria-hidden="true" />
@@ -190,7 +190,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           type="button"
           aria-label="Limpiar búsqueda"
           onClick={() => handleSearchChange('')}
-          className="ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs shrink-0"
+          className="ev-manual-search-clear ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs shrink-0"
           style={{ color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBg }}
         >
           Limpiar

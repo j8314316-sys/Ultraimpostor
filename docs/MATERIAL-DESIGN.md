@@ -111,7 +111,11 @@ build con fonttools, en una pasada propia.
   legibles en claro; Centinela sin cristal inline; Pandora y Fiesta
   en roles; velos a scrim; tabs con inline ya no derrotan la
   selección M3; menús, error y carga con patrón M3.
+- Restos menores de la auditoría cerrados el 2026-12-17 en local:
+  la tile de categoría seleccionada lleva una sola señal (fondo,
+  anillo y check del botón; contenedor y anillo interno apagados
+  en M3) y el buscador del manual es una sola pastilla, sin la
+  caja con borde que lo envolvía.
 - Pendientes reales: mirada en vivo en el OnePlus (sin navegador
-  en esta máquina), Material Symbols como pasada propia si Jose lo
-  quiere, y restos menores de categorías/manual documentados en la
-  auditoría (doble selección de tiles, buscador del manual).
+  en esta máquina) y Material Symbols como pasada propia si Jose
+  lo quiere.
