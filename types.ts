@@ -488,6 +488,14 @@ export interface GameState {
         nightRounds?: NightRoundRecord[];
         /** Total real de rondas de la noche, aparte del cap de registros. */
         nightRoundsTotal?: number;
+        /**
+         * Última ronda confirmada aún sin descifrar. Viaja DENTRO del
+         * historial para que historial y visibilidad se guarden como
+         * una unidad: si la foto previa no se pudo persistir, esta
+         * marca permite redactar la presentación al recargar en vez
+         * de enseñar los derivados de la ronda secreta.
+         */
+        sealedRoundId?: string;
     };
     settings: {
         hintMode: boolean;

@@ -89,12 +89,13 @@ interface Props {
     onUpsertUserCategory?: (
         input: UserCategoryInput,
         editingId?: string
-    ) => Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string }>;
-    onDeleteUserCategory?: (id: string) => void;
+    ) => Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string; persisted?: boolean }>;
+    onDeleteUserCategory?: (id: string) => boolean;
     onImportUserCategories?: (text: string) => Promise<{
         report: MergeReport;
         errors: ImportEntryError[];
         warnings: string[];
+        persisted?: boolean;
     }>;
     onExportUserCategoriesText?: () => string;
     categoryPresets?: import('../../types').CategoryPreset[];

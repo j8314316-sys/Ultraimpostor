@@ -16,12 +16,13 @@ interface Props {
     onUpsert: (
         input: UserCategoryInput,
         editingId?: string
-    ) => Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string }>;
-    onDelete: (id: string) => void;
+    ) => Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string; persisted?: boolean }>;
+    onDelete: (id: string) => boolean;
     onImport: (text: string) => Promise<{
         report: MergeReport;
         errors: ImportEntryError[];
         warnings: string[];
+        persisted?: boolean;
     }>;
     onExportText: () => string;
 }
@@ -156,7 +157,12 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         const result = await onUpsert(input, editingId ?? undefined);
         setErrors(result.errors);
         setWarnings(result.warnings);
-        if (result.ok) {
+        if (result.ok && result.persisted === false) {
+            // En memoria sí, en el dispositivo no: el borrador se
+            // conserva para reintentar o exportar antes de cerrar.
+            if (result.id) setEditingId(result.id);
+            setNotice(`«${name.trim()}» está disponible en esta sesión, pero no se ha podido guardar en el dispositivo. Si cierras la app se perderá: libera espacio y vuelve a guardar, o expórtala ahora.`);
+        } else if (result.ok) {
             setNotice(editingId
                 ? `«${name.trim()}» actualizada.`
                 : `«${name.trim()}» creada y en juego.`);
@@ -197,7 +203,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         busyRef.current = true;
         setBusy(true);
         try {
-        const { report, errors: importErrors, warnings: importWarnings } = await onImport(text);
+        const { report, errors: importErrors, warnings: importWarnings, persisted } = await onImport(text);
         const lines: string[] = [];
         if (report.created.length > 0) {
             lines.push(`Creadas: ${report.created.join(', ')}.`);
@@ -219,9 +225,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         if (lines.length > MAX_NOTICE_LINES) {
             shown.push(`… y ${lines.length - MAX_NOTICE_LINES} avisos más.`);
         }
+        if (persisted === false) {
+            shown.push('⚠ Importado solo en esta sesión: no se ha podido guardar en el dispositivo. El texto se conserva para reintentar o exportar antes de cerrar.');
+        }
         setNotice(shown.length > 0 ? shown.join('\n') : 'Nada que importar.');
-        setImportText('');
-        setShowImport(false);
+        if (persisted !== false) {
+            setImportText('');
+            setShowImport(false);
+        }
         } finally {
             busyRef.current = false;
             setBusy(false);
@@ -337,11 +348,13 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                         type="button"
                                         onClick={() => {
                                             const eraLaUnica = selectedCategories.length === 1 && selectedCategories[0] === category.id;
-                                            onDelete(category.id);
+                                            const persisted = onDelete(category.id);
                                             setDeleteConfirmId(null);
-                                            setNotice(eraLaUnica
-                                                ? `«${category.name}» borrada. Era la única marcada: ahora entran todas las categorías.`
-                                                : `«${category.name}» borrada.`);
+                                            setNotice(persisted === false
+                                                ? `«${category.name}» borrada en esta sesión, pero el borrado no se ha podido guardar en el dispositivo: reaparecerá al reabrir.`
+                                                : eraLaUnica
+                                                    ? `«${category.name}» borrada. Era la única marcada: ahora entran todas las categorías.`
+                                                    : `«${category.name}» borrada.`);
                                         }}
                                         className="ev-btn min-h-[48px] px-3 bg-red-500 text-white text-xs"
                                     >
