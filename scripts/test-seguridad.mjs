@@ -8,6 +8,10 @@
  * - CSV del historial sin inyección de fórmulas ni columnas rotas.
  * - La ronda confirmada sin descifrar no sale por el debug.
  * - Exportación de ajustes con lista blanca e importación acotada.
+ * - Cabeceras/CSP de Vercel (vercel.json) sincronizadas con el
+ *   script inline de primer pintado de index.html: si ese script
+ *   cambia sin actualizar el hash, falla este test y no la app
+ *   en la mesa. Ver docs/CSP-VERCEL.md.
  */
 import fs from 'node:fs';
 import { importTs } from './ts-loader.mjs';
@@ -425,6 +429,104 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         !report.includes('NombreSecreto') &&
         report.includes('412x915') && report.includes('arquitecto') &&
         report.includes('impostores:1') && report.includes('impostor_game_history_v2: 1234'));
+}
+
+// --- Cabeceras de seguridad / CSP en Vercel (vercel.json) ---
+// La propuesta original del extra 5 (script-src 'self' a secas)
+// bloqueaba el <script> inline de primer pintado de index.html
+// (theme-color desde localStorage): un tema claro guardado
+// arrancaría con la franja negra. Se autoriza ese único script
+// por su hash sha256 exacto, sin 'unsafe-inline' en script-src.
+// style-src sí lleva 'unsafe-inline': hay un <style> en index.html,
+// <style> en 7 componentes y atributos style por toda la interfaz
+// (temas dinámicos; no hasheables de forma estable).
+// worker-src lleva blob: porque canvas-confetti crea su Worker
+// desde un Blob; sin eso caería al hilo principal (tiene fallback,
+// pero con tirones en el revelado). El SW va en 'self'.
+{
+    const { createHash } = await import('node:crypto');
+    let vercel = null;
+    try {
+        vercel = JSON.parse(read('vercel.json'));
+    } catch { /* el check de abajo lo reporta */ }
+    const rule = vercel?.headers?.find(h => h.source === '/(.*)');
+    const headers = Object.fromEntries(
+        (rule?.headers ?? []).map(h => [h.key.toLowerCase(), h.value]));
+    check('vercel.json válido con cabeceras para todas las rutas',
+        !!rule && !!headers['content-security-policy']);
+
+    const csp = headers['content-security-policy'] ?? '';
+    const directives = Object.fromEntries(csp.split(';')
+        .map(part => part.trim().split(/\s+/).filter(Boolean))
+        .filter(tokens => tokens.length > 0)
+        .map(([name, ...values]) => [name, values]));
+    const has = (name, ...values) =>
+        values.every(v => (directives[name] ?? []).includes(v));
+    check('CSP: directivas clave restrictivas',
+        has('default-src', "'none'") &&
+        has('img-src', "'self'", 'data:') &&
+        has('font-src', "'self'") &&
+        has('connect-src', "'self'") &&
+        has('worker-src', "'self'", 'blob:') &&
+        has('manifest-src', "'self'") &&
+        has('media-src', "'none'") &&
+        has('object-src', "'none'") &&
+        has('frame-src', "'none'") &&
+        has('base-uri', "'none'") &&
+        has('form-action', "'none'") &&
+        has('frame-ancestors', "'none'"),
+        csp);
+    check("CSP: style-src 'self' 'unsafe-inline' (único unsafe-inline)",
+        has('style-src', "'self'", "'unsafe-inline'") &&
+        Object.entries(directives)
+            .filter(([name]) => name !== 'style-src')
+            .every(([, values]) => !values.includes("'unsafe-inline'")));
+    check("CSP: sin 'unsafe-eval' en ninguna directiva",
+        !csp.includes("'unsafe-eval'"));
+
+    // El hash debe ser el del cuerpo exacto del único script
+    // inline de index.html (Vite lo copia tal cual a dist; si un
+    // día dejara de hacerlo, este check seguirá en verde pero el
+    // arranque perdería el theme-color: revisar dist al tocarlo).
+    const indexHtml = read('index.html');
+    const inlineScripts = [...indexHtml.matchAll(
+        /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+        .map(m => m[1]);
+    const scriptSrc = directives['script-src'] ?? [];
+    const hashTokens = scriptSrc.filter(v => v.startsWith("'sha256-"));
+    const expectedHash = inlineScripts.length === 1
+        ? `'sha256-${createHash('sha256')
+            .update(inlineScripts[0], 'utf8').digest('base64')}'`
+        : null;
+    check('CSP: script-src autoriza el script inline por su hash exacto',
+        inlineScripts.length === 1 &&
+        scriptSrc.includes("'self'") &&
+        hashTokens.length === 1 &&
+        hashTokens[0] === expectedHash,
+        `esperado ${expectedHash}, en vercel.json ${hashTokens[0] ?? '(ninguno)'}` +
+        ' — si editaste el script de index.html, actualiza el hash en vercel.json');
+    check("CSP: script-src sin 'unsafe-inline' ni 'unsafe-eval'",
+        !scriptSrc.includes("'unsafe-inline'") &&
+        !scriptSrc.includes("'unsafe-eval'"));
+
+    const permissions = headers['permissions-policy'] ?? '';
+    check('cabeceras: nosniff, no-referrer, DENY, COOP y CORP same-origin',
+        headers['x-content-type-options'] === 'nosniff' &&
+        headers['referrer-policy'] === 'no-referrer' &&
+        headers['x-frame-options'] === 'DENY' &&
+        headers['cross-origin-opener-policy'] === 'same-origin' &&
+        headers['cross-origin-resource-policy'] === 'same-origin');
+    check('Permissions-Policy: deja clipboard-write, wake-lock, batería, fullscreen y web-share',
+        permissions.includes('clipboard-write=(self)') &&
+        permissions.includes('screen-wake-lock=(self)') &&
+        permissions.includes('battery=(self)') &&
+        permissions.includes('fullscreen=(self)') &&
+        permissions.includes('web-share=(self)'));
+    check('Permissions-Policy: corta cámara, micro, ubicación y lectura de portapapeles',
+        permissions.includes('camera=()') &&
+        permissions.includes('microphone=()') &&
+        permissions.includes('geolocation=()') &&
+        permissions.includes('clipboard-read=()'));
 }
 
 if (failures > 0) {
