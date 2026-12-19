@@ -11,6 +11,7 @@ export function impostorHintLabel(word: string | undefined | null): string {
     const text = (word || '').trim();
     if (!text || text.startsWith('ERES')) return 'Impostor sin pista';
     if (/^MODO FANTASMA/i.test(text)) return 'Modo fantasma — sin pistas';
+    if (/sin pista en esta categoría/i.test(text)) return 'Sin pista en esta categoría';
     if (/te ha robado la pista/i.test(text)) return text;
     return `Pista: ${text.replace(/^PISTAS?:\s*/i, '')}`;
 }

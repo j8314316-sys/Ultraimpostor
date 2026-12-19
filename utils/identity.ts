@@ -78,6 +78,18 @@ export const ownValue = <T>(
         ? record[key]
         : undefined;
 
+/** Límite único de nombre visible, al crear y al recuperar. */
+export const MAX_PLAYER_NAME_GRAPHEMES = 40;
+
+/**
+ * Nombre tal como entra en mesa y perfil: sin controles, recortado
+ * y a 40 grafemas. Crear y recuperar usan esto mismo; antes crear
+ * no limitaba y dos nombres que diferían tras el carácter 40 se
+ * aceptaban para colisionar al recargar (auditoría externa).
+ */
+export const cleanPlayerName = (name: string): string =>
+    truncateText(stripTextControls(name).trim(), MAX_PLAYER_NAME_GRAPHEMES);
+
 export const normalizePlayerName = (name: string): string =>
     stripTextControls(name)
         .trim()
@@ -145,7 +157,7 @@ export const sanitizePlayers = <T extends NamedPlayer>(players: unknown): T[] =>
         // Truncar ANTES de deduplicar: dos nombres que solo difieren
         // tras el carácter 40 quedaban idénticos en la puerta y
         // compartían clave de estadísticas.
-        const name = truncateText(stripTextControls(entry.name).trim(), 40);
+        const name = cleanPlayerName(entry.name);
         if (!name) continue;
         const nameKey = normalizePlayerName(name);
         if (seenNames.has(nameKey)) continue;

@@ -420,6 +420,19 @@ console.log('\n== ARQUITECTO: EXCLUSIÓN TEMPORAL (decisión 2, 2026-12-15) ==')
     const conf2 = transaction.confirmRound(conf.history, pending2, { gameData: r.players });
     check('una ronda después sin Arquitecto: la exclusión caduca',
         conf2.history.architectCooldownWords.length === 0);
+    // Poda de uso global: el límite declarado es exacto aunque la
+    // palabra actual no esté entre las más usadas (auditoría externa).
+    const bigHistory = persistence.emptyHistory();
+    bigHistory.globalWordUsage = Object.fromEntries(
+        Array.from({ length: 3005 }, (_, i) => [`x|palabra${i}`, 10000 - i]));
+    const conf3 = transaction.confirmRound(bigHistory,
+        { ...pending, id: pending.id + '-3', roundNumber: pending.roundNumber + 2 },
+        { gameData: r.players });
+    const usageKeys = Object.keys(conf3.history.globalWordUsage);
+    check('poda globalWordUsage: nunca más de 3.000 y la actual se conserva',
+        usageKeys.length <= 3000 &&
+        usageKeys.some(k => k.endsWith('|' + pending.wordPair.civ)),
+        `entradas=${usageKeys.length}`);
 }
 
 

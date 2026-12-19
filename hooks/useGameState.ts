@@ -14,7 +14,7 @@ import {
 } from '../types';
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
 import { generateGameData } from '../utils/gameLogic';
-import { generateArchitectOptions, nextRotationCategory, realHints } from '../utils/lexicon/wordSelection';
+import { generateArchitectOptions, impostorHintWord, nextRotationCategory, realHints } from '../utils/lexicon/wordSelection';
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
@@ -62,11 +62,11 @@ import { calculatePartyIntensity } from '../utils/partyLogic';
 import { shuffleArray } from '../utils/utils/helpers';
 import {
     clampImpostorCount,
+    cleanPlayerName,
     createPlayerId,
     findDuplicatePlayer,
     normalizePlayerName,
     sanitizePlayerList,
-    stripTextControls,
     truncateText,
 } from '../utils/identity';
 import { shouldApplyDecision } from '../utils/protocols/decisionGuard';
@@ -721,7 +721,8 @@ export const useGameState = () => {
     // data-perf (modo ligero efectivo, manual o adaptativo) lo
     // gobierna App.tsx en un único efecto (Fase 4).
 
-    const ensureProfile = useCallback((name: string, saved: boolean, avatarIdx?: number): StoredPlayerProfile => {
+    const ensureProfile = useCallback((rawName: string, saved: boolean, avatarIdx?: number): StoredPlayerProfile => {
+        const name = cleanPlayerName(rawName);
         const existing = profileForName(profilesRef.current, name);
         if (existing) {
             // lastSeenAt se refresca al volver a la mesa: si no, la
@@ -739,7 +740,7 @@ export const useGameState = () => {
         }
         const profile: StoredPlayerProfile = {
             profileId: createPlayerId(),
-            name: name.trim(),
+            name,
             avatarIdx,
             createdAt: Date.now(),
             lastSeenAt: Date.now(),
@@ -753,7 +754,7 @@ export const useGameState = () => {
 
     /** Devuelve false si el nombre ya está en la partida o se alcanzó el máximo. */
     const addPlayer = useCallback((name: string): boolean => {
-        const trimmed = stripTextControls(name).trim();
+        const trimmed = cleanPlayerName(name);
         if (!trimmed) return false;
         const prev = stateRef.current;
         if (prev.players.length >= GAME_LIMITS.MAX_PLAYERS) return false;
@@ -1312,7 +1313,7 @@ export const useGameState = () => {
             if (p.isImp) {
                 const word = p.isVanguardia && extraHint
                     ? `PISTAS: ${selectedHint} | ${extraHint}`
-                    : `PISTA: ${selectedHint}`;
+                    : impostorHintWord(selectedHint);
                 return {
                     ...p, word,
                     oracleChosen: !noRealHint,

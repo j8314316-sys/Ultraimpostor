@@ -1,7 +1,7 @@
 import { GamePlayer, CategoryData, PrismaData, PrismaDecision, InfinityVault, MatchLog } from '../../types';
 import { statsKeyForName } from '../identity';
 import { shouldApplyDecision } from './decisionGuard';
-import { pickHints } from '../lexicon/wordSelection';
+import { impostorHintWord, pickHints } from '../lexicon/wordSelection';
 
 /**
  * PROTOCOLO PRISMA: El Dilema del Infiltrado Solitario
@@ -128,7 +128,7 @@ export const applyPrismaDecision = (
             if (p.id === prismaData.activePlayerId) {
                 return {
                     ...p,
-                    word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : `PISTA: ${leaked[0]}`,
+                    word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0]),
                     prismaChoice: 'overload',
                     oracleChosen: false,
                     oracleTriggered: false

@@ -15,7 +15,7 @@ import { runVocalisProtocol } from './protocols/vocalis';
 import { pickExcludedCategory } from './protocols/vanguardia';
 import { calculateArchitectTrigger } from './protocols/architect';
 import { isEligibleForPrisma } from './protocols/prisma';
-import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints, architectAvailableWordCount, nextRotationCategory } from './lexicon/wordSelection';
+import { selectLexiconWord, generateSmartHint, generateVanguardHints, impostorHintWord, realHints, architectAvailableWordCount, nextRotationCategory } from './lexicon/wordSelection';
 import { TROLL_HINTS } from '../trollHints';
 import { clampImpostorCount, createPlayerId, normalizePlayerName, stableHistoryKey, statsKeyForName } from './identity';
 import { capWeightsRelative, streakWeight, PARANOIA_BREAK_THRESHOLD, PARANOIA_PANDORA_THRESHOLD, SIFON_TRIGGER_PROBABILITY, PRISMA_TRIGGER_PROBABILITY, PANDORA_MAX_PROBABILITY_PERCENT, MAGISTRADO_TRIGGER_PROBABILITY, ORACLE_MIN_DISTANCE, oracleTriggerProbability, oraclePositionWeight } from './core/balance';
@@ -285,7 +285,7 @@ export const generateGameData = (config: GameConfig): {
                 return `PISTA: ${noiseHint} (RUIDO)`;
             }
             const pairToUse = specificPair || catDataList[Math.floor(Math.random() * catDataList.length)];
-            return Math.random() > 0.5 ? `PISTA: ${categoryDisplayName(catName)}` : `PISTA: ${generateSmartHint(pairToUse)}`;
+            return Math.random() > 0.5 ? `PISTA: ${categoryDisplayName(catName)}` : impostorHintWord(generateSmartHint(pairToUse));
         };
 
         let localUsedTrollHints = history.usedTrollHints ? [...history.usedTrollHints] : [];
@@ -822,7 +822,7 @@ export const generateGameData = (config: GameConfig): {
             if (isVanguardia && vanguardiaCompensation === 'excluded_category') {
                 // Compensación suave: pista compartida de siempre y
                 // una categoría a la que la palabra no pertenece.
-                displayWord = `PISTA: ${sharedImpostorHint}`;
+                displayWord = impostorHintWord(sharedImpostorHint);
                 const excludedId = pickExcludedCategory(
                     catName, selectedCats, CATEGORY_IDS);
                 vanguardiaExcludedCategory = excludedId
@@ -831,7 +831,7 @@ export const generateGameData = (config: GameConfig): {
             } else if (isVanguardia) {
                  displayWord = generateVanguardHints(wordPair);
             } else {
-                 displayWord = useHintMode ? `PISTA: ${sharedImpostorHint}` : "ERES EL IMPOSTOR";
+                 displayWord = useHintMode ? impostorHintWord(sharedImpostorHint) : "ERES EL IMPOSTOR";
             }
         }
 

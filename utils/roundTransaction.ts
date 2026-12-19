@@ -34,7 +34,7 @@ import { pickExcludedCategory, pickOracleExtraHint } from './protocols/vanguardi
 import { getVault } from './core/vault';
 import { setOwnProperty, statsKeyForName, stableHistoryKey } from './identity';
 import { generateMemoryWords } from './memoryWordGenerator';
-import { generateSmartHint, generateVanguardHints, trimCategorySelectionTelemetry, realHints } from './lexicon/wordSelection';
+import { generateSmartHint, generateVanguardHints, impostorHintWord, trimCategorySelectionTelemetry, realHints } from './lexicon/wordSelection';
 import { globalWordUsageCount, globalWordUsageKey } from './categoryId';
 import { appendNightRecord, nightRecordFromLog, nightTotalAfterAppend } from './nightSummary';
 
@@ -145,13 +145,13 @@ export const applyWordToGameData = (
                 : undefined;
             word = extra
                 ? `PISTAS: ${options.oracleHint} | ${extra}`
-                : `PISTA: ${options.oracleHint}`;
+                : impostorHintWord(options.oracleHint);
         } else if (!options.hintMode) {
             word = 'ERES EL IMPOSTOR';
         } else if (p.isVanguardia && !excludedCompensation) {
             word = generateVanguardHints(wordPair);
         } else {
-            word = `PISTA: ${sharedImpostorHint}`;
+            word = impostorHintWord(sharedImpostorHint);
         }
         return {
             ...p, realWord: wordPair.civ, word, category: categoryId,
@@ -168,7 +168,13 @@ const pruneGlobalWordUsage = (
     const entries = Object.entries(usage);
     if (entries.length <= HISTORY_CAPS.globalWordUsageEntries) return usage;
     entries.sort((a, b) => b[1] - a[1]);
-    const kept = entries.slice(0, HISTORY_CAPS.globalWordUsageEntries);
+    // Reserva el hueco de la palabra actual: añadirla tras cortar a
+    // 3.000 dejaba 3.001 entradas (auditoría externa).
+    const keepPresent = entries
+        .slice(0, HISTORY_CAPS.globalWordUsageEntries)
+        .some(([key]) => key === keepWord);
+    const kept = entries.slice(
+        0, HISTORY_CAPS.globalWordUsageEntries - (keepPresent ? 0 : 1));
     const result = Object.fromEntries(kept);
     if (!(keepWord in result)) result[keepWord] = usage[keepWord] || 1;
     return result;
