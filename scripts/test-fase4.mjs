@@ -84,7 +84,7 @@ const profileView = read('components/progression/PlayerProfileView.tsx');
 check('estadísticas veraces: veces, récord y sesiones',
     statsSection.includes('impostorTimes(vault) > impostorTimes(mostImpostor)')
     && statsSection.includes('civilStreakMax')
-    && profileView.includes('>Sesiones</p>')
+    && profileView.includes('progression.counters.sessionsPlayed') && profileView.includes("'Sesiones'")
     && !profileView.includes('sessionsPlayed || progression.counters.consecutiveRoundsInSession'));
 const settingsDrawer = read('components/SettingsDrawer.tsx');
 const presetsSection = read('components/settings/PresetsSection.tsx');

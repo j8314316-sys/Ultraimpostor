@@ -133,8 +133,8 @@ const profile = read('components/progression/PlayerProfileView.tsx');
 ok(profile.includes('${MEDALS.length}') && profile.includes('${TROPHIES.length}') &&
    profile.includes('${COLLECTIBLES.length}') && !profile.includes('/75'),
     'perfil: contadores desde el catálogo, no /75 a mano');
-ok(profile.includes('readableOnDark(theme.accent)') && profile.includes('readableOnDark(progression.rank.color)'),
-    'perfil: acento y rango legibles sobre fondo casi negro');
+ok(profile.includes('readableAccent(theme)') && profile.includes('readableInkOnCard(theme, progression.rank.color)'),
+    'perfil: acento y rango legibles sobre la tarjeta del tema');
 ok(!profile.includes('opacity-30') && !profile.includes('opacity-20'),
     'perfil: bloqueados dentro del rango del contraste reforzado');
 // Diálogos centrados con scroll seguro (m-auto/my-auto, no items-center).
@@ -154,7 +154,7 @@ ok(css.includes('[data-contrast="high"] .opacity-80') && css.includes('[data-con
 ok(css.includes('.animate-flip-in') && css.includes('.animate-flip-out'),
     'volteo del temporizador definido en CSS');
 // Estados vacíos y textos.
-ok(read('components/settings/StatsSection.tsx').includes('Todavía no hay agentes con progresión'),
+ok(read('components/settings/StatsSection.tsx').includes('El velo aún no guarda trayectorias'),
     'clasificación vacía explicada');
 ok(read('components/UserCategoriesPanel.tsx').includes('Todavía no tienes categorías propias'),
     'categorías propias: estado vacío');

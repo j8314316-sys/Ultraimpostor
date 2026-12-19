@@ -407,7 +407,7 @@ ok(onboarding.includes('orden de jugadores del menú principal')
     && !read('App.tsx').includes('dismissIntro(); openManual'),
     'onboarding: orden de paso, Saltar siempre y Manual sin quemar la intro');
 ok(bank.includes('getPlayerColorForName(name, theme)') && bank.includes('data-dialog-initial')
-    && profile.includes('Perfil de jugador') && profile.includes('grid grid-cols-3')
+    && profile.includes('Ficha del agente') && profile.includes('grid grid-cols-3')
     && profile.includes('Sin desbloquear') && !profile.includes('PERFIL DE AGENTE'),
     'banco/perfil: avatar estable, sin robar teclado, colectables legibles');
 
@@ -634,10 +634,11 @@ ok(tintSites.every(([f, marker]) => read(f).includes(marker))
 // placeholder, medallas agrupadas con desbloqueadas primero y
 // progreso, trofeos por serie, filtro claro y scroll que resetea.
 const logrosProfile = read('components/progression/PlayerProfileView.tsx');
-ok(logrosProfile.includes("backgroundColor: '#0a0a0c'") && !logrosProfile.includes('rgba(0,0,0,0.96)'),
-    'logros: perfil opaco, sin texto fantasma de detras');
+ok(logrosProfile.includes('background: theme.bg') && logrosProfile.includes('fixed inset-0')
+    && !logrosProfile.includes("'#0a0a0c'"),
+    'perfil: pantalla completa con fondo del tema, sin panel negro fijo');
 ok(!read('utils/progression/xpCurves.ts').includes("icon: '⬜'")
-    && logrosProfile.includes("rank.icon === '⬜' ? '🌱'"),
+    && read('components/progression/progressionView.ts').includes("prog.rank.icon === '⬜' ? '🌱'"),
     'logros: sin placeholder ⬜ en rangos (tambien perfiles guardados)');
 ok(logrosProfile.includes('MEDAL_BLOCK_LABELS') && logrosProfile.includes('medalGroups')
     && logrosProfile.includes('tierRank[a.tier] - tierRank[b.tier]')
@@ -915,6 +916,27 @@ ok(!read('components/RoleContent.tsx').includes('border-dashed'),
 ok(read('components/IdentityCard.tsx').includes('TU ROL')
     && !read('components/IdentityCard.tsx').includes('IDENTIDAD CLASIFICADA'),
     'carta: pastilla «TU ROL» en vez de «IDENTIDAD CLASIFICADA»');
+
+// Jose 2026-12-19: diseño completo de progresión y perfil.
+// Lista con resumen de mesa, ordenación y tarjetas; perfil a
+// pantalla completa con vuelta, próximo desbloqueo y actividad
+// real de xpLog. Sin datos inventados ni ganadores de partida.
+const statsSection = read('components/settings/StatsSection.tsx');
+ok(statsSection.includes('Progresión de jugadores') && statsSection.includes('Resumen de progresión de la mesa')
+    && statsSection.includes('SORT_OPTIONS') && statsSection.includes('Mayor trayectoria de la mesa')
+    && statsSection.includes('El velo aún no guarda trayectorias'),
+    'progresión: resumen de mesa, ordenación, tarjetas y estado vacío cuidado');
+ok(statsSection.includes('Ver perfil completo de') && statsSection.includes('nearestMedal')
+    && !statsSection.includes('Clasificación de Agentes'),
+    'progresión: acceso a ficha completa y próximo desbloqueo real, sin podio');
+ok(logrosProfile.includes('Volver a la progresión de jugadores') && logrosProfile.includes('Ficha del agente')
+    && logrosProfile.includes('Próximo desbloqueo') && logrosProfile.includes('Actividad reciente')
+    && logrosProfile.includes('progression.xpLog'),
+    'perfil: pantalla completa con vuelta, próximo desbloqueo y actividad de xpLog');
+ok(!logrosProfile.includes("color: '#fff'") && !logrosProfile.includes("color: '#cbd5e1'")
+    && logrosProfile.includes('readableInkOnCard') && logrosProfile.includes('cardSurface'),
+    'perfil: colores del tema con tinta AA, sin blanco fijo de panel oscuro');
+
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

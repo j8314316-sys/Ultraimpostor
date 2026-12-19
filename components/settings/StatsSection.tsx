@@ -1,14 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { ThemeConfig, GameState } from '../../types';
-import { BarChart3, Trophy, Skull, Medal } from 'lucide-react';
+import { BarChart3, Trophy, Skull, Medal, ChevronRight, Sparkles, Eye } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { loadAllProgressions, createNewProgression } from '../../utils/progression/storage';
 import { normalizePlayerName, ownValue } from '../../utils/identity';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
+import { ERA_LABELS, TIER_LABELS, cleanRank, nearestMedal, unlockedMedals } from '../progression/progressionView';
+import { xpToNextLevel } from '../../utils/progression/xpCurves';
 import { withAlpha, readableAccent } from '../../utils/color';
 import { getVault } from '../../utils/core/vault';
+
+type ProgressionSort = 'xp' | 'level' | 'medals' | 'recent';
+const SORT_OPTIONS: { id: ProgressionSort; label: string }[] = [
+    { id: 'xp', label: 'Trayectoria' },
+    { id: 'level', label: 'Nivel' },
+    { id: 'medals', label: 'Medallas' },
+    { id: 'recent', label: 'Reciente' },
+];
 
 interface StatsSectionProps {
     gameState: GameState;
@@ -22,6 +31,7 @@ const MIN_ROUNDS_FOR_RATIO = 5;
 export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, searchQuery = '' }) => {
     // Hooks SIEMPRE antes de cualquier retorno (buscador incluido).
     const [profilePlayer, setProfilePlayer] = useState<string | null>(null);
+    const [sort, setSort] = useState<ProgressionSort>('xp');
 
     // El uid histórico es el nombre normalizado (sin acentos): nunca se
     // muestra crudo. Se resuelve al nombre visible de la mesa si está,
@@ -89,11 +99,34 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
         };
     }, [gameState.history.playerStats, gameState.history.roundCounter, progressions]);
 
-    // Leaderboard of progressions
-    const leaderboard = useMemo(
-        () => Object.values(progressions).sort((a, b) => b.totalXpAllTime - a.totalXpAllTime),
-        [progressions]
-    );
+    // Trayectorias de la mesa. Ordenar por XP/nivel/medallas/reciente
+    // es presentación: nadie «gana» partidas aquí, la app no lo sabe.
+    const leaderboard = useMemo(() => {
+        const all = Object.values(progressions);
+        const by: Record<ProgressionSort, (a: typeof all[number], b: typeof all[number]) => number> = {
+            xp: (a, b) => b.totalXpAllTime - a.totalXpAllTime,
+            level: (a, b) => (b.prestigeCount - a.prestigeCount) || (b.level - a.level) || (b.totalXpAllTime - a.totalXpAllTime),
+            medals: (a, b) => (unlockedMedals(b) - unlockedMedals(a)) || (b.totalXpAllTime - a.totalXpAllTime),
+            recent: (a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0),
+        };
+        return all.sort(by[sort]);
+    }, [progressions, sort]);
+
+    const mesaSummary = useMemo(() => ({
+        agents: leaderboard.length,
+        xp: leaderboard.reduce((sum, p) => sum + p.totalXpAllTime, 0),
+        medals: leaderboard.reduce((sum, p) => sum + unlockedMedals(p), 0),
+        prestiges: leaderboard.reduce((sum, p) => sum + p.prestigeCount, 0),
+    }), [leaderboard]);
+
+    // Próxima medalla de cada agente, con su historial real.
+    const nearestByUid = useMemo(() => {
+        const map = new Map<string, ReturnType<typeof nearestMedal>>();
+        for (const prog of leaderboard) {
+            map.set(prog.uid, nearestMedal(prog, getVault(prog.uid, gameState.history.playerStats)));
+        }
+        return map;
+    }, [leaderboard, gameState.history.playerStats]);
 
     if (!visible) return null;
 
@@ -150,63 +183,130 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                 </div>
             </ContentCard>
 
-            {/* Leaderboard Section */}
-            {leaderboard.length === 0 && (
-                <>
-                    <SectionHeader icon={<Medal size={16} />} title="Progresión acumulada" subtitle="XP por jugar · sin ganadores de partida" theme={theme} />
-                    <ContentCard theme={theme}>
-                        <p className="text-xs leading-snug" style={{ color: theme.sub }}>
-                            Todavía no hay agentes con progresión. En cuanto se reparta la primera ronda, aparecerán aquí.
+            {/* Progresión de jugadores */}
+            <SectionHeader icon={<Medal size={16} />} title="Progresión de jugadores" subtitle="XP por jugar y vivir protocolos · sin ganadores de partida" theme={theme} />
+            {leaderboard.length === 0 ? (
+                <ContentCard theme={theme}>
+                    <div className="flex flex-col items-center text-center gap-2 py-4">
+                        <span className="w-12 h-12 rounded-full flex items-center justify-center border" style={{ borderColor: withAlpha(theme.accent, '55'), color: readableAccent(theme) }}>
+                            <Eye size={20} aria-hidden="true" />
+                        </span>
+                        <p className="text-sm font-extrabold" style={{ color: theme.text }}>El velo aún no guarda trayectorias</p>
+                        <p className="text-xs leading-snug max-w-[260px]" style={{ color: theme.sub }}>
+                            En cuanto se reparta la primera ronda, cada agente aparecerá aquí con su nivel, sus medallas y su próximo desbloqueo.
                         </p>
-                    </ContentCard>
-                </>
-            )}
-            {leaderboard.length > 0 && (
-                <>
-                    <SectionHeader icon={<Medal size={16} />} title="Progresión acumulada" subtitle="XP por jugar · sin ganadores de partida" theme={theme} />
-                    <ContentCard theme={theme}>
-                        <div className="space-y-2">
-                            {leaderboard.map((prog, idx) => (
+                    </div>
+                </ContentCard>
+            ) : (
+                <ContentCard theme={theme}>
+                    {/* Resumen de la mesa */}
+                    <div className="grid grid-cols-4 gap-2 mb-4" aria-label="Resumen de progresión de la mesa">
+                        {[
+                            { value: mesaSummary.agents, label: mesaSummary.agents === 1 ? 'Agente' : 'Agentes' },
+                            { value: mesaSummary.xp.toLocaleString('es-ES'), label: 'XP de mesa' },
+                            { value: mesaSummary.medals, label: 'Medallas' },
+                            { value: mesaSummary.prestiges, label: 'Prestigios' },
+                        ].map(item => (
+                            <div key={item.label} className="text-center rounded-xl border px-1 py-2" style={{ borderColor: withAlpha(theme.border, '45'), backgroundColor: withAlpha(theme.accent, '0d') }}>
+                                <p className="text-base font-black leading-none" style={{ color: theme.text }}>{item.value}</p>
+                                <p className="ev-eyebrow mt-1" style={{ color: theme.sub }}>{item.label}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Ordenación */}
+                    <div role="group" aria-label="Ordenar jugadores" className="flex gap-1 p-1 rounded-xl mb-3" style={{ backgroundColor: withAlpha(theme.border, '2e') }}>
+                        {SORT_OPTIONS.map(option => (
+                            <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={sort === option.id}
+                                onClick={() => setSort(option.id)}
+                                className="flex-1 min-w-0 min-h-[44px] rounded-lg text-xs font-extrabold transition-colors"
+                                style={{
+                                    backgroundColor: sort === option.id ? withAlpha(theme.accent, '33') : 'transparent',
+                                    color: sort === option.id ? readableAccent(theme) : theme.sub,
+                                }}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="space-y-2.5">
+                        {leaderboard.map((prog, idx) => {
+                            const rank = cleanRank(prog);
+                            const { current, needed, progress } = xpToNextLevel(prog.xp, prog.era);
+                            const isSupremo = prog.era === 'supremo';
+                            const medals = unlockedMedals(prog);
+                            const nearest = nearestByUid.get(prog.uid);
+                            const featured = sort === 'xp' && idx === 0 && leaderboard.length > 1;
+                            const ring = 2 * Math.PI * 21;
+                            return (
                                 <button
                                     key={prog.uid}
                                     type="button"
                                     onClick={() => setProfilePlayer(prog.uid)}
-                                    aria-label={`Ver perfil de ${displayName(prog.uid)}`}
-                                    className="w-full min-h-[44px] flex items-center justify-between p-3 rounded-xl border transition-all active:scale-[0.99] text-left hover:bg-white/5"
+                                    aria-label={`Ver perfil completo de ${displayName(prog.uid)}, nivel ${prog.level}, ${prog.totalXpAllTime.toLocaleString('es-ES')} XP`}
+                                    className="w-full text-left rounded-2xl border p-3.5 transition-transform active:scale-[0.99]"
                                     style={{
-                                        backgroundColor: 'rgba(255,255,255,0.01)',
-                                        borderColor: withAlpha(theme.border, '30')
+                                        backgroundColor: featured ? withAlpha(theme.accent, '14') : withAlpha(theme.border, '14'),
+                                        borderColor: featured ? withAlpha(theme.accent, '88') : withAlpha(theme.border, '45'),
                                     }}
                                 >
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <div
-                                            className="w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0"
-                                            style={{
-                                                backgroundColor: idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? '#cd7f32' : withAlpha(theme.sub, '40'),
-                                                color: idx <= 2 ? '#000' : theme.text
-                                            }}
-                                        >
-                                            {idx + 1}
-                                        </div>
-                                        <div className="min-w-0">
-                                            <span className="text-xs font-bold block break-words" style={{ color: theme.text }}>
-                                                {displayName(prog.uid)}
+                                    {featured && (
+                                        <span className="inline-flex items-center gap-1 ev-eyebrow mb-2" style={{ color: readableAccent(theme) }}>
+                                            <Sparkles size={11} aria-hidden="true" /> Mayor trayectoria de la mesa
+                                        </span>
+                                    )}
+                                    <span className="flex items-center gap-3">
+                                        {/* Anillo de nivel */}
+                                        <span className="relative w-[52px] h-[52px] shrink-0" aria-hidden="true">
+                                            <svg viewBox="0 0 52 52" className="w-full h-full -rotate-90">
+                                                <circle cx="26" cy="26" r="21" fill="none" strokeWidth="4" style={{ stroke: withAlpha(theme.border, '66') }} />
+                                                <circle cx="26" cy="26" r="21" fill="none" strokeWidth="4" strokeLinecap="round"
+                                                    strokeDasharray={ring} strokeDashoffset={ring * (1 - (isSupremo ? 1 : progress))}
+                                                    style={{ stroke: prog.rank.color }} />
+                                            </svg>
+                                            <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                                                <span className="text-base">{rank.icon}</span>
+                                                <span className="text-[10px] font-black mt-0.5" style={{ color: theme.text }}>{isSupremo ? '∞' : `Nv.${prog.level}`}</span>
                                             </span>
-                                            <span className="text-[11px] font-mono block" style={{ color: theme.sub }}>
-                                                XP: {prog.totalXpAllTime.toLocaleString('es-ES')}
+                                        </span>
+                                        <span className="flex-1 min-w-0">
+                                            <span className="flex items-baseline gap-2 min-w-0">
+                                                <span className="text-sm font-black break-words" style={{ color: theme.text }}>{displayName(prog.uid)}</span>
+                                                <span className="text-[11px] font-mono shrink-0" style={{ color: theme.sub }}>#{idx + 1}</span>
                                             </span>
-                                        </div>
-                                    </div>
-                                    <ProgressionBadge
-                                        progression={prog}
-                                        theme={theme}
-                                        compact
-                                    />
+                                            <span className="block text-[11px] font-bold uppercase tracking-wide break-words" style={{ color: theme.sub }}>
+                                                {rank.title} · {ERA_LABELS[prog.era]}{prog.prestigeCount > 0 ? ` · ✦ Prestigio ×${prog.prestigeCount}` : ''}
+                                            </span>
+                                            {/* Barra XP al siguiente nivel */}
+                                            <span className="block h-1.5 rounded-full mt-2 overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '55') }} role="progressbar" aria-valuemin={0} aria-valuemax={needed || 1} aria-valuenow={current} aria-label={`XP hacia el siguiente nivel de ${displayName(prog.uid)}`}>
+                                                <span className="block h-full rounded-full" style={{ width: `${Math.round((isSupremo ? 1 : progress) * 100)}%`, backgroundColor: prog.rank.color }} />
+                                            </span>
+                                            <span className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[11px] font-semibold" style={{ color: theme.sub }}>
+                                                <span>{prog.totalXpAllTime.toLocaleString('es-ES')} XP</span>
+                                                <span>{medals} {medals === 1 ? 'medalla' : 'medallas'}</span>
+                                                <span>{prog.trophies.length} {prog.trophies.length === 1 ? 'trofeo' : 'trofeos'}</span>
+                                                <span>{prog.counters.sessionsPlayed} {prog.counters.sessionsPlayed === 1 ? 'sesión' : 'sesiones'}</span>
+                                            </span>
+                                            {nearest && nearest.remaining > 0 && (
+                                                <span className="block text-[11px] mt-1" style={{ color: theme.sub }}>
+                                                    Cerca de <strong style={{ color: theme.text }}>{nearest.name}</strong> ({TIER_LABELS[nearest.nextTier]}): {nearest.value.toLocaleString('es-ES')}/{nearest.threshold.toLocaleString('es-ES')}
+                                                </span>
+                                            )}
+                                        </span>
+                                        <ChevronRight size={18} className="shrink-0" style={{ color: theme.sub }} aria-hidden="true" />
+                                    </span>
                                 </button>
-                            ))}
-                        </div>
-                    </ContentCard>
-                </>
+                            );
+                        })}
+                    </div>
+                    <p className="text-[11px] leading-snug mt-3" style={{ color: theme.sub }}>
+                        Toca un agente para ver su ficha completa. La progresión premia participar y vivir protocolos, nunca ganar: la app no sabe quién ganó.
+                    </p>
+                </ContentCard>
             )}
 
             {/* Player Profile View Overlay */}
