@@ -35,6 +35,9 @@ interface SwipeRevealCardProps {
         va antes de ver la palabra, como siempre); al confirmar, el
         contenido pasa a ser el rol sin cambiar el marco exterior. */
     decisionContent?: React.ReactNode;
+    /** Decisión abierta tras deslizar: carta estirada y cabecera
+        compacta, igual que en hold (Jose, 2026-12-19). */
+    decisionStretched?: boolean;
     /** Renuncia fase 1: avanzar a la decisión sin tapar ni salir de
         la carcasa (antes caía a carta hold y se delataba). */
     onRenunciaContinue?: () => void;
@@ -60,7 +63,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     onOracleConfirm,
     oracleHints,
     decisionContent,
-    onRenunciaContinue
+    onRenunciaContinue,
+    decisionStretched = false
 }) => {
     const [isRevealed, setIsRevealed] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -364,19 +368,20 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             }}
         >
             <div
-                className="mb-4 flex flex-col items-center gap-2 animate-in fade-in slide-in-from-top duration-700 max-w-full"
+                className={`${decisionStretched ? 'mb-2 gap-1' : 'mb-4 gap-2'} flex flex-col items-center animate-in fade-in slide-in-from-top duration-700 max-w-full`}
                 style={{
                     opacity: isExiting ? 0 : 1,
                     transform: isExiting ? 'translate3d(0, -20px, 0)' : 'translate3d(0, 0, 0)',
-                    transition: 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms cubic-bezier(0.16, 1, 0.3, 1)'
+                    transition: 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms cubic-bezier(0.16, 1, 0.3, 1), margin-bottom var(--ev-dur-slow) var(--ev-ease-out), gap var(--ev-dur-slow) var(--ev-ease-out)'
                 }}
             >
                 <div
-                    className="w-12 h-12 rounded-full border-4 flex items-center justify-center relative overflow-hidden shrink-0"
+                    className={`${decisionStretched ? 'w-8 h-8' : 'w-12 h-12'} rounded-full border-4 flex items-center justify-center relative overflow-hidden shrink-0`}
                     style={{
                         borderColor: color,
                         backgroundColor: `${color}15`,
-                        boxShadow: `0 0 30px ${color}30`
+                        boxShadow: `0 0 30px ${color}30`,
+                        transition: 'width var(--ev-dur-slow) var(--ev-ease-out), height var(--ev-dur-slow) var(--ev-ease-out)'
                     }}
                 >
                     <div
@@ -388,10 +393,10 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     </span>
                 </div>
                 <div className="text-center max-w-full">
-                    <h2 className="font-extrabold mb-1 break-words max-w-full leading-tight" style={{ color: theme.text, fontSize: 'clamp(1.25rem, 7vw, 1.5rem)' }}>
+                    <h2 className="font-extrabold break-words max-w-full leading-tight" style={{ color: theme.text, fontSize: decisionStretched ? 'clamp(1.1rem, 6vw, 1.25rem)' : 'clamp(1.25rem, 7vw, 1.5rem)', marginBottom: decisionStretched ? 0 : 4, transition: 'font-size var(--ev-dur-slow) var(--ev-ease-out), margin-bottom var(--ev-dur-slow) var(--ev-ease-out)' }}>
                         {player.name}
                     </h2>
-                    <p className="ev-eyebrow" style={{ color: theme.sub }}>
+                    <p aria-hidden={decisionStretched} className="ev-eyebrow" style={{ color: theme.sub, maxHeight: decisionStretched ? 0 : 24, opacity: decisionStretched ? 0 : 1, overflow: 'hidden', transition: 'max-height var(--ev-dur-slow) var(--ev-ease-out), opacity var(--ev-dur-fast) ease-out' }}>
                         {isRevealed ? 'Carta revelada' : 'Tu turno'}
                     </p>
                 </div>
@@ -406,7 +411,12 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                     // todo el ancho útil (364px a 412px), acotado
                     // solo por el alto real (OnePlus 9, 100dvh).
                     width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))',
-                    maxHeight: 'calc(100dvh - 19rem)',
+                    // Estirada en decisión: 485 -> 588 px a 412×915,
+                    // igual que hold; en pantallas bajas manda el
+                    // tope 100dvh-14rem y el scroll interior.
+                    height: decisionStretched ? 'min(588px, calc(100dvh - 14rem))' : 'min(485px, calc(100dvh - 19rem), calc((100vw - 3rem) * 4 / 3))',
+                    maxHeight: decisionStretched ? 'calc(100dvh - 10rem)' : 'calc(100dvh - 19rem)',
+                    transition: 'height var(--ev-dur-slow) var(--ev-ease-out)',
                 }}
             >
                 {/* Aura con máscara: se extiende 18px por lado y muere

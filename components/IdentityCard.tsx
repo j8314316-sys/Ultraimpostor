@@ -46,6 +46,11 @@ interface Props {
         se ve en ese mismo marco sin exigir un segundo hold. */
     decisionContent?: React.ReactNode;
     onDecisionOpenChange?: (open: boolean) => void;
+    /** Decisión abierta tras el gesto: la carta se estira y la
+        cabecera se compacta para ver las opciones de un vistazo
+        (propuesta de Jose, 2026-12-19). Solo tras revelar: antes
+        del gesto la silueta es la de siempre. */
+    decisionStretched?: boolean;
 }
 
 export const IdentityCard: React.FC<Props> = ({ 
@@ -72,7 +77,8 @@ export const IdentityCard: React.FC<Props> = ({
     reviewMode = false,
     specialHoldType,
     decisionContent,
-    onDecisionOpenChange
+    onDecisionOpenChange,
+    decisionStretched = false
 }) => {
     const [isHolding, setIsHolding] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
@@ -384,6 +390,14 @@ export const IdentityCard: React.FC<Props> = ({
         }
     }, [isButtonVisible]);
     const isOracleLockedOpen = player.isOracle && !oracleSelectionMade && isHolding;
+    const stretched = decisionStretched && !reviewMode;
+    // Estiramiento de decisión: 485 -> 588 px a 412×915 (+103),
+    // con la duración lenta del sistema de movimiento; modo
+    // ligero y movimiento reducido lo dejan casi instantáneo
+    // (index.css recorta toda transición). En pantallas bajas el
+    // tope 100dvh-14rem deja el scroll interior de DecisionShell
+    // como red de seguridad, sin solapes.
+    const stretchTransition = 'height var(--ev-dur-slow) var(--ev-ease-out)';
 
     // Carta a tamaño completo (364px a 412px): quedan 24px por
     // lado hasta el borde de pantalla. Spread negativo para que
@@ -428,7 +442,7 @@ export const IdentityCard: React.FC<Props> = ({
     // la zona de scroll el cartel elevado sale por el borde
     // superior y queda recortado (OnePlus 9, 2026-12-15).
     return (
-        <div className={`flex flex-col items-center ${reviewMode ? 'gap-3 pt-4' : 'gap-6 pt-8'} w-full max-w-sm z-10 relative`}>
+        <div className={`flex flex-col items-center ${reviewMode ? 'gap-3 pt-4' : stretched ? 'gap-3 pt-2' : 'gap-6 pt-8'} w-full max-w-sm z-10 relative`} style={{ transition: 'gap var(--ev-dur-slow) var(--ev-ease-out), padding-top var(--ev-dur-slow) var(--ev-ease-out)' }}>
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
             {/* Al mantener, la carta se eleva 40px (+7,3 de escala):
@@ -437,8 +451,10 @@ export const IdentityCard: React.FC<Props> = ({
                 dejaba el cartel montado sobre el borde, OnePlus 9
                 2026-12-15). En revisión la elevación es menor y el
                 cartel sube menos. */}
-            <div className={`relative z-20 text-center transition-transform duration-300 ease-out origin-center ${isHolding ? (reviewMode ? 'scale-95 -translate-y-4' : 'scale-95 -translate-y-8') : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 py-3 max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
-                <p style={{ color: theme.sub }} className="ev-eyebrow mb-2">Tu carta</p>
+            <div className={`relative z-20 text-center origin-center ${isHolding ? (reviewMode ? 'scale-95 -translate-y-4' : 'scale-95 -translate-y-8') : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 ${stretched ? 'py-2' : 'py-3'} max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border, transition: 'transform 300ms ease-out, padding var(--ev-dur-slow) var(--ev-ease-out)' }}>
+                {/* En decisión «TU CARTA» desaparece y el nombre se
+                    eleva: el hueco va a la carta estirada. */}
+                <p aria-hidden={stretched} style={{ color: theme.sub, maxHeight: stretched ? 0 : 24, opacity: stretched ? 0 : 1, marginBottom: stretched ? 0 : 8, overflow: 'hidden', transition: 'max-height var(--ev-dur-slow) var(--ev-ease-out), opacity var(--ev-dur-fast) ease-out, margin-bottom var(--ev-dur-slow) var(--ev-ease-out)' }} className="ev-eyebrow">Tu carta</p>
                 
                 {/* Contenedor relativo para alojar el Aura debajo del texto */}
                 <div className="relative flex justify-center items-center min-h-10 w-full">
@@ -447,7 +463,7 @@ export const IdentityCard: React.FC<Props> = ({
                     <h2
                         className="font-bold absolute pointer-events-none text-center leading-tight"
                         style={{
-                            fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
+                            fontSize: stretched ? 'clamp(1.25rem, 7vw, 1.75rem)' : 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
                             color: 'transparent',
                             // Usamos un easing elástico/smooth para el tamaño
@@ -467,9 +483,9 @@ export const IdentityCard: React.FC<Props> = ({
                     <h2
                         className={`font-bold relative z-10 break-words max-w-full text-center leading-tight `}
                         style={{
-                            fontSize: 'clamp(1.5rem, 8vw, 2.25rem)',
+                            fontSize: stretched ? 'clamp(1.25rem, 7vw, 1.75rem)' : 'clamp(1.5rem, 8vw, 2.25rem)',
                             fontFamily: theme.font,
-                            transition: 'transform 700ms cubic-bezier(0.16, 1, 0.3, 1), color 300ms ease',
+                            transition: 'font-size var(--ev-dur-slow) var(--ev-ease-out), transform 700ms cubic-bezier(0.16, 1, 0.3, 1), color 300ms ease',
                             transform: isIntroAnim ? 'scale(1.2)' : 'scale(1)',
                             // QA: el degradado blanco→color se lavaba sobre
                             // las manchas pastel. Nombre en color de texto
@@ -485,7 +501,7 @@ export const IdentityCard: React.FC<Props> = ({
 
             {/* Tamaño de antes del PR #16: todo el ancho útil
                 (364px a 412px), acotado solo por el alto. */}
-            <div className="aspect-[3/4] relative mx-auto" style={{ width: reviewMode ? 'min(100%, calc((100dvh - 24rem) * 0.75))' : 'min(100%, calc((100dvh - 21rem) * 0.75))', transition: 'transform 0.3s ease-out' }}>
+            <div className="aspect-[3/4] relative mx-auto" style={{ width: reviewMode ? 'min(100%, calc((100dvh - 24rem) * 0.75))' : 'min(100%, calc((100dvh - 21rem) * 0.75))', height: reviewMode ? undefined : stretched ? 'min(588px, calc(100dvh - 14rem))' : 'min(485px, calc(100dvh - 21rem), calc((100vw - 3rem) * 4 / 3))', transition: `transform 0.3s ease-out, ${stretchTransition}` }}>
                 {/* Aura: se extiende 18px por lado y la máscara
                     horizontal la lleva a alfa 0 al final de esos 18px,
                     es decir 6px ANTES del borde de pantalla (margen
@@ -588,7 +604,14 @@ export const IdentityCard: React.FC<Props> = ({
                             </div>
                         </div>
                     ) : (
-                    <div className={`absolute inset-0 z-10 flex flex-col ${(isHolding || isArchitectLoading) ? (reviewMode ? 'justify-start pt-4 pb-12' : 'justify-start pt-8 pb-12') : 'justify-between py-8'} px-6 transition-none`}>
+                    // pt-14 al mantener: fila superior reservada para
+                    // la píldora de soltar (top-3, ~28px)
+                    // y la insignia de decisión pendiente, para que
+                    // ningún badge en flujo (TESTIGO, ROL
+                    // TRANSFERIDO, FILTRADO, ALCALDE) se pise con
+                    // ellas (captura de Jose, 2026-12-19). Igual
+                    // para todos al mantener: silueta intacta.
+                    <div className={`absolute inset-0 z-10 flex flex-col ${(isHolding || isArchitectLoading) ? (reviewMode ? 'justify-start pt-12 pb-12' : 'justify-start pt-14 pb-12') : 'justify-between py-8'} px-6 transition-none`}>
                         {(!isHolding && !isArchitectLoading) ? (
                             <>
                                 <div className="w-full text-center">
@@ -657,7 +680,7 @@ export const IdentityCard: React.FC<Props> = ({
                 {isHolding ? 'Carta revelada.' : ''}
             </div>
             {!hideNextAction && (
-            <div className="h-14 w-full flex items-center justify-center relative">
+            <div className={`${stretched ? 'h-0' : 'h-14'} w-full flex items-center justify-center relative overflow-hidden`} style={{ transition: stretchTransition }}>
                 <button
                     ref={nextButtonRef}
                     onClick={() => { if (isButtonVisible) { vibrate(20); nextAction(totalViewTime.current); } }}

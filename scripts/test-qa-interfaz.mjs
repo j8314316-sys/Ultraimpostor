@@ -41,9 +41,14 @@ ok(card.includes('color: theme.text'), 'nombre en color de texto del tema');
 ok(card.includes('Mantener pulsado</p>') && card.includes('rounded-full border'), 'textos de acción sobre pastilla sólida');
 const revealing = read('components/views/RevealingView.tsx');
 ok(revealing.includes('background: theme.cardBg'), 'puerta neutra con fondo sólido');
-ok(/Abandonar ronda/.test(revealing) && revealing.includes('min-h-[44px] max-w-full')
-    && !revealing.includes('absolute bottom-[calc(0.75rem'),
-    'Abandonar ronda ≥44px, en flujo y sin desbordar a 412px');
+// Abandonar vive en el pie en flujo de RevealingView (contenedor
+// relativo de alto animado); dentro se desliza a la fila única en
+// decisión, acotado al 46% para no pisar chip/puntos a 412px.
+ok(/Abandonar ronda/.test(revealing) && revealing.includes('min-h-[44px] px-4 border text-xs')
+    && revealing.includes("maxWidth: decisionStretched ? '46%' : '100%'")
+    && !revealing.includes('absolute bottom-[calc(0.75rem')
+    && !revealing.includes('fixed bottom'),
+    'Abandonar ronda ≥44px, en el pie en flujo y sin desbordar a 412px');
 
 // 2. Medalla/desbloqueo sobre panel sólido, sin blur.
 const unlock = read('components/progression/UnlockNotification.tsx');

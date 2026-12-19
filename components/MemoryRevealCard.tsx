@@ -24,6 +24,9 @@ interface Props {
         cuenta atrás ni badges (la decisión va antes de ver la
         palabra, como siempre); al confirmar empieza la memorización. */
     decisionContent?: React.ReactNode;
+    /** Decisión abierta tras el gesto: marco estirado y cabecera
+        compacta, igual que en hold (Jose, 2026-12-19). */
+    decisionStretched?: boolean;
 }
 
 export const MemoryRevealCard: React.FC<Props> = ({
@@ -36,7 +39,8 @@ export const MemoryRevealCard: React.FC<Props> = ({
     seed,
     partyAlcoholFree = false,
     discreetMode = true,
-    decisionContent
+    decisionContent,
+    decisionStretched = false
 }) => {
     // Segundos reales con el tiempo extra opt-in aplicado: la
     // cuenta, los textos y la barra usan este mismo número.
@@ -307,7 +311,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                                 <span aria-hidden="true">{timeLeft}s</span>
                             </span>
                         </div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-center" style={{ color: theme.sub }}>
+                        <p aria-hidden={decisionStretched} className="text-[10px] font-black uppercase tracking-widest text-center" style={{ color: theme.sub, maxHeight: decisionStretched ? 0 : 24, opacity: decisionStretched ? 0 : 1, overflow: 'hidden', transition: 'max-height var(--ev-dur-slow) var(--ev-ease-out), opacity var(--ev-dur-fast) ease-out' }}>
                             Carta de {player.name} · memoriza las palabras
                         </p>
                     </div>
@@ -315,8 +319,8 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     {/* Decisión especial: mismo marco Memoria, sin
                         palabras ni badges hasta confirmar. */}
                     {decisionContent ? (
-                        <div className="order-3 w-full my-4 rounded-xl border-2 overflow-hidden h-[min(28rem,calc(100dvh-18rem))]"
-                            style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}>
+                        <div className={`order-3 w-full ${decisionStretched ? 'my-2' : 'my-4'} rounded-xl border-2 overflow-hidden`}
+                            style={{ borderColor: theme.border, backgroundColor: theme.cardBg, height: decisionStretched ? 'min(588px, calc(100dvh - 14rem))' : 'min(28rem, calc(100dvh - 18rem))', transition: 'height var(--ev-dur-slow) var(--ev-ease-out), margin var(--ev-dur-slow) var(--ev-ease-out)' }}>
                             {decisionContent}
                         </div>
                     ) : paused ? (
@@ -409,7 +413,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         mantiene visualmente arriba): con TalkBack las
                         palabras perecederas se leen antes que Nexus/
                         Fiesta/filtraciones, con la cuenta corriendo. */}
-                    <div className="order-2 flex flex-wrap justify-center content-start gap-2 mt-1 min-h-[44px] w-full">
+                    <div className={`order-2 flex flex-wrap justify-center content-start gap-2 mt-1 w-full overflow-hidden ${decisionStretched ? 'min-h-0 h-0' : 'min-h-[44px]'}`} style={{ transition: 'height var(--ev-dur-slow) var(--ev-ease-out), min-height var(--ev-dur-slow) var(--ev-ease-out)' }}>
                             {!paused && !decisionContent && badges.map(badge => (
                                 <span
                                     key={badge.label}

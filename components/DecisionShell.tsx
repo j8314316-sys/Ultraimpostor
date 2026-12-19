@@ -66,7 +66,7 @@ export const DecisionShell: React.FC<ShellProps> = ({
             role="group"
             aria-label={`Decisión privada de ${playerName}`}
             className={compact
-                ? 'flex flex-col h-full w-full items-center px-4 pt-4 overflow-hidden relative z-10 animate-in fade-in duration-200'
+                ? 'flex flex-col h-full w-full items-center px-4 pt-3 overflow-hidden relative z-10 animate-in fade-in duration-200'
                 : 'flex flex-col h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] overflow-y-auto overflow-x-hidden relative z-10 animate-in slide-in-from-bottom-4 duration-500'}
         >
             <div className={`w-full ${compact ? '' : 'max-w-sm'} flex items-start justify-between gap-2`}>
@@ -97,7 +97,7 @@ export const DecisionShell: React.FC<ShellProps> = ({
                 conserva su alto natural y el exceso hace scroll
                 interior, con confirmar fijo al pie. */}
             <div className={compact
-                ? 'w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-2 my-3 [&>*]:shrink-0'
+                ? 'w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-2 my-2 [&>*]:shrink-0'
                 : 'w-full max-w-sm flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-3 my-4 [&>*]:shrink-0'}>
                 {children}
             </div>

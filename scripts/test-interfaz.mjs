@@ -274,6 +274,43 @@ ok(!read('components/RenunciaResultBadge.tsx').includes('absolute top-4')
     && !roleContent.includes('absolute -top-6')
     && read('components/IdentityCard.tsx').includes('pt-6 pb-24 px-6'),
     'carta: píldoras en flujo sin solapar icono y Ocultar con hueco reservado');
+// Carta estirada en decisión (propuesta de Jose, 2026-12-19): con
+// la decisión abierta tras el gesto, la carta crece 485 -> 588 px
+// en hold/swipe/Memoria, la cabecera pierde «TU CARTA» y el pie se
+// encoge a una fila; las tres opciones (~380) caben de un vistazo
+// (588 - pt12 - cabecera60 - márgenes16 - nota25 - confirmar61 =
+// 414 > 380) y el total (columna ~670 + pie 60 + raíz 28 = 758)
+// cabe en 915 sin scroll de pantalla. En pantallas bajas el tope
+// 100dvh-14rem deja el scroll interior como red de seguridad.
+// Antes del gesto no hay estiramiento: silueta intacta.
+{
+    const idc = read('components/IdentityCard.tsx');
+    const swc = read('components/SwipeRevealCard.tsx');
+    const mem = read('components/MemoryRevealCard.tsx');
+    ok(revealingView.includes('decisionOpen && !!decisionContent && !decisionHidden')
+        && (revealingView.match(/decisionStretched=\{decisionStretched\}/g) || []).length === 3,
+        'carta estirada: solo con la decisión abierta tras el gesto, en los tres métodos');
+    ok([idc, swc, mem].every(src => src.includes('min(588px, calc(100dvh - 14rem))')
+        && src.includes('var(--ev-dur-slow)'))
+        && 588 - 12 - 60 - 16 - 25 - 61 > 380
+        && 670 + 60 + 28 < 915,
+        'carta estirada: 588px animados, opciones de un vistazo a 412×915');
+    ok(idc.includes('maxHeight: stretched ? 0 : 24')
+        && swc.includes('maxHeight: decisionStretched ? 0 : 24')
+        && revealingView.includes('height: decisionStretched ? 48 :')
+        && revealingView.includes("left: decisionStretched ? '100%' : '50%'"),
+        'carta estirada: cabecera sin TU CARTA y pie en una sola fila');
+    // Píldora «Suelta para ocultar» contra badges en flujo: fila
+    // superior reservada al mantener (pt-14=56 > top-3+28 de la
+    // píldora y > insignia de decisión pendiente), igual para
+    // todos; ningún badge (TESTIGO/ROL TRANSFERIDO/FILTRADO/
+    // ALCALDE) puede pisarla en hold, y en swipe/Memoria no hay
+    // píldora sobre la carta.
+    ok(idc.includes("'justify-start pt-14 pb-12'")
+        && idc.includes('absolute top-3 left-3 z-30')
+        && 56 > 12 + 28 && 56 > 16 + 28,
+        'hold: píldora y badges sin solape, fila superior reservada');
+}
 for (const f of ['ArchitectCuration', 'RenunciaDecisionView', 'SifonDecisionView', 'PrismaDecisionView']) {
     const src = read(`components/${f}.tsx`);
     ok(src.includes('DecisionShell') && src.includes('discreetMode')
