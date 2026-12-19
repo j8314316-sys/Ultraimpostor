@@ -118,7 +118,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
             
             {/* Oracle Warning Badge (Top Right of Card Content) */}
             {player.isImp && player.oracleChosen && (
-                <div className="absolute -top-2 -right-4 z-30 animate-in slide-in-from-top fade-in duration-500 delay-300">
+                <div className="flex-none flex justify-center mb-1 animate-in fade-in duration-500 delay-300">
                     <div
                         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border ${discreetMode ? '' : 'border-violet-500/50 shadow-[0_0_15px_rgba(139,92,246,0.4)]'}`}
                         style={{ backgroundColor: discreetMode ? theme.cardBg : 'rgba(139, 92, 246, 0.15)', borderColor: discreetMode ? theme.border : undefined }}
@@ -142,7 +142,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
 
             {/* ✨ MAGISTRADO BADGE */}
             {player.isAlcalde && !player.isImp && (
-                <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-40 w-full animate-in slide-in-from-top duration-700">
+                <div className="flex-none w-full mb-1 animate-in fade-in duration-700">
                     <div className="flex flex-col items-center">
                         <div 
                             className="md-alcalde-badge flex items-center gap-2 px-4 py-2 rounded-full shadow-lg border-b-2"
@@ -448,7 +448,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                         )}
 
                         {player.isWitness && (
-                          <div className={`mt-6 w-full border rounded-xl p-4 animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : 'bg-purple-900/20 border-purple-500/30'}`}
+                          <div className={`mt-3 w-full shrink-0 border rounded-xl p-3 animate-in fade-in slide-in-from-bottom duration-500 ${discreetMode ? '' : 'bg-purple-900/20 border-purple-500/30'}`}
                             style={discreetMode ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                             <div className={`flex items-center gap-2 mb-2 border-b pb-2 ${discreetMode ? '' : 'border-purple-500/20'}`} style={discreetMode ? { borderColor: theme.border } : undefined}>
                               <Eye size={14} className={discreetMode ? '' : 'text-purple-400'} style={{ color: theme.text }} />
@@ -467,7 +467,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                               </span>
                             </div>
                             
-                            <p className="text-[11px] text-center mt-3 leading-relaxed" style={{ color: theme.sub }}>
+                            <p className="text-[11px] text-center mt-2 leading-relaxed" style={{ color: theme.sub }}>
                               Alguien más ha asumido la carga. No sabes quién es.
                             </p>
                           </div>

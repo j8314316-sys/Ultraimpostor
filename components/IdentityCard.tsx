@@ -562,7 +562,7 @@ export const IdentityCard: React.FC<Props> = ({
                     {decisionOpen && decisionContent ? (
                         <div className="absolute inset-0 z-30 touch-pan-y" onPointerDown={e => e.stopPropagation()}>{decisionContent}</div>
                     ) : roleOpen ? (
-                        <div className="absolute inset-0 z-10 flex flex-col justify-start pt-8 pb-12 px-6">
+                        <div className="absolute inset-0 z-10 flex flex-col justify-start pt-6 pb-24 px-6">
                             <RoleContent
                                 player={player}
                                 theme={theme}

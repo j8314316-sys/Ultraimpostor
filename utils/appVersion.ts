@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.6';
+export const APP_VERSION = '12.7';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,14 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.7',
+        date: '2026-12-19',
+        notes: [
+            'Las cartas de decisión de Renuncia y Sifón ya no se cortan ni se pisan: cada opción se lee entera y, si no caben, se desplaza dentro de la carta con el botón de confirmar siempre a la vista.',
+            'La píldora de testigo y la caja de información privilegiada ya no quedan tapadas por el icono ni por el botón Ocultar.',
+        ],
+    },
     {
         version: '12.6',
         date: '2026-12-19',

@@ -255,6 +255,25 @@ const shell = read('components/DecisionShell.tsx');
 ok(shell.includes('ev-action-bar') && shell.includes('discreetMode ? <Fingerprint')
     && shell.includes('ev-selected') && !shell.includes('aria-hidden={!'),
     'decisiones: confirmar fijo, discreto neutro, selección check+anillo');
+// Cartas de decisión cortadas (capturas de Jose, OnePlus 9,
+// 2026-12-19): a 412×915 la carta mide 364×485; cabecera (~64) +
+// nota (~24) + confirmar fijo (~72) dejan ~300 px para opciones, y
+// las tres de Renuncia/Sifón suman ~380 px a alto natural. Sin
+// shrink-0, flex encogía cada opción bajo su contenido y el texto
+// se salía pisando la siguiente. Con shrink-0 conservan su alto y
+// el exceso hace scroll interior; la carta no se encoge.
+ok(shell.includes('[&>*]:shrink-0') && shell.includes('shrink-0 ${compact')
+    && shell.includes('overflow-y-auto') && shell.includes('min-h-0'),
+    'decisiones: opciones sin encoger, scroll interior a 412×915 sin solapes');
+// Píldora TESTIGO/ROL TRANSFERIDO y badges Oráculo/alcalde en
+// flujo, no absolutos sobre el icono; y la carta abierta reserva
+// el hueco del botón Ocultar (bottom-8 + ~48 de alto < pb-24=96)
+// para que la caja de información no quede bajo el botón.
+ok(!read('components/RenunciaResultBadge.tsx').includes('absolute top-4')
+    && !roleContent.includes('absolute -top-2 -right-4')
+    && !roleContent.includes('absolute -top-6')
+    && read('components/IdentityCard.tsx').includes('pt-6 pb-24 px-6'),
+    'carta: píldoras en flujo sin solapar icono y Ocultar con hueco reservado');
 for (const f of ['ArchitectCuration', 'RenunciaDecisionView', 'SifonDecisionView', 'PrismaDecisionView']) {
     const src = read(`components/${f}.tsx`);
     ok(src.includes('DecisionShell') && src.includes('discreetMode')
