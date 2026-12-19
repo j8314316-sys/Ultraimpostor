@@ -593,7 +593,7 @@ export const IdentityCard: React.FC<Props> = ({
                             <>
                                 <div className="w-full text-center">
                                     <h3 className="text-[10px] font-black uppercase tracking-[0.3em] inline-block px-3 py-1.5 rounded-full border" style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }}>
-                                        IDENTIDAD CLASIFICADA
+                                        TU ROL
                                     </h3>
                                 </div>
                                 <div className="flex-1 flex items-center justify-center">

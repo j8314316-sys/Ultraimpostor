@@ -905,5 +905,16 @@ ok(materialCss.includes('[aria-invalid="true"]') && materialCss.includes('ul[rol
     && materialCss.includes('.animate-spin'),
     'material: error y carga con patron M3');
 
+// Jose 2026-12-19: sin aro de guiones alrededor del símbolo
+// (escudo/calavera y equivalentes) en la carta revelada.
+ok(!read('components/RoleContent.tsx').includes('border-dashed'),
+    'carta: sin aro de guiones alrededor del símbolo de rol');
+
+// Jose 2026-12-19: la pastilla de la carta dice «TU ROL»,
+// ya no «IDENTIDAD CLASIFICADA».
+ok(read('components/IdentityCard.tsx').includes('TU ROL')
+    && !read('components/IdentityCard.tsx').includes('IDENTIDAD CLASIFICADA'),
+    'carta: pastilla «TU ROL» en vez de «IDENTIDAD CLASIFICADA»');
+
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);
