@@ -196,9 +196,10 @@ check('drawers caídos avisan solo si están abiertos',
     appTsx.includes('fallback={categoriesOpen ? <ChunkFallback') &&
     appTsx.includes('fallback={howToPlayOpen ? <ChunkFallback'));
 const setupView = read('components/views/SetupView.tsx');
-check('SetupView: 5 fronteras (resumen de noche, 2 pestañas, estadísticas ×2) con aviso en línea',
-    countBoundaries(setupView) === 5 &&
+check('SetupView: 6 fronteras (resumen de noche, notas de versión, 2 pestañas, estadísticas ×2) con aviso en línea',
+    countBoundaries(setupView) === 6 &&
     setupView.includes('onError={() => setShowNightSummary(false)}') &&
+    setupView.includes('onError={() => setShowReleaseNotes(false)}') &&
     setupView.includes('InlineChunkFallback'));
 const systemSection = read('components/settings/SystemSection.tsx');
 check('Ajustes → Sistema: los 4 estados de instalación',
