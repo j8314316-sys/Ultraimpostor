@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ThemeConfig, PlayerProgression, MedalTier, InfinityVault } from '../../types';
-import { X, Trophy, Award, Package, Star, Lock } from 'lucide-react';
+import { ArrowLeft, Trophy, Award, Package, Star, Lock, Eye, Sparkles, History } from 'lucide-react';
 import { xpToNextLevel } from '../../utils/progression/xpCurves';
 import { MEDALS } from '../../utils/progression/medals';
 import { TROPHIES } from '../../utils/progression/trophies';
 import { COLLECTIBLES, SETS } from '../../utils/progression/collectibles';
 import { useDialogA11y } from '../../hooks/useDialog';
-import { readableOnDark } from '../../utils/color';
+import { readableAccent, readableInkOnCard, withAlpha, cardSurface } from '../../utils/color';
+import { ERA_LABELS, TIER_LABELS, cleanRank, nearestMedal } from './progressionView';
 import { useTabList } from '../../hooks/useTabList';
 
 interface Props {
@@ -31,13 +32,6 @@ const TIER_COLORS: Record<MedalTier, string> = {
     bronze: '#cd7f32',
     silver: '#c0c0c0',
     gold: '#ffd700',
-};
-
-const ERA_LABELS: Record<string, string> = {
-    base: 'Era Base',
-    prestidigitacion: 'Prestidigitación',
-    prestidigitacion_elite: 'Prestidigitación Élite',
-    supremo: 'Estado Supremo',
 };
 
 export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, theme, onClose, vault }) => {
@@ -132,13 +126,18 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
         }));
     }, [trophyList]);
 
-    // Superficie fija casi negra: acento y rango se aclaran hasta
-    // leerse (los acentos de temas claros caían a ~3:1 como texto).
-    const accentOnDark = readableOnDark(theme.accent);
-    const rankOnDark = readableOnDark(progression.rank.color);
-    // Perfiles guardados con el placeholder antiguo ⬜.
-    const rankIcon = progression.rank.icon === '⬜' ? '🌱' : progression.rank.icon;
-    const rankTitle = progression.rank.title.replace(/^⬜\s*/, '');
+    // Superficie del tema (antes panel casi negro fijo): acento, rango
+    // y niveles de medalla se mezclan hacia la tinta hasta AA sobre la
+    // tarjeta efectiva, en claro, oscuro y Negro OLED por igual.
+    const accentOnDark = readableAccent(theme);
+    const rankOnDark = readableInkOnCard(theme, progression.rank.color);
+    const { icon: rankIcon, title: rankTitle } = cleanRank(progression);
+    const nearest = useMemo(() => nearestMedal(progression, vault), [progression, vault]);
+    const recentXp = useMemo(
+        () => [...(progression.xpLog || [])].slice(0, 8),
+        [progression.xpLog]
+    );
+    const xpRemaining = isSupremo ? 0 : Math.max(0, needed - current);
 
     return (
         <div
@@ -147,130 +146,145 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             aria-modal="true"
             aria-label={`Perfil de ${playerName}`}
             className="md-profile fixed inset-0 z-[250] flex flex-col"
-            style={{ backgroundColor: '#0a0a0c' }}
+            style={{ background: theme.bg, color: theme.text }}
         >
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
+            {/* Cabecera de ficha: vuelta clara, sin aire de modal */}
+            <div className="flex items-center justify-between px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2">
                 <button
                     type="button"
-                    aria-label="Cerrar perfil"
+                    aria-label="Volver a la progresión de jugadores"
                     onClick={onClose}
-                    className="w-11 h-11 rounded-full flex items-center justify-center bg-white/10 active:scale-90 transition-transform"
-                    style={{ color: '#cbd5e1' }}
+                    className="min-h-[44px] flex items-center gap-1.5 pl-2 pr-3 rounded-full border active:scale-95 transition-transform text-sm font-extrabold"
+                    style={{ color: theme.text, borderColor: withAlpha(theme.border, '66'), backgroundColor: cardSurface(theme, 'E6') }}
                 >
-                    <X size={18} />
+                    <ArrowLeft size={17} aria-hidden="true" /> Volver
                 </button>
-                <span className="ev-eyebrow" style={{ color: '#cbd5e1' }}>
-                    Perfil de jugador
+                <span className="ev-eyebrow inline-flex items-center gap-1.5" style={{ color: theme.sub }}>
+                    <Eye size={13} aria-hidden="true" /> Ficha del agente
                 </span>
-                <div className="w-11" />
+                <div className="w-[92px]" aria-hidden="true" />
             </div>
 
-            {/* Profile card */}
-            <div className="px-5 py-4">
+            {/* Héroe: identidad, rango y nivel de un vistazo */}
+            <div className="px-4 pb-3">
                 <div
-                    className="rounded-3xl border p-5 relative overflow-hidden"
+                    className="rounded-[28px] border p-5 relative overflow-hidden"
                     style={{
-                        backgroundColor: `${progression.rank.color}08`,
-                        borderColor: `${progression.rank.color}30`,
+                        backgroundColor: cardSurface(theme, 'F5'),
+                        borderColor: withAlpha(progression.rank.color, '59'),
                     }}
                 >
-                    <div className="absolute top-0 right-0 w-32 h-32 opacity-5 pointer-events-none" style={{
-                        background: `radial-gradient(circle, ${progression.rank.color}, transparent 70%)`
+                    <div className="absolute -top-10 -right-10 w-44 h-44 pointer-events-none" aria-hidden="true" style={{
+                        opacity: 0.18, background: `radial-gradient(circle, ${progression.rank.color}, transparent 70%)`
                     }} />
-
-                    <div className="flex items-center gap-4 mb-4 relative z-10">
-                        <div
-                            className="text-4xl"
-                            style={{
-                                filter: progression.rank.glow ? `drop-shadow(0 0 12px ${progression.rank.color})` : 'none'
-                            }}
-                        >
-                            {rankIcon}
+                    <div className="relative flex items-center gap-4">
+                        {/* Anillo de nivel grande */}
+                        <div className="relative w-[104px] h-[104px] shrink-0" aria-hidden="true">
+                            <svg viewBox="0 0 104 104" className="w-full h-full -rotate-90">
+                                <circle cx="52" cy="52" r="45" fill="none" strokeWidth="7" style={{ stroke: withAlpha(theme.border, '66') }} />
+                                <circle cx="52" cy="52" r="45" fill="none" strokeWidth="7" strokeLinecap="round"
+                                    strokeDasharray={2 * Math.PI * 45}
+                                    strokeDashoffset={2 * Math.PI * 45 * (1 - (isSupremo ? 1 : progress))}
+                                    style={{ stroke: progression.rank.color }} />
+                            </svg>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                                <span className="text-[28px]" style={{ filter: progression.rank.glow ? `drop-shadow(0 0 10px ${progression.rank.color})` : 'none' }}>{rankIcon}</span>
+                                <span className="text-sm font-black mt-1" style={{ color: theme.text }}>{isSupremo ? '∞' : `Nv. ${progression.level}`}</span>
+                            </div>
                         </div>
                         <div className="flex-1 min-w-0">
-                            <h2 tabIndex={-1} data-dialog-initial className="text-lg font-black tracking-wider break-words" style={{ color: '#fff' }}>
+                            <h2 tabIndex={-1} data-dialog-initial className="text-[26px] leading-tight font-black break-words" style={{ color: theme.text }}>
                                 {playerName}
                             </h2>
-                            <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: rankOnDark }}>
-                                {ERA_LABELS[progression.era]}
+                            <p className="text-xs font-black uppercase tracking-wider break-words mt-1" style={{ color: rankOnDark }}>
+                                {rankTitle}
                             </p>
-                        </div>
-                    </div>
-
-                    {/* Rank title */}
-                    <div className="mb-3">
-                        <p className="text-xs font-black uppercase tracking-wider break-words" style={{ color: rankOnDark }}>
-                            {rankTitle}
-                        </p>
-                    </div>
-
-                    {/* XP bar */}
-                    {!isSupremo ? (
-                        <div>
-                            <div className="flex justify-between mb-1">
-                                <span className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
-                                    Nivel {progression.level}
-                                </span>
-                                <span className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
-                                    {current} / {needed} XP
-                                </span>
-                            </div>
-                            <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: `${progression.rank.color}15` }}>
-                                <div
-                                    className="h-full rounded-full transition-all duration-700"
-                                    style={{
-                                        width: `${Math.round(progress * 100)}%`,
-                                        background: `linear-gradient(90deg, ${progression.rank.color}80, ${progression.rank.color})`
-                                    }}
-                                />
-                            </div>
-                            <div className="flex justify-between mt-1.5">
-                                <span className="text-[11px] font-mono" style={{ color: '#fff' }}>
-                                    XP total: {progression.totalXpAllTime.toLocaleString('es-ES')}
-                                </span>
+                            <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                <span className="ev-chip" style={{ backgroundColor: withAlpha(theme.accent, '26'), color: accentOnDark }}>{ERA_LABELS[progression.era]}</span>
                                 {progression.prestigeCount > 0 && (
-                                    <span className="text-[11px] font-black uppercase" style={{ color: rankOnDark }}>
-                                        ✦ Prestigio ×{progression.prestigeCount}
-                                    </span>
+                                    <span className="ev-chip" style={{ backgroundColor: withAlpha(theme.accent, '26'), color: accentOnDark }}>✦ Prestigio ×{progression.prestigeCount}</span>
+                                )}
+                                {isSupremo && (
+                                    <span className="ev-chip" style={{ backgroundColor: withAlpha(theme.accent, '26'), color: accentOnDark }}>Legado {(progression.legacyPoints || 0).toLocaleString('es-ES')} pts</span>
                                 )}
                             </div>
                         </div>
-                    ) : (
-                        <div className="text-center py-2">
-                            <span className="text-xl font-black" style={{ color: rankOnDark }}>
-                                ∞ SUPREMO
-                            </span>
-                            <p className="text-[11px] font-mono mt-1" style={{ color: '#fff' }}>
-                                Legado: {(progression.legacyPoints || 0).toLocaleString('es-ES')} pts
-                            </p>
+                    </div>
+
+                    {/* Progreso al siguiente nivel */}
+                    {!isSupremo ? (
+                        <div className="relative mt-4">
+                            <div className="flex justify-between gap-2 text-[11px] font-semibold" style={{ color: theme.sub }}>
+                                <span>Nivel {progression.level} → {progression.level + 1}</span>
+                                <span className="font-mono">{current.toLocaleString('es-ES')} / {needed.toLocaleString('es-ES')} XP · faltan {xpRemaining.toLocaleString('es-ES')}</span>
+                            </div>
+                            <div className="h-2.5 rounded-full overflow-hidden mt-1.5" style={{ backgroundColor: withAlpha(theme.border, '55') }} role="progressbar" aria-valuemin={0} aria-valuemax={needed} aria-valuenow={current} aria-label="XP hacia el siguiente nivel">
+                                <div className="h-full rounded-full" style={{ width: `${Math.round(progress * 100)}%`, backgroundColor: progression.rank.color }} />
+                            </div>
                         </div>
+                    ) : (
+                        <p className="relative text-center text-sm font-black mt-4" style={{ color: rankOnDark }}>∞ Estado Supremo alcanzado</p>
                     )}
 
-                    {/* Quick stats row */}
-                    <div className="grid grid-cols-4 gap-2 mt-4 pt-3 border-t" style={{ borderColor: `${progression.rank.color}15` }}>
-                        <div className="text-center">
-                            <p className="text-sm font-black" style={{ color: '#fff' }}>{medalStats.unlocked}</p>
-                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Medallas</p>
-                        </div>
-                        <div className="text-center">
-                            <p className="text-sm font-black" style={{ color: '#fff' }}>{progression.trophies.length}</p>
-                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Trofeos</p>
-                        </div>
-                        <div className="text-center">
-                            <p className="text-sm font-black" style={{ color: '#fff' }}>{progression.collectibles.length}</p>
-                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Objetos</p>
-                        </div>
-                        <div className="text-center">
-                            <p className="text-sm font-black" style={{ color: '#fff' }}>{progression.counters.sessionsPlayed}</p>
-                            <p className="ev-eyebrow" style={{ color: '#fff' }}>Sesiones</p>
-                        </div>
+                    {/* Cifras de trayectoria */}
+                    <div className="relative grid grid-cols-4 gap-2 mt-4 pt-4 border-t" style={{ borderColor: withAlpha(theme.border, '40') }}>
+                        {[
+                            { value: progression.totalXpAllTime.toLocaleString('es-ES'), label: 'XP total' },
+                            { value: `${medalStats.unlocked}/${MEDALS.length}`, label: 'Medallas' },
+                            { value: `${progression.trophies.length}/${TROPHIES.length}`, label: 'Trofeos' },
+                            { value: progression.counters.sessionsPlayed, label: 'Sesiones' },
+                        ].map(item => (
+                            <div key={item.label} className="text-center min-w-0">
+                                <p className="text-base font-black leading-none break-words" style={{ color: theme.text }}>{item.value}</p>
+                                <p className="ev-eyebrow mt-1" style={{ color: theme.sub }}>{item.label}</p>
+                            </div>
+                        ))}
                     </div>
+
+                    {/* Próximo desbloqueo + actividad, solo datos reales */}
+                    {(nearest || recentXp.length > 0) && (
+                        <div className="relative grid gap-2 mt-4">
+                            {nearest && nearest.remaining > 0 && (
+                                <div className="rounded-2xl border p-3" style={{ borderColor: withAlpha(theme.accent, '59'), backgroundColor: withAlpha(theme.accent, '12') }}>
+                                    <p className="ev-eyebrow inline-flex items-center gap-1.5" style={{ color: accentOnDark }}>
+                                        <Sparkles size={12} aria-hidden="true" /> Próximo desbloqueo
+                                    </p>
+                                    <p className="text-sm font-extrabold mt-1" style={{ color: theme.text }}>
+                                        {nearest.name} · {TIER_LABELS[nearest.nextTier]}
+                                    </p>
+                                    <div className="h-1.5 rounded-full overflow-hidden mt-2" style={{ backgroundColor: withAlpha(theme.border, '55') }} role="progressbar" aria-valuemin={0} aria-valuemax={nearest.threshold} aria-valuenow={Math.min(nearest.value, nearest.threshold)} aria-label={`Progreso de ${nearest.name}`}>
+                                        <div className="h-full rounded-full" style={{ width: `${Math.round(nearest.progress * 100)}%`, backgroundColor: theme.accent }} />
+                                    </div>
+                                    <p className="text-[11px] font-semibold mt-1.5" style={{ color: theme.sub }}>
+                                        {nearest.value.toLocaleString('es-ES')} / {nearest.threshold.toLocaleString('es-ES')} · te faltan {nearest.remaining.toLocaleString('es-ES')}
+                                    </p>
+                                </div>
+                            )}
+                            {recentXp.length > 0 && (
+                                <div className="rounded-2xl border p-3" style={{ borderColor: withAlpha(theme.border, '45') }}>
+                                    <p className="ev-eyebrow inline-flex items-center gap-1.5" style={{ color: theme.sub }}>
+                                        <History size={12} aria-hidden="true" /> Actividad reciente
+                                    </p>
+                                    <ul className="mt-2 space-y-1.5">
+                                        {recentXp.map((entry, i) => (
+                                            <li key={`${entry.timestamp}-${i}`} className="flex items-baseline justify-between gap-3 text-xs">
+                                                <span className="min-w-0 break-words" style={{ color: theme.text }}>{entry.reason}</span>
+                                                <span className="shrink-0 font-mono font-bold" style={{ color: accentOnDark }}>+{entry.amount.toLocaleString('es-ES')} XP</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <p className="text-[11px] mt-2" style={{ color: theme.sub }}>
+                                        {progression.counters.distinctCategoriesPlayed.length} categorías vividas · {progression.counters.protocolsSeenDistinct.length} protocolos conocidos · racha civil récord {progression.counters.civilStreakMax}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 
             {/* Section tabs */}
-            <div {...tabs.tabListProps} aria-label="Secciones del perfil" className="flex gap-1 mx-5 mb-3 p-1 rounded-xl" style={{ backgroundColor: 'rgba(255,255,255,0.05)' }}>
+            <div {...tabs.tabListProps} aria-label="Secciones del perfil" className="flex gap-1 mx-4 mb-3 p-1 rounded-2xl border" style={{ backgroundColor: cardSurface(theme, 'E6'), borderColor: withAlpha(theme.border, '45') }}>
                 {([
                     { id: 'medals' as const, label: 'Medallas', icon: <Award size={13} />, count: `${medalStats.unlocked}/${MEDALS.length}` },
                     { id: 'trophies' as const, label: 'Trofeos', icon: <Trophy size={13} />, count: `${progression.trophies.length}/${TROPHIES.length}` },
@@ -284,8 +298,8 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                         onClick={() => setActiveSection(tab.id)}
                         className="flex-1 min-w-0 flex flex-col items-center gap-0.5 py-2 rounded-lg transition-all"
                         style={{
-                            backgroundColor: activeSection === tab.id ? `${theme.accent}20` : 'transparent',
-                            color: activeSection === tab.id ? accentOnDark : '#cbd5e1',
+                            backgroundColor: activeSection === tab.id ? withAlpha(theme.accent, '2e') : 'transparent',
+                            color: activeSection === tab.id ? accentOnDark : theme.sub,
                         }}
                     >
                         {tab.icon}
@@ -296,13 +310,13 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
             </div>
 
             {/* Content */}
-            <div ref={scrollRef} tabIndex={0} role="region" aria-label="Perfil del jugador" data-scroll-region className="flex-1 overflow-y-auto px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] no-scrollbar">
+            <div ref={scrollRef} tabIndex={0} role="region" aria-label="Perfil del jugador" data-scroll-region className="flex-1 overflow-y-auto px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] no-scrollbar">
                 {/* Medals section */}
                 {activeSection === 'medals' && (
                     <div {...tabs.panelProps('medals')} className="space-y-3 animate-in fade-in duration-200">
-                        <div role="group" aria-label="Filtrar medallas por nivel" className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
+                        <div role="group" aria-label="Filtrar medallas por nivel" className="flex gap-1 p-0.5 rounded-lg" style={{ backgroundColor: withAlpha(theme.border, '40') }}>
                             {(['all', 'bronze', 'silver', 'gold'] as const).map(f => {
-                                const filterColor = f === 'all' ? accentOnDark : readableOnDark(TIER_COLORS[f]);
+                                const filterColor = f === 'all' ? accentOnDark : readableInkOnCard(theme, TIER_COLORS[f]);
                                 return (
                                 <button
                                     key={f}
@@ -312,7 +326,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                     className="flex-1 min-w-0 min-h-[44px] py-1.5 rounded-md text-xs font-extrabold transition-colors"
                                     style={{
                                         backgroundColor: medalFilter === f ? `${filterColor}20` : 'transparent',
-                                        color: medalFilter === f ? filterColor : '#cbd5e1',
+                                        color: medalFilter === f ? filterColor : theme.sub,
                                     }}
                                 >
                                     {f === 'all' ? `Todas (${medalStats.unlocked}/${MEDALS.length})` : f === 'bronze' ? `Bronce (${medalStats.bronze})` : f === 'silver' ? `Plata (${medalStats.silver})` : `Oro (${medalStats.gold})`}
@@ -322,13 +336,13 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                         </div>
 
                         {filteredMedals.length === 0 && (
-                            <p className="text-center text-[11px] py-6" style={{ color: '#cbd5e1' }}>
+                            <p className="text-center text-[11px] py-6" style={{ color: theme.sub }}>
                                 Sin medallas en este nivel todavía.
                             </p>
                         )}
                         {medalGroups.map(group => (
                             <div key={group.block} className="space-y-2">
-                                <h3 className="ev-eyebrow pt-2" style={{ color: '#cbd5e1' }}>
+                                <h3 className="ev-eyebrow pt-2" style={{ color: theme.sub }}>
                                     {group.label} · {group.medals.filter(m => m.tier !== 'locked').length}/{group.medals.length}
                                 </h3>
                                 <div className="grid grid-cols-3 gap-2">
@@ -340,31 +354,31 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                                 key={medal.id}
                                                 className="p-3 rounded-xl border text-center"
                                                 style={{
-                                                    backgroundColor: isLocked ? 'rgba(255,255,255,0.02)' : `${color}1f`,
-                                                    borderColor: isLocked ? 'rgba(255,255,255,0.08)' : `${color}80`,
+                                                    backgroundColor: isLocked ? withAlpha(theme.border, '40') : `${color}1f`,
+                                                    borderColor: isLocked ? withAlpha(theme.border, '40') : `${color}80`,
                                                     opacity: isLocked ? 0.75 : 1,
                                                 }}
                                             >
-                                                <div className="text-xl mb-1 flex items-center justify-center" style={{ filter: !isLocked ? `drop-shadow(0 0 4px ${color})` : 'none', color: '#94a3b8' }}>
+                                                <div className="text-xl mb-1 flex items-center justify-center" style={{ filter: !isLocked ? `drop-shadow(0 0 4px ${color})` : 'none', color: theme.sub }}>
                                                     {medal.tier === 'gold' ? '🥇' : medal.tier === 'silver' ? '🥈' : medal.tier === 'bronze' ? '🥉' : <Lock size={18} aria-hidden="true" />}
                                                 </div>
-                                                <p className="text-[11px] font-bold leading-tight break-words" style={{ color: isLocked ? '#cbd5e1' : readableOnDark(color) }}>
+                                                <p className="text-[11px] font-bold leading-tight break-words" style={{ color: isLocked ? theme.sub : readableInkOnCard(theme, color) }}>
                                                     {medal.name}
                                                 </p>
-                                                <p className="text-[11px] font-semibold mt-0.5" style={{ color: isLocked ? '#94a3b8' : readableOnDark(color) }}>
+                                                <p className="text-[11px] font-semibold mt-0.5" style={{ color: isLocked ? theme.sub : readableInkOnCard(theme, color) }}>
                                                     {medal.tier === 'gold' ? '🥇 Oro' : medal.tier === 'silver' ? '🥈 Plata' : medal.tier === 'bronze' ? '🥉 Bronce' : 'Sin desbloquear'}
                                                 </p>
                                                 {medal.value !== null && medal.nextThreshold !== null ? (
                                                     <>
-                                                        <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} role="progressbar" aria-valuemin={0} aria-valuemax={medal.nextThreshold} aria-valuenow={Math.min(medal.value, medal.nextThreshold)} aria-label={`Progreso de ${medal.name}`}>
-                                                            <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.round((medal.value / medal.nextThreshold) * 100))}%`, backgroundColor: isLocked ? '#94a3b8' : color }} />
+                                                        <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ backgroundColor: withAlpha(theme.border, '40') }} role="progressbar" aria-valuemin={0} aria-valuemax={medal.nextThreshold} aria-valuenow={Math.min(medal.value, medal.nextThreshold)} aria-label={`Progreso de ${medal.name}`}>
+                                                            <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.round((medal.value / medal.nextThreshold) * 100))}%`, backgroundColor: isLocked ? theme.sub : color }} />
                                                         </div>
-                                                        <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
+                                                        <p className="text-[11px] leading-snug mt-1" style={{ color: theme.sub }}>
                                                             {`${medal.value.toLocaleString('es-ES')} / ${medal.nextThreshold.toLocaleString('es-ES')}`}
                                                         </p>
                                                     </>
                                                 ) : (
-                                                    <p className="text-[11px] leading-snug mt-1" style={{ color: '#cbd5e1' }}>
+                                                    <p className="text-[11px] leading-snug mt-1" style={{ color: theme.sub }}>
                                                         {medal.tier === 'gold' || medal.nextThreshold === null
                                                             ? 'Nivel máximo'
                                                             : `Bronce ${medal.bronze} · Plata ${medal.silver}${medal.gold !== null ? ` · Oro ${medal.gold}` : ''}`}
@@ -384,7 +398,7 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                     <div {...tabs.panelProps('trophies')} className="space-y-2 animate-in fade-in duration-200">
                         {trophyGroups.map(group => (
                             <div key={group.name} className="space-y-2">
-                                <h3 className="ev-eyebrow pt-2" style={{ color: '#cbd5e1' }}>
+                                <h3 className="ev-eyebrow pt-2" style={{ color: theme.sub }}>
                                     {group.name} · {group.trophies.filter(t => t.unlocked).length}/{group.trophies.length}
                                 </h3>
                                 {group.trophies.map(trophy => (
@@ -392,17 +406,17 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                         key={trophy.id}
                                         className="flex items-center gap-3 px-3 py-2.5 rounded-xl border"
                                         style={{
-                                            backgroundColor: trophy.unlocked ? `${theme.accent}1a` : 'rgba(255,255,255,0.02)',
-                                            borderColor: trophy.unlocked ? `${theme.accent}66` : 'rgba(255,255,255,0.08)',
+                                            backgroundColor: trophy.unlocked ? `${theme.accent}1a` : withAlpha(theme.border, '40'),
+                                            borderColor: trophy.unlocked ? `${theme.accent}66` : withAlpha(theme.border, '40'),
                                             opacity: trophy.unlocked ? 1 : 0.75,
                                         }}
                                     >
-                                        <span className="text-lg flex items-center" style={{ color: '#94a3b8' }}>{trophy.unlocked ? '🏆' : <Lock size={16} aria-hidden="true" />}</span>
+                                        <span className="text-lg flex items-center" style={{ color: theme.sub }}>{trophy.unlocked ? '🏆' : <Lock size={16} aria-hidden="true" />}</span>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-[11px] font-black uppercase tracking-wider break-words" style={{ color: trophy.unlocked ? '#fff' : '#cbd5e1' }}>
+                                            <p className="text-[11px] font-black uppercase tracking-wider break-words" style={{ color: trophy.unlocked ? theme.text : theme.sub }}>
                                                 {trophy.name}
                                             </p>
-                                            <p className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
+                                            <p className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                                 {trophy.unlocked ? `Desbloqueado · +${trophy.xpReward} XP` : `Sin desbloquear · +${trophy.xpReward} XP al conseguirlo`}
                                             </p>
                                         </div>
@@ -417,22 +431,22 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                 {/* Collectibles section */}
                 {activeSection === 'collectibles' && (
                     <div {...tabs.panelProps('collectibles')} className="space-y-4 animate-in fade-in duration-200">
-                        <p className="text-xs leading-relaxed flex items-center gap-1.5" style={{ color: '#cbd5e1' }}>
+                        <p className="text-xs leading-relaxed flex items-center gap-1.5" style={{ color: theme.sub }}>
                             <Lock size={12} aria-hidden="true" /> Aún por descubrir: se revelan al completar rondas y protocolos. Los conseguidos muestran su icono y nombre.
                         </p>
                         {setList.map(set => (
-                            <div key={set.id} className="rounded-2xl border overflow-hidden" style={{ borderColor: set.isComplete ? `${theme.accent}40` : 'rgba(255,255,255,0.05)' }}>
+                            <div key={set.id} className="rounded-2xl border overflow-hidden" style={{ borderColor: set.isComplete ? `${theme.accent}40` : withAlpha(theme.border, '40') }}>
                                 <div
                                     className="flex items-center justify-between px-4 py-3"
                                     style={{
-                                        backgroundColor: set.isComplete ? `${theme.accent}10` : 'rgba(255,255,255,0.03)',
+                                        backgroundColor: set.isComplete ? `${theme.accent}10` : withAlpha(theme.border, '40'),
                                     }}
                                 >
                                     <div>
-                                        <p className="text-[10px] font-black uppercase tracking-wider break-words" style={{ color: set.isComplete ? accentOnDark : '#fff' }}>
+                                        <p className="text-[10px] font-black uppercase tracking-wider break-words" style={{ color: set.isComplete ? accentOnDark : theme.text }}>
                                             {set.name}
                                         </p>
-                                        <p className="text-[11px] font-mono" style={{ color: '#cbd5e1' }}>
+                                        <p className="text-[11px] font-mono" style={{ color: theme.sub }}>
                                             {set.subtitle} · {set.completedCount}/{set.items.length}
                                         </p>
                                     </div>
@@ -448,11 +462,11 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                             key={item.id}
                                             className="flex flex-col items-center gap-1 py-3 px-1 rounded-lg"
                                             style={{
-                                                backgroundColor: item.unlocked ? 'rgba(255,255,255,0.05)' : 'transparent',
+                                                backgroundColor: item.unlocked ? withAlpha(theme.border, '40') : 'transparent',
                                             }}
                                         >
-                                            <span className="text-2xl flex items-center" style={{ color: '#94a3b8' }} aria-hidden="true">{item.unlocked ? item.icon : <Lock size={20} />}</span>
-                                            <span className="text-[11px] font-bold text-center leading-tight break-words w-full px-0.5" style={{ color: item.unlocked ? '#fff' : '#cbd5e1' }}>
+                                            <span className="text-2xl flex items-center" style={{ color: theme.sub }} aria-hidden="true">{item.unlocked ? item.icon : <Lock size={20} />}</span>
+                                            <span className="text-[11px] font-bold text-center leading-tight break-words w-full px-0.5" style={{ color: item.unlocked ? theme.text : theme.sub }}>
                                                 {item.unlocked ? item.name : 'Sin desbloquear'}
                                             </span>
                                         </div>
