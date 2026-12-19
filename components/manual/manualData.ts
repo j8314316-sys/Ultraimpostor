@@ -1,5 +1,6 @@
 import { CardData } from './ManualCard';
 import { CodeBlockData } from './ManualCodeBlock';
+import { ManualArtName } from './manualArtLoaders';
 
 export interface ManualSubsection {
     title: string;
@@ -14,6 +15,46 @@ export interface ManualSection {
   content: string;
   subsections: ManualSubsection[];
 }
+
+/** Ilustración de expediente del manual (brief artístico de Jose,
+ * 2026-12-19): sin texto, un solo teléfono, paleta de la casa.
+ * La imagen vive incrustada como datos de texto (WebP en base64) y se
+ * carga diferida por escena; ver manualArtLoaders.ts. */
+export interface ManualArt {
+  name: ManualArtName;
+  alt: string;
+  format: 'wide' | 'portrait' | 'square';
+}
+
+const art = (name: ManualArtName, alt: string, format: ManualArt['format'] = 'wide'): ManualArt => ({
+  name,
+  alt,
+  format,
+});
+
+/** Cabecera ilustrada por sección del manual. */
+export const manualArtBySection: Record<string, ManualArt> = {
+  introduccion: art('introduccion', 'Un grupo de amigos alrededor de una mesa con un único teléfono en el centro; una figura destaca bajo luz roja y el resto queda en tonos fríos.'),
+  reglas: art('reglas', 'Varias manos pasan un único teléfono con una carta secreta luminosa en la pantalla.'),
+  infinitum: art('infinitum', 'Red abstracta violeta de conexiones entre identidades enmascaradas y cartas.'),
+  progresion: art('progresion', 'Medallas, trofeos y emblemas dorados elegantes sobre fondo oscuro.', 'square'),
+  estrategias: art('estrategias', 'Personas alrededor de una mesa con miradas cruzadas y cartas ocultas.'),
+};
+
+/** Ilustración por subsección, clave «seccion:Título». */
+export const manualArtBySubsection: Record<string, ManualArt> = {
+  'roles:Civil': art('civil', 'Investigador civil bajo luz verde esmeralda sosteniendo una carta con un símbolo abstracto.', 'portrait'),
+  'roles:Impostor': art('impostor', 'Impostor bajo luz roja con una máscara elegante parcialmente fragmentada.', 'portrait'),
+  'roles:Arquitecto': art('arquitecto', 'El Arquitecto elige entre dos cartas luminosas doradas.', 'portrait'),
+  'roles:Oráculo': art('oraculo', 'El Oráculo elige entre símbolos de pista flotantes de luz cian.', 'portrait'),
+  'roles:Magistrado (alcalde)': art('magistrado', 'El Magistrado junto a una balanza dorada de desempate.', 'portrait'),
+  'roles:Nexus': art('nexus', 'Dos impostores unidos por hilos rojos que revelan que se conocen.'),
+  'modos:Troll (Pandora)': art('pandora', 'Una caja misteriosa libera máscaras y símbolos caóticos.'),
+  'modos:Memoria': art('memoria', 'Una carta rodeada de símbolos abstractos que se desvanecen como humo.'),
+  'modos:Renuncia': art('renuncia', 'Una máscara roja pasa de una persona a otra en secreto.'),
+  'modos:Sifón': art('sifon', 'Un impostor absorbe la luz de las pistas mientras sus compañeros la pierden.'),
+  'modos:Prisma y Prisma Lite': art('prisma', 'Una figura ante dos caminos: uno luminoso con información y otro oscuro sin pistas.'),
+};
 
 /**
  * Manual de Entrevelo, reescrito desde la lógica real del reparto.
