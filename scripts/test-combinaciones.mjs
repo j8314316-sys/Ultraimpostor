@@ -130,6 +130,32 @@ console.log('\n== DECISIONES APLICADAS (como el hook) ==');
     check('Renuncia+Vanguardia+Oráculo: receptor con una sola pista',
         renunciaChecked > 0 && problems.length === 0, problems.join('; '));
 
+    // Auditoría 3: Renuncia forzada con Nexus no puede caer en un
+    // impostor que otro ya vio como aliado en su carta.
+    let nexusForced = 0, nexusBad = 0;
+    for (let trial = 0; trial < 200; trial++) {
+        seedRng(61000 + trial);
+        const r = gameLogic.generateGameData(cfg(8, persistence.emptyHistory(), {
+            impostorCount: 2, useNexusMode: true,
+            debugOverrides: { forceRenuncia: true },
+        }));
+        if (!r.renunciaData) continue;
+        nexusForced++;
+        const firstImp = r.players.find(p => p.isImp);
+        if (r.renunciaData.candidatePlayerId !== firstImp.id) nexusBad++;
+        // Tras transferir, ningún aliado mostrado a un impostor
+        // anterior puede dejar de ser impostor en el estado final.
+        const candIdx = r.players.findIndex(p => p.id === r.renunciaData.candidatePlayerId);
+        const res = renunciaMod.applyRenunciaDecision('transfer', r.players, r.renunciaData,
+            r.wordPair, {}, true, candIdx, undefined, undefined);
+        const finalImps = new Set(res.updatedGameData.filter(p => p.isImp).map(p => p.name));
+        for (const p of r.players.slice(0, candIdx)) {
+            if (p.isImp && (p.nexusPartners || []).some(n => !finalImps.has(n))) nexusBad++;
+        }
+    }
+    check(`Renuncia forzada+Nexus: candidato primer impostor (${nexusForced} rondas)`,
+        nexusForced > 20 && nexusBad === 0, `mal=${nexusBad}`);
+
     // Sifón cascada integridad cierra; filtración solo a civiles posteriores
     let sifonProblems = 0, sifonRounds = 0;
     for (const imp of [2, 3, 5]) {

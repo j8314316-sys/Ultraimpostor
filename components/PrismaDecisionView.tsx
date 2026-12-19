@@ -68,7 +68,7 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
                     ? `Obtienes dos pistas, pero ${witnessText}.`
                     : hintCount === 1
                         ? `Esta categoría solo tiene una pista: la obtienes, pero ${witnessText}.`
-                        : 'Esta categoría no tiene pistas: no ganas ninguna; el aviso puede filtrarse a civiles posteriores no inmediatos, si los hay.'}
+                        : 'Esta categoría no tiene pistas: no ganas ninguna y no se filtra nada a nadie.'}
             />
             <DecisionOption
                 theme={theme}

@@ -69,7 +69,7 @@ export const SECTION_KEYWORDS = {
     magistrado:
         'magistrado alcalde minimo jugadores protocolo desempate mesa',
     vocalis:
-        'vocalis vanguardia quien empieza iniciador sugerido comenzar hablar probabilidad impostor segunda pista categoria excluida compensacion',
+        'vocalis vanguardia quien empieza iniciador sugerido comenzar hablar probabilidad impostor segunda pista categoria excluida compensacion descanso impostores repetir repeticion ultimas rondas',
     revelacion:
         'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol revisar carta modo discreto secreto haptico haptica vibracion metodo',
     memoria:
@@ -85,7 +85,7 @@ export const SECTION_KEYWORDS = {
     perfiles:
         'perfiles presets configuracion guardar cargar perfil',
     sistema:
-        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos privacidad borrar eliminar instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion reloj reposo oled quemado atenuado pantalla debate',
+        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos privacidad borrar eliminar instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion reloj reposo oled quemado atenuado pantalla debate notas version novedades cambios actualizacion',
     estadisticas:
         'estadisticas stats infinitum progreso progresion clasificacion ranking xp historial rondas medallas desbloqueos trofeos objetos prestigio rangos sets',
 } as const;

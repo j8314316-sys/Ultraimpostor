@@ -64,12 +64,15 @@ export const applyPrismaDecision = (
 
     if (decision === 'overload') {
         const hints = pickHints(wordPair, 2);
-        const leaked = hints.length > 0 ? hints : ['Sin pista en esta categoría'];
+        // Sin pistas reales no hay filtración que registrar: la
+        // lista va vacía, sin testigo ni exposición (auditoría 3).
+        // La decisión se ejecutó; lo que no ocurrió es la fuga.
+        const leaked = hints;
 
         updatedPrismaData.leakedHints = leaked;
 
         let targetCivilianIndex = -1;
-        if (prismaData.isLite) {
+        if (prismaData.isLite && leaked.length > 0) {
             let civiliansAfter = updatedGameData
                 .map((p, idx) => ({ p, idx }))
                 .filter(({ p, idx }) => !p.isImp && idx > activeImpIndex);
@@ -128,14 +131,14 @@ export const applyPrismaDecision = (
             if (p.id === prismaData.activePlayerId) {
                 return {
                     ...p,
-                    word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0]),
+                    word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0] ?? 'Sin pista en esta categoría'),
                     prismaChoice: 'overload',
                     oracleChosen: false,
                     oracleTriggered: false
                 };
             }
-            if (!p.isImp && index > activeImpIndex) {
-                if (prismaData.isLite) {
+            if (leaked.length > 0 && !p.isImp && index > activeImpIndex) {
+                if (prismaData.isLite && leaked.length > 0) {
                     if (index === targetCivilianIndex) {
                         return { ...p, leakedPrismaHints: leaked };
                     }

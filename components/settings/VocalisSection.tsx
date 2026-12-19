@@ -2,7 +2,7 @@ import React from 'react';
 import { Megaphone } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
-    SectionContainer, SectionHeader, ContentCard, SegmentedControl
+    SectionContainer, SectionHeader, ContentCard, SegmentedControl, PremiumToggle
 } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
@@ -13,6 +13,8 @@ import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
  * - Con Vanguardia: compensación al iniciador impostor, segunda
  *   pista o categoría excluida.
  * Los presets de experiencia los devuelven a Normal/segunda pista.
+ * El descanso de impostores no lo gobiernan los presets: es
+ * decisión de mesa y se queda como lo deje Jose.
  */
 export const VocalisSection: React.FC<{
     gameState: GameState;
@@ -86,6 +88,30 @@ export const VocalisSection: React.FC<{
                             ? 'Ahora mismo no actúa: Vanguardia está activo con Pistas y su compensación ya cubre al iniciador impostor.'
                             : undefined
                     )}
+                    <div
+                        className="p-4 rounded-2xl border flex items-start justify-between gap-4"
+                        style={{ backgroundColor: `${theme.accent}05`, borderColor: `${theme.accent}20` }}
+                    >
+                        <div className="min-w-0">
+                            <span className="text-sm font-bold block mb-1" style={{ color: theme.text }}>
+                                Descanso de impostores
+                            </span>
+                            <span className="text-[11px] leading-snug block" style={{ color: theme.sub }}>
+                                Quien fue impostor en la ronda anterior tiene mucha menos
+                                probabilidad de repetir, y quien lo fue hace dos rondas,
+                                algo menos. No es imposible que repita. Ojo: si la mesa
+                                sabe que está activado, quien acaba de ser impostor parte
+                                con ventaja para parecer civil.
+                            </span>
+                        </div>
+                        <PremiumToggle
+                            active={settings.impostorRestMode ?? false}
+                            onClick={() => onUpdateSettings({
+                                impostorRestMode: !(settings.impostorRestMode ?? false),
+                            })}
+                            theme={theme}
+                        />
+                    </div>
                     {block(
                         'Compensación de Vanguardia',
                         'Si el iniciador sugerido es impostor y Vanguardia está activo: una segunda pista de la palabra, o saber una categoría a la que la palabra no pertenece. La segunda pista ayuda mucho más; la categoría excluida es la opción suave.',

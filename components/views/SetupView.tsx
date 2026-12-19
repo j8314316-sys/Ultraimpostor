@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { LoadingSpinner } from '../LoadingSpinner';
 import { GameState, ThemeConfig, ThemeName, SettingsPreset, UserCategory } from '../../types';
-import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronUp, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw, BookOpen, SlidersHorizontal, ScrollText } from 'lucide-react';
+import { Users, X, Save, Check, Database, LayoutGrid, Settings, ChevronRight, ChevronUp, Lock, Droplets, ScanEye, Ghost, ShieldCheck, Network, Beer, Eye, Zap, UserMinus, Brain, Gavel, AlertTriangle, Gamepad2, Pencil, Pipette, Sparkles, Palette, Shield, ArrowUp, ArrowDown, Trophy, RotateCw, BookOpen, SlidersHorizontal } from 'lucide-react';
 import { GameModeWithTabs, GameModeItem } from '../GameModeWithTabs';
 import { OptionalBoundary } from '../ErrorBoundary';
 
@@ -32,7 +32,6 @@ import { PresetsScreen } from '../PresetsScreen';
 import { experiencePresetById } from '../../utils/experiencePresets';
 import { PresetTableContext, recommendPreset } from '../../utils/presetAdvice';
 const NightSummary = lazy(() => import('../NightSummary').then(m => ({ default: m.NightSummary })));
-const ReleaseNotes = lazy(() => import('../ReleaseNotes').then(m => ({ default: m.ReleaseNotes })));
 import { ProtocolExplanationCard } from '../Onboarding';
 import { ExperiencePresetId } from '../../utils/experiencePresets';
 import { OnboardingState, activeProtocolIds, shouldExplainProtocol } from '../../utils/onboarding';
@@ -135,7 +134,6 @@ export const SetupView: React.FC<Props> = ({
         () => setShowProgressionModal(false)
     );
     const [showNightSummary, setShowNightSummary] = useState(false);
-    const [showReleaseNotes, setShowReleaseNotes] = useState(false);
     const [showPresets, setShowPresets] = useState(false);
     // Hidratación: alertdialog modal de verdad (trampa de foco).
     // Escape no lo salta: la pausa se cumple o se espera; al llegar
@@ -1634,19 +1632,6 @@ export const SetupView: React.FC<Props> = ({
                             Todos saben la palabra. Menos uno.
                         </p>
 
-                        {/* Notas de versión: la versión vive dentro
-                            de la hoja, no suelta en la principal
-                            (petición de Jose, 2026-12-19). */}
-                        <button
-                            type="button"
-                            onClick={() => setShowReleaseNotes(true)}
-                            aria-haspopup="dialog"
-                            className="md-version-chip relative mt-2 mx-auto w-fit min-h-[44px] px-4 rounded-full border text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-transform"
-                            style={{ backgroundColor: cardSurface(theme, 'E6'), borderColor: theme.border, color: theme.sub }}
-                        >
-                            <ScrollText size={14} aria-hidden="true" />
-                            Notas de versión
-                        </button>
 
                         {/* Konami progress dots */}
                         {showActivationProgress && (
@@ -2255,13 +2240,6 @@ export const SetupView: React.FC<Props> = ({
 
             {nightSummaryModal}
 
-            {showReleaseNotes && (
-                <OptionalBoundary label="notas de versión" onError={() => setShowReleaseNotes(false)}>
-                    <Suspense fallback={<LoadingSpinner theme={theme} />}>
-                        <ReleaseNotes theme={theme} onClose={() => setShowReleaseNotes(false)} />
-                    </Suspense>
-                </OptionalBoundary>
-            )}
 
             {/* FULLSCREEN PROGRESSION MODAL */}
             {showProgressionModal && (

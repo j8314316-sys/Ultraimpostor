@@ -21,7 +21,7 @@ const formatDate = (iso: string): string => {
 };
 
 /**
- * Notas de versión: hoja modal desde la pantalla principal.
+ * Notas de versión: hoja modal desde Ajustes → Sistema y datos.
  * Lee de RELEASE_NOTES (utils/appVersion.ts); añadir una versión
  * nueva es añadir una entrada allí, sin tocar esta vista.
  */

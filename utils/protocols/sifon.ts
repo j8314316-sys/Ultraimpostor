@@ -89,7 +89,11 @@ export const applySifonDecision = (
         // El sifonador recibe hasta 2 pistas; sus aliados quedan a ciegas.
         // Los civiles que aún no han revelado reciben la filtración.
         const hints = pickHints(wordPair, 2);
-        const leaked = hints.length > 0 ? hints : ['Sin pista en esta categoría'];
+        // Sin pistas reales no hay nada que robar ni filtrar: lista
+        // vacía y ningún aliado marcado víctima (auditoría 3). La
+        // interfaz ya deshabilita robar sin pistas; esto cierra
+        // también la vía directa.
+        const leaked = hints;
 
         updatedSifonData.leakedHints = leaked;
 
@@ -107,16 +111,16 @@ export const applySifonDecision = (
 
         updatedGameData = updatedGameData.map((p, index) => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0]), isSiphoner: true, oracleChosen: false, oracleTriggered: false };
+                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0] ?? 'Sin pista en esta categoría'), isSiphoner: leaked.length > 0, oracleChosen: false, oracleTriggered: false };
             }
-            if (p.isImp && index > activeImpIndex) {
+            if (leaked.length > 0 && p.isImp && index > activeImpIndex) {
                 // Aliado impostor que aún no ha revelado: queda sifonado.
                 // Quien ya reveló (p. ej. tras Integridad) conserva la
                 // pista que vio: no se le puede des-ver.
                 updatedSifonData.siphonedImpostorsIds.push(p.id);
                 return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true, oracleChosen: false, oracleTriggered: false, vanguardiaExcludedCategory: undefined };
             }
-            if (!p.isImp && index > activeImpIndex && index !== excludedCivilIndex) {
+            if (leaked.length > 0 && !p.isImp && index > activeImpIndex && index !== excludedCivilIndex) {
                 // Civil posterior no inmediato: recibe la filtración.
                 return { ...p, leakedSifonHints: leaked };
             }

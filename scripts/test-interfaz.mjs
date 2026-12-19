@@ -525,9 +525,9 @@ ok(playerCard.includes('line-clamp-2') && playerCard.includes("pr-11")
 ok((setup.match(/placeholder:text-\[13px\]/g) || []).length >= 2
     && setup.includes('px-1.5 py-3'),
     'principal: placeholder Nombre del jugador completo en ambos layouts');
-ok(setup.includes('relative mt-2 mx-auto w-fit min-h-[44px] px-4')
+ok(!setup.includes('md-version-chip')
     && !setup.includes('absolute -bottom-1 right-3'),
-    'principal: botón de notas bajo el lema, sin solaparlo');
+    'principal: sin botón de notas bajo el lema (vive en Ajustes)');
 ok(!setup.includes('${playerCount} jugadores`}')
     && !setup.includes('px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase shrink-0'),
     'principal: Empezar sin pastilla redundante de jugadores');
@@ -984,18 +984,24 @@ ok(read('components/Background.tsx').includes("attributeFilter: ['data-motion']"
     && read('components/Background.tsx').includes('performanceMode, reducedMotion'),
     'fondo: movimiento reducido en caliente para el canvas montado');
 
-// Notas de versión (petición de Jose, 2026-12-19): botón en la
-// principal en vez de la versión suelta; la hoja dice la versión
-// actual y sus notas, y cierra volviendo sin perder estado.
+// Notas de versión (Jose, 2026-12-19): viven en Ajustes → Sistema
+// y datos, no en la principal; la hoja dice la versión actual y
+// sus notas, y cada pasada fusionada las actualiza.
 const setupView = read('components/views/SetupView.tsx');
+const systemSection = read('components/settings/SystemSection.tsx');
 const appVersion = read('utils/appVersion.ts');
 const releaseNotes = read('components/ReleaseNotes.tsx');
 const currentVersion = appVersion.match(/APP_VERSION = '([^']+)'/)?.[1];
 const firstNotesVersion = appVersion.match(/RELEASE_NOTES[^=]*=\s*\[\s*\{\s*version: '([^']+)'/)?.[1];
-ok(setupView.includes('Notas de versión') && setupView.includes('setShowReleaseNotes(true)')
-    && setupView.includes('aria-haspopup="dialog"') && setupView.includes('min-h-[44px]')
-    && !setupView.includes('v{APP_VERSION}') && !setupView.includes("from '../../utils/appVersion'"),
-    'principal: botón Notas de versión de 44px, sin la versión suelta');
+ok(!setupView.includes('Notas de versión') && !setupView.includes('v{APP_VERSION}')
+    && systemSection.includes('title="Notas de versión"')
+    && systemSection.includes('setShowReleaseNotes(true)')
+    && systemSection.includes('aria-haspopup="dialog"')
+    && systemSection.includes('min-h-[44px]'),
+    'ajustes: Notas de versión en Sistema y datos, principal limpia');
+ok(appVersion.includes('CRITERIO PERMANENTE')
+    && appVersion.includes('cada pasada que se'),
+    'notas: criterio permanente de actualización escrito en appVersion');
 ok(currentVersion && firstNotesVersion === currentVersion
     && appVersion.includes('notes: ['),
     'notas: la primera entrada coincide con APP_VERSION, fuente única');
@@ -1006,8 +1012,8 @@ ok(releaseNotes.includes('Versión actual: v{APP_VERSION}')
     && releaseNotes.includes('Cerrar notas de versión')
     && releaseNotes.includes('onClick={onClose}'),
     'notas: hoja modal accesible con versión, contenido y cierre');
-ok(setupView.includes('<ReleaseNotes theme={theme} onClose={() => setShowReleaseNotes(false)} />'),
-    'notas: cerrar vuelve a la principal sin tocar el estado de la mesa');
+ok(systemSection.includes('<ReleaseNotes theme={theme} onClose={() => setShowReleaseNotes(false)} />'),
+    'notas: cerrar vuelve a Ajustes sin tocar el estado de la mesa');
 
 // Ilustraciones del manual (brief artístico de Jose, 2026-12-19):
 // 16 escenas incrustadas como datos de texto (WebP en base64, rama

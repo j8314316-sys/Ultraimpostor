@@ -518,6 +518,9 @@ export interface GameState {
         starterImpostorBias: StarterImpostorBias;
         /** Compensación Vanguardia: segunda pista o categoría excluida. */
         vanguardiaCompensation: VanguardiaCompensation;
+        /** Descanso de impostores: menos probabilidad de repetir si
+         *  fue impostor en las últimas 2 rondas (defecto: apagado). */
+        impostorRestMode?: boolean;
         nexusMode: boolean;
         passPhoneMode: boolean;
         shuffleEnabled: boolean;

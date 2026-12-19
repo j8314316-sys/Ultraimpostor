@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.5';
+export const APP_VERSION = '12.6';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -11,13 +11,31 @@ export interface ReleaseNotesEntry {
 
 /**
  * Notas de versión, de la más reciente a la más antigua.
+ * Se leen en Ajustes → Sistema y datos → Notas de versión.
  *
- * Para publicar una versión nueva: sube APP_VERSION y añade aquí
- * una entrada nueva al principio con esa misma versión y sus
- * notas. La interfaz no hay que tocarla; una guarda de test exige
- * que la primera entrada coincida con APP_VERSION.
+ * CRITERIO PERMANENTE (Jose, 2026-12-19): cada pasada que se
+ * fusione a main actualiza estas notas en la misma pasada, en
+ * lenguaje de mesa y sin jerga interna. Si lo fusionado se nota
+ * al jugar o cambia lo que la mesa ve, sube APP_VERSION (salto
+ * menor: 12.5 → 12.6) y añade una entrada nueva al principio con
+ * esa versión; si es un arreglo invisible, añade su línea a la
+ * entrada actual. La interfaz no hay que tocarla; una guarda de
+ * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.6',
+        date: '2026-12-19',
+        notes: [
+            'El manual ahora es una colección de expedientes ilustrados: cada protocolo y modo con su escena, también sin conexión.',
+            'Las notas de versión se han mudado a Ajustes → Sistema y datos, y se actualizarán con cada cambio.',
+            'Tus categorías propias ya no dicen «guardada» si no cupo en el dispositivo: quedan en esta sesión y conservas el texto para reintentarlo.',
+            'Salir o recargar a mitad de debate sigue sin delatar a nadie, incluso si el teléfono se queda sin espacio al guardar.',
+            'Sin pistas en una categoría, Prisma y Sifón ya no inventan una filtración: no hay testigo ni robo de una pista que no existe.',
+            'Nombres largos, rondas restauradas y copias de versiones futuras quedan mejor protegidos: nada se borra ni se mezcla por accidente.',
+            'Nuevo ajuste «Descanso de impostores» en Ajustes → Juego: si lo activáis, quien fue impostor en las últimas dos rondas tiene menos probabilidad de repetir.',
+        ],
+    },
     {
         version: '12.5',
         date: '2026-12-19',

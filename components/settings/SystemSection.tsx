@@ -1,6 +1,6 @@
-import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
-    Gavel, Minus, Plus, Wind, Moon, Download, Upload, Copy, RotateCcw, Settings2, Smartphone,
+    Gavel, Minus, Plus, Wind, Moon, Download, Upload, Copy, RotateCcw, Settings2, Smartphone, ScrollText,
 } from 'lucide-react';
 import { ThemeConfig, ThemeName, GameState } from '../../types';
 import { THEMES } from '../../constants';
@@ -20,6 +20,11 @@ import {
 import { CATEGORY_ID_SET } from '../../categories';
 import { resolveCategoryIdsWithReport } from '../../utils/categoryId';
 import { sanitizeMemoryTimeMultiplier } from '../../utils/memoryTime';
+import { APP_VERSION } from '../../utils/appVersion';
+
+// Notas de versión en Ajustes (Jose, 2026-12-19): hoja diferida,
+// fuera de la principal.
+const ReleaseNotes = lazy(() => import('../ReleaseNotes').then(m => ({ default: m.ReleaseNotes })));
 
 // ---------------------------------------------------------------------------
 // Magistrado: mínimo de jugadores con control real (3–20)
@@ -112,7 +117,7 @@ const BOOL_KEYS = [
     'explorerMode', 'allowReReveal', 'clockRestEnabled', 'performanceMode', 'largeText',
     'highContrast', 'useSifonMode', 'usePrismaMode', 'usePrismaLiteMode',
     'useTabbedLayout', 'disableUnlockPopups', 'materialDesign',
-    'partyAlcoholFree', 'partyVoiceEnabled', 'partySpeakerMode',
+    'partyAlcoholFree', 'partyVoiceEnabled', 'partySpeakerMode', 'impostorRestMode',
 ] as const;
 
 const ENUM_KEYS: Record<string, readonly string[]> = {
@@ -297,6 +302,7 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
     onUpdateSettings, searchQuery = '',
 }) => {
     // Hooks antes de cualquier retorno.
+    const [showReleaseNotes, setShowReleaseNotes] = useState(false);
     const [reducedMotion, setReducedMotionState] = useState<boolean>(() => {
         try {
             return localStorage.getItem(STORAGE_KEY_REDUCED_MOTION) === '1' ||
@@ -540,6 +546,29 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                     }
                     theme={theme}
                 />
+
+                <SettingRow
+                    icon={<ScrollText size={16} />}
+                    title="Notas de versión"
+                    subtitle={`Qué ha cambiado en Entrevelo. Versión actual: v${APP_VERSION}.`}
+                    action={
+                        <button
+                            type="button"
+                            onClick={() => setShowReleaseNotes(true)}
+                            aria-haspopup="dialog"
+                            className="min-h-[44px] px-4 rounded-full border text-xs font-bold active:scale-95 transition-transform"
+                            style={{ borderColor: withAlpha(theme.border, '60'), color: theme.text }}
+                        >
+                            Ver notas
+                        </button>
+                    }
+                    theme={theme}
+                />
+                {showReleaseNotes && (
+                    <Suspense fallback={null}>
+                        <ReleaseNotes theme={theme} onClose={() => setShowReleaseNotes(false)} />
+                    </Suspense>
+                )}
 
                 <div className="pt-4 space-y-3">
                     <p className="text-sm font-bold" style={{ color: theme.text }}>
