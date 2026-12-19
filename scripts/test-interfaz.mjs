@@ -108,12 +108,64 @@ ok(modeTabs.includes('{mode.disabledReason && (')
 ok(!modeTabs.includes('max-w-0 opacity-0') && modeTabs.includes('{tab.label}'),
     'modos: pestañas con etiqueta de texto siempre visible');
 
+// Categorización por naturaleza (Jose, 2026-12-19): Información,
+// Roles y Mesa, cada modo en un solo grupo y pestaña guardada
+// antigua traducida, no perdida.
+{
+    const groups = [...modeTabs.matchAll(/modeIds: \[([^\]]+)\]/g)]
+        .map(m => [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]));
+    const flat = groups.flat();
+    ok(groups.length === 3 && flat.length === 13 && new Set(flat).size === 13,
+        'modos: 3 grupos, 13 modos, sin duplicados');
+    ok(modeTabs.includes("label: 'Información'") && modeTabs.includes("label: 'Roles'")
+        && modeTabs.includes("label: 'Mesa'") && !modeTabs.includes("label: 'Alianzas'"),
+        'modos: grupos Información/Roles/Mesa');
+    ok(groups[0][0] === 'hint' && groups[0].includes('oracle') && groups[1].includes('nexus')
+        && groups[2].includes('troll') && groups[2].includes('party'),
+        'modos: Pistas abre Información; Nexus en Roles; Fiesta/Troll en Mesa');
+    ok(modeTabs.includes('LEGACY_TABS') && modeTabs.includes("basic: 'info'"),
+        'modos: pestaña guardada antigua se traduce');
+}
+
+// Píldora hold lejos del dedo (Jose, 2026-12-19): arriba a la
+// izquierda, no abajo bajo la huella.
+{
+    const card = read('components/IdentityCard.tsx');
+    ok(card.includes('absolute top-3 left-3 z-30') && card.includes('Suelta para ocultar')
+        && (card.match(/Suelta para ocultar/g) || []).length === 1,
+        'hold: píldora «Suelta para ocultar» arriba, no bajo el dedo');
+}
+
+// Carta impostor legible en oscuro (Jose, 2026-12-19): ruido
+// enmascarado fuera del centro y palabra sin degradar a casi negro.
+{
+    const card = read('components/IdentityCard.tsx');
+    const role = read('components/RoleContent.tsx');
+    ok(card.includes('radial-gradient(ellipse 72% 62%') && !card.includes('opacity-20 pointer-events-none bg-repeat'),
+        'impostor: ruido fuera del centro de la carta');
+    ok(!role.includes('#500000') && role.includes("alertTextColor(theme.text, 'error')"),
+        'impostor: palabra en rojo de alerta AA, sin extremo casi negro');
+}
+
 // Descripciones de protocolo legibles de un vistazo (≤100 caracteres).
 for (const id of ['troll', 'magistrado', 'renuncia', 'sifon', 'prisma']) {
     const line = setup.split('\n').find(l => l.includes(`id: '${id}'`)) || '';
     const desc = (line.match(/description: '([^']*)'/) || [])[1] || '';
     ok(desc.length > 0 && desc.length <= 100,
         `descripción ${id} ≤100 caracteres (${desc.length})`);
+}
+
+// Resultados: «Salir sin revelar» solo antes de descifrar; tras
+// revelar, Menú sale directo sin confirmación (Jose, 2026-12-19).
+{
+    const results = read('components/views/ResultsView.tsx');
+    const footer = results.slice(results.indexOf('// --- RENDER: RESULTS ---'));
+    ok(!footer.includes('Salir sin revelar') && footer.includes('Menú'),
+        'resultados: Menú sin «Salir sin revelar» tras revelar');
+    ok(results.includes('Puede empezar') && !results.includes('Si queréis') && !results.includes('Sugerencia opcional') && !results.includes('Reveladlo solo cuando') && !results.includes('Reloj en marcha'),
+        'resultados: textos pedidos por Jose fuera, «Puede empezar» dentro');
+    ok(results.includes('if (isDecrypted) {') && results.includes('¿Seguro? Salir sin revelar'),
+        'resultados: confirmación solo en la puerta previa');
 }
 
 ok(!setup.includes('backdrop-blur') && !setup.includes('infinite'),
