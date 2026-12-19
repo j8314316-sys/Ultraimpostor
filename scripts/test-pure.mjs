@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Lógica pura sin cobertura previa: oráculo, color, buscador, vocalis. */
+import fs from 'node:fs';
 import { importTs } from './ts-loader.mjs';
 
 const categoriesMod = await importTs('categories.ts');
@@ -8,7 +9,7 @@ const { buildOracleOptions } = await importTs('utils/oracleHints.ts');
 const { parseColor, withAlpha, readableOn, contrastRatio, alertTextColor, readableOnDark, readableAccent } = await importTs('utils/color.ts');
 const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
 const { matchesSearch: matchesSettings, SECTION_KEYWORDS, searchNotices, hasSearchResults } = await importTs('components/settings/settingsUtils.ts');
-const { runVocalisProtocol } = await importTs('utils/protocols/vocalis.ts');
+const { runVocalisProtocol, vocalisWeight } = await importTs('utils/protocols/vocalis.ts');
 const { sanitizePlayers, truncateText } = await importTs('utils/identity.ts');
 const { sanitizeInProgressRound } = await importTs('utils/persistence.ts');
 const { getPlayerInitials } = await importTs('utils/playerHelpers.ts');
@@ -124,6 +125,60 @@ for (let i = 0; i < 200; i++) {
     if (runVocalisProtocol(players, history, false)?.name === 'Pablo') pabloStarts++;
 }
 check('vocalis favorece a quien nunca empezó (clave estable)', pabloStarts > 80);
+// Vocalis asume que la mesa siguió la sugerencia (Jose,
+// 2026-12-19): el historial cuenta al sugerido de cada ronda
+// confirmada como quien empezó, y el freno anti-repetición frena
+// de verdad. Antes la entropía de nombre se sumaba tras el factor
+// 0,001: repetir era ~0,65 % en mesa de 6 con el resto fuera de
+// ventana (hasta ~1,3 % según el nombre) y había sesgo permanente
+// por nombre (19,3 % frente a 14,4 % con historial igualado).
+// Monte Carlo con semilla sobre vocalisWeight, escenario declarado.
+{
+    let seed = 123456789;
+    const rnd = () => {
+        seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+    const probRepeat = (positions, n = 200000) => {
+        let hits = 0;
+        for (let i = 0; i < n; i++) {
+            const w = positions.map(p => vocalisWeight(p, rnd()));
+            let ticket = rnd() * w.reduce((a, b) => a + b, 0);
+            for (let j = 0; j < w.length; j++) {
+                ticket -= w[j];
+                if (ticket <= 0) { if (j === 0) hits++; break; }
+            }
+        }
+        return hits / n * 100;
+    };
+    const repeatOutside = probRepeat([0, -1, -1, -1, -1, -1]);
+    const repeatWindow = probRepeat([0, 1, 2, 3, 4, 5]);
+    check('vocalis: repetir iniciador ~0,006 % (mesa 6, resto fuera de ventana)',
+        repeatOutside > 0 && repeatOutside < 0.02);
+    check('vocalis: repetir iniciador ~0,03 % (mesa 6, posiciones 0-5)',
+        repeatWindow > 0 && repeatWindow < 0.08);
+    // Sin sesgo por nombre: el peso solo depende de la antigüedad.
+    check('vocalis: peso sin nombre, factores exactos',
+        Math.abs(vocalisWeight(0, 0.5) - 0.1) < 1e-9 &&
+        Math.abs(vocalisWeight(1, 0.5) - 5) < 1e-9 &&
+        Math.abs(vocalisWeight(2, 0.5) - 25) < 1e-9 &&
+        Math.abs(vocalisWeight(3, 0.5) - 100) < 1e-9 &&
+        Math.abs(vocalisWeight(-1, 0.5) - 300) < 1e-9 &&
+        !fs.readFileSync(new URL('../utils/protocols/vocalis.ts', import.meta.url), 'utf8')
+            .includes('charCodeAt'));
+    // La asunción, explícita y consistente: historial al confirmar
+    // y manual sin la redacción antigua.
+    const manual = fs.readFileSync(
+        new URL('../components/manual/manualData.ts', import.meta.url), 'utf8');
+    check('vocalis: asume la sugerencia seguida (historial y manual)',
+        fs.readFileSync(new URL('../utils/roundTransaction.ts', import.meta.url), 'utf8')
+            .includes('Vocalis asume que la mesa siguió la sugerencia') &&
+        manual.includes('la app asume que se siguió') &&
+        manual.includes('«Puede empezar»') &&
+        !manual.includes('si queréis, puede empezar'));
+}
 // Saneado adversarial de jugadores.
 const cleaned = sanitizePlayers([
     { id: 'a', name: 'Ana', avatarIdx: -1, profileId: 42 },
