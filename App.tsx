@@ -24,11 +24,12 @@ import { readableOn } from './utils/color';
 import { preloadCategoryCatalog } from './categories';
 import { isSharedStorageKey, themeColorFromBg } from './utils/pwaSupport';
 import { applySealedPreview, isSealedPreviewCurrent } from './utils/historyPreview';
+import { sanitizeShuffleAnimation } from './utils/shuffleAnimation';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
 const Background = lazy(() => import('./components/Background').then(m => ({ default: m.Background })));
 const PartyNotification = lazy(() => import('./components/PartyNotification').then(m => ({ default: m.PartyNotification })));
-const CardShuffle = lazy(() => import('./components/CardShuffle').then(m => ({ default: m.CardShuffle })));
+const ShufflePassScene = lazy(() => import('./components/ShufflePassScene').then(m => ({ default: m.ShufflePassScene })));
 const DebugConsole = lazy(() => import('./components/DebugConsole').then(m => ({ default: m.DebugConsole })));
 const MagistradoAnnouncement = lazy(() => import('./components/MagistradoAnnouncement').then(m => ({ default: m.MagistradoAnnouncement })));
 const SettingsDrawer = lazy(() => import('./components/SettingsDrawer').then(m => ({ default: m.SettingsDrawer })));
@@ -333,6 +334,16 @@ function App() {
     const openManual = useCallback(() => { setManualEverOpen(true); setHowToPlayOpen(true); }, []);
     const closeManual = useCallback(() => setHowToPlayOpen(false), []);
     const [isShuffling, setIsShuffling] = useState(false);
+    // Escena barajado → pase: nombre público capturado al empezar
+    // (primer jugador del menú) y tema elegido; la escena no recibe
+    // ningún dato de la ronda generada.
+    const [shuffleScene, setShuffleScene] = useState<{ playerName: string; variant: 'sealed' | 'orbit' | 'illusionist' | 'dossier' } | null>(null);
+    const [skipFirstGate, setSkipFirstGate] = useState(false);
+    // La puerta saltada vale solo para la ronda que la hizo en la
+    // escena: al volver a la sala se rearma para la siguiente.
+    useEffect(() => {
+        if (gameState.phase === 'setup') setSkipFirstGate(false);
+    }, [gameState.phase]);
 
     const [isExiting, setIsExiting] = useState(false);
     // Puerta neutra entre jugadores: espera a que quien recibe el
@@ -612,12 +623,21 @@ function App() {
         startingRef.current = true;
         playSoundEffect('confirm');
         try {
-            if (gameState.settings.shuffleEnabled) {
+            const shuffleVariant = sanitizeShuffleAnimation(
+                gameState.settings.shuffleAnimation, gameState.settings.shuffleEnabled
+            );
+            if (gameState.settings.shuffleEnabled && shuffleVariant !== 'none') {
                 shuffleFailedRef.current = false;
+                setSkipFirstGate(false);
+                setShuffleScene({
+                    playerName: gameState.players[0]?.name ?? '',
+                    variant: shuffleVariant,
+                });
                 setIsShuffling(true);
                 const result = await actions.runGameGeneration();
                 if (result.catalogError) {
                     setIsShuffling(false);
+                    setShuffleScene(null);
                     showCatalogWarning();
                     return;
                 }
@@ -645,6 +665,7 @@ function App() {
     // ronda (handleStartGame lo recoge) o después.
     const completeShuffle = (result: { hydrationTimer: number; startsRevealing: boolean } | null) => {
         setIsShuffling(false);
+        setShuffleScene(null);
         if (result && result.hydrationTimer > 0) {
             setHydrationTimer(result.hydrationTimer);
         }
@@ -653,11 +674,16 @@ function App() {
         setPendingNextIndex(null);
         if (gameState.settings.partyMode && result?.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
     };
-    const handleShuffleComplete = () => completeShuffle(pendingGameResult);
+    // Confirmar el pase en la escena: la puerta ya se ha hecho
+    // aquí, así que el revelado no repite «Pasa el móvil a…».
+    const handleShuffleComplete = () => {
+        setSkipFirstGate(true);
+        completeShuffle(pendingGameResult);
+    };
     const handleShuffleError = () => {
         shuffleFailedRef.current = true;
         if (pendingGameResult) completeShuffle(pendingGameResult);
-        else setIsShuffling(false);
+        else { setIsShuffling(false); setShuffleScene(null); }
     };
 
     const handleNextPlayer = useCallback((viewTime: number) => {
@@ -799,11 +825,13 @@ function App() {
 
             <OptionalBoundary label="barajado" onError={handleShuffleError}>
             <Suspense fallback={null}>
-                {isShuffling && (
-                    <CardShuffle
-                        players={gameState.players}
+                {isShuffling && shuffleScene && (
+                    <ShufflePassScene
+                        playerName={shuffleScene.playerName}
                         theme={theme}
-                        onComplete={handleShuffleComplete}
+                        variant={shuffleScene.variant}
+                        confirmEnabled={pendingGameResult !== null}
+                        onConfirm={handleShuffleComplete}
                     />
                 )}
             </Suspense>
@@ -1026,6 +1054,7 @@ function App() {
                         onAbandonRound={actions.abandonRound}
                         isExiting={isExiting}
                         transitionName={transitionName}
+                        initialGateOpen={!skipFirstGate}
                         onTransitionConfirm={handleTransitionConfirm}
                         onboarding={onboarding}
                         onProtocolExplained={actions.markProtocolExplained}

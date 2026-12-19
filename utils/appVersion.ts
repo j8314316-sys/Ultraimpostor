@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.8';
+export const APP_VERSION = '12.9';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,13 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.9',
+        date: '2026-12-20',
+        notes: [
+            'Nueva animación de reparto con cuatro estilos en Ajustes → Sonido y efectos: El sobre lacrado, Órbita de INFINITUM, La mesa del ilusionista y Expediente intervenido, o sin animación. La última carta del barajado es la misma que queda cerrada al pasar el móvil, se puede saltar en cualquier momento y se puede previsualizar antes de jugar.',
+        ],
+    },
     {
         version: '12.8',
         date: '2026-12-19',

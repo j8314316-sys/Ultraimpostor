@@ -107,8 +107,8 @@ ok(read('components/Onboarding.tsx').includes('data-dialog-initial'),
     'onboarding: foco inicial en el título del paso');
 
 // 5. Movimiento reducido también en JS (duraciones), no solo CSS.
-ok(read('components/CardShuffle.tsx').includes('prefersReducedMotion()'),
-    'barajado: duración JS respeta ajuste in-app y modo ligero');
+ok(read('components/ShufflePassScene.tsx').includes('prefersReducedMotion()'),
+    'barajado: movimiento reducido y modo ligero aterrizan en pase estático');
 ok(read('components/MagistradoAnnouncement.tsx').includes('skipFanfare'),
     'magistrado: sin fanfarria con movimiento reducido');
 ok(read('components/progression/PrestigeSequence.tsx').includes("reducedMotion ? 'reveal' : 'flash'"),

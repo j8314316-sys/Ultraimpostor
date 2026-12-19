@@ -43,6 +43,7 @@ import {
     SettingsPreset,
 } from '../types';
 import { sanitizeMemoryTimeMultiplier } from './memoryTime';
+import { sanitizeShuffleAnimation } from './shuffleAnimation';
 import {
     CATEGORIES_DATA,
     CATEGORY_ID_SET,
@@ -1232,6 +1233,11 @@ export const sanitizeSettings = (
         nexusMode: bool('nexusMode'),
         passPhoneMode: bool('passPhoneMode'),
         shuffleEnabled: bool('shuffleEnabled'),
+        // Sin valor válido: quien tenía barajado pasa al sobre
+        // lacrado y quien no, a «Sin animación» (sin sorpresas).
+        shuffleAnimation: sanitizeShuffleAnimation(
+            s.shuffleAnimation, bool('shuffleEnabled')
+        ),
         impostorEffects: bool('impostorEffects'),
         revealMethod: asEnum(s.revealMethod, ['hold', 'swipe'] as const, defaults.revealMethod),
         swipeSensitivity: asEnum(

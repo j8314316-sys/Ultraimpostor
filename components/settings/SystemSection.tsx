@@ -134,6 +134,7 @@ const ENUM_KEYS: Record<string, readonly string[]> = {
     // de configuración perdía en silencio dos ajustes visibles
     // (revisión general 2026-12-19).
     uiFont: ['sora', 'manrope', 'jakarta', 'figtree', 'inter'],
+    shuffleAnimation: ['sealed', 'orbit', 'illusionist', 'dossier', 'none'],
     materialScheme: ['auto', 'light', 'dark'],
 };
 

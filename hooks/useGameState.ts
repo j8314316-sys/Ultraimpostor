@@ -132,6 +132,7 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     // (y antes del primero) solo se ve «Pasa el móvil a X».
     passPhoneMode: true,
     shuffleEnabled: false,
+    shuffleAnimation: 'none',
     impostorEffects: true,
     revealMethod: 'hold',
     swipeSensitivity: 'medium',
