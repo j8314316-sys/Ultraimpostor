@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, memo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { GameState, ThemeConfig, PlayerProgression } from '../../types';
 import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ChevronDown, ArrowRight, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play } from 'lucide-react';
 import { playerColor } from '../../constants';
@@ -11,6 +11,7 @@ import { PlayerProfileView } from '../progression/PlayerProfileView';
 import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
 import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
+import { useClockRest } from '../../hooks/useClockRest';
 import { categoryDisplayName } from '../../categories';
 import { vibrate } from '../../utils/haptics';
 import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
@@ -54,9 +55,12 @@ const AmbientClock: React.FC<{
     theme: ThemeConfig;
     pausedExternally: boolean;
     onSeconds: (seconds: number) => void;
-}> = memo(({ theme, pausedExternally, onSeconds }) => {
+    /** Avisa de la pausa manual: el reposo solo pide wake lock en marcha. */
+    onPausedChange: (paused: boolean) => void;
+}> = memo(({ theme, pausedExternally, onSeconds, onPausedChange }) => {
     const [seconds, setSeconds] = useState(0);
     const [manuallyPaused, setManuallyPaused] = useState(false);
+    useEffect(() => { onPausedChange(manuallyPaused); }, [manuallyPaused, onPausedChange]);
     const onSecondsRef = useRef(onSeconds);
     onSecondsRef.current = onSeconds;
     // Por marcas de tiempo, no contando ticks: con la pestaña oculta
@@ -417,6 +421,23 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const [profileViewPlayer, setProfileViewPlayer] = useState<string | null>(null);
     const [showNightSummary, setShowNightSummary] = useState(false);
     const [summaryOpen, setSummaryOpen] = useState(false);
+    const [clockManuallyPaused, setClockManuallyPaused] = useState(false);
+    const handleClockPausedChange = useCallback(
+        (paused: boolean) => setClockManuallyPaused(paused), []);
+
+    // Reposo del reloj: solo en la pantalla de debate, sin modal de
+    // revisión abierto. El wake lock solo con el reloj en marcha.
+    const clockRestEnabled = !isDecrypted && !showReReveal &&
+        (gameState.settings.clockRestEnabled ?? true);
+    const clockRest = useClockRest(
+        clockRestEnabled, !timerPaused && !clockManuallyPaused);
+    // Tras despertar con un toque, el click que ese mismo toque
+    // genera al soltar no debe llegar a ningún botón.
+    const suppressClickUntilRef = useRef(0);
+    const wakeFromRest = () => {
+        suppressClickUntilRef.current = Date.now() + 700;
+        clockRest.wake();
+    };
 
     const holdTimeoutRef = useRef<number | null>(null);
     const wordHeadingRef = useInitialFocus<HTMLHeadingElement>(isDecrypted ? 'decrypted' : null);
@@ -484,7 +505,39 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     // --- RENDER: PRE-REVEAL (DEBATE PHASE) ---
     if (!isDecrypted) {
         return (
-            <div className="flex flex-col h-full items-center relative z-10 animate-in fade-in duration-700 overflow-y-auto overflow-x-hidden">
+            <div
+                className="flex flex-col h-full items-center relative z-10 animate-in fade-in duration-700 overflow-y-auto overflow-x-hidden"
+                onPointerDownCapture={e => {
+                    if (!clockRestEnabled) return;
+                    if (clockRest.resting) {
+                        // Primer toque en reposo: solo despierta. No
+                        // pausa, no sale, no descifra.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        wakeFromRest();
+                    } else {
+                        clockRest.wake();
+                    }
+                }}
+                onClickCapture={e => {
+                    if (clockRest.resting || Date.now() < suppressClickUntilRef.current) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        suppressClickUntilRef.current = 0;
+                        if (clockRest.resting) clockRest.wake();
+                    }
+                }}
+                onKeyDownCapture={e => {
+                    if (!clockRestEnabled) return;
+                    if (clockRest.resting) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        wakeFromRest();
+                    } else {
+                        clockRest.wake();
+                    }
+                }}
+            >
 
                 {/* RE-REVEAL MODAL — available during debate phase */}
                 {showReReveal && (
@@ -494,6 +547,37 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         onClose={() => setShowReReveal(false)}
                     />
                 )}
+
+                {/* Reposo del reloj: velo de atenuado + aviso. El velo
+                    no captura toques; el primer toque despierta en el
+                    contenedor. TalkBack lo oye por el status. */}
+                <div
+                    aria-hidden="true"
+                    className="fixed inset-0 z-40 pointer-events-none bg-black transition-opacity duration-[1500ms]"
+                    style={{ opacity: clockRest.resting ? 0.85 : 0 }}
+                />
+                <p
+                    aria-hidden="true"
+                    className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-50 text-center text-xs font-semibold text-white/40 pointer-events-none transition-opacity duration-[1500ms]"
+                    style={{ opacity: clockRest.resting ? 1 : 0 }}
+                >
+                    Toca para despertar
+                </p>
+                <span role="status" aria-live="polite" className="sr-only">
+                    {clockRest.resting
+                        ? 'Pantalla en reposo para cuidar la pantalla. Toca para despertar.'
+                        : ''}
+                </span>
+
+                <div
+                    className={`flex flex-col min-h-full w-full items-center ${clockRest.resting ? 'ev-clock-rest' : ''}`}
+                    style={{
+                        transform: clockRest.resting
+                            ? `translate(${clockRest.offset.x}px, ${clockRest.offset.y}px)`
+                            : undefined,
+                        transition: 'transform 2000ms ease',
+                    }}
+                >
 
                 <header className="sticky top-0 z-30 w-full pt-[calc(0.5rem+env(safe-area-inset-top))] px-4 sm:px-6 pb-2" style={{ background: theme.bg }}>
                     <div 
@@ -528,6 +612,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         theme={theme}
                         pausedExternally={timerPaused}
                         onSeconds={seconds => { frozenTimerRef.current = seconds; }}
+                        onPausedChange={handleClockPausedChange}
                     />
 
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
@@ -674,6 +759,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             )}
                         </div>
                     </div>
+                </div>
                 </div>
             </div>
         );

@@ -133,6 +133,16 @@
   animation-play-state: paused !important;
 }
 
+/* Reposo del reloj (pantalla de debate atenuada tras 60 s sin
+   tocar, ver hooks/useClockRest.ts): ningún bucle sigue animando
+   bajo el velo. Solo animation-play-state: las transiciones del
+   velo y del desplazamiento anti-quemado quedan vivas. */
+.ev-clock-rest *,
+.ev-clock-rest *::before,
+.ev-clock-rest *::after {
+  animation-play-state: paused !important;
+}
+
 /* Keyframe animations migrated from progression components */
 @keyframes fadeInScale {
   0% {

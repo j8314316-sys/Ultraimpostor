@@ -512,6 +512,9 @@ export interface GameState {
         explorerMode?: boolean;
         /** Permite revisar la carta en pantalla de resultados */
         allowReReveal: boolean;
+        /** Reposo de la pantalla del reloj: atenuado y anti-quemado
+         *  tras 60 s sin tocar (defecto: activado). */
+        clockRestEnabled?: boolean;
         /** Modo rendimiento optimizado para hardware mid-range (e.g. OnePlus 9). Espejo de performancePreference==='on' por compatibilidad. */
         performanceMode: boolean;
         /** Fase 4: 'auto' mide fps y activa el modo ligero si hace falta; 'on' siempre ligero; 'off' nunca. */

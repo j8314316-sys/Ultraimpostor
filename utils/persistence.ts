@@ -1248,6 +1248,7 @@ export const sanitizeSettings = (
         favoriteCategories: resolveCategoryIds(s.favoriteCategories, CATEGORY_ID_SET),
         explorerMode: rotationMode ? false : asBool(s.explorerMode, false),
         allowReReveal: asBool(s.allowReReveal, false),
+        clockRestEnabled: asBool(s.clockRestEnabled, true),
         // Espejo derivado de la preferencia: 'on' => true, 'off' =>
         // false. En 'auto' se conserva el espejo guardado (quien lo
         // lea en automático debe tratarlo aparte; el ligero efectivo
