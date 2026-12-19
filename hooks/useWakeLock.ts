@@ -8,9 +8,10 @@ import { useEffect } from 'react';
  * a mitad del paso si alguien se entretiene, y despertar el móvil
  * con una carta a medio revelar es justo lo que no queremos.
  *
- * No se usa en setup ni en resultados/debate: ahí el móvil reposa
- * sobre la mesa y que la pantalla duerma ahorra batería y calor
- * (el temporizador ambiental va por deadline, no necesita pantalla).
+ * No se usa en setup ni tras descifrar: ahí el móvil reposa sobre
+ * la mesa y que la pantalla duerma ahorra batería y calor. La
+ * pantalla del reloj/debate tiene su propio wake lock con reposo
+ * atenuado y suelta a los 10 min (hooks/useClockRest.ts).
  *
  * El sistema libera el bloqueo al ocultar la pestaña o con el
  * ahorro de batería; al volver a primer plano se vuelve a pedir.

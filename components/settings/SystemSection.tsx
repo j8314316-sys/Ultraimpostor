@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
-    Gavel, Minus, Plus, Wind, Download, Upload, Copy, RotateCcw, Settings2, Smartphone,
+    Gavel, Minus, Plus, Wind, Moon, Download, Upload, Copy, RotateCcw, Settings2, Smartphone,
 } from 'lucide-react';
 import { ThemeConfig, ThemeName, GameState } from '../../types';
 import { THEMES } from '../../constants';
@@ -109,7 +109,7 @@ const BOOL_KEYS = [
     'vanguardiaMode', 'nexusMode', 'passPhoneMode', 'shuffleEnabled',
     'impostorEffects', 'hapticFeedback', 'soundEnabled', 'discreetRevealMode',
     'renunciaMode', 'protocolMagistrado', 'rareCategoryBoost', 'rotationMode',
-    'explorerMode', 'allowReReveal', 'performanceMode', 'largeText',
+    'explorerMode', 'allowReReveal', 'clockRestEnabled', 'performanceMode', 'largeText',
     'highContrast', 'useSifonMode', 'usePrismaMode', 'usePrismaLiteMode',
     'useTabbedLayout', 'disableUnlockPopups',
     'partyAlcoholFree', 'partyVoiceEnabled', 'partySpeakerMode',
@@ -513,6 +513,21 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                         <PremiumToggle
                             active={reducedMotion}
                             onClick={() => applyReducedMotion(!reducedMotion)}
+                            theme={theme}
+                        />
+                    }
+                    theme={theme}
+                />
+                <SettingRow
+                    icon={<Moon size={16} />}
+                    title="Reposo del reloj"
+                    subtitle="En la pantalla del reloj, tras un minuto sin tocar se atenúa y se desplaza unos píxeles para cuidar la pantalla OLED; a los diez minutos deja que se apague. El primer toque solo despierta."
+                    action={
+                        <PremiumToggle
+                            active={gameState.settings.clockRestEnabled ?? true}
+                            onClick={() => onUpdateSettings({
+                                clockRestEnabled: !(gameState.settings.clockRestEnabled ?? true),
+                            })}
                             theme={theme}
                         />
                     }

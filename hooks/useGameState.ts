@@ -140,6 +140,7 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     favoriteCategories: [],
     explorerMode: false,
     allowReReveal: false,
+    clockRestEnabled: true,
     performanceMode: false,
     performancePreference: 'auto',
     largeText: false,

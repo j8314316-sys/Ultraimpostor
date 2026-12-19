@@ -412,5 +412,69 @@ check('impostor-shake finita y apagada en modo ligero',
         !indexHtml.includes('@keyframes'));
 }
 
+// Reposo del reloj (2026-12-19): la pantalla de debate puede
+// quedarse 5-15 min estática sobre la mesa. Atenuado a los 60 s,
+// desplazamiento anti-quemado cada minuto, wake lock soltado a los
+// 10 min y primer toque que solo despierta.
+{
+    const clockRest = await importTs('utils/clockRest.ts');
+    check('reposo del reloj: umbrales 60 s / 10 min / desplazamiento 60 s',
+        clockRest.CLOCK_REST_AFTER_MS === 60000 &&
+        clockRest.CLOCK_REST_WAKE_LOCK_RELEASE_MS === 600000 &&
+        clockRest.CLOCK_REST_SHIFT_MS === 60000);
+    check('reposo del reloj: fases por inactividad',
+        clockRest.clockRestPhase(0) === 'awake' &&
+        clockRest.clockRestPhase(59999) === 'awake' &&
+        clockRest.clockRestPhase(60000) === 'resting' &&
+        clockRest.clockRestPhase(599999) === 'resting' &&
+        clockRest.clockRestPhase(600000) === 'released');
+    const offsets = clockRest.CLOCK_REST_OFFSETS;
+    check('reposo del reloj: desplazamiento corto, cíclico y sin saltos',
+        offsets.length >= 4 &&
+        offsets.every(o => Math.abs(o.x) <= 4 && Math.abs(o.y) <= 4) &&
+        offsets.some(o => o.x !== 0 || o.y !== 0) &&
+        clockRest.clockRestOffset(offsets.length).x === offsets[0].x &&
+        clockRest.clockRestOffset(-1).x === offsets[offsets.length - 1].x);
+    const read = p => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+    const hook = read('hooks/useClockRest.ts');
+    check('reposo del reloj: temporizadores con limpieza total',
+        hook.includes('window.clearTimeout(restTimer)') &&
+        hook.includes('window.clearTimeout(releaseTimer)') &&
+        hook.includes('window.clearInterval(shiftTimer)') &&
+        hook.includes("document.removeEventListener('visibilitychange', onVisibility)"));
+    check('reposo del reloj: wake lock solo en marcha y soltado a los 10 min',
+        hook.includes('enabled && running && !wakeLockReleased') &&
+        hook.includes('setWakeLockReleased(true), CLOCK_REST_WAKE_LOCK_RELEASE_MS') &&
+        hook.includes("navigator.wakeLock.request('screen')") &&
+        hook.includes('current.release()'));
+    const results = read('components/views/ResultsView.tsx');
+    check('reposo del reloj: primer toque solo despierta, click tragado',
+        results.includes('onPointerDownCapture') &&
+        results.includes('Primer toque en reposo: solo despierta') &&
+        results.includes('suppressClickUntilRef') &&
+        results.includes('onClickCapture') &&
+        results.includes('onKeyDownCapture'));
+    check('reposo del reloj: velo, desplazamiento y aviso accesible',
+        results.includes('opacity: clockRest.resting ? 0.85 : 0') &&
+        results.includes('ev-clock-rest') &&
+        results.includes('translate(${clockRest.offset.x}px') &&
+        results.includes('Toca para despertar') &&
+        results.includes('aria-live="polite"'));
+    check('reposo del reloj: solo en debate, sin modal, ajuste con defecto activado',
+        results.includes('!isDecrypted && !showReReveal') &&
+        results.includes('gameState.settings.clockRestEnabled ?? true') &&
+        read('hooks/useGameState.ts').includes('clockRestEnabled: true') &&
+        read('utils/persistence.ts').includes('clockRestEnabled: asBool(s.clockRestEnabled, true)') &&
+        read('components/settings/SystemSection.tsx').includes('Reposo del reloj'));
+    check('reposo del reloj: bucles parados bajo el velo (CSS)',
+        fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+            .includes('.ev-clock-rest *'));
+    // El reloj ya iba por marcas de tiempo: tras apagar la pantalla
+    // o pasar a segundo plano muestra el transcurrido real.
+    check('reloj ambiental por marcas de tiempo, no contando ticks',
+        results.includes('accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000') &&
+        results.includes('En segundo plano no se ticka'));
+}
+
 console.log(failures === 0 ? '\nRendimiento OK.' : `\n${failures} comprobación(es) FALLO.`);
 process.exit(failures === 0 ? 0 : 1);

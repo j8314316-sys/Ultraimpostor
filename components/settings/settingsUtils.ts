@@ -83,7 +83,7 @@ export const SECTION_KEYWORDS = {
     perfiles:
         'perfiles presets configuracion guardar cargar perfil',
     sistema:
-        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos privacidad borrar eliminar instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion',
+        'sistema restablecer fabrica exportar importar copia seguridad configuracion json respaldo movimiento reducido animaciones accesibilidad datos privacidad borrar eliminar instalar instalacion offline sin conexion pantalla inicio app pwa actualizar actualizacion reloj reposo oled quemado atenuado pantalla debate',
     estadisticas:
         'estadisticas stats infinitum progreso progresion clasificacion ranking xp historial rondas medallas desbloqueos trofeos objetos prestigio rangos sets',
 } as const;
@@ -101,7 +101,7 @@ const SEARCH_NOTICES: Array<{ match: (tokens: string[]) => boolean; text: string
     },
     {
         match: tokens => tokens.some(t => t.startsWith('reloj') || t.startsWith('temporizador') || t.startsWith('cronometro')),
-        text: 'El reloj de debate aparece en resultados al terminar de repartir: ahí se pausa y se reanuda. No hay ajuste de duración; cuánto debate la mesa lo decidís vosotros.',
+        text: 'El reloj de debate aparece en resultados al terminar de repartir: ahí se pausa y se reanuda. No hay ajuste de duración; cuánto debate la mesa lo decidís vosotros. Su reposo (atenuado anti-quemado) se ajusta en Sistema y datos.',
     },
     {
         match: tokens => tokens.some(t => t.startsWith('propia') || t.startsWith('personalizada')),
