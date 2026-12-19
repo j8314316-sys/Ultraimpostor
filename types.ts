@@ -84,6 +84,20 @@ export type StarterImpostorBias = 'very_low' | 'low' | 'normal' | 'high' | 'very
 /** Compensación de Vanguardia al iniciador impostor (Jose, 2026-12-19). */
 export type VanguardiaCompensation = 'second_hint' | 'excluded_category';
 
+/**
+ * Nivel de dificultad de una palabra para el impostor, clasificado
+ * por terciles dentro de su categoría (utils/lexicon/wordDifficulty).
+ */
+export type WordDifficultyLevel = 'easy' | 'normal' | 'hard';
+
+/**
+ * Ajuste de dificultad de la palabra (Jose, 2026-12-19). 'normal'
+ * es el comportamiento de siempre, sin ponderar, y el defecto de
+ * fábrica; 'easy'/'hard' piden su tercil; 'auto' va cambiando el
+ * objetivo a lo largo de las rondas sin asumir quién ganó.
+ */
+export type WordDifficultySetting = 'easy' | 'normal' | 'hard' | 'auto';
+
 export type SocialRole = 'civil' | 'bartender' | 'vip' | 'alguacil' | 'bufon' | 'cronista' | 'anfitrion';
 
 export interface GamePlayer extends Player {
@@ -329,6 +343,12 @@ export interface MatchLog {
     prismaWitness?: string;
     /** Protocolos activos en ESTA ronda (XP por ronda actual, Fase 2). */
     protocols?: string[];
+    /** Dificultad de la palabra jugada y objetivo que la pidió
+     *  (alimenta el freno anti-racha del Automático; no dice nada
+     *  del reparto, solo de la palabra). */
+    wordDifficultyLevel?: WordDifficultyLevel;
+    wordDifficultyTarget?: WordDifficultyLevel | null;
+    wordDifficultySetting?: WordDifficultySetting;
     /** Quién jugó esta ronda en cuarentena INFINITUM (antes de decrementarla). */
     quarantinePlayerNames?: string[];
 }
@@ -433,6 +453,14 @@ export interface PendingRound {
     oracleHint?: string;
     /** Protocolos activos en esta ronda (para XP/log al confirmar). */
     protocols: string[];
+    /** Dificultad pedida y nivel de la palabra vigente (el
+     *  Arquitecto puede cambiar la palabra y con ella el nivel). */
+    wordDifficulty?: {
+        setting: WordDifficultySetting;
+        target: WordDifficultyLevel | null;
+        level: WordDifficultyLevel;
+        score: number;
+    };
     /** true tras confirmar: una ronda confirmada nunca se resucita. */
     confirmed: boolean;
 }
@@ -524,6 +552,9 @@ export interface GameState {
         /** Descanso de impostores: menos probabilidad de repetir si
          *  fue impostor en las últimas 2 rondas (defecto: apagado). */
         impostorRestMode?: boolean;
+        /** Dificultad de la palabra para el impostor (defecto:
+         *  normal = como siempre, sin ponderar). */
+        wordDifficulty?: WordDifficultySetting;
         nexusMode: boolean;
         passPhoneMode: boolean;
         shuffleEnabled: boolean;

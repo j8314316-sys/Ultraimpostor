@@ -612,6 +612,25 @@ const InfinitumTab: React.FC<{
                 y rupturas de paranoia.
             </p>
 
+            <p className="text-[10px] leading-relaxed" style={{ color: theme.sub }}>
+                Dificultad de la palabra: ajuste{' '}
+                <strong style={{ color: theme.text }}>
+                    {{ easy: 'Fácil', normal: 'Normal', hard: 'Difícil', auto: 'Automático' }[
+                        gameState.settings.wordDifficulty ?? 'normal']}
+                </strong>
+                {lastLog?.wordDifficultyLevel
+                    ? <> · última ronda descifrada:{' '}
+                        <strong style={{ color: theme.text }}>
+                            {{ easy: 'fácil', normal: 'normal', hard: 'difícil' }[lastLog.wordDifficultyLevel]}
+                        </strong>
+                        {lastLog.wordDifficultyTarget
+                            ? ` (objetivo ${{ easy: 'fácil', normal: 'normal', hard: 'difícil' }[lastLog.wordDifficultyTarget]})`
+                            : ' (sin objetivo)'}
+                    </>
+                    : ' · sin rondas con nivel registrado todavía'}
+                . El nivel no se anuncia en carta ni en resultados.
+            </p>
+
             <div className="space-y-1.5">
                 <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-wider px-2"
                     style={{ color: theme.sub }}>

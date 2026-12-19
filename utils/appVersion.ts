@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.9';
+export const APP_VERSION = '12.10';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,13 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.10',
+        date: '2026-12-20',
+        notes: [
+            'Nuevo ajuste «Dificultad de la palabra» en Ajustes → Juego: Fácil, Normal, Difícil o Automático. Normal es el juego de siempre; Fácil y Difícil piden palabras de su tercio dentro de cada categoría, y Automático empieza suave y va apretando según avanza la noche sin quedarse clavado en un extremo.',
+        ],
+    },
     {
         version: '12.9',
         date: '2026-12-20',

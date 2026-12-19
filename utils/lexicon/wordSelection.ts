@@ -1,7 +1,11 @@
 
 
 import { CATEGORIES_DATA, CATEGORY_IDS, CATEGORY_ID_SET } from '../../categories';
-import { CategoryData, GameState } from '../../types';
+import { CategoryData, GameState, WordDifficultyLevel } from '../../types';
+import {
+    classifyCategoryWords, difficultyWeightMultiplier, globalHintFrequency,
+    WordDifficultyInfo,
+} from './wordDifficulty';
 import { shuffleArray } from '../utils/helpers';
 import { CATEGORY_AFFINITY_GROUPS } from '../../constants';
 import { globalWordUsageCount, resolveCategoryIds } from '../categoryId';
@@ -126,7 +130,11 @@ export const generateArchitectOptions = (
     selectedCats: string[],
     history?: GameState['history'],
     excludeWords: string[] = [],
-    excludeCategories: string[] = []
+    excludeCategories: string[] = [],
+    // Nivel objetivo de dificultad de la ronda: las dos opciones lo
+    // respetan con la misma ponderación suave que la selección
+    // normal, para que elegir no sea una vía de escape del ajuste.
+    difficultyTarget: WordDifficultyLevel | null = null
 ): [LexiconSelection, LexiconSelection] => {
     const pool = architectPool(selectedCats, history, excludeCategories);
 
@@ -159,10 +167,16 @@ export const generateArchitectOptions = (
             );
         }
         if (candidates.length === 0) return null;
-        // Peso inverso al uso global (clave categoría|civ), como la normal.
+        // Peso inverso al uso global (clave categoría|civ), como la
+        // normal, por el multiplicador de dificultad si la ronda
+        // pide un nivel.
+        const levels = difficultyTarget
+            ? classifyCategoryWords(words, globalHintFrequency(CATEGORIES_DATA))
+            : null;
         const weighted = candidates.map(w => ({
             word: w,
-            weight: 1 / (globalWordUsageCount(history?.globalWordUsage, cat, w.civ) + 1),
+            weight: (1 / (globalWordUsageCount(history?.globalWordUsage, cat, w.civ) + 1)) *
+                difficultyWeightMultiplier(difficultyTarget, levels?.get(w.civ)?.level ?? 'normal'),
         }));
         const total = weighted.reduce((sum, item) => sum + item.weight, 0);
         let ticket = Math.random() * total;
@@ -183,6 +197,22 @@ export const generateArchitectOptions = (
         if (wordPair) {
             options.push({ categoryName: cat, wordPair });
             taken.add(wordPair.civ);
+        }
+    }
+    // Segunda opción de la misma categoría si el pool solo tiene
+    // una (o las demás no pudieron ofrecer): misma selección
+    // ponderada, no la primera palabra del catálogo. Sin esto, con
+    // una sola categoría seleccionada la segunda opción era siempre
+    // la primera palabra de la lista («Móvil» en Objetos), predecible
+    // y ajena al nivel de dificultad pedido.
+    if (options.length === 1) {
+        for (const cat of shuffleArray(pool)) {
+            const wordPair = pickFrom(cat, taken);
+            if (wordPair) {
+                options.push({ categoryName: cat, wordPair });
+                taken.add(wordPair.civ);
+                break;
+            }
         }
     }
     while (options.length < 2) {
@@ -439,11 +469,15 @@ export const selectLexiconWord = (
         rotationMode?: boolean; // v12.3 New
         favorites?: string[]; // v12.4 New
         explorerMode?: boolean; // v12.4 New
+        /** Nivel objetivo de dificultad; null/ausente = como siempre. */
+        difficultyTarget?: WordDifficultyLevel | null;
     }
 ): LexiconSelection & {
     telemetry: CategorySelectionTelemetry;
     rotationIndexAfter?: number;
     explorerDeckAfter?: string[];
+    /** Nivel real de la palabra elegida dentro de su categoría. */
+    wordDifficulty: WordDifficultyInfo;
 } => {
     // Fase 2 (ronda transaccional): seleccionar NO muta el historial.
     // Exhaustión, uso de categoría, rotación y deck explorador se
@@ -613,11 +647,26 @@ export const selectLexiconWord = (
     const notRecent = availableWords.filter(w => !recentWords.has(w.civ));
     if (notRecent.length > 0) availableWords = notRecent;
 
+    // Dificultad: la categoría se elige como siempre (rotación,
+    // explorador, favoritas y anti-repetición intactos) y el nivel
+    // solo pondera qué palabra sale dentro de ella. Sin objetivo el
+    // multiplicador es 1 y la distribución es idéntica a la de
+    // siempre; con objetivo, ponderación suave (ver wordDifficulty)
+    // que degrada sola si la categoría no tiene ese nivel.
+    const difficultyLevels = classifyCategoryWords(
+        categoryWords, globalHintFrequency(CATEGORIES_DATA)
+    );
     const weightedPool = availableWords.map(w => {
         const globalUsage = globalWordUsageCount(
             history.globalWordUsage, chosenCategoryName, w.civ
         );
-        return { word: w, weight: 1 / (globalUsage + 1) };
+        return {
+            word: w,
+            weight: (1 / (globalUsage + 1)) * difficultyWeightMultiplier(
+                settings?.difficultyTarget,
+                difficultyLevels.get(w.civ)?.level ?? 'normal'
+            ),
+        };
     });
     const totalWordWeight = weightedPool.reduce((sum, item) => sum + item.weight, 0);
     let randomTicket = Math.random() * totalWordWeight;
@@ -635,7 +684,9 @@ export const selectLexiconWord = (
         wordPair: selectedPair,
         telemetry: telemetry,
         rotationIndexAfter,
-        explorerDeckAfter
+        explorerDeckAfter,
+        wordDifficulty: difficultyLevels.get(selectedPair.civ) ??
+            { level: 'normal', score: 0.5 },
     };
 };
 

@@ -383,6 +383,9 @@ const buildMatchLog = (
         protocols: pending.protocols.filter(
             pr => pr !== 'vanguardia' || final.gameData.some(p => p.isVanguardia)
         ),
+        wordDifficultyLevel: pending.wordDifficulty?.level,
+        wordDifficultyTarget: pending.wordDifficulty?.target,
+        wordDifficultySetting: pending.wordDifficulty?.setting,
         quarantinePlayerNames: final.gameData
             .filter(p => !p.isImp && (getVault(statsKeyForName(p.name), history.playerStats).metrics.quarantineRounds > 0))
             .map(p => p.name),

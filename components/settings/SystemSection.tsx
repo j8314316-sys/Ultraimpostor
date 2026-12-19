@@ -130,6 +130,7 @@ const ENUM_KEYS: Record<string, readonly string[]> = {
     partyMessageFrequency: ['off', 'low', 'normal', 'high'],
     starterImpostorBias: ['very_low', 'low', 'normal', 'high', 'very_high'],
     vanguardiaCompensation: ['second_hint', 'excluded_category'],
+    wordDifficulty: ['easy', 'normal', 'hard', 'auto'],
     // Fuente general y esquema Material: sin estas claves la copia
     // de configuración perdía en silencio dos ajustes visibles
     // (revisión general 2026-12-19).

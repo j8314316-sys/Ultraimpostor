@@ -829,6 +829,23 @@ const sanitizeMatchLog = (raw: unknown): MatchLog | null => {
             : asInt(log.prismaExposureCount, 0, 0, 20),
         prismaWitness: capNameOrUndefined(log.prismaWitness),
         protocols: capStringArray(log.protocols, 30, 40),
+        wordDifficultyLevel: asEnum(
+            log.wordDifficultyLevel,
+            ['easy', 'normal', 'hard'] as const,
+            undefined as MatchLog['wordDifficultyLevel']
+        ),
+        wordDifficultyTarget: log.wordDifficultyTarget === null
+            ? null
+            : asEnum(
+                log.wordDifficultyTarget,
+                ['easy', 'normal', 'hard'] as const,
+                undefined as MatchLog['wordDifficultyTarget']
+            ),
+        wordDifficultySetting: asEnum(
+            log.wordDifficultySetting,
+            ['easy', 'normal', 'hard', 'auto'] as const,
+            undefined as MatchLog['wordDifficultySetting']
+        ),
         quarantinePlayerNames: Array.isArray(log.quarantinePlayerNames)
             ? capStringArray(log.quarantinePlayerNames, 20, 80)
             : undefined,
@@ -1164,6 +1181,9 @@ export const sanitizeExperienceSnapshot = (
             ['second_hint', 'excluded_category'] as const,
             defaults.vanguardiaCompensation
         ),
+        // wordDifficulty no lo gobiernan los presets (decisión de
+        // mesa, como el descanso de impostores): queda fuera de la
+        // foto a propósito.
     };
 };
 
@@ -1230,6 +1250,11 @@ export const sanitizeSettings = (
             defaults.vanguardiaCompensation ?? 'second_hint'
         ),
         impostorRestMode: asBool(s.impostorRestMode, false),
+        wordDifficulty: asEnum(
+            s.wordDifficulty,
+            ['easy', 'normal', 'hard', 'auto'] as const,
+            defaults.wordDifficulty ?? 'normal'
+        ),
         nexusMode: bool('nexusMode'),
         passPhoneMode: bool('passPhoneMode'),
         shuffleEnabled: bool('shuffleEnabled'),
@@ -1795,6 +1820,30 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         architectOfferedWords: asStringArray(pendingRaw.architectOfferedWords, 20).map(migrateLegacyCiv),
         oracleHint: typeof pendingRaw.oracleHint === 'string' ? pendingRaw.oracleHint : undefined,
         protocols: asStringArray(pendingRaw.protocols, 30),
+        wordDifficulty: (() => {
+            const wd = asRecord(pendingRaw.wordDifficulty);
+            if (Object.keys(wd).length === 0) return undefined;
+            return {
+                setting: asEnum(
+                    wd.setting,
+                    ['easy', 'normal', 'hard', 'auto'] as const,
+                    'normal' as const
+                ),
+                target: wd.target === null
+                    ? null
+                    : asEnum(
+                        wd.target,
+                        ['easy', 'normal', 'hard'] as const,
+                        null as PendingRound['wordDifficulty'] extends { target: infer T } | undefined ? T : never
+                    ),
+                level: asEnum(
+                    wd.level,
+                    ['easy', 'normal', 'hard'] as const,
+                    'normal' as const
+                ),
+                score: asNumber(wd.score, 0.5, 0, 1),
+            };
+        })(),
         confirmed: false,
     };
 
