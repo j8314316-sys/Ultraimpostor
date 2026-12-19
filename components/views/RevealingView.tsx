@@ -375,6 +375,12 @@ export const RevealingView: React.FC<Props> = React.memo(({
         </div>
     ) : null;
 
+    // Carta estirada solo con la decisión ya abierta tras el gesto
+    // del método (propuesta de Jose, 2026-12-19): antes de revelar
+    // la silueta es idéntica para todos y el estiramiento no delata
+    // que hay decisión; dentro, las opciones se ven de un vistazo.
+    const decisionStretched = decisionOpen && !!decisionContent && !decisionHidden;
+
     // Una sola carcasa por método para todos, con o sin decisión.
     const standardCard = isMemoryMode ? (
         <MemoryRevealCard
@@ -382,6 +388,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             memoryConfig={gameState.settings.memoryModeConfig}
             theme={theme}
             decisionContent={decisionContent}
+            decisionStretched={decisionStretched}
             onMemorized={(time) => {
                 if (isRenunciaPhase1) setDecisionOpen(true);
                 handleMemorized(time);
@@ -401,6 +408,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             color={currentPlayerColor}
             decisionContent={decisionContent}
+            decisionStretched={decisionStretched}
             onRenunciaContinue={() => { setDecisionOpen(true); onRenunciaRoleSeen(); }}
             onRevealComplete={(time) => { setCardVisible(false); handleNext(time); }}
             onRevealStart={() => {
@@ -423,6 +431,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             color={currentPlayerColor}
             decisionContent={decisionContent}
+            decisionStretched={decisionStretched}
             onDecisionOpenChange={setDecisionOpen}
             onRevealStart={() => { setCardVisible(true); setExplanationCovered(false); }}
             onRevealHide={() => { setCardVisible(false); setExplanationCovered(true); }}
@@ -567,47 +576,89 @@ export const RevealingView: React.FC<Props> = React.memo(({
             </div>
             </div>
 
-            {!transitionName && !decisionHidden && (
-                <div className="mt-3 flex items-center justify-center gap-3 shrink-0 max-w-full">
-                    {cardChip}
-                    <div aria-hidden="true" className="flex items-center justify-center gap-1.5 max-w-full flex-wrap">
-                        {gameState.gameData.map((player, i) => {
-                            const isActive = i === gameState.currentPlayerIndex;
-                            return (
-                                <div
-                                    key={player.id}
-                                    className={`rounded-full ${isActive ? 'w-3.5 h-3.5' : 'w-2 h-2'}`}
-                                    style={{
-                                        // Pasado/futuro neutros de tema; solo
-                                        // el activo lleva su color de jugador.
-                                        backgroundColor: isActive
-                                            ? playerColor(player, i, theme)
-                                            : theme.border,
-                                        opacity: isActive ? 1 : 0.55,
-                                    }}
-                                />
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
+            {/* Pie: en decisión se encoge a una sola fila (chip,
+                puntos y Abandonar) con la misma animación que la
+                carta estirada, para cederle el alto (Jose,
+                2026-12-19). Piezas absolutas que se deslizan:
+                normal, chip+puntos centrados y Abandonar debajo;
+                estirado, chip a la izquierda, puntos al centro y
+                Abandonar a la derecha, todo en 48px. */}
+            <div
+                className="relative mt-3 shrink-0 w-full max-w-sm"
+                style={{
+                    height: decisionStretched ? 48 : (!transitionName && !decisionHidden ? 100 : (onAbandonRound ? 44 : 0)),
+                    transition: 'height var(--ev-dur-slow) var(--ev-ease-out)',
+                }}
+            >
+                {!transitionName && !decisionHidden && (
+                    <>
+                        <span
+                            className="absolute top-1"
+                            style={{
+                                left: decisionStretched ? 0 : '50%',
+                                transform: decisionStretched ? 'translateX(0)' : 'translateX(calc(-100% - 6px))',
+                                transition: 'left var(--ev-dur-slow) var(--ev-ease-out), transform var(--ev-dur-slow) var(--ev-ease-out)',
+                            }}
+                        >
+                            {cardChip}
+                        </span>
+                        <div
+                            aria-hidden="true"
+                            className="absolute top-0 flex items-center justify-center gap-1.5 h-9 overflow-hidden"
+                            style={{
+                                left: '50%',
+                                maxWidth: decisionStretched ? '30%' : '60%',
+                                transform: decisionStretched ? 'translateX(-50%)' : 'translateX(6px)',
+                                transition: 'transform var(--ev-dur-slow) var(--ev-ease-out), max-width var(--ev-dur-slow) var(--ev-ease-out)',
+                            }}
+                        >
+                            {gameState.gameData.map((player, i) => {
+                                const isActive = i === gameState.currentPlayerIndex;
+                                return (
+                                    <div
+                                        key={player.id}
+                                        className={`rounded-full shrink-0 ${isActive ? 'w-3.5 h-3.5' : 'w-2 h-2'}`}
+                                        style={{
+                                            // Pasado/futuro neutros de tema; solo
+                                            // el activo lleva su color de jugador.
+                                            backgroundColor: isActive
+                                                ? playerColor(player, i, theme)
+                                                : theme.border,
+                                            opacity: isActive ? 1 : 0.55,
+                                        }}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </>
+                )}
 
-            {onAbandonRound && (
-                <button
-                    type="button"
-                    onClick={() => {
-                        if (confirmAbandon) onAbandonRound();
-                        else {
-                            setConfirmAbandon(true);
-                            later(() => setConfirmAbandon(false), CONFIRM_WINDOW_MS);
-                        }
-                    }}
-                    className="ev-btn ev-btn-ghost mt-3 shrink-0 min-h-[44px] max-w-full px-4 border text-xs break-words"
-                    style={{ color: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.text, backgroundColor: theme.cardBg, borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border }}
-                >
-                    {confirmAbandon ? 'Pulsa otra vez para abandonar la ronda' : 'Abandonar ronda'}
-                </button>
-            )}
+                {onAbandonRound && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (confirmAbandon) onAbandonRound();
+                            else {
+                                setConfirmAbandon(true);
+                                later(() => setConfirmAbandon(false), CONFIRM_WINDOW_MS);
+                            }
+                        }}
+                        className="ev-btn ev-btn-ghost absolute min-h-[44px] px-4 border text-xs break-words"
+                        style={{
+                            color: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.text,
+                            backgroundColor: theme.cardBg,
+                            borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border,
+                            left: decisionStretched ? '100%' : '50%',
+                            top: decisionStretched ? 0 : (!transitionName && !decisionHidden ? 56 : 0),
+                            maxWidth: decisionStretched ? '46%' : '100%',
+                            transform: decisionStretched ? 'translateX(-100%)' : 'translateX(-50%)',
+                            transition: 'left var(--ev-dur-slow) var(--ev-ease-out), top var(--ev-dur-slow) var(--ev-ease-out), transform var(--ev-dur-slow) var(--ev-ease-out), max-width var(--ev-dur-slow) var(--ev-ease-out)',
+                        }}
+                    >
+                        {confirmAbandon ? 'Pulsa otra vez para abandonar la ronda' : 'Abandonar ronda'}
+                    </button>
+                )}
+            </div>
 
             <style>{`
                 /* Paso de mano: salida 200ms + entrada 260ms (antes

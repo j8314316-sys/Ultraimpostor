@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.7';
+export const APP_VERSION = '12.8';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,14 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.8',
+        date: '2026-12-19',
+        notes: [
+            'Al decidir en Renuncia, Sifón o Prisma, la carta se estira con una animación suave para ver todas las opciones de un vistazo, sin desplazar: la cabecera se compacta y la fila de abajo se encoge a una línea mientras decides.',
+            'La píldora «Suelta para ocultar» ya no se pisa con el aviso de rol transferido ni con ningún otro distintivo de la carta.',
+        ],
+    },
     {
         version: '12.7',
         date: '2026-12-19',
