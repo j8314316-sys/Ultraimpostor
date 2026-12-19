@@ -14,6 +14,7 @@ import { InterfaceSection } from './settings/InterfaceSection';
 import { PresetsSection } from './settings/PresetsSection';
 import { StatsSection } from './settings/StatsSection';
 import { MagistradoSection, SystemSection } from './settings/SystemSection';
+import { VocalisSection } from './settings/VocalisSection';
 import { PartySection } from './settings/PartySection';
 import { withAlpha, readableAccent, cardSurface } from '../utils/color';
 import { useTabList } from '../hooks/useTabList';
@@ -58,6 +59,7 @@ const InterfaceSectionM = memo(InterfaceSection);
 const PresetsSectionM = memo(PresetsSection);
 const StatsSectionM = memo(StatsSection);
 const MagistradoSectionM = memo(MagistradoSection);
+const VocalisSectionM = memo(VocalisSection);
 const SystemSectionM = memo(SystemSection);
 const PartySectionM = memo(PartySection);
 
@@ -258,6 +260,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         <CategoryLogicSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <PartySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <MagistradoSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <VocalisSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                     </div>
                 )}
 

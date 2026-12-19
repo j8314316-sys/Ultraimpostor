@@ -1,4 +1,4 @@
-import { Player, GameState } from '../../types';
+import { Player, GameState, StarterImpostorBias } from '../../types';
 import { stableHistoryKey } from '../identity';
 
 /**
@@ -14,8 +14,16 @@ import { stableHistoryKey } from '../identity';
  * se asume es solo a efectos del historial.
  *
  * Sorteo ponderado con memoria, probabilístico: sin rotación
- * garantizada, sin mirar quién fue impostor y sin acoplarse al
- * reparto (salvo la exclusión del Arquitecto, que se mantiene).
+ * garantizada. De fábrica no mira quién fue impostor ni se acopla
+ * al reparto (salvo la exclusión del Arquitecto, que se mantiene):
+ * P(iniciador impostor) = k/n. Solo si la mesa ajusta en Ajustes
+ * la probabilidad de que empiece el impostor sin Vanguardia
+ * (Jose, 2026-12-19) el peso de los impostores se multiplica por
+ * el factor del nivel; con Vanguardia activo el ajuste no actúa,
+ * porque ahí la compensación ya cubre abrir a ciegas. Coste
+ * honesto del ajuste: si la mesa lo conoce, quién empieza empieza
+ * a decir algo sobre su rol (fuga cuantificada en
+ * vocalisImpostorStarterProbability).
  * El peso no depende del nombre: la antigua entropía de nombre se
  * sumaba tras el factor de antigüedad y desarmaba el freno 0,001
  * (repetir iniciador era ~0,65 % en mesa de 6 con el resto fuera
@@ -53,12 +61,52 @@ export const vocalisWeight = (lastStartRound: number, noise01: number): number =
         (VOCALIS_NOISE_MIN + noise01 * VOCALIS_NOISE_SPAN);
 };
 
+/**
+ * Multiplicador del peso de cada impostor en el sorteo según el
+ * ajuste de la mesa. 'normal' = 1: comportamiento exacto de
+ * siempre, mismos pesos y mismos sorteos.
+ */
+export const STARTER_IMPOSTOR_BIAS_FACTORS: Record<StarterImpostorBias, number> = {
+    very_low: 0.25,
+    low: 0.5,
+    normal: 1,
+    high: 2,
+    very_high: 4,
+};
+
+/**
+ * P(iniciador impostor) resultante con pesos de antigüedad
+ * igualados (escenario canónico: nadie en la ventana o todos en
+ * la misma posición, sin Arquitecto): k·m / (k·m + (n−k)).
+ * Con historial desigual la anti-repetición sigue mandando sobre
+ * cada peso individual; esto es la fuga de referencia del ajuste.
+ */
+export const vocalisImpostorStarterProbability = (
+    players: number,
+    impostors: number,
+    bias: StarterImpostorBias
+): number => {
+    const m = STARTER_IMPOSTOR_BIAS_FACTORS[bias] ?? 1;
+    const k = Math.max(0, Math.min(impostors, players));
+    const denom = k * m + (players - k);
+    return denom > 0 ? (k * m) / denom : 0;
+};
+
+export interface VocalisOptions {
+    architectId?: string;
+    /** IDs de los impostores de esta ronda (solo para el sesgo). */
+    impostorIds?: readonly string[];
+    /** Nivel elegido en Ajustes; 'normal' no sesga nada. */
+    starterImpostorBias?: StarterImpostorBias;
+}
+
 export const runVocalisProtocol = (
     players: Player[],
     history: GameState['history'],
     isParty: boolean,
-    architectId?: string
+    options: VocalisOptions = {}
 ): Player => {
+    const { architectId, impostorIds, starterImpostorBias } = options;
     if (isParty) {
         const sortedByLength = [...players].sort((a, b) => b.name.length - a.name.length);
         const maxLength = sortedByLength[0].name.length;
@@ -73,12 +121,19 @@ export const runVocalisProtocol = (
         }
     }
 
+    // Sesgo opt-in de la mesa: multiplica solo el peso de los
+    // impostores. En 'normal' el factor es 1 y el sorteo es
+    // idéntico al de siempre, incluidos los consumos de azar.
+    const biasFactor = STARTER_IMPOSTOR_BIAS_FACTORS[starterImpostorBias ?? 'normal'] ?? 1;
+    const impostorIdSet = biasFactor !== 1 && impostorIds
+        ? new Set(impostorIds)
+        : null;
     const weightedCandidates = candidates.map(p => ({
         player: p,
         weight: vocalisWeight(
             history.lastStartingPlayers.indexOf(stableHistoryKey(p)),
             Math.random()
-        ),
+        ) * (impostorIdSet?.has(p.id) ? biasFactor : 1),
     }));
 
     const totalWeight = weightedCandidates.reduce((sum, item) => sum + item.weight, 0);

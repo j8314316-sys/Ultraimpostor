@@ -67,9 +67,10 @@ export const MemoryRevealCard: React.FC<Props> = ({
     }
     if (player.isVanguardia) {
         badges.push({
-            label: player.oracleChosen
-                ? `Vanguardia: empiezas a hablar · ${player.word}`
-                : `Vanguardia: empiezas a hablar · ${player.word}`,
+            label: `Vanguardia: empiezas a hablar · ${player.word}` +
+                (player.vanguardiaExcludedCategory
+                    ? ` · La palabra no es de ${player.vanguardiaExcludedCategory}`
+                    : ''),
             icon: <Zap size={12} />,
         });
     } else if (player.isImp && player.oracleChosen) {

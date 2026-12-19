@@ -69,6 +69,18 @@ export interface PlayerProfile {
     lastSeenAt: number;
 }
 
+/**
+ * Probabilidad de que el iniciador sugerido (Vocalis) sea impostor
+ * cuando Vanguardia está apagado (Jose, 2026-12-19). 'normal' es el
+ * comportamiento de siempre: sorteo independiente del reparto, k/n.
+ * El resto multiplica el peso de los impostores en el sorteo; si la
+ * mesa conoce el ajuste, quién empieza dice algo sobre su rol.
+ */
+export type StarterImpostorBias = 'very_low' | 'low' | 'normal' | 'high' | 'very_high';
+
+/** Compensación de Vanguardia al iniciador impostor (Jose, 2026-12-19). */
+export type VanguardiaCompensation = 'second_hint' | 'excluded_category';
+
 export type SocialRole = 'civil' | 'bartender' | 'vip' | 'alguacil' | 'bufon' | 'cronista' | 'anfitrion';
 
 export interface GamePlayer extends Player {
@@ -83,6 +95,8 @@ export interface GamePlayer extends Player {
     viewTime: number;
     isOracle?: boolean;
     isVanguardia?: boolean;
+    /** Categoría a la que la palabra NO pertenece (compensación Vanguardia alternativa). */
+    vanguardiaExcludedCategory?: string;
     oracleChosen?: boolean;
     oracleTriggered?: boolean;
     /** El Oráculo ya eligió pista (fase previa o en su carta): no re-preguntar. */
@@ -489,6 +503,10 @@ export interface GameState {
         architectMode: boolean;
         oracleMode: boolean;
         vanguardiaMode: boolean;
+        /** Sesgo del iniciador impostor sin Vanguardia (defecto: normal). */
+        starterImpostorBias: StarterImpostorBias;
+        /** Compensación Vanguardia: segunda pista o categoría excluida. */
+        vanguardiaCompensation: VanguardiaCompensation;
         nexusMode: boolean;
         passPhoneMode: boolean;
         shuffleEnabled: boolean;

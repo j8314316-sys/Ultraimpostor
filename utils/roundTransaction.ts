@@ -27,8 +27,10 @@ import {
     PrismaData,
     RenunciaData,
     SifonData,
+    VanguardiaCompensation,
 } from '../types';
-import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { CATEGORIES_DATA, CATEGORY_IDS, categoryDisplayName } from '../categories';
+import { pickExcludedCategory, pickOracleExtraHint } from './protocols/vanguardia';
 import { getVault } from './core/vault';
 import { setOwnProperty, statsKeyForName, stableHistoryKey } from './identity';
 import { generateMemoryWords } from './memoryWordGenerator';
@@ -109,30 +111,52 @@ export const applyWordToGameData = (
     gameData: GamePlayer[],
     categoryId: string,
     wordPair: CategoryData,
-    options: { hintMode: boolean; memoryModeConfig?: MemoryModeConfig; oracleHint?: string }
+    options: {
+        hintMode: boolean;
+        memoryModeConfig?: MemoryModeConfig;
+        oracleHint?: string;
+        vanguardiaCompensation?: VanguardiaCompensation;
+        selectedCategoryIds?: readonly string[];
+    }
 ): GamePlayer[] => {
     // Pista compartida por ronda también al reaplicar la palabra del
     // Arquitecto: todos los impostores no Vanguardia ven la misma.
     const sharedImpostorHint = generateSmartHint(wordPair);
+    const excludedCompensation =
+        options.vanguardiaCompensation === 'excluded_category';
     const updated = gameData.map(p => {
         let word: string;
+        // La categoría excluida se recalcula contra la categoría
+        // FINAL: la provisional del Arquitecto no debe quedar como
+        // «no pertenece» si la elegida resulta ser esa.
+        let vanguardiaExcludedCategory: string | undefined;
+        if (p.isImp && p.isVanguardia && excludedCompensation) {
+            const excludedId = pickExcludedCategory(
+                categoryId, options.selectedCategoryIds ?? [], CATEGORY_IDS);
+            vanguardiaExcludedCategory = excludedId
+                ? categoryDisplayName(excludedId)
+                : undefined;
+        }
         if (!p.isImp) {
             word = wordPair.civ;
         } else if (options.oracleHint) {
-            const extra = p.isVanguardia
-                ? realHints(wordPair).find(h => h !== options.oracleHint)
+            const extra = p.isVanguardia && !excludedCompensation
+                ? pickOracleExtraHint(realHints(wordPair), options.oracleHint)
                 : undefined;
             word = extra
                 ? `PISTAS: ${options.oracleHint} | ${extra}`
                 : `PISTA: ${options.oracleHint}`;
         } else if (!options.hintMode) {
             word = 'ERES EL IMPOSTOR';
-        } else if (p.isVanguardia) {
+        } else if (p.isVanguardia && !excludedCompensation) {
             word = generateVanguardHints(wordPair);
         } else {
             word = `PISTA: ${sharedImpostorHint}`;
         }
-        return { ...p, realWord: wordPair.civ, word, category: categoryId };
+        return {
+            ...p, realWord: wordPair.civ, word, category: categoryId,
+            vanguardiaExcludedCategory,
+        };
     });
     return regenerateMemoryWords(updated, categoryId, wordPair, options.memoryModeConfig);
 };

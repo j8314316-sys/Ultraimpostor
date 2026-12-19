@@ -123,6 +123,8 @@ const ENUM_KEYS: Record<string, readonly string[]> = {
     performancePreference: ['auto', 'on', 'off'],
     partyIntensity: ['auto', 'aperitivo', 'hora_punta', 'after_hours', 'resaca'],
     partyMessageFrequency: ['off', 'low', 'normal', 'high'],
+    starterImpostorBias: ['very_low', 'low', 'normal', 'high', 'very_high'],
+    vanguardiaCompensation: ['second_hint', 'excluded_category'],
 };
 
 interface ParsedConfig {

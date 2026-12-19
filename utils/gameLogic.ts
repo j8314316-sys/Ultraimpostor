@@ -1,5 +1,5 @@
 import { CATEGORIES_DATA, CATEGORY_IDS, categoryDisplayName } from '../categories';
-import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound } from '../types';
+import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound, StarterImpostorBias, VanguardiaCompensation } from '../types';
 import { assignPartyRoles, partyRoleIdsFrom, type PartyRoleHistory } from './partyLogic';
 import { generateMemoryWords } from './memoryWordGenerator';
 
@@ -12,6 +12,7 @@ import { selectAlcalde } from './protocols/magistrado';
 import { calculateRenunciaProbability } from './protocols/renuncia';
 import { getNextSifonCandidate } from './protocols/sifon';
 import { runVocalisProtocol } from './protocols/vocalis';
+import { pickExcludedCategory } from './protocols/vanguardia';
 import { calculateArchitectTrigger } from './protocols/architect';
 import { isEligibleForPrisma } from './protocols/prisma';
 import { selectLexiconWord, generateSmartHint, generateVanguardHints, realHints, architectAvailableWordCount, nextRotationCategory } from './lexicon/wordSelection';
@@ -27,6 +28,10 @@ interface GameConfig {
     useArchitectMode: boolean;
     useOracleMode: boolean;
     useVanguardiaMode: boolean;
+    /** Sesgo iniciador impostor sin Vanguardia (defecto normal). */
+    starterImpostorBias?: StarterImpostorBias;
+    /** Compensación Vanguardia (defecto segunda pista). */
+    vanguardiaCompensation?: VanguardiaCompensation;
     useNexusMode: boolean;
     useRenunciaMode: boolean;
     useMagistradoMode: boolean;
@@ -152,7 +157,7 @@ export const generateGameData = (config: GameConfig): {
     prismaData?: PrismaData;
     wordPair: CategoryData;
 } => {
-    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
+    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, starterImpostorBias, vanguardiaCompensation, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
 
     // Validación de entrada (Fase 1): identidad por id, sin duplicados
     // por nombre normalizado, rangos acotados. La UI ya impide llegar
@@ -774,7 +779,16 @@ export const generateGameData = (config: GameConfig): {
         }
     }
 
-    const vocalisStarter = runVocalisProtocol(players, history, false, architectId);
+    // Sesgo del iniciador impostor: solo sin Vanguardia efectivo
+    // (con Vanguardia y Pistas la compensación ya cubre abrir).
+    // En Troll no actúa: sesgar ahí podría delatar el escenario.
+    const vocalisStarter = runVocalisProtocol(players, history, false, {
+        architectId,
+        impostorIds: selectedIds,
+        starterImpostorBias: (useVanguardiaMode && useHintMode)
+            ? 'normal'
+            : (starterImpostorBias ?? 'normal'),
+    });
 
     // Una sola pista compartida por ronda entre impostores: sortearla
     // por impostor les daba pistas distintas en el 66 % de rondas con
@@ -803,8 +817,18 @@ export const generateGameData = (config: GameConfig): {
         }
 
         let displayWord = wordPair.civ;
+        let vanguardiaExcludedCategory: string | undefined;
         if (isImp) {
-            if (isVanguardia) {
+            if (isVanguardia && vanguardiaCompensation === 'excluded_category') {
+                // Compensación suave: pista compartida de siempre y
+                // una categoría a la que la palabra no pertenece.
+                displayWord = `PISTA: ${sharedImpostorHint}`;
+                const excludedId = pickExcludedCategory(
+                    catName, selectedCats, CATEGORY_IDS);
+                vanguardiaExcludedCategory = excludedId
+                    ? categoryDisplayName(excludedId)
+                    : undefined;
+            } else if (isVanguardia) {
                  displayWord = generateVanguardHints(wordPair);
             } else {
                  displayWord = useHintMode ? `PISTA: ${sharedImpostorHint}` : "ERES EL IMPOSTOR";
@@ -841,6 +865,7 @@ export const generateGameData = (config: GameConfig): {
             viewTime: 0,
             isOracle: isOracle,
             isVanguardia: isVanguardia,
+            vanguardiaExcludedCategory,
             isArchitect: isArchitect,
             isAlcalde: isAlcalde,
             memoryWords: memoryWords,
