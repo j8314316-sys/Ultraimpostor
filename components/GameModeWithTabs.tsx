@@ -23,34 +23,53 @@ interface Props {
     onModeToggle: (modeId: string) => void;
 }
 
-type TabId = 'basic' | 'protocols' | 'alliances';
+// Categorización por naturaleza (revisión Jose, 2026-12-19): qué
+// cambia cada modo, no su antigüedad. Información = qué sabe cada
+// quién (pistas y filtraciones); Roles = quién es cada quién en el
+// reparto; Mesa = cómo se juega la ronda (ritmo, ambiente, caos).
+// Dentro de cada grupo, primero lo que más se usa / lo que los
+// demás necesitan (Pistas abre Información porque Oráculo, Sifón,
+// Prisma y Vanguardia la requieren).
+type TabId = 'info' | 'roles' | 'mesa';
 
-const TABS: Record<TabId, { label: string; icon: string; modeIds: string[] }> = {
-    basic: {
-        label: 'Básicos',
-        icon: '⚡',
-        modeIds: ['hint', 'troll', 'party', 'memory']
+const TABS: Record<TabId, { label: string; icon: string; hint: string; modeIds: string[] }> = {
+    info: {
+        label: 'Información',
+        icon: '👁️',
+        hint: 'Qué sabe cada quién: pistas y filtraciones.',
+        modeIds: ['hint', 'oracle', 'prisma', 'prismaLite', 'sifon', 'vanguardia']
     },
-    protocols: {
-        label: 'Protocolos',
-        icon: '🛡️',
-        modeIds: ['architect', 'magistrado', 'renuncia', 'sifon', 'prisma', 'prismaLite']
+    roles: {
+        label: 'Roles',
+        icon: '🎭',
+        hint: 'Quién es cada quién en el reparto.',
+        modeIds: ['architect', 'magistrado', 'nexus', 'renuncia']
     },
-    alliances: {
-        label: 'Alianzas',
-        icon: '🔗',
-        modeIds: ['nexus', 'oracle', 'vanguardia']
+    mesa: {
+        label: 'Mesa',
+        icon: '🪑',
+        hint: 'Cómo se juega la ronda: ritmo, ambiente y caos.',
+        modeIds: ['memory', 'party', 'troll']
     }
+};
+
+// Pestañas guardadas de la categorización anterior: se traducen a
+// su grupo nuevo más cercano en vez de perderse.
+const LEGACY_TABS: Record<string, TabId> = {
+    basic: 'info',
+    protocols: 'roles',
+    alliances: 'roles'
 };
 
 export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeToggle }) => {
     const [activeTab, setActiveTab] = useState<TabId>(() => {
         try {
             const saved = localStorage.getItem('impostor_active_mode_tab');
-            // Validate that the saved tab actually exists in TABS
-            return (saved && Object.keys(TABS).includes(saved)) ? (saved as TabId) : 'basic';
+            if (saved && Object.keys(TABS).includes(saved)) return saved as TabId;
+            if (saved && LEGACY_TABS[saved]) return LEGACY_TABS[saved];
+            return 'info';
         } catch {
-            return 'basic';
+            return 'info';
         }
     });
 
@@ -61,15 +80,15 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
             // una versión futura): se muestra la primera en memoria,
             // pero no se pisa el valor guardado al montar; solo lo
             // sustituye elegir otra pestaña de verdad.
-            if (stored && !Object.keys(TABS).includes(stored) &&
-                activeTab === 'basic') return;
+            if (stored && !Object.keys(TABS).includes(stored) && !LEGACY_TABS[stored] &&
+                activeTab === 'info') return;
             localStorage.setItem('impostor_active_mode_tab', activeTab);
         } catch { /* sin almacenamiento: la pestaña vale para esta sesión */ }
     }, [activeTab]);
     
-    const currentModes = modes.filter(mode =>
-        TABS[activeTab].modeIds.includes(mode.id)
-    );
+    const currentModes = TABS[activeTab].modeIds
+        .map(id => modes.find(mode => mode.id === id))
+        .filter((mode): mode is GameModeItem => Boolean(mode));
     const tabs = useTabList(Object.keys(TABS) as TabId[], activeTab, setActiveTab);
 
     return (
@@ -116,6 +135,10 @@ export const GameModeWithTabs: React.FC<Props> = memo(({ modes, theme, onModeTog
                     );
                 })}
             </div>
+
+            <p className="text-xs text-center" style={{ color: theme.sub }}>
+                {TABS[activeTab].hint}
+            </p>
 
             {/* Mode Grid */}
             <div

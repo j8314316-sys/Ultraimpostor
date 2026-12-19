@@ -139,13 +139,13 @@ const AmbientClock: React.FC<{
                 <ClockDigit value={Math.floor(ss / 10)} theme={theme} />
                 <ClockDigit value={ss % 10} theme={theme} />
             </div>
-            <p className="text-xs font-semibold text-center" style={{ color: theme.text }} role="status">
-                {pausedExternally
-                    ? 'Reloj en pausa por un anuncio de la app'
-                    : manuallyPaused
-                        ? 'Reloj en pausa porque lo pausaste tú'
-                        : 'Reloj en marcha · opcional, no dirige la partida'}
-            </p>
+            {(pausedExternally || manuallyPaused) && (
+                <p className="text-xs font-semibold text-center" style={{ color: theme.text }} role="status">
+                    {pausedExternally
+                        ? 'Reloj en pausa por un anuncio de la app'
+                        : 'Reloj en pausa porque lo pausaste tú'}
+                </p>
+            )}
             <button
                 type="button"
                 onClick={() => setManuallyPaused(paused => !paused)}
@@ -453,6 +453,14 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
     const handleMenuClick = (e: React.MouseEvent | React.PointerEvent) => {
         e.preventDefault();
+        // Tras revelar ya no hay nada que perder saliendo: Menú va
+        // directo, sin confirmación. La confirmación «Salir sin
+        // revelar» solo tiene sentido antes de descifrar.
+        if (isDecrypted) {
+            vibrate(20);
+            onBack();
+            return;
+        }
         if (showMenuConfirm) {
             vibrate(50);
             onBack();
@@ -525,7 +533,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
                     <div className="relative w-full max-w-sm sm:max-w-md flex flex-col items-center justify-center animate-in zoom-in-95 fade-in duration-500 my-8 sm:my-12">
                         <p className="ev-eyebrow mb-3" style={{ color: readableAccent(theme) }}>
-                            Si queréis, puede empezar
+                            Puede empezar
                         </p>
                         <h2 
                             className="text-5xl sm:text-6xl font-extrabold leading-tight tracking-tight text-center break-words w-full"
@@ -537,9 +545,6 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         >
                             {gameState.startingPlayer || "Nadie"}
                         </h2>
-                        <p className="text-xs mt-4 text-center" style={{ color: theme.sub }}>
-                            Sugerencia opcional · la conversación es vuestra
-                        </p>
                         {isParty && (
                             <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300" style={{ color: alertTextColor(theme.text, 'party') }}>
                                 <Beer size={14} />
@@ -640,9 +645,6 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             </div>
                         </button>
                         <div className="mt-3 text-center transition-opacity duration-300" style={{ opacity: isHoldingDecrypt ? 0 : 1 }}>
-                            <span className="block ev-eyebrow tracking-widest" style={{ color: theme.sub }}>
-                                Reveladlo solo cuando la mesa lo decida
-                            </span>
                             <button
                                 type="button"
                                 onClick={handleMenuClick}
@@ -1156,13 +1158,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 onClick={handleMenuClick}
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 ev-inner font-extrabold text-sm transition-transform active:scale-[0.97] border min-h-[52px]"
                 style={{
-                    backgroundColor: showMenuConfirm ? 'rgba(239,68,68,0.15)' : theme.cardBg,
-                    borderColor: showMenuConfirm ? 'rgba(239,68,68,0.5)' : withAlpha(theme.border, '80'),
-                    color: showMenuConfirm ? alertTextColor(theme.text, 'error') : theme.sub
+                    backgroundColor: theme.cardBg,
+                    borderColor: withAlpha(theme.border, '80'),
+                    color: theme.sub
                 }}
             >
                 <Menu size={15} />
-                {showMenuConfirm ? 'Salir sin revelar' : 'Menú'}
+                Menú
             </button>
         </div>
         </div>

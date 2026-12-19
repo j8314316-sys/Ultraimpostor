@@ -368,7 +368,12 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                 background: discreetMode
                                     ? theme.text
                                     : (player.isImp
-                                        ? 'linear-gradient(180deg, #ffffff 0%, #ff3333 40%, #500000 100%)'
+                                        // Rojo de alerta del tema, sin degradar
+                                        // a casi negro: el extremo oscuro daba
+                                        // ~1,3:1 sobre carta oscura (Jose,
+                                        // 2026-12-19). En claro, rojo oscuro
+                                        // AA; en oscuro, rojo claro AA.
+                                        ? `linear-gradient(180deg, ${alertTextColor(theme.text, 'error')} 0%, ${alertTextColor(theme.text, 'error')} 100%)`
                                         : (player.isOracle
                                             ? 'linear-gradient(180deg, #ffffff 0%, #a78bfa 100%)'
                                             : (player.isAlcalde

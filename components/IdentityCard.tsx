@@ -537,7 +537,12 @@ export const IdentityCard: React.FC<Props> = ({
                     onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? liftPx : 0}px, 0) scale(${isHolding ? liftScale : 1})`, touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: isHolding || isDragging ? 'transform' : 'auto' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
                         <>
-                            <div className="absolute inset-0 z-0 opacity-20 pointer-events-none bg-repeat" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
+                            {/* Ruido solo en los bordes: en el centro
+                                tapaba el texto rojo en temas oscuros
+                                (Jose, 2026-12-19). Máscara radial que
+                                lo apaga donde va la palabra y opacidad
+                                menor; la textura se conserva fuera. */}
+                            <div className="absolute inset-0 z-0 pointer-events-none bg-repeat" style={{ opacity: 0.12, WebkitMaskImage: 'radial-gradient(ellipse 72% 62% at 50% 50%, transparent 55%, black 100%)', maskImage: 'radial-gradient(ellipse 72% 62% at 50% 50%, transparent 55%, black 100%)', backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noiseFilter\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.65\' numOctaves=\'3\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noiseFilter)\'/%3E%3C/svg%3E")' }} />
                             <div className={`absolute inset-0 z-0 mix-blend-overlay animate-flash pointer-events-none ${player.isImp ? 'bg-red-500/10' : 'bg-green-500/10'}`} />
                         </>
                     )}
@@ -631,8 +636,15 @@ export const IdentityCard: React.FC<Props> = ({
                         )}
                     </div>
                     )}
+                    {/* Píldora arriba a la izquierda, lejos del dedo:
+                        abajo quedaba justo bajo la huella que se
+                        mantiene pulsada y no se leía (Jose,
+                        2026-12-19). Arriba a la izquierda no tapa el
+                        secreto (centrado), ni el cartel (fuera de la
+                        carta), ni las insignias de la derecha; misma
+                        posición para todos, silueta intacta. */}
                     {isHolding && !oracleSelectionMade && !specialHoldType && (
-                        <div className="absolute bottom-8 left-0 w-full flex justify-center">
+                        <div className="absolute top-3 left-3 z-30 flex justify-start pointer-events-none">
                             <p style={{ color: isOracleLockedOpen && !discreetMode ? '#a78bfa' : theme.text, backgroundColor: theme.cardBg, borderColor: theme.border }} className="ev-chip border text-center">
                                 {isOracleLockedOpen ? <><MousePointerClick size={12} className="" /> Selecciona una opción</> : "Suelta para ocultar"}
                             </p>
