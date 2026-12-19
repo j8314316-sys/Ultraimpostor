@@ -382,6 +382,15 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
     const app = read('App.tsx');
     check('centinela: importar estado desarma también impostores forzados',
         app.includes('clearedDebugForces(prev.debugState)'));
+    // Texto INFINITUM veraz: el ~2,5× es la asíntota de streakWeight
+    // (Oráculo/receptor de Renuncia), no un tope del peso de impostor,
+    // que crece logarítmicamente y se acota a 3,5× la mediana.
+    const debugConsole = read('components/DebugConsole.tsx');
+    check('centinela: texto de racha sin el falso tope ~2,5× del peso de impostor',
+        !/Racha civil:<\/strong> sube el peso con rendimiento decreciente \(tope ~2,5×\)/.test(debugConsole) &&
+        debugConsole.includes('sube el peso de impostor de forma logarítmica, sin tope propio') &&
+        debugConsole.includes('se acota a 3,5× la mediana de la mesa') &&
+        debugConsole.includes('El ~2,5× es solo para elegir Oráculo o receptor de Renuncia'));
 }
 
 // --- Diagnóstico Centinela: copiable sin filtrar el secreto ---
