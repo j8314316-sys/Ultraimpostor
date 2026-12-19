@@ -34,6 +34,9 @@ export interface ThemeConfig {
 /** Fuente general de la interfaz, cambiable en Ajustes > Visual. */
 export type UiFontId = 'sora' | 'manrope' | 'jakarta' | 'figtree' | 'inter';
 
+/** Animación de reparto elegida (guía v1.0): cuatro temas o ninguna. */
+export type ShuffleAnimationId = 'sealed' | 'orbit' | 'illusionist' | 'dossier' | 'none';
+
 /** Esquema del modo Material Design (M3): automático sigue la luz del tema guardado. */
 export type MaterialScheme = 'auto' | 'light' | 'dark';
 
@@ -524,6 +527,9 @@ export interface GameState {
         nexusMode: boolean;
         passPhoneMode: boolean;
         shuffleEnabled: boolean;
+        /** Tema de la animación de reparto; 'none' = sin animación.
+         *  shuffleEnabled se conserva como espejo para el modo ligero. */
+        shuffleAnimation?: ShuffleAnimationId;
         impostorEffects: boolean;
         revealMethod: 'hold' | 'swipe';
         swipeSensitivity: 'low' | 'medium' | 'high';

@@ -1,10 +1,18 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Cpu, Layers, Sparkles, Smartphone, Volume2, VolumeX } from 'lucide-react';
 import { ThemeConfig, GameState } from '../../types';
 import {
     SectionContainer, SectionHeader, ContentCard,
-    SettingRow, PremiumToggle, AudioWaveform
+    SettingRow, PremiumToggle, AudioWaveform, SegmentedControl
 } from './SettingsComponents';
+import {
+    SHUFFLE_ANIMATION_IDS, SHUFFLE_ANIMATION_THEMES,
+    sanitizeShuffleAnimation, ShuffleAnimationId,
+} from '../../utils/shuffleAnimation';
+
+const ShufflePassScene = lazy(() =>
+    import('../ShufflePassScene').then(m => ({ default: m.ShufflePassScene }))
+);
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { withAlpha, readableAccent } from '../../utils/color';
 
@@ -19,7 +27,22 @@ interface Props {
 export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
     gameState, theme, volume, setVolume, onUpdateSettings, searchQuery = ''
 }) => {
+    const [previewOpen, setPreviewOpen] = useState(false);
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.sensorial)) return null;
+    // shuffleEnabled es el espejo que apagan el modo ligero y los
+    // presets: si está apagado, el selector enseña «Sin animación»
+    // aunque el tema elegido siga guardado para cuando vuelva.
+    const shuffleAnimation = gameState.settings.shuffleEnabled
+        ? sanitizeShuffleAnimation(
+            gameState.settings.shuffleAnimation, gameState.settings.shuffleEnabled
+        )
+        : 'none';
+    const shuffleTheme = SHUFFLE_ANIMATION_THEMES.find(t => t.id === shuffleAnimation);
+    const chooseShuffleAnimation = (id: ShuffleAnimationId) => {
+        // Se aplica a la ronda siguiente: la escena en curso (si la
+        // hubiera) conserva el tema con el que empezó.
+        onUpdateSettings({ shuffleAnimation: id, shuffleEnabled: id !== 'none' });
+    };
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
@@ -74,19 +97,55 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
             )}
 
             <div className="space-y-0">
-                <SettingRow
-                    icon={<Layers size={16} />}
-                    title="Animación de barajado"
-                    subtitle="Solo visual: el orden de paso es siempre el del menú principal"
-                    action={
-                        <PremiumToggle
-                            active={gameState.settings.shuffleEnabled}
-                            onClick={() => onUpdateSettings({ shuffleEnabled: !gameState.settings.shuffleEnabled })}
+                <div className="py-3 border-b" style={{ borderColor: withAlpha(theme.border, '40') }}>
+                    <div className="flex items-center gap-3 mb-2">
+                        <span style={{ color: readableAccent(theme) }}><Layers size={16} /></span>
+                        <div className="min-w-0">
+                            <span className="text-sm font-bold block" style={{ color: theme.text }}>
+                                Animación de reparto
+                            </span>
+                            <span className="text-[11px] block" style={{ color: theme.sub }}>
+                                {shuffleTheme
+                                    ? `${shuffleTheme.label}: ${shuffleTheme.description}`
+                                    : 'Sin animación: se va directo a la puerta de pase.'}
+                                {' '}Solo visual, se aplica a la ronda siguiente y el orden de paso es siempre el del menú principal.
+                            </span>
+                        </div>
+                    </div>
+                    <SegmentedControl
+                        options={SHUFFLE_ANIMATION_IDS}
+                        value={shuffleAnimation}
+                        onChange={chooseShuffleAnimation}
+                        labels={{
+                            sealed: 'Sobre', orbit: 'Órbita', illusionist: 'Ilusionista',
+                            dossier: 'Expediente', none: 'Sin animación',
+                        }}
+                        theme={theme}
+                        ariaLabel="Animación de reparto"
+                        wrap
+                    />
+                    {shuffleTheme && (
+                        <button
+                            type="button"
+                            onClick={() => setPreviewOpen(true)}
+                            className="ev-btn ev-btn-ghost min-h-[44px] px-4 mt-2 border text-xs"
+                            style={{ borderColor: theme.border, color: theme.text }}
+                        >
+                            Previsualizar con un nombre de prueba
+                        </button>
+                    )}
+                </div>
+                {previewOpen && shuffleTheme && (
+                    <Suspense fallback={null}>
+                        <ShufflePassScene
+                            playerName="Agente de prueba"
                             theme={theme}
+                            variant={shuffleTheme.id}
+                            confirmEnabled
+                            onConfirm={() => setPreviewOpen(false)}
                         />
-                    }
-                    theme={theme}
-                />
+                    </Suspense>
+                )}
                 <SettingRow
                     icon={<Sparkles size={16} />}
                     title="Efectos de impostor"

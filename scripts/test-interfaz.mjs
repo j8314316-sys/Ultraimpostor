@@ -78,8 +78,8 @@ ok(results.includes('Tiempos de carta') && !results.includes('Análisis de tiemp
     'resultados: tiempos sin juicio de sospecha');
 ok(!read('components/settings/StatsSection.tsx').includes('Clasificación de Agentes'),
     'progresión sin clasificación/podio');
-ok(read('components/CardShuffle.tsx').includes('Toca para saltar'),
-    'barajado saltable con un toque');
+ok(read('components/ShufflePassScene.tsx').includes('Saltar'),
+    'barajado saltable desde el inicio');
 
 
 // --- Bloque A (setup, continuación 2026-12-14) ---
@@ -381,9 +381,9 @@ ok(!profile.includes('backdropFilter') && !profile.includes('30px')
     && profile.includes('Bronce ${medal.bronze}')
     && profile.includes('break-words') && profile.includes('Bronce (${medalStats.bronze})'),
     'perfil: sin blur, medallas con criterio, filtros con texto, nombre entero');
-const shuffle = read('components/CardShuffle.tsx');
-ok(shuffle.includes('players.slice(0, 8)') && !shuffle.includes('blur'),
-    'barajado: máximo 8 cartas y sin blur');
+const shuffle = read('components/ShufflePassScene.tsx');
+ok(!shuffle.includes('blur') && !shuffle.includes('Math.random'),
+    'barajado: sin blur ni azar que pueda leerse');
 ok(css.includes('[class*="animate-["]') && /\.ev-action-bar \{[^}]*position: sticky/.test(css),
     'ligero apaga animate-[ arbitrarias y ev-action-bar es fija');
 
@@ -1105,6 +1105,52 @@ ok(artNames.every(n => manualLoaders.includes(`import('./art/${n}')`))
     'manual ilustrado: cargador por escena y sin referencias a public/manual');
 ok(artBytes > 0 && artBytes < 900 * 1024,
     `manual ilustrado: peso WebP total acotado (${Math.round(artBytes / 1024)} KiB, base64 +33 % en chunk)`);
+
+// --- Animación de reparto (guía v1.0, 2026-12-20) ---
+{
+    const scene = read('components/ShufflePassScene.tsx');
+    const contract = read('utils/shuffleAnimation.ts');
+    const app = read('App.tsx');
+    const sensorial = read('components/settings/SensorialSection.tsx');
+    const persistence = read('utils/persistence.ts');
+    // Contrato de secreto: la escena no recibe datos de juego.
+    ok(!/GameData|GamePlayer|isImp|wordPair|pendingRound/.test(scene.replace(/\/\*[\s\S]*?\*\//g, '')),
+        'reparto: la escena no conoce rol, palabra ni datos de ronda');
+    ok(scene.includes('playerName') && app.includes('playerName={shuffleScene.playerName}'),
+        'reparto: la escena recibe solo el nombre público del turno');
+    // Cuatro temas + sin animación, duraciones de la guía.
+    for (const [id, ms] of [['sealed', 2350], ['orbit', 2300], ['illusionist', 2250], ['dossier', 2200]]) {
+        ok(contract.includes(`id: '${id}'`) && contract.includes(`durationMs: ${ms}`),
+            `reparto: tema ${id} con duración ${ms} ms`);
+    }
+    ok(contract.includes("'none'") && sensorial.includes('Sin animación')
+        && sensorial.includes('Animación de reparto'),
+        'reparto: ajuste con cuatro temas y Sin animación');
+    ok(sensorial.includes('Agente de prueba') && sensorial.includes('Previsualizar'),
+        'reparto: previsualización con nombre ficticio sin ronda real');
+    // Un reloj, un finishOnce, salidas seguras.
+    ok((scene.match(/setTimeout/g) || []).length === 1 && scene.includes('finishOnce'),
+        'reparto: un solo reloj y un único finishOnce');
+    ok(scene.includes('visibilitychange') && scene.includes('orientationchange')
+        && scene.includes("data-perf') === 'low'"),
+        'reparto: segundo plano, giro y modo ligero aterrizan en pase estático');
+    ok(scene.includes('Soy {playerName}, ver mi carta') && scene.includes('Saltar'),
+        'reparto: Saltar desde el inicio y botón Soy [nombre] al terminar');
+    ok(scene.includes('aria-live="polite"') && scene.includes('aria-label={`Soy ${playerName}'),
+        'reparto: turno anunciado una vez y etiqueta con nombre completo');
+    ok(scene.includes('data-shuffle-main-piece') && scene.includes('is-finished'),
+        'reparto: misma pieza principal en barajado y puerta');
+    // Entre turnos no se repite: la escena solo nace al empezar ronda.
+    ok((app.match(/setShuffleScene\(\{/g) || []).length === 1
+        && app.includes('initialGateOpen={!skipFirstGate}'),
+        'reparto: escena solo al empezar y puerta no repetida tras confirmar');
+    // Ajuste persistido, saneado y en copia de configuración.
+    ok(persistence.includes('sanitizeShuffleAnimation')
+        && read('components/settings/SystemSection.tsx').includes('shuffleAnimation:'),
+        'reparto: ajuste saneado al cargar y presente en copia de configuración');
+    ok(contract.includes("legacyEnabled ? DEFAULT_SHUFFLE_ANIMATION : 'none'"),
+        'reparto: migración sin sorpresas según el barajado anterior');
+}
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

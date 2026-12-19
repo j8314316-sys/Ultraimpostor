@@ -41,6 +41,8 @@ interface Props {
     architectRegenCount: number;
     isExiting: boolean;
     transitionName?: string | null;
+    /** Puerta inicial ya hecha en la escena de barajado → pase. */
+    initialGateOpen?: boolean;
     onTransitionConfirm?: () => void;
     onboarding?: OnboardingState;
     onProtocolExplained?: (protocolId: string) => void;
@@ -64,6 +66,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     onAbandonRound,
     isExiting,
     transitionName,
+    initialGateOpen = true,
     onTransitionConfirm,
     onboarding,
     onProtocolExplained,
@@ -100,7 +103,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
         // entre jugadores apagada: quien pulsa EMPEZAR o confirma en
         // Arquitecto/Oráculo no debe quedar frente a la carta ajena.
         // passPhoneMode gobierna solo los pases entre jugadores.
-        () => true
+        () => initialGateOpen
     );
 
     // Puerta de paso: el botón «Soy X» recibe el foco al aparecer
