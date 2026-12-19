@@ -282,7 +282,7 @@ export const manualSections: ManualSection[] = [
     subsections: [
       {
         title: 'Cómo reparte',
-        content: 'Cada jugador tiene un historial local (rondas jugadas, proporción de veces impostor, racha de civil, roles recientes). INFINITUM pondera la elección: quien lleva mucho sin ser impostor tiene más probabilidad; quien lo acaba de ser, mucha menos. No es azar puro ni una garantía: sigue habiendo sorteo.\n\nEl historial se guarda en el dispositivo y solo se actualiza cuando el revelado se completa, con los roles finales tras las decisiones de protocolo.',
+        content: 'Cada jugador tiene un historial local (rondas jugadas, proporción de veces impostor, racha de civil, roles recientes). INFINITUM pondera la elección: quien lleva mucho sin ser impostor tiene más probabilidad; quien lo acaba de ser, mucha menos. No es azar puro ni una garantía: sigue habiendo sorteo.\n\nEl historial se guarda en el dispositivo y solo se actualiza cuando el revelado se completa, con los roles finales tras las decisiones de protocolo.\n\nDescanso de impostores (Ajustes → Juego, apagado de fábrica): si la mesa lo activa, quien fue impostor en la ronda anterior tiene mucha menos probabilidad de repetir y quien lo fue hace dos rondas algo menos; no es imposible que repita, y si casi toda la mesa fue impostora hace poco, el descanso no se aplica para no bloquear el reparto. Como la mesa sabe que está activado, quien acaba de ser impostor parte con ventaja para parecer civil: es una decisión de mesa.',
       },
       {
         title: 'Paranoia y rupturas de patrón',

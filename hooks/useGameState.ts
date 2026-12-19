@@ -126,6 +126,7 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     vanguardiaMode: false,
     starterImpostorBias: 'normal',
     vanguardiaCompensation: 'second_hint',
+    impostorRestMode: false,
     nexusMode: false,
     // Puerta neutra activada de fábrica: entre jugador y jugador
     // (y antes del primero) solo se ve «Pasa el móvil a X».
@@ -1160,6 +1161,7 @@ export const useGameState = () => {
                 useVanguardiaMode: prev.settings.vanguardiaMode,
                 starterImpostorBias: prev.settings.starterImpostorBias,
                 vanguardiaCompensation: prev.settings.vanguardiaCompensation,
+                impostorRestMode: prev.settings.impostorRestMode,
                 useNexusMode: prev.settings.nexusMode,
                 useRenunciaMode: prev.settings.renunciaMode,
                 useMagistradoMode: prev.settings.protocolMagistrado,

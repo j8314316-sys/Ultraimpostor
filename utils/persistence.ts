@@ -1228,6 +1228,7 @@ export const sanitizeSettings = (
             ['second_hint', 'excluded_category'] as const,
             defaults.vanguardiaCompensation ?? 'second_hint'
         ),
+        impostorRestMode: asBool(s.impostorRestMode, false),
         nexusMode: bool('nexusMode'),
         passPhoneMode: bool('passPhoneMode'),
         shuffleEnabled: bool('shuffleEnabled'),

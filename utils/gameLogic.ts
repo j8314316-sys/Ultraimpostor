@@ -32,6 +32,10 @@ interface GameConfig {
     starterImpostorBias?: StarterImpostorBias;
     /** Compensación Vanguardia (defecto segunda pista). */
     vanguardiaCompensation?: VanguardiaCompensation;
+    /** Descanso de impostores (defecto apagado): factor ×0,25 si fue
+     *  impostor en la ronda anterior y ×0,5 si fue hace dos, sobre
+     *  el peso INFINITUM. Sin efecto si no queda alternativa. */
+    impostorRestMode?: boolean;
     useNexusMode: boolean;
     useRenunciaMode: boolean;
     useMagistradoMode: boolean;
@@ -157,7 +161,7 @@ export const generateGameData = (config: GameConfig): {
     prismaData?: PrismaData;
     wordPair: CategoryData;
 } => {
-    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, starterImpostorBias, vanguardiaCompensation, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
+    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, starterImpostorBias, vanguardiaCompensation, impostorRestMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
 
     // Validación de entrada (Fase 1): identidad por id, sin duplicados
     // por nombre normalizado, rangos acotados. La UI ya impide llegar
@@ -539,6 +543,34 @@ export const generateGameData = (config: GameConfig): {
         });
     });
 
+    // Descanso de impostores (Jose, 2026-12-19; apagado de
+    // fábrica): quien fue impostor en las últimas 2 rondas
+    // confirmadas (rol final, sin contar Troll) pesa menos.
+    // Degradación honesta: si los no recientes no bastan para
+    // cubrir los impostores, no se reduce a nadie. La cuarentena
+    // (0,01) y los forzados de Centinela quedan como están.
+    const restFactorById = new Map<string, number>();
+    if (impostorRestMode) {
+        const recentLogs = (history.matchLogs || [])
+            .filter(log => !log.isTroll).slice(-2);
+        const factorFor = (name: string): number => {
+            const key = statsKeyForName(name);
+            const inLog = (log?: { impostors: string[] }) =>
+                !!log?.impostors.some(n => statsKeyForName(n) === key);
+            if (inLog(recentLogs[recentLogs.length - 1])) return 0.25;
+            if (inLog(recentLogs[recentLogs.length - 2])) return 0.5;
+            return 1;
+        };
+        const freshCount = players.filter(p => factorFor(p.name) === 1).length;
+        if (freshCount >= impostorCount) {
+            playerWeights.forEach(pw => {
+                const factor = factorFor(pw.player.name);
+                restFactorById.set(pw.player.id, factor);
+                if (factor < 1 && pw.weight > 0.1) pw.weight *= factor;
+            });
+        }
+    }
+
     // Tope de peso relativo (3,5x la mediana): nadie es casi seguro.
     // Mirror se aplica después a propósito: es la ruptura del patrón.
     const cappedWeights = capWeightsRelative(playerWeights.map(pw => pw.weight));
@@ -553,7 +585,9 @@ export const generateGameData = (config: GameConfig): {
         // cuarentena (peso 0,01) si hay alternativa: la cuarentena
         // existe precisamente para que no repita de inmediato.
         const sorted = [...playerWeights].sort((a, b) => a.weight - b.weight);
-        const mirrorTarget = sorted.find(pw => pw.weight > 0.1) ?? sorted[0];
+        const mirrorTarget = sorted.find(pw => pw.weight > 0.1
+            && (restFactorById.get(pw.player.id) ?? 1) === 1)
+            ?? sorted.find(pw => pw.weight > 0.1) ?? sorted[0];
         if (mirrorTarget) mirrorTarget.weight = 999999;
     }
 
@@ -919,22 +953,25 @@ export const generateGameData = (config: GameConfig): {
                 getVault(statsKeyForName(p.name), history.playerStats).metrics.quarantineRounds === 0
             );
             if (!hasTransferTarget) return false;
-            if (debugOverrides?.forceRenuncia) return true;
 
             const impostorIndex = gamePlayers.findIndex(p => p.id === impostor.id);
             if (impostorIndex === -1) return false;
 
-            const civiliansBeforeCount = gamePlayers.slice(0, impostorIndex).filter(p =>
-                !selectedIds.includes(p.id)
-            ).length;
-            
             // Con Nexus, si otro impostor ya reveló vio al candidato
             // como compañero; transferir después le deja información
-            // falsa. El candidato debe ser el primer impostor.
+            // falsa. El candidato debe ser el primer impostor. Esta
+            // restricción de coherencia no la salta ni el forzado de
+            // Centinela: se salta el sorteo, no las cartas ya vistas
+            // (auditoría 3).
             if (useNexusMode && impostorCount > 1) {
                 const firstImpostorIndex = gamePlayers.findIndex(p => p.isImp);
                 if (impostorIndex !== firstImpostorIndex) return false;
             }
+            if (debugOverrides?.forceRenuncia) return true;
+
+            const civiliansBeforeCount = gamePlayers.slice(0, impostorIndex).filter(p =>
+                !selectedIds.includes(p.id)
+            ).length;
             return civiliansBeforeCount >= 2;
         });
         

@@ -354,6 +354,25 @@ console.log('\n== FILTRACIÓN SIN IDENTIFICAR (decisión 1, 2026-12-15) ==');
     const ally = sifonMod.applySifonDecision('sifon', vanguard([true, false, false, true], 3),
         { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] },
         pair, 'p0');
+    // Auditoría 3: sin pistas reales, Sobrecarga/Sifón se ejecutan
+    // pero no filtran: sin testigo, sin exposición, sin víctima.
+    const noPair = { civ: 'Alfa', imp: 'Beta', hints: [] };
+    const np = prismaMod.applyPrismaDecision('overload', mk([true, false, false, false]),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [] }, noPair, {}, undefined, 0, [], 'p0');
+    const npl = prismaMod.applyPrismaDecision('overload', mk([true, false, false, false]),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], isLite: true }, noPair, {}, undefined, 0, [], 'p0');
+    const ns = sifonMod.applySifonDecision('sifon', mk([true, false, false, true]),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] }, noPair, 'p0');
+    check('sin pistas: ni filtración ni testigo ni exposición ni víctima',
+        np.updatedPrismaData.leakedHints.length === 0 &&
+        np.updatedGameData.every(p => !(p.leakedPrismaHints?.length)) &&
+        !npl.updatedPrismaData.witnessPlayerId &&
+        npl.updatedGameData.every(p => !(p.leakedPrismaHints?.length)) &&
+        ns.updatedSifonData.leakedHints.length === 0 &&
+        ns.updatedSifonData.siphonedImpostorsIds.length === 0 &&
+        ns.updatedGameData.every(p => !p.isSiphoned && !(p.leakedSifonHints?.length)) &&
+        np.updatedGameData[0].word === 'SIN PISTA EN ESTA CATEGORÍA');
+
     check('Vanguardia conserva iniciador tras silencio/eclipse/sifonado',
         silence.updatedGameData[0].isVanguardia === true &&
         !silence.updatedGameData[0].vanguardiaExcludedCategory &&
@@ -649,6 +668,71 @@ console.log('\n== ARQUITECTO PRIMER JUGADOR Y ORÁCULO PREVIO CON MARGEN (Jose, 
         !forcedImpFirst.players.some(p => p.isArchitect) &&
         forcedCivilFirst.players[0].isArchitect === true);
 }
+
+console.log('\n== DESCANSO DE IMPOSTORES (Jose, 2026-12-19) ==');
+{
+    // Historial realista: 20 sesiones, impostor anterior en
+    // cuarentena, impostor de hace 2 rondas con racha 1.
+    const restHistory = (n, k) => {
+        const h = persistence.emptyHistory();
+        for (let i = 0; i < n; i++) {
+            const prev = i < k, two = i >= k && i < 2 * k;
+            h.playerStats[`jugador${i}`] = {
+                metrics: { totalSessions: 20, impostorRatio: k / n,
+                    civilStreak: prev ? 0 : two ? 1 : 2,
+                    quarantineRounds: prev ? 1 : 0 },
+                categoryDNA: {},
+                sequenceAnalytics: { roleSequence: prev ? [true, false, false]
+                    : two ? [false, true, false] : [false, false, false],
+                    lastImpostorPartners: [] },
+            };
+        }
+        const names = players(n).map(p => p.name);
+        h.matchLogs = [
+            { impostors: names.slice(k, 2 * k), isTroll: false },
+            { impostors: names.slice(0, k), isTroll: false },
+        ];
+        return h;
+    };
+    const restCfg = (n, k, rest, extra = {}) => ({
+        players: players(n), impostorCount: k, useHintMode: true,
+        useTrollMode: false, useArchitectMode: false, useOracleMode: false,
+        useVanguardiaMode: false, impostorRestMode: rest,
+        useNexusMode: false, useRenunciaMode: false, useMagistradoMode: false,
+        useSifonMode: false, usePrismaMode: false, usePrismaLiteMode: false,
+        selectedCats: [], history: restHistory(n, k), ...extra,
+    });
+    const repeatRate = (n, k, rest) => {
+        let two = 0; const T = 2000;
+        for (let t = 0; t < T; t++) {
+            seedRng(900000 + t);
+            const r = gameLogic.generateGameData(restCfg(n, k, rest));
+            if (r.players[k].isImp) two++;
+        }
+        return two / T;
+    };
+    const off61 = repeatRate(6, 1, false), on61 = repeatRate(6, 1, true);
+    const off62 = repeatRate(6, 2, false), on62 = repeatRate(6, 2, true);
+    check('descanso: repetir de hace 2 rondas cae ~a la mitad (6/1 y 6/2)',
+        on61 < off61 * 0.75 && on62 < off62 * 0.75,
+        `6/1 ${(off61 * 100).toFixed(1)}%→${(on61 * 100).toFixed(1)}% · 6/2 ${(off62 * 100).toFixed(1)}%→${(on62 * 100).toFixed(1)}%`);
+    // Degradación: casi todos recientes → reparto completo igual.
+    let degradedOk = true;
+    for (let t = 0; t < 50; t++) {
+        seedRng(910000 + t);
+        const r = gameLogic.generateGameData(restCfg(4, 2, true));
+        if (r.players.filter(p => p.isImp).length !== 2) degradedOk = false;
+    }
+    check('descanso: mesa casi toda reciente reparte sin bloquear', degradedOk);
+    // Forzado Centinela y cuarentena intactos con el modo activo.
+    seedRng(920001);
+    const forced = gameLogic.generateGameData(restCfg(6, 1, true, {
+        debugOverrides: { forceImpostorIds: ['p1'] },
+    }));
+    check('descanso: el forzado de Centinela manda igual',
+        forced.players[1].isImp === true);
+}
+
 
 console.log(failures === 0 ? '\nTodo OK.' : `\n${failures} comprobación(es) FALLO.`);
 process.exit(failures === 0 ? 0 : 1);
