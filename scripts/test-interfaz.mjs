@@ -5,7 +5,7 @@
  * (solo estado real: cuenta atrás crítica, mantener pulsado,
  * batería crítica, confirmación de borrado) y sin blur nuevo.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 let failures = 0;
@@ -1008,6 +1008,41 @@ ok(releaseNotes.includes('Versión actual: v{APP_VERSION}')
     'notas: hoja modal accesible con versión, contenido y cierre');
 ok(setupView.includes('<ReleaseNotes theme={theme} onClose={() => setShowReleaseNotes(false)} />'),
     'notas: cerrar vuelve a la principal sin tocar el estado de la mesa');
+
+// Ilustraciones del manual (brief artístico de Jose, 2026-12-19):
+// 16 escenas incrustadas como datos de texto (WebP en base64, rama
+// subible por snapshot UTF-8 sin binarios), alt en español, carga
+// diferida por escena y offline vía chunks en precache.
+const manualDataArt = read('components/manual/manualData.ts');
+const manualSectionArt = read('components/manual/ManualSection.tsx');
+const manualLoaders = read('components/manual/manualArtLoaders.ts');
+const artNames = [...manualDataArt.matchAll(/art\('([a-z]+)',/g)].map(m => m[1]);
+// Cada módulo de datos decodifica a un WebP válido (RIFF....WEBP).
+const artDecoded = artNames.map(n => {
+    const url = new URL(`../components/manual/art/${n}.ts`, import.meta.url);
+    if (!existsSync(url)) return null;
+    const b64 = [...readFileSync(url, 'utf8').matchAll(/'([A-Za-z0-9+/=]{20,})'/g)]
+        .map(m => m[1]).join('');
+    return Buffer.from(b64, 'base64');
+});
+const artBytes = artDecoded.reduce((sum, b) => sum + (b ? b.length : 0), 0);
+ok(artNames.length === 16 && new Set(artNames).size === 16
+    && artDecoded.every(b => b && b.length > 1000
+        && b.toString('ascii', 0, 4) === 'RIFF'
+        && b.toString('ascii', 8, 12) === 'WEBP'),
+    'manual ilustrado: 16 escenas únicas como datos que decodifican a WebP válido');
+ok((manualDataArt.match(/art\('[a-z]+', '[^']{20,}'/g) || []).length === 16
+    && manualSectionArt.includes('alt={art.alt}')
+    && manualSectionArt.includes('loading="lazy"')
+    && manualSectionArt.includes('loadManualArt(art.name)'),
+    'manual ilustrado: alt descriptivo en español y carga diferida por escena');
+ok(artNames.every(n => manualLoaders.includes(`import('./art/${n}')`))
+    && !manualDataArt.includes('public/manual')
+    && !manualLoaders.includes('public/manual')
+    && !existsSync(new URL('../public/manual', import.meta.url)),
+    'manual ilustrado: cargador por escena y sin referencias a public/manual');
+ok(artBytes > 0 && artBytes < 900 * 1024,
+    `manual ilustrado: peso WebP total acotado (${Math.round(artBytes / 1024)} KiB, base64 +33 % en chunk)`);
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

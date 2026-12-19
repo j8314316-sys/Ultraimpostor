@@ -2,9 +2,46 @@ import React, { useId, useState } from 'react';
 import { ThemeConfig } from '../../types';
 import { ManualCard } from './ManualCard';
 import { ManualCodeBlock } from './ManualCodeBlock';
-import { ManualSection as ManualSectionType } from './manualData';
+import { ManualSection as ManualSectionType, ManualArt, manualArtBySection, manualArtBySubsection } from './manualData';
+import { loadManualArt } from './manualArtLoaders';
 import { ChevronDown } from 'lucide-react';
 import { HighlightedText } from './manualSearch';
+
+const ManualArtwork: React.FC<{ art: ManualArt; theme: ThemeConfig }> = ({ art, theme }) => {
+  // La escena se importa solo cuando su sección se abre; el marco
+  // reserva el mismo hueco para que nada salte al llegar la imagen.
+  const [src, setSrc] = useState<string | null>(null);
+  React.useEffect(() => {
+    let alive = true;
+    loadManualArt(art.name)
+      .then(loaded => { if (alive) setSrc(loaded); })
+      .catch(() => { /* sin imagen, el marco y el alt quedan */ });
+    return () => { alive = false; };
+  }, [art.name]);
+
+  return (
+    <figure
+      className={`overflow-hidden rounded-2xl border mb-6 ${art.format !== 'wide' ? 'max-w-sm mx-auto w-full' : ''}`}
+      style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={art.alt}
+          loading="lazy"
+          decoding="async"
+          className={`w-full object-cover ${art.format === 'wide' ? 'aspect-video' : art.format === 'portrait' ? 'aspect-[3/4] max-h-[520px]' : 'aspect-square'}`}
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={art.alt}
+          className={`w-full ${art.format === 'wide' ? 'aspect-video' : art.format === 'portrait' ? 'aspect-[3/4] max-h-[520px]' : 'aspect-square'}`}
+        />
+      )}
+    </figure>
+  );
+};
 
 interface Props {
   section: ManualSectionType;
@@ -50,6 +87,10 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
       >
         {highlightText(section.title)}
       </SectionTitle>
+
+      {manualArtBySection[section.id] && (
+        <ManualArtwork art={manualArtBySection[section.id]} theme={theme} />
+      )}
 
       {/* Main Content */}
       <div className="prose prose-invert max-w-none mb-10">
@@ -111,6 +152,9 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
                 }}
               >
                 <div className="px-4 sm:px-5 pb-6 pt-1">
+                  {manualArtBySubsection[`${section.id}:${subsection.title}`] && (
+                    <ManualArtwork art={manualArtBySubsection[`${section.id}:${subsection.title}`]} theme={theme} />
+                  )}
                   <p
                     className="text-sm sm:text-base leading-relaxed mb-6 whitespace-pre-line"
                     style={{ color: theme.text }}
