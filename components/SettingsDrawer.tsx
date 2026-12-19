@@ -1,7 +1,7 @@
 import React, { memo, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
-import { ThemeConfig, ThemeName, GameState, SettingsPreset } from '../types';
+import { ThemeConfig, ThemeName, GameState, PlayerProgression, SettingsPreset } from '../types';
 import { X, BookOpen, ChevronRight, Search, Gamepad2, Layers, Palette, Settings2 } from 'lucide-react';
 import { VisualEngineSection } from './settings/VisualEngineSection';
 import { SensorialSection } from './settings/SensorialSection';
@@ -26,6 +26,7 @@ interface Props {
     themeName: ThemeName;
     setThemeName: React.Dispatch<React.SetStateAction<ThemeName>>;
     gameState: GameState;
+    visibleProgressions: Record<string, PlayerProgression>;
     onUpdateSettings: (s: Partial<GameState['settings']>) => void;
     onOpenHowToPlay: () => void;
     volume?: number;
@@ -65,7 +66,7 @@ const PartySectionM = memo(PartySection);
 
 export const SettingsDrawer: React.FC<Props> = ({
     isOpen, onClose, theme, themeName, setThemeName,
-    gameState, onUpdateSettings, onOpenHowToPlay,
+    gameState, visibleProgressions, onUpdateSettings, onOpenHowToPlay,
     volume, setVolume, isInline = false,
     settingsPresets, onSaveSettingsPreset, onLoadSettingsPreset, onDeleteSettingsPreset
 }) => {
@@ -322,7 +323,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         )}
                         <PerformanceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <PresetsSectionM presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={deferredSearchQuery} />
-                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={deferredSearchQuery} />
+                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={deferredSearchQuery} visibleProgressions={visibleProgressions} />
                         {/* Sistema y datos al final: Restablecer es lo ultimo de la pestana. */}
                         <SystemSectionM gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                     </div>

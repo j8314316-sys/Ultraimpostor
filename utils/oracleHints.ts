@@ -1,20 +1,17 @@
-import { CATEGORIES_DATA, categoryDisplayName } from '../categories';
+import { CATEGORIES_DATA } from '../categories';
 
 /**
- * Opciones de pista para el Oráculo en su carta: siempre 3, sin
- * duplicados. Antes, si la palabra no se encontraba en la categoría
- * (p. ej. categoría propia o palabra del Arquitecto) o tenía menos de
- * 3 pistas, la carta quedaba con 0-2 opciones o con las del jugador
- * anterior.
+ * Opciones de pista para el Oráculo en su carta: solo pistas reales
+ * del par, sin duplicados y hasta 3. Si la palabra no se encuentra
+ * (ronda restaurada sin setup) devuelve [] y la carta ofrece
+ * continuar sin pista: inventar «Ruido»/categoría como pista
+ * entregaba información falsa al impostor (revisión 2026-12-19).
  */
 export const buildOracleOptions = (category: string, realWord: string): string[] => {
     const pair = (CATEGORIES_DATA[category] || []).find(c => c.civ === realWord);
     const candidates = [
         ...(pair?.hints || []),
         pair?.hint,
-        categoryDisplayName(category),
-        'Ruido',
-        'Sin Pista',
     ].filter((h): h is string => !!h && h.trim().length > 0);
     return [...new Set(candidates)].slice(0, 3);
 };

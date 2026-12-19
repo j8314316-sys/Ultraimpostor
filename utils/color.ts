@@ -127,10 +127,12 @@ export const readableOn = (background: string): '#000000' | '#ffffff' =>
 export const inkOnBackground = (
     theme: { bg: string },
     color: string,
-    minRatio = 4.5
+    minRatio = 4.5,
+    stopAt: 'first' | 'last' = 'first'
 ): string => {
     const ink = parseColor(color);
-    const stopHex = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || [])[0];
+    const stops = theme.bg.match(/#[0-9a-fA-F]{6}/g) || [];
+    const stopHex = stopAt === 'last' ? stops[stops.length - 1] : stops[0];
     const stop = stopHex ? parseColor(stopHex) : null;
     if (!ink || !stop) return color;
     const ratioVsStop = (c: { r: number; g: number; b: number }) => {

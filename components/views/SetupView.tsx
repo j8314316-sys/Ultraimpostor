@@ -103,6 +103,7 @@ interface Props {
     onProtocolExplained?: (protocolId: string) => void;
     nightSummaryExcludeRoundId?: string | null;
     getPlayerProgression?: (playerName: string) => import('../../types').PlayerProgression;
+    visibleProgressions?: Record<string, import('../../types').PlayerProgression>;
 }
 
 export const SetupView: React.FC<Props> = ({
@@ -117,7 +118,8 @@ export const SetupView: React.FC<Props> = ({
     userCategories, onUpsertUserCategory, onDeleteUserCategory,
     onImportUserCategories, onExportUserCategoriesText,
     categoryPresets, onCategoryPresetsChange,
-    onboarding, onProtocolExplained, nightSummaryExcludeRoundId, getPlayerProgression
+    onboarding, onProtocolExplained, nightSummaryExcludeRoundId, getPlayerProgression,
+    visibleProgressions = {}
 }) => {
     const [newPlayerName, setNewPlayerName] = useState('');
     const [showAutocomplete, setShowAutocomplete] = useState(false);
@@ -519,7 +521,7 @@ export const SetupView: React.FC<Props> = ({
         { id: 'vanguardia', name: 'Vanguardia', description: 'Compensación si el impostor es el iniciador sugerido: segunda pista o categoría excluida, según Ajustes.',            icon: <Zap size={20} />,         isActive: gameState.settings.vanguardiaMode, isDisabled: !hintMode, disabledReason: !hintMode ? 'Requiere el modo Pistas.' : undefined },
         { id: 'architect',  name: 'Arquitecto', description: 'El primer jugador puede elegir la palabra entre dos opciones en su turno.',       icon: <ShieldCheck size={20} />, isActive: gameState.settings.architectMode },
         { id: 'magistrado', name: 'Magistrado', description: 'Alcalde civil anunciado en público en ~85 % de las rondas elegibles; su voto desempata en la mesa.',       icon: <Gavel size={20} />,       isActive: gameState.settings.protocolMagistrado, isDisabled: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) || playerCount - impostorCount < 3, disabledReason: playerCount < (gameState.settings.magistradoMinPlayers ?? 6) ? `Requiere ≥${gameState.settings.magistradoMinPlayers ?? 6} jugadores.` : (playerCount - impostorCount < 3 ? 'Requiere al menos 3 civiles.' : undefined) },
-        { id: 'nexus',      name: 'Nexus',      description: impostorCount < 2 ? 'Inerte con 1 impostor: requiere ≥2.' : 'Los impostores se conocen entre sí.', icon: <Network size={20} />, isActive: gameState.settings.nexusMode },
+        { id: 'nexus',      name: 'Nexus',      description: impostorCount < 2 ? 'Inerte con 1 impostor: requiere ≥2.' : 'Los impostores se conocen entre sí.', icon: <Network size={20} />, isActive: gameState.settings.nexusMode, isDisabled: impostorCount < 2, disabledReason: impostorCount < 2 ? 'Requiere ≥2 impostores.' : undefined },
         { id: 'renuncia',   name: 'Renuncia',   description: 'En algunas rondas, un impostor puede aceptar, rechazar o pasar su rol a otro.',        icon: <UserMinus size={20} />,   isActive: gameState.settings.renunciaMode, isDisabled: !renunciaEligible, disabledReason: renunciaEligible ? undefined : 'Requiere ≥5 jugadores y ≥2 impostores.' },
         { id: 'memory',     name: 'Memoria',    description: 'La palabra aparece y desaparece; el impostor solo ve distractores.',             icon: <Brain size={20} />,       isActive: gameState.settings.memoryModeConfig.enabled },
         { id: 'party',      name: 'Fiesta',     description: gameState.settings.partyAlcoholFree ? 'Roles sociales y retos sin alcohol. Solo si la mesa quiere.' : 'Roles sociales y retos de bebida opcionales. Solo si la mesa quiere.',            icon: <Beer size={20} />,        isActive: gameState.settings.partyMode },
@@ -1054,7 +1056,7 @@ export const SetupView: React.FC<Props> = ({
                                             </div>
                                             
                                             <div className={`grid grid-cols-3 border-t border-white/5 text-center ${compactTabbedRoom ? 'order-2 gap-1.5 pt-2' : 'gap-2.5 pt-3'}`}>
-                                                <div className={`bg-black/25 rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`}>
+                                                <div className={`rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`} style={{ backgroundColor: cardSurface(theme, 'E6') }}>
                                                     <p className="text-xs font-black" style={{ color: theme.text }}>
                                                         {vault.metrics.totalSessions}
                                                     </p>
@@ -1062,7 +1064,7 @@ export const SetupView: React.FC<Props> = ({
                                                         Rondas
                                                     </p>
                                                 </div>
-                                                <div className={`bg-black/25 rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`}>
+                                                <div className={`rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`} style={{ backgroundColor: cardSurface(theme, 'E6') }}>
                                                     <p className="text-xs font-black" style={{ color: theme.text }}>
                                                         {vault.metrics.totalSessions - Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions)}
                                                     </p>
@@ -1070,7 +1072,7 @@ export const SetupView: React.FC<Props> = ({
                                                         Civil
                                                     </p>
                                                 </div>
-                                                <div className={`bg-black/25 rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`}>
+                                                <div className={`rounded-xl px-1 ${compactTabbedRoom ? 'py-1' : 'py-2'}`} style={{ backgroundColor: cardSurface(theme, 'E6') }}>
                                                     <p className="text-xs font-black" style={{ color: theme.text }}>
                                                         {Math.round(vault.metrics.impostorRatio * vault.metrics.totalSessions)}
                                                     </p>
@@ -1413,7 +1415,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {activeTab === 'progression' && (
                         <div {...setupTabs.panelProps('progression')} className="animate-in fade-in duration-300">
-                            <OptionalBoundary label="estadísticas" fallback={<InlineChunkFallback label="las estadísticas" theme={theme} />}><Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} /></Suspense></OptionalBoundary>
+                            <OptionalBoundary label="estadísticas" fallback={<InlineChunkFallback label="las estadísticas" theme={theme} />}><Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} visibleProgressions={visibleProgressions} /></Suspense></OptionalBoundary>
                         </div>
                     )}
 
@@ -1428,6 +1430,7 @@ export const SetupView: React.FC<Props> = ({
                                 themeName={themeName}
                                 setThemeName={setThemeName}
                                 gameState={gameState}
+                                visibleProgressions={visibleProgressions}
                                 onUpdateSettings={onUpdateSettings}
                                 onOpenHowToPlay={onOpenHowToPlay || (() => {})}
                                 volume={volume}
@@ -2288,7 +2291,7 @@ export const SetupView: React.FC<Props> = ({
 
                     {/* Content */}
                     <div className="flex-1 overflow-y-auto p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] no-scrollbar">
-                        <OptionalBoundary label="estadísticas" fallback={<InlineChunkFallback label="las estadísticas" theme={theme} />}><Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} /></Suspense></OptionalBoundary>
+                        <OptionalBoundary label="estadísticas" fallback={<InlineChunkFallback label="las estadísticas" theme={theme} />}><Suspense fallback={null}><StatsSection gameState={gameState} theme={theme} visibleProgressions={visibleProgressions} /></Suspense></OptionalBoundary>
                     </div>
                 </div>
             )}

@@ -552,6 +552,33 @@ console.log('\n== RESTAURACIÓN ANTI-SPOILER Y PERFILES ==');
     check('role se deriva de isImp al restaurar',
         !!roleRestored && roleRestored.gameData.every(p =>
             p.role === (p.isImp ? 'Impostor' : 'Civil')));
+    // Revisión 2026-12-19: Nexus guarda nombres y Fiesta claves
+    // estables; filtrarlos como IDs los borraba al restaurar.
+    const nexusSnapshot = clone(snapshot);
+    const imps = nexusSnapshot.gameData.filter(p => p.isImp);
+    if (imps.length >= 2) {
+        imps[0].nexusPartners = [imps[1].name, 'Fantasma', imps[0].name];
+        imps[1].nexusPartners = [imps[0].name];
+    }
+    nexusSnapshot.pendingRound.partyRoleIds = {
+        bartender: [nexusSnapshot.gameData[0].name.toLowerCase()],
+        vip: ['fantasma'],
+    };
+    nexusSnapshot.gameData[0].memoryWords =
+        Array.from({ length: 15 }, (_, i) => `Palabra ${i}`);
+    nexusSnapshot.gameData[0].memoryCorrectIndex = 14;
+    const nexusRestored = persistence.sanitizeInProgressRound(nexusSnapshot);
+    check('restauración conserva Nexus (nombres), Fiesta (claves) y Memoria de 15',
+        !!nexusRestored &&
+        (imps.length < 2 || (
+            nexusRestored.gameData.find(p => p.id === imps[0].id)
+                .nexusPartners.join() === imps[1].name &&
+            nexusRestored.gameData.find(p => p.id === imps[1].id)
+                .nexusPartners.join() === imps[0].name)) &&
+        nexusRestored.pendingRound.partyRoleIds.bartender.length === 1 &&
+        nexusRestored.pendingRound.partyRoleIds.vip.length === 0 &&
+        nexusRestored.gameData[0].memoryWords.length === 15 &&
+        nexusRestored.gameData[0].memoryCorrectIndex === 14);
     const otherTable = clone(snapshot);
     otherTable.players = [...players].reverse();
     const tableRestored = persistence.sanitizeInProgressRound(otherTable);

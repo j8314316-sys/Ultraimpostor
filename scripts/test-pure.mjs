@@ -31,12 +31,15 @@ const check = (name, cond) => {
 
 console.log('== PURO ==');
 // Oráculo: 3 opciones, sin duplicados, nunca la palabra real.
-for (const [cat, word] of [['animales', 'Perro'], ['comida', 'Pizza']]) {
+for (const [cat, word] of [['animales', 'Perro'], ['comidas-y-bebidas', 'Pizza']]) {
     const opts = buildOracleOptions(cat, word);
     check(`oráculo ${cat}: 3 opciones únicas sin la palabra`,
         opts.length === 3 && new Set(opts).size === 3 &&
         !opts.some(o => o.toLowerCase() === word.toLowerCase()));
 }
+check('oráculo sin par real: ninguna pista inventada',
+    buildOracleOptions('comida', 'Pizza').length === 0 &&
+    buildOracleOptions('animales', 'PalabraInexistente').length === 0);
 // Color: parseo y contraste en casos borde.
 check('parseColor hex/rgba/inválido',
     parseColor('#ff0000')?.r === 255 &&
@@ -477,7 +480,8 @@ check('getTheme rechaza nombres del prototipo',
         !dup && Object.values(seen).every(n => n > 1700 && n < 2300));
     check('pickHints: placeholders y vacías fuera, degrada a lo que hay',
         pickHints({ civ: 'X', imp: 'Y', hints: ['Sin Pista', '  '] }, 2).length === 0 &&
-        pickHints({ civ: 'X', imp: 'Y', hints: ['única'] }, 2).join() === 'única');
+        pickHints({ civ: 'X', imp: 'Y', hints: ['única'] }, 2).join() === 'única' &&
+        pickHints({ civ: 'X', imp: 'Y', hints: ['eco', ' eco ', 'eco'] }, 2).join() === 'eco');
 }
 
 // Resultados veraces (noche 2026-12-14): marcadores sin pista y

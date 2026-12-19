@@ -96,6 +96,8 @@ export const snapshotFromSettings = (
     partyAlcoholFree: settings.partyAlcoholFree,
     partyVoiceEnabled: settings.partyVoiceEnabled,
     partySpeakerMode: settings.partySpeakerMode,
+    starterImpostorBias: settings.starterImpostorBias,
+    vanguardiaCompensation: settings.vanguardiaCompensation,
 });
 
 const applySnapshot = (settings: Settings, snapshot: ExperienceConfigSnapshot): Settings => ({
@@ -135,6 +137,10 @@ const applySnapshot = (settings: Settings, snapshot: ExperienceConfigSnapshot): 
         ? { partyVoiceEnabled: snapshot.partyVoiceEnabled } : {}),
     ...(snapshot.partySpeakerMode !== undefined
         ? { partySpeakerMode: snapshot.partySpeakerMode } : {}),
+    ...(snapshot.starterImpostorBias !== undefined
+        ? { starterImpostorBias: snapshot.starterImpostorBias } : {}),
+    ...(snapshot.vanguardiaCompensation !== undefined
+        ? { vanguardiaCompensation: snapshot.vanguardiaCompensation } : {}),
 });
 
 const clampImpostors = (count: number, playerCount: number): number =>
@@ -197,6 +203,11 @@ export const buildPresetSnapshot = (
         useSifonMode: false,
         usePrismaMode: false,
         usePrismaLiteMode: false,
+        // Quién empieza de fábrica en todo preset: sin esto, Clásico
+        // conservaba un sesgo Muy alta (44 % en mesa 6/1) y Paranoia
+        // podía quedarse con la compensación suave de Vanguardia.
+        starterImpostorBias: 'normal',
+        vanguardiaCompensation: 'second_hint',
     };
 
     switch (presetId) {
@@ -339,6 +350,19 @@ const describeChanges = (
         changes.push(afterCats.length === 0
             ? 'Categorías: todas'
             : `Categorías: ${afterCats.length} seleccionadas`);
+    }
+    if (after.starterImpostorBias !== undefined &&
+        before.starterImpostorBias !== after.starterImpostorBias) {
+        changes.push(`Quién empieza (probabilidad del impostor): ${{
+            very_low: 'Muy baja', low: 'Baja', normal: 'Normal',
+            high: 'Alta', very_high: 'Muy alta',
+        }[after.starterImpostorBias]}`);
+    }
+    if (after.vanguardiaCompensation !== undefined &&
+        before.vanguardiaCompensation !== after.vanguardiaCompensation) {
+        changes.push(`Compensación de Vanguardia: ${
+            after.vanguardiaCompensation === 'second_hint'
+                ? 'segunda pista' : 'categoría excluida'}`);
     }
     if (before.categoryRepetitionAvoidance !== after.categoryRepetitionAvoidance) {
         changes.push(`Anti-repetición de categorías: ${{ none: 'No', soft: 'Baja', medium: 'Media', hard: 'Alta' }[after.categoryRepetitionAvoidance] ?? after.categoryRepetitionAvoidance}`);

@@ -356,7 +356,7 @@ export const generateGameData = (config: GameConfig): {
                 return { ...p, role: p.id === civilPlayer.id ? 'Civil' : 'Impostor', word: p.id === civilPlayer.id ? trollBasePair.civ : getTrollHint(fallback), realWord: trollBasePair.civ, isImp: p.id !== civilPlayer.id, category: catName, areScore: 0, impostorProbability: p.id === civilPlayer.id ? 0 : 100, viewTime: 0 };
             });
         } else { // falsa_alarma
-            trollPlayers = players.map(p => ({ ...p, role: 'Civil', word: trollBasePair.civ, realWord: trollBasePair.civ, isImp: false, category: catName, areScore: 0, impostorProbability: 0, viewTime: 0, isGlitchy: lastImpIds.includes(p.id) }));
+            trollPlayers = players.map(p => ({ ...p, role: 'Civil', word: trollBasePair.civ, realWord: trollBasePair.civ, isImp: false, category: catName, areScore: 0, impostorProbability: 0, viewTime: 0, isGlitchy: lastImpIds.includes(stableHistoryKey(p)) || lastImpIds.includes(p.id) }));
         }
 
         // Troll + Memoria: cada carta lleva sus palabras de memoria

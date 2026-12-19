@@ -288,7 +288,7 @@ export const PlayerBank: React.FC<Props> = ({
                 </div>
                 
                 {/* Footer Info */}
-                <div className="p-3 bg-black/20 border-t flex justify-center" style={{ borderColor: theme.border }}>
+                <div className="p-3 border-t flex justify-center" style={{ borderColor: theme.border, backgroundColor: cardSurface(theme, 'E6') }}>
                     <p className="text-[10px] text-center" style={{ color: theme.sub }}>
                         Los jugadores guardados se mantienen entre sesiones
                     </p>

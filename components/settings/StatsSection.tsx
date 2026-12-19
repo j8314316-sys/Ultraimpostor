@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { ThemeConfig, GameState } from '../../types';
+import { ThemeConfig, GameState, PlayerProgression } from '../../types';
 import { BarChart3, Trophy, Skull, Medal, ChevronRight, Sparkles, Eye } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
-import { loadAllProgressions, createNewProgression } from '../../utils/progression/storage';
+import { createNewProgression } from '../../utils/progression/storage';
 import { normalizePlayerName, ownValue } from '../../utils/identity';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 import { PlayerProfileView } from '../progression/PlayerProfileView';
@@ -23,36 +23,37 @@ interface StatsSectionProps {
     gameState: GameState;
     theme: ThemeConfig;
     searchQuery?: string;
+    /** Progresión visible: con ronda sellada, la foto previa. Nunca
+     *  se lee de disco aquí o la foto quedaría puenteada. */
+    visibleProgressions: Record<string, PlayerProgression>;
 }
 
 /** Mínimo de rondas por persona para que un ratio signifique algo. */
 const MIN_ROUNDS_FOR_RATIO = 5;
 
-export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, searchQuery = '' }) => {
+export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, searchQuery = '', visibleProgressions }) => {
     // Hooks SIEMPRE antes de cualquier retorno (buscador incluido).
     const [profilePlayer, setProfilePlayer] = useState<string | null>(null);
     const [sort, setSort] = useState<ProgressionSort>('xp');
 
+
+    const visible = matchesSearch(searchQuery, SECTION_KEYWORDS.estadisticas);
+    const progressions = visible ? visibleProgressions : {};
+
     // El uid histórico es el nombre normalizado (sin acentos): nunca se
     // muestra crudo. Se resuelve al nombre visible de la mesa si está,
-    // y si no, se capitaliza.
+    // y si no, al guardado en su progresión; en último caso se capitaliza.
     const displayName = useMemo(() => {
         const byKey = new Map(
             gameState.players.map(player => [normalizePlayerName(player.name), player.name])
         );
         return (uid: string): string =>
             byKey.get(uid) ??
+            ownValue(progressions, uid)?.displayName ??
             uid.split(' ').filter(Boolean)
                 .map(word => word.charAt(0).toUpperCase() + word.slice(1))
                 .join(' ');
-    }, [gameState.players]);
-
-    const visible = matchesSearch(searchQuery, SECTION_KEYWORDS.estadisticas);
-    const progressions = useMemo(
-        // Oculta por el buscador: ni leer disco.
-        () => (visible ? loadAllProgressions() : {}),
-        [gameState.history.playerStats, visible]
-    );
+    }, [gameState.players, progressions]);
 
     const stats = useMemo(() => {
         const vaults = Object.values(gameState.history.playerStats || {});

@@ -113,6 +113,33 @@ console.log('\n== PRESETS DE EXPERIENCIA ==');
             persistence.sanitizeSettings(
                 JSON.parse(JSON.stringify(paranoiaExtra.settings)), defaultSettings()),
             paranoiaExtra.impostorCount, 8) === 'paranoia');
+    // Revisión 2026-12-19: el preset gobierna sesgo de iniciador y
+    // compensación Vanguardia; tocarlos personaliza y deshacer los
+    // restaura (antes Clásico conservaba Muy alta = 44 % en 6/1).
+    const biased = {
+        ...defaultSettings(),
+        starterImpostorBias: 'very_high',
+        vanguardiaCompensation: 'excluded_category',
+    };
+    const biasedApplied = presets.applyExperiencePreset(biased, 1, 'clasico', {
+        playerCount: 6, magistradoMinPlayers: 6,
+    });
+    const biasedTouched = {
+        ...biasedApplied.settings, starterImpostorBias: 'very_low',
+    };
+    const biasedUndone = presets.undoExperiencePreset(
+        biasedApplied.settings, biasedApplied.impostorCount);
+    check('preset devuelve quién empieza a Normal/segunda pista y deshacer restaura',
+        biasedApplied.settings.starterImpostorBias === 'normal' &&
+        biasedApplied.settings.vanguardiaCompensation === 'second_hint' &&
+        presets.detectActivePreset(biasedTouched, biasedApplied.impostorCount) === 'personalizado' &&
+        biasedUndone.settings.starterImpostorBias === 'very_high' &&
+        biasedUndone.settings.vanguardiaCompensation === 'excluded_category' &&
+        presets.detectActivePreset(
+            persistence.sanitizeSettings(
+                JSON.parse(JSON.stringify(biasedApplied.settings)),
+                { ...defaultSettings(), starterImpostorBias: 'normal', vanguardiaCompensation: 'second_hint' }),
+            biasedApplied.impostorCount) === 'clasico');
     const touched = { ...applied.settings, hintMode: !applied.settings.hintMode };
     check('tocar algo tras el preset pasa a Personalizado',
         presets.detectActivePreset(touched, applied.impostorCount) === 'personalizado');

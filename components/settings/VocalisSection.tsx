@@ -12,7 +12,7 @@ import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
  *   impostor. Normal = sorteo independiente del reparto.
  * - Con Vanguardia: compensación al iniciador impostor, segunda
  *   pista o categoría excluida.
- * Los presets de experiencia no tocan ninguno de los dos.
+ * Los presets de experiencia los devuelven a Normal/segunda pista.
  */
 export const VocalisSection: React.FC<{
     gameState: GameState;

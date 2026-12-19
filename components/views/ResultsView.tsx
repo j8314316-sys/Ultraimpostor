@@ -584,7 +584,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 />
                 <p
                     aria-hidden="true"
-                    className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-50 text-center text-xs font-semibold text-white/40 pointer-events-none transition-opacity"
+                    className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-50 text-center text-xs font-semibold text-white/70 pointer-events-none transition-opacity"
                     style={{
                         opacity: clockRest.resting ? 1 : 0,
                         transitionDuration: `${clockRest.resting ? CLOCK_REST_HINT_FADE_IN_MS : CLOCK_REST_HINT_FADE_OUT_MS}ms`,
@@ -660,7 +660,6 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         <button
                             type="button"
                             aria-label="Descifrar: mantén pulsado para revelar la palabra y los impostores, o pulsa Enter para revelarlos directamente"
-                            aria-pressed={isHoldingDecrypt}
                             onClick={e => { if (e.detail === 0) decryptNow(); }}
                             className="md-decrypt group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
                             onPointerDown={handlePointerDown}

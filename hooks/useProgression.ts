@@ -5,6 +5,7 @@ import { loadAllProgressions, saveAllProgressions, getProgression, createNewProg
 import { mergePendingUnlocks } from '../utils/progression/unlockQueue';
 import { getVault } from '../utils/core/vault';
 import { createPlayerId, ownValue, setOwnProperty, statsKeyForName } from '../utils/identity';
+import { SealedRoundPreview, isSealedPreviewCurrent } from '../utils/historyPreview';
 
 /**
  * Precarga el motor de progresión (motor + definiciones de
@@ -44,7 +45,14 @@ const getAppliedTheme = (fallback: string): string => {
     }
 };
 
-export function useProgression(gameState: GameState) {
+export function useProgression(
+    gameState: GameState,
+    sealedPreview: SealedRoundPreview | null = null,
+    attachSealedProgressions?: (
+        roundId: string,
+        progressions: Record<string, PlayerProgression>
+    ) => void
+) {
     const [progressions, setProgressions] = useState<Record<string, PlayerProgression>>(() => loadAllProgressions());
     const [pendingUnlocks, setPendingUnlocks] = useState<ProgressionUnlockEvent[]>([]);
     const lastEvaluatedLogId = useRef<string>('');
@@ -53,6 +61,14 @@ export function useProgression(gameState: GameState) {
     // evaluar la siguiente ronda recargando desde disco.
     const progressionsRef = useRef(progressions);
     progressionsRef.current = progressions;
+    // Época de importación/reseteo: una evaluación en vuelo de la
+    // época anterior no debe aterrizar sobre el estado nuevo.
+    const epochRef = useRef(0);
+    const invalidatePendingEvaluations = useCallback(() => {
+        epochRef.current += 1;
+        lastEvaluatedLogId.current = '';
+        setPendingUnlocks([]);
+    }, []);
 
     // La XP se evalúa al llegar a resultados de una ronda CONFIRMADA.
     // La idempotencia real vive en appliedRoundIds por perfil: recargar
@@ -71,6 +87,18 @@ export function useProgression(gameState: GameState) {
         if (gameState.pendingRound && gameState.pendingRound.id !== matchLog.id) return;
         if (!gameState.pendingRound && !confirmedIds.includes(matchLog.id)) return;
         lastEvaluatedLogId.current = matchLog.id;
+        const epoch = epochRef.current;
+
+        // Vista previa histórica: la foto de progresión anterior a
+        // evaluar esta ronda, desde memoria (disco puede ir por
+        // detrás si un guardado falló). Se adjunta antes de que el
+        // motor asíncrono toque nada.
+        if (sealedPreview?.roundId === matchLog.id) {
+            attachSealedProgressions?.(matchLog.id, {
+                ...loadAllProgressions(),
+                ...progressionsRef.current,
+            });
+        }
 
         // Foto de la ronda confirmada: la evaluación es asíncrona
         // (import dinámico del motor) y debe usar estos datos aunque
@@ -108,8 +136,10 @@ export function useProgression(gameState: GameState) {
                     }
                     await new Promise(resolve =>
                         window.setTimeout(resolve, 4000 * (attempt + 1)));
+                    if (epoch !== epochRef.current) return;
                 }
             }
+            if (epoch !== epochRef.current) return;
             // La memoria manda sobre disco: incluye XP aún no persistida.
             const currentProgressions = { ...loadAllProgressions(), ...progressionsRef.current };
             const allUnlocks: ProgressionUnlockEvent[] = [];
@@ -152,7 +182,7 @@ export function useProgression(gameState: GameState) {
                 setPendingUnlocks(prev => mergePendingUnlocks(prev, allUnlocks));
             }
         })();
-    }, [gameState.phase, gameState.history.matchLogs, gameState.pendingRound, gameState.settings.disableUnlockPopups]);
+    }, [gameState.phase, gameState.history.matchLogs, gameState.pendingRound, gameState.settings.disableUnlockPopups, sealedPreview?.roundId, attachSealedProgressions]);
 
     const dismissUnlocks = useCallback(() => {
         setPendingUnlocks([]);
@@ -162,9 +192,15 @@ export function useProgression(gameState: GameState) {
     // llamada rompía el memo de las tarjetas/insignias de setup
     // (objeto nuevo en cada render para quien aún no tiene perfil).
     const defaultProgressionsRef = useRef<Map<string, PlayerProgression>>(new Map());
+    // Superficies visibles: con foto sellada vigente manda la foto
+    // previa, no la progresión ya evaluada de la ronda sin descifrar.
+    const visibleProgressions = isSealedPreviewCurrent(sealedPreview, gameState.history)
+        ? sealedPreview.progressions
+        : progressions;
+
     const getPlayerProgression = useCallback((playerName: string): PlayerProgression => {
         const uid = statsKeyForName(playerName);
-        const existing = ownValue(progressions, uid);
+        const existing = ownValue(visibleProgressions, uid);
         if (existing) return existing;
         let fallback = defaultProgressionsRef.current.get(uid);
         if (!fallback) {
@@ -172,7 +208,14 @@ export function useProgression(gameState: GameState) {
             defaultProgressionsRef.current.set(uid, fallback);
         }
         return fallback;
-    }, [progressions]);
+    }, [visibleProgressions]);
 
-    return { pendingUnlocks, progressions, dismissUnlocks, getPlayerProgression };
+    return {
+        pendingUnlocks,
+        progressions,
+        visibleProgressions,
+        dismissUnlocks,
+        getPlayerProgression,
+        invalidatePendingEvaluations,
+    };
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { readableAccent } from '../utils/color';
+import { alertTextColor, readableAccent } from '../utils/color';
 import { GamePlayer, MemoryModeConfig, ThemeConfig } from '../types';
 import { Brain, Clock, Eye, Network, Crown, Beer, Zap } from 'lucide-react';
 import { PARTY_ROLE_INFO, partyRolePower } from '../utils/partyLogic';
@@ -395,7 +395,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     <div className={`order-4 min-h-[44px] flex items-center justify-center border p-3 rounded-lg text-center ${discreetMode ? '' : player.isImp ? 'bg-red-500/10 border-red-500/20' : ''}`}
                         style={discreetMode || !player.isImp ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                         <p className="text-[10px] font-bold uppercase leading-tight"
-                            style={{ color: discreetMode ? theme.text : player.isImp ? '#f87171' : theme.text }}>
+                            style={{ color: discreetMode ? theme.text : player.isImp ? alertTextColor(theme.text, 'error') : theme.text }}>
                             {player.isImp ? 'Ninguna es la correcta' : 'Memoriza la palabra clave'}
                         </p>
                     </div>

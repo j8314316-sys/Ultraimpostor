@@ -53,12 +53,12 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 - Revelado por teclado y lector de pantalla (TalkBack) sin filtrar el secreto: la carta se alterna con doble toque o Enter/Espacio para poder recorrerla, los anuncios `aria-live` son neutros («Carta revelada», nunca rol ni palabra) y descifrar el resultado también funciona con doble toque. Pestañas con patrón tablist completo (flechas, Inicio/Fin).
 - Diálogos y drawers con `role="dialog"`, trampa de foco, Escape para cerrar, restauración del foco y contenido cerrado fuera de tabulación (`inert`).
 - Switches, selectores, steppers y slider de volumen con roles ARIA; sin botones anidados.
-- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. Los 28 temas cumplen AA (texto ≥4,5:1 sobre la tarjeta) y un test lo vigila (`npm run test:contrast`).
+- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. Los 29 temas cumplen AA (texto ≥4,5:1 sobre la tarjeta) y un test lo vigila (`npm run test:contrast`).
 - `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
 ### Rendimiento y sonido
 - Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; el catálogo de categorías (2.991 pares) y el motor de progresión también van diferidos y se precargan en reposo/revelado, fuera del arranque.
-- Bundle medido (2026-12-14): JS de arranque 398,6 KiB / 122,1 KiB gzip (entry + React + iconos en `modulepreload`); el catálogo diferido pesa 202,07 kB / 65,12 kB gzip y el precache completo son 53 entradas (1.549,93 KiB, fuentes woff2 incluidas). El saneado de datos guardados no espera al catálogo: un manifiesto ligero (IDs, nombres y conteos) valida selección, favoritas, presets e historial al arrancar, y generar/reanudar una ronda espera a la carga con aviso si el chunk falla.
+- Bundle medido (2026-12-19, sobre `dist/`): arranque (entry + React + CSS) 519.076 B / 147.315 B gzip; el catálogo diferido pesa 204.395 B y el precache completo son 90 entradas (1.903.970 B, fuentes woff2 e iconos incluidos; el apple-touch-icon lo cachea iOS al instalar). El saneado de datos guardados no espera al catálogo: un manifiesto ligero (IDs, nombres y conteos) valida selección, favoritas, presets e historial al arrancar, y generar/reanudar una ronda espera a la carga con aviso si el chunk falla.
 - Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
 - **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.
 - Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin, pesos usados por los temas) y precacheadas: sin dependencia de Google Fonts en la primera carga ni sin conexión.
@@ -80,13 +80,13 @@ Requisitos: Node.js 18+ y npm.
 npm install
 npm run dev        # servidor de desarrollo (genera iconos PWA antes)
 npm run typecheck  # tsc --noEmit
-npm test           # cadena completa: 19 scripts (ver abajo)
+npm test           # cadena completa: 20 scripts (ver abajo)
 npm run build      # typecheck + build de producción con PWA
 npm run preview    # sirve el build de producción
 npm run simulate   # solo la simulación de balance
 ```
 
-Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`, `npm run test:performance`, `npm run test:fiesta`, `npm run test:pure`, `npm run test:combinaciones`, `npm run test:qa-interfaz`, `npm run test:accesibilidad`, `npm run test:catalogo`, `npm run test:pwa`, `npm run test:balance`, `npm run test:seguridad`, `npm run test:migracion`. La cadena `npm test` los ejecuta todos más `simulate`.
+Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`, `npm run test:performance`, `npm run test:fiesta`, `npm run test:pure`, `npm run test:combinaciones`, `npm run test:qa-interfaz`, `npm run test:accesibilidad`, `npm run test:catalogo`, `npm run test:pwa`, `npm run test:balance`, `npm run test:seguridad`, `npm run test:migracion`, `npm run test:interfaz`. La cadena `npm test` los ejecuta todos más `simulate`.
 
 Stack: React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + vite-plugin-pwa. Iconos Lucide. Los iconos PWA se generan en build (`scripts/generate-icons.mjs`), no se versionan binarios.
 

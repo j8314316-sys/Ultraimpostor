@@ -1148,6 +1148,16 @@ export const sanitizeExperienceSnapshot = (
             ? undefined : asBool(s.partyVoiceEnabled, defaults.partyVoiceEnabled),
         partySpeakerMode: s.partySpeakerMode === undefined
             ? undefined : asBool(s.partySpeakerMode, defaults.partySpeakerMode),
+        starterImpostorBias: s.starterImpostorBias === undefined ? undefined : asEnum(
+            s.starterImpostorBias,
+            ['very_low', 'low', 'normal', 'high', 'very_high'] as const,
+            defaults.starterImpostorBias
+        ),
+        vanguardiaCompensation: s.vanguardiaCompensation === undefined ? undefined : asEnum(
+            s.vanguardiaCompensation,
+            ['second_hint', 'excluded_category'] as const,
+            defaults.vanguardiaCompensation
+        ),
     };
 };
 
@@ -1284,7 +1294,10 @@ export const sanitizeSettings = (
         ),
         useSifonMode: asBool(s.useSifonMode, false),
         usePrismaMode: asBool(s.usePrismaMode, false),
-        usePrismaLiteMode: asBool(s.usePrismaLiteMode, false),
+        // Prisma y Prisma Lite son excluyentes: si un dato importado
+        // trae ambos, gana el completo (como en la generación).
+        usePrismaLiteMode: asBool(s.usePrismaMode, false)
+            ? false : asBool(s.usePrismaLiteMode, false),
         useTabbedLayout: asBool(s.useTabbedLayout, false),
         disableUnlockPopups: asBool(s.disableUnlockPopups, false),
         experiencePresetId: typeof s.experiencePresetId === 'string' && s.experiencePresetId
@@ -1630,7 +1643,7 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             ? value.filter((v): v is string => typeof v === 'string').slice(0, cap)
             : undefined;
     const sanitizedGamePlayers = sanitizePlayers<GamePlayer>(gameDataRaw);
-    const gamePlayerIds = new Set(sanitizedGamePlayers.map(p => p.id));
+    const gamePlayerNames = new Set(sanitizedGamePlayers.map(p => p.name));
     const gameData = sanitizedGamePlayers.map(p => {
         const record = p as unknown as Record<string, unknown>;
         // Lista blanca de opcionales: heredar el spread crudo dejaba
@@ -1655,14 +1668,16 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             ...(base as unknown as GamePlayer),
             partyRole: PARTY_ROLES.includes(record.partyRole as string)
                 ? record.partyRole as GamePlayer['partyRole'] : undefined,
-            // Nexus solo puede nombrar a gente de esta mesa (y no a
-            // uno mismo): un ID fantasma delataría por eliminación.
+            // Nexus guarda NOMBRES de compañero (no IDs): solo gente
+            // de esta mesa y no uno mismo; un nombre fantasma
+            // delataría por eliminación. Filtrar por ID borraba la
+            // lista entera al restaurar (revisión 2026-12-19).
             nexusPartners: stringList(record.nexusPartners, 20)
-                ?.filter((id, i, all) =>
-                    gamePlayerIds.has(id) && id !== p.id && all.indexOf(id) === i),
-            memoryWords: stringList(record.memoryWords, 12),
+                ?.filter((name, i, all) =>
+                    gamePlayerNames.has(name) && name !== p.name && all.indexOf(name) === i),
+            memoryWords: stringList(record.memoryWords, 15),
             memoryCorrectIndex: (() => {
-                const words = stringList(record.memoryWords, 12);
+                const words = stringList(record.memoryWords, 15);
                 if (!words || words.length === 0 ||
                     typeof record.memoryCorrectIndex !== 'number') return undefined;
                 return asInt(record.memoryCorrectIndex, -1, -1, words.length - 1);
@@ -1811,10 +1826,14 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         }
     }
     if (pendingRound.partyRoleIds) {
+        // Fiesta guarda la clave estable normalizada del nombre, no
+        // el ID de sesión: filtrar por ID borraba la anti-repetición
+        // de roles al restaurar (revisión 2026-12-19).
+        const stableKeys = new Set(gameData.map(p => statsKeyForName(p.name)));
         for (const role of Object.keys(pendingRound.partyRoleIds) as
             (keyof NonNullable<PendingRound['partyRoleIds']>)[]) {
             pendingRound.partyRoleIds[role] =
-                pendingRound.partyRoleIds[role]?.filter(id => validIds.has(id));
+                pendingRound.partyRoleIds[role]?.filter(key => stableKeys.has(key));
         }
     }
     // Quien empieza debe ser de la mesa (id manda, nombre después).
@@ -2068,9 +2087,13 @@ export const sanitizeProgression = (
     // Nivel y rango DERIVADOS de xp+era al cargar (la curva nueva es
     // más barata: puede subir, nunca se toca era/prestigio ganados).
     const level = era === 'supremo' ? 0 : calculateLevel(xp, era);
+    const displayNameRaw = typeof prog.displayName === 'string'
+        ? truncateText(stripTextControls(prog.displayName).trim(), 40) : '';
     return {
         ...fallback,
         uid,
+        displayName: displayNameRaw && normalizePlayerName(displayNameRaw) === uid
+            ? displayNameRaw : undefined,
         xp,
         totalXpAllTime: Math.max(asNumber(prog.totalXpAllTime, 0, 0, 100000000), xp),
         level,

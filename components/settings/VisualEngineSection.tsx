@@ -168,7 +168,7 @@ export const VisualEngineSection: React.FC<{
                                 <div className="absolute bottom-2.5 left-3 right-3 text-left flex items-center justify-between gap-2">
                                     <p
                                         className="text-xs font-extrabold break-words leading-tight"
-                                        style={{ color: inkOnBackground(tConfig, tConfig.text) }}
+                                        style={{ color: inkOnBackground(tConfig, tConfig.text, 4.5, 'last') }}
                                     >
                                         {tConfig.name}
                                     </p>

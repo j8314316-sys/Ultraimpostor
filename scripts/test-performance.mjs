@@ -131,7 +131,7 @@ check('aura sin willChange permanente en los blobs',
 check('Background sin filter blur CSS sobre el canvas',
     !/filter:\s*theme\.blur/.test(bg));
 check('activar ligero reinicia el canvas (performanceMode en deps)',
-    /\[theme\.particleType, theme\.name, performanceMode\]/.test(bg));
+    /\[theme\.particleType, theme\.name, performanceMode, reducedMotion\]/.test(bg));
 check('canvas se para en reposo (data-idle) y reanuda al tocar',
     bg.includes("attributeFilter: ['data-idle']") &&
     /if \(stopped \|\| idle\) return;/.test(bg) &&
@@ -159,12 +159,19 @@ check('wake lock se suelta al limpiar y se re-pide al volver',
     wakeLock.includes("navigator.wakeLock.request('screen')") &&
     wakeLock.includes('current.release()') &&
     wakeLock.includes("document.addEventListener('visibilitychange', onVisibility)") &&
-    wakeLock.includes('if (cancelled || sentinel)'));
+    wakeLock.includes('if (cancelled || expired || sentinel)'));
 // Sin guarda de petición en vuelo, un bloqueo/desbloqueo rápido
 // dejaba un sentinel huérfano con la pantalla encendida en reposo.
 check('wake lock sin petición duplicada en vuelo (sin huérfanos)',
     wakeLock.includes('let requesting = false') &&
     wakeLock.includes('sentinel || requesting'));
+// Revisión general 2026-12-19: abandonado a mitad de reparto, el
+// bloqueo caduca a los 10 min sin tocar y un toque lo re-pide.
+check('wake lock caduca sin tocar y se re-pide con actividad',
+    wakeLock.includes('WAKE_LOCK_IDLE_RELEASE_MS = 10 * 60 * 1000') &&
+    wakeLock.includes('expired = true') &&
+    wakeLock.includes("window.addEventListener('pointerdown', onActivity") &&
+    wakeLock.includes('if (cancelled || expired || sentinel)'));
 
 const audio = fs.readFileSync(new URL('../utils/audio.ts', import.meta.url), 'utf8');
 const audioHook = fs.readFileSync(new URL('../hooks/useAudioSystem.ts', import.meta.url), 'utf8');

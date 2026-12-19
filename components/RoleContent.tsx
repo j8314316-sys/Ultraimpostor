@@ -368,9 +368,9 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                                         // AA; en oscuro, rojo claro AA.
                                         ? `linear-gradient(180deg, ${alertTextColor(theme.text, 'error')} 0%, ${alertTextColor(theme.text, 'error')} 100%)`
                                         : (player.isOracle
-                                            ? 'linear-gradient(180deg, #ffffff 0%, #a78bfa 100%)'
+                                            ? `linear-gradient(180deg, ${alertTextColor(theme.text, 'party')} 0%, ${alertTextColor(theme.text, 'party')} 100%)`
                                             : (player.isAlcalde
-                                                ? 'linear-gradient(180deg, #FFFFFF 0%, #FFD700 100%)'
+                                                ? `linear-gradient(180deg, ${alertTextColor(theme.text, 'warning')} 0%, ${alertTextColor(theme.text, 'warning')} 100%)`
                                                 : `linear-gradient(180deg, ${theme.text} 0%, ${color} 100%)`))),
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',

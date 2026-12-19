@@ -107,8 +107,9 @@ check('prompt de instalación capturado antes que el guard del SW',
 check('precache: limpieza de cachés viejas y fallback de navegación',
     viteConfig.includes('cleanupOutdatedCaches: true') &&
     viteConfig.includes("navigateFallback: 'index.html'"));
-check('precache sin splash iOS (los cachea iOS al instalar)',
-    viteConfig.includes("'splash-*.png'"));
+check('precache sin splash ni apple-touch-icon iOS (los cachea iOS al instalar)',
+    viteConfig.includes("'splash-*.png'") &&
+    viteConfig.includes("'apple-touch-icon.png'"));
 check('manifest: lang es-ES e iconos any+maskable',
     viteConfig.includes("lang: 'es-ES'") &&
     viteConfig.includes("purpose: 'maskable'") &&

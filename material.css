@@ -188,7 +188,7 @@
    la app se traduce: primario = filled, ev-btn a secas = tonal,
    fantasma con borde = outlined, fantasma sin borde = text. */
 [data-material="on"] .ev-btn {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.625rem 1.5rem;
   border-radius: 999px;
   font-size: 0.875rem;
@@ -770,7 +770,7 @@
   overflow: hidden;
 }
 [data-material="on"] .md-segmented > button {
-  min-height: 40px;
+  min-height: 44px;
   border-radius: 0 !important;
   font-size: 0.875rem;
   text-transform: none;
@@ -976,7 +976,7 @@
   background-color: transparent !important;
   color: var(--md-on-surface-variant) !important;
   box-shadow: none !important;
-  min-height: 40px;
+  min-height: 44px;
 }
 [data-material="on"] .md-mode-tabs [role="tab"] + [role="tab"] {
   border-left: 1px solid var(--md-outline) !important;
@@ -1075,7 +1075,7 @@
   border-radius: var(--md-shape-lg) !important;
 }
 [data-material="on"] .md-segmented-control > button {
-  min-height: 40px;
+  min-height: 44px;
   border-radius: 0 !important;
   background-color: transparent !important;
   color: var(--md-on-surface-variant) !important;
