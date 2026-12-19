@@ -651,7 +651,7 @@ const InfinitumTab: React.FC<{
                     🧬 Cómo reparte
                 </div>
                 <div style={{ color: theme.sub }}>
-                    • <strong>Racha civil:</strong> sube el peso con rendimiento decreciente (tope ~2,5×).
+                    • <strong>Racha civil:</strong> sube el peso de impostor de forma logarítmica, sin tope propio; el peso final se acota a 3,5× la mediana de la mesa. (El ~2,5× es solo para elegir Oráculo o receptor de Renuncia.)
                 </div>
                 <div style={{ color: theme.sub }}>
                     • <strong>Cuarentena:</strong> quien acaba de ser impostor no repite de inmediato.
