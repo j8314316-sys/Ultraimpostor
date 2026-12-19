@@ -70,6 +70,8 @@ export const SECTION_KEYWORDS = {
         'magistrado alcalde minimo jugadores protocolo desempate mesa',
     vocalis:
         'vocalis vanguardia quien empieza iniciador sugerido comenzar hablar probabilidad impostor segunda pista categoria excluida compensacion descanso impostores repetir repeticion ultimas rondas',
+    dificultad:
+        'dificultad palabra facil normal dificil automatico impostor adivinar disimular nivel tercio calentar rampa noche',
     revelacion:
         'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol revisar carta modo discreto secreto haptico haptica vibracion metodo',
     memoria:

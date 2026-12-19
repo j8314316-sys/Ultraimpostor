@@ -15,6 +15,7 @@ import {
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
 import { generateGameData } from '../utils/gameLogic';
 import { generateArchitectOptions, impostorHintWord, nextRotationCategory, realHints } from '../utils/lexicon/wordSelection';
+import { globalHintFrequency, wordDifficultyOf } from '../utils/lexicon/wordDifficulty';
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
@@ -23,6 +24,7 @@ import { clearedDebugForces, hasArmedDebugForces } from '../utils/debugForces';
 import {
     CANONICAL_CATEGORIES_DATA,
     CANONICAL_CATEGORY_NAMES,
+    CATEGORIES_DATA,
     CATEGORY_ID_SET,
     isCategoryCatalogLoaded,
     loadCategoryCatalog,
@@ -127,6 +129,7 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     starterImpostorBias: 'normal',
     vanguardiaCompensation: 'second_hint',
     impostorRestMode: false,
+    wordDifficulty: 'normal',
     nexusMode: false,
     // Puerta neutra activada de fábrica: entre jugador y jugador
     // (y antes del primero) solo se ve «Pasa el móvil a X».
@@ -1163,6 +1166,7 @@ export const useGameState = () => {
                 starterImpostorBias: prev.settings.starterImpostorBias,
                 vanguardiaCompensation: prev.settings.vanguardiaCompensation,
                 impostorRestMode: prev.settings.impostorRestMode,
+                wordDifficulty: prev.settings.wordDifficulty,
                 useNexusMode: prev.settings.nexusMode,
                 useRenunciaMode: prev.settings.renunciaMode,
                 useMagistradoMode: prev.settings.protocolMagistrado,
@@ -1220,7 +1224,8 @@ export const useGameState = () => {
                                 prev.settings.favoriteCategories || [])].filter(
                                 (c): c is string => !!c)
                             : []),
-                    ]
+                    ],
+                    result.pendingRound.wordDifficulty?.target ?? null
                 );
                 pendingRound = {
                     ...pendingRound,
@@ -1309,7 +1314,8 @@ export const useGameState = () => {
                         prev.settings.favoriteCategories || [])].filter(
                         (c): c is string => !!c)
                     : []),
-            ]
+            ],
+            pending.wordDifficulty?.target ?? null
         );
         setGameState({
             ...prev,
@@ -1362,6 +1368,18 @@ export const useGameState = () => {
                 categoryId,
                 wordPair: selection.wordPair,
                 architectOptions: null,
+                // El nivel registrado es el de la palabra elegida,
+                // no el de la provisional descartada.
+                wordDifficulty: pending.wordDifficulty
+                    ? {
+                        ...pending.wordDifficulty,
+                        ...wordDifficultyOf(
+                            CATEGORIES_DATA[categoryId] || [],
+                            selection.wordPair,
+                            globalHintFrequency(CATEGORIES_DATA)
+                        ),
+                    }
+                    : pending.wordDifficulty,
             },
             // En el flujo actual el Arquitecto es el primer jugador
             // y confirma dentro de su carcasa: al desaparecer la

@@ -16,6 +16,7 @@ import { StatsSection } from './settings/StatsSection';
 import { MagistradoSection, SystemSection } from './settings/SystemSection';
 import { VocalisSection } from './settings/VocalisSection';
 import { PartySection } from './settings/PartySection';
+import { WordDifficultySection } from './settings/WordDifficultySection';
 import { withAlpha, readableAccent, cardSurface } from '../utils/color';
 import { useTabList } from '../hooks/useTabList';
 
@@ -63,6 +64,7 @@ const MagistradoSectionM = memo(MagistradoSection);
 const VocalisSectionM = memo(VocalisSection);
 const SystemSectionM = memo(SystemSection);
 const PartySectionM = memo(PartySection);
+const WordDifficultySectionM = memo(WordDifficultySection);
 
 export const SettingsDrawer: React.FC<Props> = ({
     isOpen, onClose, theme, themeName, setThemeName,
@@ -259,6 +261,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                 {(searching || activeTab === 'Juego') && (
                     <div {...(searching ? {} : tabs.panelProps('Juego'))} className="space-y-6">
                         <CategoryLogicSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <WordDifficultySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <PartySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <MagistradoSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
                         <VocalisSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />

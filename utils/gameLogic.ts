@@ -1,5 +1,6 @@
 import { CATEGORIES_DATA, CATEGORY_IDS, categoryDisplayName } from '../categories';
-import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound, StarterImpostorBias, VanguardiaCompensation } from '../types';
+import { GamePlayer, Player, InfinityVault, TrollScenario, CategoryData, SelectionTelemetry, OracleSetupData, GameState, RenunciaData, MagistradoData, SifonData, PrismaData, PendingRound, StarterImpostorBias, VanguardiaCompensation, WordDifficultySetting } from '../types';
+import { resolveDifficultyTarget } from './lexicon/wordDifficulty';
 import { assignPartyRoles, partyRoleIdsFrom, type PartyRoleHistory } from './partyLogic';
 import { generateMemoryWords } from './memoryWordGenerator';
 
@@ -36,6 +37,8 @@ interface GameConfig {
      *  impostor en la ronda anterior y ×0,5 si fue hace dos, sobre
      *  el peso INFINITUM. Sin efecto si no queda alternativa. */
     impostorRestMode?: boolean;
+    /** Dificultad de la palabra (defecto normal = como siempre). */
+    wordDifficulty?: WordDifficultySetting;
     useNexusMode: boolean;
     useRenunciaMode: boolean;
     useMagistradoMode: boolean;
@@ -161,7 +164,7 @@ export const generateGameData = (config: GameConfig): {
     prismaData?: PrismaData;
     wordPair: CategoryData;
 } => {
-    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, starterImpostorBias, vanguardiaCompensation, impostorRestMode, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
+    const { useHintMode, useTrollMode, useArchitectMode, useOracleMode, useVanguardiaMode, starterImpostorBias, vanguardiaCompensation, impostorRestMode, wordDifficulty, useNexusMode, useRenunciaMode, useMagistradoMode, useSifonMode, usePrismaMode, usePrismaLiteMode, selectedCats, history, debugOverrides, isPartyMode, memoryModeConfig, categorySettings } = config;
 
     // Validación de entrada (Fase 1): identidad por id, sin duplicados
     // por nombre normalizado, rangos acotados. La UI ya impide llegar
@@ -246,17 +249,39 @@ export const generateGameData = (config: GameConfig): {
     }
 
     // --- STEP 2: SELECT CATEGORY & WORD ---
+    // Dificultad de la palabra: el objetivo se resuelve una vez por
+    // ronda (Automático sortea el suyo con señales observables, sin
+    // asumir quién ganó) y solo pondera la palabra dentro de la
+    // categoría elegida como siempre. Normal = sin objetivo.
+    const wordDifficultySetting = wordDifficulty ?? 'normal';
+    const difficultyTarget = resolveDifficultyTarget(wordDifficultySetting, {
+        history,
+        playerCount: players.length,
+        impostorCount,
+        hintMode: !!useHintMode,
+        infoProtocolCount: [
+            useOracleMode, useVanguardiaMode, useSifonMode,
+            usePrismaMode, usePrismaLiteMode,
+        ].filter(Boolean).length,
+    });
     const {
         categoryName: catName,
         wordPair,
         telemetry: categoryTelemetry,
         rotationIndexAfter,
-        explorerDeckAfter
+        explorerDeckAfter,
+        wordDifficulty: chosenWordDifficulty
     } = selectLexiconWord(
-        selectedCats, 
+        selectedCats,
         history,
-        categorySettings
+        { ...categorySettings, difficultyTarget }
     );
+    const pendingWordDifficulty = {
+        setting: wordDifficultySetting,
+        target: difficultyTarget,
+        level: chosenWordDifficulty.level,
+        score: chosenWordDifficulty.score,
+    };
 
     // --- STEP 3: HANDLE TROLL SCENARIO ---
     if (isTrollEvent) {
@@ -436,6 +461,7 @@ export const generateGameData = (config: GameConfig): {
                 ...(memoryModeConfig?.enabled ? ['memory'] : []),
                 ...(trollNexusActive ? ['nexus'] : []),
             ],
+            wordDifficulty: pendingWordDifficulty,
             confirmed: false,
         };
 
@@ -1138,6 +1164,7 @@ export const generateGameData = (config: GameConfig): {
             ...(useNexusMode && impostorCount > 1 ? ['nexus'] : []),
             ...(useVanguardiaMode && useHintMode ? ['vanguardia'] : []),
         ],
+        wordDifficulty: pendingWordDifficulty,
         confirmed: false,
     };
 
