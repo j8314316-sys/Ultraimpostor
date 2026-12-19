@@ -22,6 +22,10 @@ let pendingUpdate: (() => Promise<void>) | null = null;
 // inseguro si la mesa empezaba la ronda antes de registrar el SW
 // (registro diferido a reposo) y el cambio a 'revealing' se perdía.
 let currentPhase: string | null = null;
+// Generación en marcha en setup (esperando el catálogo diferido):
+// la fase aún dice setup, pero recargar ahí interrumpiría el
+// arranque del reparto. useGameState lo anuncia por evento.
+let generationInFlight = false;
 let applyTimer: number | null = null;
 let phaseWatchRegistered = false;
 
@@ -37,6 +41,10 @@ export function watchEntreveloPhase() {
     const phase = (event as CustomEvent<string>).detail;
     if (typeof phase === 'string') currentPhase = phase;
     scheduleApplyPendingUpdate();
+  });
+  window.addEventListener('entrevelo:generation', (event) => {
+    generationInFlight = (event as CustomEvent<boolean>).detail === true;
+    if (!generationInFlight) scheduleApplyPendingUpdate();
   });
 }
 
@@ -58,7 +66,7 @@ function updateWouldInterrupt(): boolean {
 function applyPendingUpdate() {
   applyTimer = null;
   if (!pendingUpdate || currentPhase !== 'setup') return;
-  if (updateWouldInterrupt()) {
+  if (generationInFlight || updateWouldInterrupt()) {
     scheduleApplyPendingUpdate(5000);
     return;
   }

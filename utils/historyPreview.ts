@@ -70,7 +70,7 @@ export const createSealedRoundPreview = (
     progressions: Record<string, PlayerProgression> = loadAllProgressions()
 ): SealedRoundPreview => ({
     roundId,
-    history: clone(history),
+    history: { ...clone(history), sealedRoundId: undefined },
     progressions: clone(progressions),
     partySessionRounds: Math.max(0, Math.floor(partySessionRounds) || 0),
 });
@@ -120,12 +120,73 @@ export const isSealedPreviewCurrent = (
     history.matchLogs[0]?.id === preview.roundId &&
     (history.confirmedRoundIds || []).includes(preview.roundId);
 
+/** Ronda sellada según la marca atómica del historial, si sigue vigente. */
+export const sealedRoundIdOf = (
+    history: GameState['history']
+): string | null =>
+    history.sealedRoundId &&
+    history.matchLogs[0]?.id === history.sealedRoundId &&
+    (history.confirmedRoundIds || []).includes(history.sealedRoundId)
+        ? history.sealedRoundId
+        : null;
+
+/**
+ * Foto de emergencia cuando la foto previa no se pudo persistir
+ * (cuota) pero el historial sí, con su marca de ronda sin descifrar.
+ * No puede reconstruir el estado anterior exacto —eso era la foto—,
+ * así que redacta todo derivado de la última ronda: sin log, sin
+ * estadísticas por jugador y sin contadores que la delaten. Todos
+ * quedan a cero por igual: no identifica a nadie. Solo se usa en
+ * ese fallo; el camino normal sigue enseñando la foto exacta.
+ */
+export const emergencySealedPreview = (
+    history: GameState['history']
+): SealedRoundPreview | null => {
+    const roundId = sealedRoundIdOf(history);
+    if (!roundId) return null;
+    return {
+        roundId,
+        history: {
+            ...history,
+            sealedRoundId: undefined,
+            roundCounter: Math.max(0, history.roundCounter - 1),
+            lastWords: history.lastWords.slice(1),
+            lastCategories: history.lastCategories.slice(1),
+            globalWordUsage: {},
+            categoryExhaustion: {},
+            categoryUsageStats: {},
+            playerStats: {},
+            architectCooldownWords: [],
+            lastStartingPlayers: history.lastStartingPlayers.slice(1),
+            pastImpostorIds: [],
+            lastBartenders: history.lastBartenders.slice(1),
+            partyRoleHistory: {},
+            paranoiaLevel: 0,
+            coolingDownRounds: 0,
+            lastBreakProtocol: null,
+            matchLogs: history.matchLogs.slice(1),
+            temporaryBlacklist: {},
+            explorerDeck: [],
+            confirmedRoundIds: (history.confirmedRoundIds || [])
+                .filter(id => id !== roundId),
+            nightRounds: (history.nightRounds || []).slice(1),
+            nightRoundsTotal: Math.max(0, (history.nightRoundsTotal || 0) - 1),
+        },
+        progressions: {},
+        partySessionRounds: 0,
+    };
+};
+
 /** Historial que deben enseñar las superficies visibles. */
 export const visibleHistory = (
     history: GameState['history'],
     preview: SealedRoundPreview | null | undefined
-): GameState['history'] =>
-    isSealedPreviewCurrent(preview, history) ? preview.history : history;
+): GameState['history'] => {
+    if (isSealedPreviewCurrent(preview, history)) return preview.history;
+    // Sin foto válida pero con marca de ronda sin descifrar: nunca
+    // el historial real, que adelantaría la revelación al recargar.
+    return emergencySealedPreview(history)?.history ?? history;
+};
 
 /**
  * Estado para presentación: historial y contador Fiesta de la foto,
@@ -136,13 +197,16 @@ export const applySealedPreview = (
     gameState: GameState,
     preview: SealedRoundPreview | null | undefined
 ): GameState => {
-    if (!isSealedPreviewCurrent(preview, gameState.history)) return gameState;
+    const effective = isSealedPreviewCurrent(preview, gameState.history)
+        ? preview
+        : emergencySealedPreview(gameState.history);
+    if (!effective) return gameState;
     return {
         ...gameState,
-        history: preview.history,
+        history: effective.history,
         partyState: {
             ...gameState.partyState,
-            sessionPartyRounds: preview.partySessionRounds,
+            sessionPartyRounds: effective.partySessionRounds,
         },
     };
 };

@@ -571,7 +571,8 @@ for (const [label, raw] of [
     const useGame = readFileSync(new URL('../hooks/useGameState.ts', import.meta.url), 'utf8');
     const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
     check('cableado: descarte al cargar respalda el crudo y avisa una vez',
-        useGame.includes('backupCorruptValue(localStorage, USER_CATEGORIES_STORAGE_KEY, raw)') &&
+        useGame.includes('backupCorruptValue(localStorage, USER_CATEGORIES_STORAGE_KEY, droppedRaw)') &&
+        useGame.includes('droppedBackupFailed') &&
         useGame.includes('userCategoriesDroppedOnLoad') &&
         app.includes('USER_CATEGORIES_DROPPED_WARNING'));
 }

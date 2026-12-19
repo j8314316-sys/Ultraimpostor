@@ -102,7 +102,9 @@ import {
     createSealedRoundPreview,
     isSealedPreviewCurrent,
     loadSealedRoundPreview,
+    emergencySealedPreview,
     saveSealedRoundPreview,
+    sealedRoundIdOf,
     withSealedProgressions,
 } from '../utils/historyPreview';
 
@@ -253,6 +255,8 @@ const loadInitialUserCategories = (): {
     categories: UserCategory[];
     unreliable: boolean;
     droppedOnLoad: boolean;
+    droppedBackupFailed: boolean;
+    droppedRaw: string | null;
 } => {
     const result = loadVersioned<unknown>(USER_CATEGORIES_STORAGE_KEY, undefined, 'array');
     const categories = sanitizeUserCategories(result.data, CANONICAL_NAMES);
@@ -265,15 +269,23 @@ const loadInitialUserCategories = (): {
     // los demás guardados como en la carga no fiable.
     const dropped = countDroppedUserCategoryData(result.data, categories);
     const droppedOnLoad = !unreliable && (dropped.categories > 0 || dropped.pairs > 0);
+    let droppedBackupFailed = false;
+    let droppedRaw: string | null = null;
     if (droppedOnLoad) {
         try {
-            const raw = localStorage.getItem(USER_CATEGORIES_STORAGE_KEY);
-            if (raw) backupCorruptValue(localStorage, USER_CATEGORIES_STORAGE_KEY, raw);
-        } catch { /* sin almacenamiento: el aviso sigue saliendo */ }
+            droppedRaw = localStorage.getItem(USER_CATEGORIES_STORAGE_KEY);
+            // Sin respaldo confirmado NO se reescribe la lista
+            // saneada: al ser más pequeña podría caber aunque el
+            // respaldo no cupiera, y lo descartado se perdería.
+            droppedBackupFailed = !droppedRaw ||
+                !backupCorruptValue(localStorage, USER_CATEGORIES_STORAGE_KEY, droppedRaw);
+        } catch { droppedBackupFailed = true; }
     }
     return {
         categories,
         droppedOnLoad,
+        droppedBackupFailed,
+        droppedRaw: droppedBackupFailed ? droppedRaw : null,
         // Corrupto/futuro/forma inesperada: las propias no se
         // registran y el saneado de los demás almacenes podaría sus
         // referencias custom: en memoria. La bandera bloquea los
@@ -286,6 +298,32 @@ const initialUserCategoriesLoad = loadInitialUserCategories();
 const initialUserCategories = initialUserCategoriesLoad.categories;
 const userCategoriesUnreliable = initialUserCategoriesLoad.unreliable;
 const userCategoriesDroppedOnLoad = initialUserCategoriesLoad.droppedOnLoad;
+const userCategoriesDroppedBackupFailed =
+    initialUserCategoriesLoad.droppedBackupFailed;
+// Original sin respaldar: se reintenta el respaldo antes de cada
+// guardado de propias; hasta que salga, ningún guardado lo pisa.
+let pendingDroppedCategoriesRaw = initialUserCategoriesLoad.droppedRaw;
+
+/**
+ * Único camino de guardado de categorías propias. Devuelve si la
+ * lista quedó en el dispositivo; quien anuncia éxito debe mirar
+ * este resultado, no darlo por hecho tras tocar memoria.
+ */
+const persistUserCategories = (next: UserCategory[]): boolean => {
+    if (pendingDroppedCategoriesRaw) {
+        try {
+            if (!backupCorruptValue(
+                localStorage, USER_CATEGORIES_STORAGE_KEY, pendingDroppedCategoriesRaw
+            )) return false;
+            pendingDroppedCategoriesRaw = null;
+        } catch { return false; }
+    } else if (userCategoriesDroppedBackupFailed) {
+        // Ni siquiera se pudo leer el original al arrancar: no se
+        // pisa a ciegas en esta sesión.
+        return false;
+    }
+    return saveVersioned(USER_CATEGORIES_STORAGE_KEY, next).ok;
+};
 // Registro custom: ANTES de sanear historial/ajustes/presets/conjuntos
 // y la ronda restaurada (abajo y en los useState iniciales). El
 // registro ligero ya trae los IDs canónicos del manifiesto; sin este
@@ -359,7 +397,10 @@ const initialSession = loadInitialSession();
 // manda si el historial real la reconoce como su última ronda.
 const initialSealedPreview = ((): SealedRoundPreview | null => {
     const { preview } = loadSealedRoundPreview();
-    return isSealedPreviewCurrent(preview, initialHistory) ? preview : null;
+    if (isSealedPreviewCurrent(preview, initialHistory)) return preview;
+    // La foto no se pudo guardar pero el historial sí, con su marca
+    // de ronda sin descifrar: presentación redactada, nunca la real.
+    return emergencySealedPreview(initialHistory);
 })();
 
 const loadInitialOnboarding = (): OnboardingState => {
@@ -402,19 +443,36 @@ const withProfileIds = (players: Player[]): Player[] =>
         profileId: p.profileId || profileForName(initialProfiles, p.name)?.profileId,
     }));
 
-// Ronda en curso guardada por una versión FUTURA: no se interpreta
-// ni se borra; abrir una versión antigua no debe destruirla.
+// Ronda en curso guardada por una versión FUTURA o ilegible sin
+// respaldo: no se interpreta ni se borra; abrir una versión
+// antigua (o una limpieza automática) no debe destruirla. La
+// protección de escritura de saveVersioned no cubría los
+// removeItem directos: todo borrado pasa por aquí.
 let inProgressFutureVersion = false;
+let inProgressCorruptBackupFailed = false;
+const inProgressCopyIsProtected = (): boolean =>
+    inProgressFutureVersion || inProgressCorruptBackupFailed;
+/** Borrado centralizado de la copia de ronda en curso. */
+const removeStoredInProgressRound = (): boolean => {
+    if (inProgressCopyIsProtected()) return false;
+    try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); return true; }
+    catch { return false; }
+};
 const loadRestoredRound = (): InProgressRound | null => {
-    const { data, futureVersion } = loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS, undefined, 'object');
+    const { data, futureVersion, corruptBackupFailed } =
+        loadVersioned<unknown>(STORAGE_KEY_IN_PROGRESS, undefined, 'object');
     if (futureVersion) { inProgressFutureVersion = true; return null; }
+    if (corruptBackupFailed) {
+        inProgressCorruptBackupFailed = true;
+        return null;
+    }
     if (data === null) return null;
     const round = sanitizeInProgressRound(data);
     if (!round) return null;
     // Si la ronda ya se confirmó, no se resucita.
     if ((initialHistory.confirmedRoundIds || []).includes(round.pendingRound.id) ||
         initialHistory.roundCounter >= round.pendingRound.roundNumber) {
-        try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+        removeStoredInProgressRound();
         return null;
     }
     return round;
@@ -478,22 +536,33 @@ export const useGameState = () => {
     const [gameState, setGameStateRaw] = useState<GameState>(INITIAL_STATE);
     const [sealedPreview, setSealedPreviewRaw] =
         useState<SealedRoundPreview | null>(initialSealedPreview);
-    const [restoredRound, setRestoredRound] = useState<InProgressRound | null>(() => loadRestoredRound());
+    const [restoredRound, setRestoredRoundRaw] = useState<InProgressRound | null>(() => loadRestoredRound());
+    // Espejo síncrono: reanudar espera al catálogo y al volver debe
+    // poder comprobar si la mesa descartó la ronda mientras tanto.
+    const restoredRoundRef = useRef(restoredRound);
+    const setRestoredRound = useCallback((round: InProgressRound | null) => {
+        restoredRoundRef.current = round;
+        setRestoredRoundRaw(round);
+    }, []);
 
     // Ref siempre al día: la generación y las decisiones leen de aquí,
     // nunca dentro de un updater de setState (StrictMode puede invocar
     // el updater dos veces y desincronizar la ronda, Fase 2).
     const stateRef = useRef(gameState);
+    // La referencia se actualiza SÍNCRONAMENTE, fuera del actualizador
+    // de React: dentro, React puede encolar el actualizador y dos
+    // acciones en el mismo lote leían la misma foto atrasada, con lo
+    // que la segunda pisaba el cambio de la primera. Todas las
+    // escrituras pasan por aquí, así que la referencia es la fuente
+    // secuencial y el estado de React la sigue.
     const setGameState = useCallback((
         updater: GameState | ((prev: GameState) => GameState)
     ) => {
-        setGameStateRaw(prev => {
-            const next = typeof updater === 'function'
-                ? (updater as (p: GameState) => GameState)(prev)
-                : updater;
-            stateRef.current = next;
-            return next;
-        });
+        const next = typeof updater === 'function'
+            ? (updater as (p: GameState) => GameState)(stateRef.current)
+            : updater;
+        stateRef.current = next;
+        setGameStateRaw(next);
     }, []);
 
     // Vista previa histórica sellada (utils/historyPreview): la foto
@@ -508,10 +577,19 @@ export const useGameState = () => {
      *  roundId solo desella si es esa ronda: un aviso tardío de una
      *  ronda anterior no debe destapar la vigente. */
     const clearSealedPreview = useCallback((roundId?: string) => {
-        if (roundId && sealedPreviewRef.current?.roundId !== roundId) return;
+        if (roundId && sealedPreviewRef.current?.roundId !== roundId &&
+            sealedRoundIdOf(stateRef.current.history) !== roundId) return;
         clearSealedRoundPreview();
         setSealedPreview(null);
-    }, [setSealedPreview]);
+        // La marca atómica cae con la foto: descifrar o empezar otra
+        // cierra la ronda también en el historial persistido.
+        if (stateRef.current.history.sealedRoundId) {
+            setGameState(prev => ({
+                ...prev,
+                history: { ...prev.history, sealedRoundId: undefined },
+            }));
+        }
+    }, [setSealedPreview, setGameState]);
     /** La progresión en memoria anterior a evaluar sustituye a la de
      *  disco capturada al confirmar (puede ir por detrás). */
     const attachSealedProgressions = useCallback((
@@ -587,7 +665,7 @@ export const useGameState = () => {
         // guarda cuando la mesa crea/edita/importa de verdad: el
         // estado inicial es la misma referencia hasta entonces.
         if (userCategoriesUnreliable && userCategories === initialUserCategories) return;
-        saveVersioned(USER_CATEGORIES_STORAGE_KEY, userCategories);
+        persistUserCategories(userCategories);
     }, [userCategories]);
 
     useEffect(() => {
@@ -659,9 +737,10 @@ export const useGameState = () => {
             // El borrado explícito vive en discard/abandon.
             if ((gameState.phase === 'setup' || gameState.phase === 'results') &&
                 !restoredRound &&
-                !inProgressFutureVersion &&
                 !(userCategoriesUnreliable && !gameState.pendingRound?.confirmed)) {
-                try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+                // Solo se retira una copia propia y prescindible: la
+                // de versión futura o ilegible sin respaldo queda.
+                removeStoredInProgressRound();
             }
             return;
         }
@@ -1052,6 +1131,11 @@ export const useGameState = () => {
             return { hydrationTimer: 0, startsRevealing: false };
         }
         generationInFlightRef.current = true;
+        // La actualización PWA no debe recargar en esta ventana:
+        // la fase sigue en setup mientras el catálogo carga.
+        try {
+            window.dispatchEvent(new CustomEvent('entrevelo:generation', { detail: true }));
+        } catch { /* sin window: nada */ }
         try {
             if (!await loadCategoryCatalog()) {
                 return { hydrationTimer: 0, startsRevealing: false, catalogError: true };
@@ -1175,7 +1259,9 @@ export const useGameState = () => {
                     ...clearedDebugForces(prev.debugState),
                     roundWasForced: hasArmedDebugForces(prev.debugState),
                 },
-                // El historial NO cambia al generar.
+                // El historial NO cambia al generar, salvo la marca
+                // de sellado: empezar otra cierra la anterior.
+                history: { ...prev.history, sealedRoundId: undefined },
                 partyState: {
                     ...prev.partyState,
                     intensity: calculatePartyIntensity(
@@ -1198,6 +1284,9 @@ export const useGameState = () => {
             };
         } finally {
             generationInFlightRef.current = false;
+            try {
+                window.dispatchEvent(new CustomEvent('entrevelo:generation', { detail: false }));
+            } catch { /* sin window: nada */ }
         }
     }, [setGameState, clearSealedPreview]);
 
@@ -1472,6 +1561,10 @@ export const useGameState = () => {
                 prev.history,
                 prev.partyState.sessionPartyRounds ?? 0
             );
+            // Si la foto no cabe, la marca sealedRoundId que viaja
+            // dentro del historial (abajo) protege la recarga con
+            // la presentación redactada: historial y visibilidad
+            // se guardan como una unidad.
             saveSealedRoundPreview(preview);
             setSealedPreview(preview);
         }
@@ -1485,7 +1578,9 @@ export const useGameState = () => {
         setGameState({
             ...prev,
             gameData: finalGameData ?? prev.gameData,
-            history: result.history,
+            history: result.alreadyConfirmed
+                ? result.history
+                : { ...result.history, sealedRoundId: pending.id },
             pendingRound: { ...pending, confirmed: true },
             pendingNextIndex: null,
             phase: 'results',
@@ -1503,7 +1598,9 @@ export const useGameState = () => {
      *  descifrar o empezar otra ronda cierran la anterior. */
     const abandonRound = useCallback(() => {
         const prev = stateRef.current;
-        try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+        // Si la copia en disco es de una versión futura o ilegible
+        // sin respaldo, no es de esta ronda: queda intacta.
+        removeStoredInProgressRound();
         setRestoredRound(null);
         setGameState({
             ...prev,
@@ -1522,7 +1619,7 @@ export const useGameState = () => {
             trollScenario: null,
             history: { ...prev.history, setupStartTime: Date.now() },
         });
-    }, [setGameState]);
+    }, [setGameState, setRestoredRound]);
 
     /**
      * Reanuda la ronda restaurada (tras la pantalla neutra anti-spoiler).
@@ -1534,9 +1631,11 @@ export const useGameState = () => {
      * devuelve false: la pantalla neutra sigue y se puede reintentar.
      */
     const resumeRestoredRound = useCallback(async (): Promise<boolean> => {
-        const round = restoredRound;
+        const round = restoredRoundRef.current;
         if (!round) return false;
         if (!await loadCategoryCatalog()) return false;
+        // Descartada mientras el catálogo cargaba: no resucita.
+        if (restoredRoundRef.current !== round) return false;
         const prev = stateRef.current;
         setRestoredRound(null);
         setGameState({
@@ -1559,12 +1658,14 @@ export const useGameState = () => {
             magistradoData: round.magistradoData,
         });
         return true;
-    }, [restoredRound, setGameState]);
+    }, [setGameState, setRestoredRound]);
 
     const discardRestoredRound = useCallback(() => {
-        try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
+        // Solo se descarta la copia restaurada y legible que la mesa
+        // está viendo; una protegida ni siquiera llega a diálogo.
+        if (restoredRoundRef.current) removeStoredInProgressRound();
         setRestoredRound(null);
-    }, []);
+    }, [setRestoredRound]);
 
     const recordRoundDuration = useCallback((durationSeconds: number) => {
         const prev = stateRef.current;
@@ -1646,7 +1747,11 @@ export const useGameState = () => {
     const upsertUserCategory = useCallback(async (
         input: UserCategoryInput,
         editingId?: string
-    ): Promise<{ ok: boolean; errors: string[]; warnings: string[]; id?: string }> => {
+    ): Promise<{
+        ok: boolean; errors: string[]; warnings: string[]; id?: string;
+        /** false: quedó en esta sesión, no en el dispositivo. */
+        persisted?: boolean;
+    }> => {
         await loadCategoryCatalog();
         const validation = validateUserCategory(input, userCategoryContext(editingId));
         if (!validation.value) {
@@ -1661,42 +1766,53 @@ export const useGameState = () => {
         }
         const now = Date.now();
         let id = editingId;
+        let nextCategories: UserCategory[];
         if (editingId) {
-            setUserCategories(prev => prev.map(c => c.id === editingId
+            nextCategories = userCategories.map(c => c.id === editingId
                 ? { ...c, name: validation.value!.name, pairs: validation.value!.pairs, updatedAt: now }
-                : c));
+                : c);
         } else {
             id = createUserCategoryId(
                 validation.value.name,
                 new Set(userCategories.map(c => c.id))
             );
             const created: UserCategory = {
-                id,
+                id: id as string,
                 name: validation.value.name,
                 pairs: validation.value.pairs,
                 createdAt: now,
                 updatedAt: now,
             };
-            setUserCategories(prev => [...prev, created]);
+            nextCategories = [...userCategories, created];
+        }
+        // Guardado comprobado ANTES de anunciar éxito: si no cabe,
+        // la categoría queda en esta sesión y el panel conserva el
+        // borrador para reintentar o exportar, sin decir «creada»
+        // como si estuviera en el dispositivo.
+        const persisted = persistUserCategories(nextCategories);
+        setUserCategories(nextCategories);
+        if (!editingId) {
             // Si hay una selección parcial, la nueva categoría entra en
             // juego; con selección vacía ya entra (vacío = todas).
             const prev = stateRef.current;
             if (prev.settings.selectedCategories.length > 0 &&
-                !prev.settings.selectedCategories.includes(id)) {
+                !prev.settings.selectedCategories.includes(id as string)) {
                 setGameState({
                     ...prev,
                     settings: {
                         ...prev.settings,
-                        selectedCategories: [...prev.settings.selectedCategories, id],
+                        selectedCategories: [...prev.settings.selectedCategories, id as string],
                     },
                 });
             }
         }
-        return { ok: true, errors: [], warnings: validation.warnings, id };
+        return { ok: true, errors: [], warnings: validation.warnings, id, persisted };
     }, [setGameState, userCategories, userCategoryContext]);
 
-    const deleteUserCategory = useCallback((id: string) => {
-        setUserCategories(prev => prev.filter(c => c.id !== id));
+    const deleteUserCategory = useCallback((id: string): boolean => {
+        const nextCategories = userCategories.filter(c => c.id !== id);
+        const persisted = persistUserCategories(nextCategories);
+        setUserCategories(nextCategories);
         // Los conjuntos se podan aquí, no en el efecto del selector:
         // ese efecto corre antes de re-registrar las propias y el ID
         // borrado aún figuraba como vivo (ver pruneCategoryPresets).
@@ -1734,7 +1850,8 @@ export const useGameState = () => {
                 explorerDeck: previewRefs.explorerDeck,
             };
         });
-    }, [setGameState, mirrorSealedHistory]);
+        return persisted;
+    }, [setGameState, mirrorSealedHistory, userCategories]);
 
     const importUserCategories = useCallback(async (text: string) => {
         // Como al crear: aviso de pares duplicados con catálogo
@@ -1742,7 +1859,9 @@ export const useGameState = () => {
         await loadCategoryCatalog();
         const parsed = parseUserCategoriesImport(text, userCategoryContext());
         const { categories, report } = mergeUserCategories(userCategories, parsed.inputs);
+        let persisted = true;
         if (parsed.inputs.length > 0) {
+            persisted = persistUserCategories(categories);
             setUserCategories(categories);
             const prev = stateRef.current;
             if (prev.settings.selectedCategories.length > 0) {
@@ -1766,7 +1885,7 @@ export const useGameState = () => {
                 }
             }
         }
-        return { report, errors: parsed.errors, warnings: parsed.warnings };
+        return { report, errors: parsed.errors, warnings: parsed.warnings, persisted };
     }, [setGameState, userCategories, userCategoryContext]);
 
     const exportUserCategoriesText = useCallback(
@@ -1860,6 +1979,7 @@ export const useGameState = () => {
         restoredRound,
         userCategoriesUnreliable,
         userCategoriesDroppedOnLoad,
+        userCategoriesDroppedBackupFailed,
         actions,
     };
 };

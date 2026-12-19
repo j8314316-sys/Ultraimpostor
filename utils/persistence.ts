@@ -1073,6 +1073,10 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
             asInt(h.nightRoundsTotal, 0, 0, 1000000),
             sanitizeNightRounds(h.nightRounds).length
         ),
+        sealedRoundId: typeof h.sealedRoundId === 'string' &&
+            h.sealedRoundId.length > 0 && h.sealedRoundId.length <= 128
+            ? h.sealedRoundId
+            : undefined,
     };
 };
 

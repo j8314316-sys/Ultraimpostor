@@ -664,6 +664,81 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         permissions.includes('clipboard-read=()'));
 }
 
+// --- Segunda auditoría externa: guardado y borrado local ---
+{
+    // Fallo controlado de escritura: cuota en la clave de propias.
+    const quotaStorage = {
+        getItem: () => null,
+        setItem: () => {
+            const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e;
+        },
+        removeItem: () => {},
+    };
+    const failedSave = persistence.saveVersioned(
+        'impostor_user_categories_v1', [], { storage: quotaStorage });
+    check('categorías: guardado con cuota llena devuelve ok:false, no éxito',
+        failedSave.ok === false);
+    check('categorías: respaldo de descarte con cuota llena devuelve null',
+        persistence.backupCorruptValue(
+            quotaStorage, 'impostor_user_categories_v1', '{"x":1}') === null);
+
+    const useGame = read('hooks/useGameState.ts');
+    const panel = read('components/UserCategoriesPanel.tsx');
+    check('categorías: upsert/importar/borrar comprueban el guardado y avisan de sesión',
+        useGame.includes('const persisted = persistUserCategories(nextCategories)') &&
+        useGame.includes('persisted = persistUserCategories(categories)') &&
+        panel.includes('disponible en esta sesión') &&
+        panel.includes('Importado solo en esta sesión') &&
+        panel.includes('borrada en esta sesión'));
+    check('categorías: sin respaldo del descarte no se reescribe el original',
+        useGame.includes('pendingDroppedCategoriesRaw') &&
+        useGame.includes('userCategoriesDroppedBackupFailed') &&
+        read('App.tsx').includes('USER_CATEGORIES_DROPPED_UNBACKED_WARNING'));
+    check('ronda en curso: borrado centralizado que respeta copia protegida',
+        useGame.includes('const removeStoredInProgressRound') &&
+        useGame.includes('inProgressCorruptBackupFailed') &&
+        (useGame.match(/localStorage\.removeItem\(STORAGE_KEY_IN_PROGRESS\)/g) || []).length === 1);
+    check('reanudar: descarte durante la carga del catálogo no resucita',
+        useGame.includes('restoredRoundRef.current !== round'));
+    check('PWA: la actualización espera a que acabe la generación',
+        read('pwa.ts').includes('generationInFlight') &&
+        useGame.includes("entrevelo:generation"));
+    check('estado: la referencia se actualiza síncrona, fuera del actualizador',
+        useGame.includes('stateRef.current = next;\n        setGameStateRaw(next);'));
+
+    // Foto no guardada + historial guardado con marca: al recargar,
+    // la presentación se redacta y no adelanta la revelación.
+    const sealedHistory = persistence.sanitizeHistory({
+        ...persistence.emptyHistory(),
+        roundCounter: 1,
+        sealedRoundId: 'ronda-sellada-1',
+        matchLogs: [{
+            id: 'ronda-sellada-1', roundNumber: 1, timestamp: 1,
+            category: 'Animales', word: 'Perro',
+            impostors: ['Ana'], civilians: ['Luis'],
+        }],
+        confirmedRoundIds: ['ronda-sellada-1'],
+        playerStats: {
+            ana: { metrics: { totalSessions: 1 } },
+            luis: { metrics: { totalSessions: 1 } },
+        },
+    });
+    check('sellado: la marca viaja dentro del historial saneado',
+        sealedHistory.sealedRoundId === 'ronda-sellada-1');
+    const emergency = preview.emergencySealedPreview(sealedHistory);
+    const visibleNoPhoto = preview.visibleHistory(sealedHistory, null);
+    check('sellado sin foto: visible redactado, sin log ni stats de la ronda',
+        !!emergency && emergency.progressions &&
+        Object.keys(emergency.progressions).length === 0 &&
+        visibleNoPhoto.matchLogs.length === 0 &&
+        Object.keys(visibleNoPhoto.playerStats).length === 0 &&
+        visibleNoPhoto.roundCounter === 0 &&
+        visibleNoPhoto.sealedRoundId === undefined);
+    check('sellado: confirmar escribe la marca con el historial',
+        useGame.includes('sealedRoundId: pending.id'));
+}
+
+
 if (failures > 0) {
     console.error(`\n${failures} comprobación(es) de seguridad fallaron`);
     process.exit(1);

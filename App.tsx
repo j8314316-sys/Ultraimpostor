@@ -75,6 +75,8 @@ const USER_CATEGORIES_WARNING =
     'No se pudieron cargar tus categorías propias. Para no perderlas, ajustes e historial no se guardarán en esta sesión.';
 const USER_CATEGORIES_DROPPED_WARNING =
     'Parte de tus categorías propias ya no era válida y se ha retirado; el original quedó respaldado en este dispositivo.';
+const USER_CATEGORIES_DROPPED_UNBACKED_WARNING =
+    'Parte de tus categorías propias ya no era válida y no se pudo respaldar el original: para no perderlo, tus categorías no se guardarán en el dispositivo hasta que quepa el respaldo.';
 const CATALOG_WARNING =
     'No se pudieron cargar las categorías. Revisa la conexión y vuelve a intentarlo.';
 const MULTI_TAB_WARNING =
@@ -85,7 +87,7 @@ function App() {
     const {
         gameState, sealedPreview, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
         architectOptions, architectRegenCount,
-        restoredRound, userCategories, userCategoriesUnreliable, userCategoriesDroppedOnLoad, onboarding, activeExperiencePreset, actions
+        restoredRound, userCategories, userCategoriesUnreliable, userCategoriesDroppedOnLoad, userCategoriesDroppedBackupFailed, onboarding, activeExperiencePreset, actions
     } = useGameState();
     const gameStateRef = useRef(gameState);
     gameStateRef.current = gameState;
@@ -108,7 +110,9 @@ function App() {
     const [userCategoriesWarning, setUserCategoriesWarning] =
         useState<string | null>(userCategoriesUnreliable
             ? USER_CATEGORIES_WARNING
-            : userCategoriesDroppedOnLoad ? USER_CATEGORIES_DROPPED_WARNING : null);
+            : userCategoriesDroppedBackupFailed
+                ? USER_CATEGORIES_DROPPED_UNBACKED_WARNING
+                : userCategoriesDroppedOnLoad ? USER_CATEGORIES_DROPPED_WARNING : null);
     const [catalogWarning, setCatalogWarning] = useState(false);
     const [multiTabWarning, setMultiTabWarning] = useState(false);
     const startingRef = useRef(false);
