@@ -89,9 +89,16 @@ export const DecisionShell: React.FC<ShellProps> = ({
             </div>
 
             <CompactContext.Provider value={compact}>
+            {/* [&>*]:shrink-0: sin esto, flex encoge cada opción por
+                debajo de su contenido cuando las tres no caben en la
+                carta (364×485 a 412×915) y el texto se sale de su
+                caja pisando la siguiente (capturas de Jose en
+                Renuncia/Sifón, 2026-12-19). Con shrink-0 cada opción
+                conserva su alto natural y el exceso hace scroll
+                interior, con confirmar fijo al pie. */}
             <div className={compact
-                ? 'w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-2 my-3'
-                : 'w-full max-w-sm flex-1 flex flex-col justify-center gap-3 my-4'}>
+                ? 'w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-2 my-3 [&>*]:shrink-0'
+                : 'w-full max-w-sm flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-3 my-4 [&>*]:shrink-0'}>
                 {children}
             </div>
             </CompactContext.Provider>
@@ -162,7 +169,7 @@ export const DecisionOption: React.FC<OptionProps> = ({
             onClick={onSelect}
             aria-pressed={selected}
             disabled={disabled}
-            className={`ev-inner ev-pressable relative w-full ${compact ? 'p-3' : 'p-4'} border text-left ${selected ? 'ev-selected' : ''} ${disabled ? 'opacity-55' : ''}`}
+            className={`ev-inner ev-pressable relative w-full shrink-0 ${compact ? 'p-3' : 'p-4'} border text-left ${selected ? 'ev-selected' : ''} ${disabled ? 'opacity-55' : ''}`}
             style={{
                 '--ev-ring': ringColor,
                 // Borde siempre 2px: al seleccionar no se desplaza el contenido.

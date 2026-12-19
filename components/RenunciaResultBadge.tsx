@@ -22,7 +22,7 @@ export const RenunciaResultBadge: React.FC<Props> = ({
   // TESTIGO (Transfirió el rol)
   if (isWitness) {
     return (
-      <div className="absolute top-4 right-4 z-30 animate-in slide-in-from-right fade-in duration-500">
+      <div className="flex-none flex flex-col items-center mb-1 animate-in fade-in duration-500">
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-xl border-2 shadow-lg"
           style={{
             backgroundColor: discreetMode ? theme.cardBg : 'rgba(139, 92, 246, 0.15)',
@@ -50,7 +50,7 @@ export const RenunciaResultBadge: React.FC<Props> = ({
   // TRANSFERIDO (Recibió el rol sin saberlo)
   if (wasTransferred) {
     return (
-      <div className="absolute top-4 left-4 z-30 animate-in slide-in-from-left fade-in duration-500 delay-200">
+      <div className="flex-none flex flex-col items-center mb-1 animate-in fade-in duration-500 delay-200">
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-xl border"
           style={{
             backgroundColor: discreetMode ? theme.cardBg : 'rgba(245, 158, 11, 0.15)',
