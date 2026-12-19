@@ -111,6 +111,12 @@ console.log('\n== CATEGORÍAS: PESOS, LASTWORDS, EXHAUSTIÓN, USO GLOBAL ==');
         categoryId.globalWordUsageCount(usage, stub, words[0].civ) === 9 &&
         categoryId.globalWordUsageCount(usage, big, words[0].civ) === 7);
 
+    check('uso global: civ constructor/__proto__ no hereda del prototipo',
+        categoryId.globalWordUsageCount({}, 'custom:x', 'constructor') === 0 &&
+        categoryId.globalWordUsageCount({}, 'custom:x', '__proto__') === 0 &&
+        Number.isFinite(categoryId.globalWordUsageCount(
+            { constructor: 'basura' }, 'custom:x', 'constructor')));
+
     // Favoritos en rotación: primero en el ciclo
     const h4 = persistence.emptyHistory();
     const rot = wordSelection.selectLexiconWord([stub, big], h4, {
@@ -380,6 +386,13 @@ console.log('\n== PERSISTENCIA ROBUSTA ==');
         sanitized.trophies.join() === 't01' &&
         sanitized.collectibles.join() === 'col_50' &&
         sanitized.counters.completedCollectionIds.join() === 's01');
+    check('nombre visible de progresión conserva acentos y exige mismo uid',
+        persistence.sanitizeProgression(
+            { displayName: 'María José' }, 'maria jose',
+            progStorage.createNewProgression).displayName === 'María José' &&
+        persistence.sanitizeProgression(
+            { displayName: 'Otra Persona' }, 'maria jose',
+            progStorage.createNewProgression).displayName === undefined);
     check('contadores-objeto saneados a números',
         sanitized.counters.coImpostorPairs.berto === 3 &&
         !('carmen' in sanitized.counters.coImpostorPairs) &&

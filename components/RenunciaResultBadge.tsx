@@ -1,6 +1,7 @@
 import React from 'react';
 import { Eye, Shield } from 'lucide-react';
 import { ThemeConfig } from '../types';
+import { alertTextColor } from '../utils/color';
 
 interface Props {
   isWitness: boolean;
@@ -27,13 +28,13 @@ export const RenunciaResultBadge: React.FC<Props> = ({
             backgroundColor: discreetMode ? theme.cardBg : 'rgba(139, 92, 246, 0.15)',
             borderColor: discreetMode ? theme.border : 'rgba(139, 92, 246, 0.5)'
           }}>
-          <Eye size={12} className={discreetMode ? '' : 'text-purple-300'} style={discreetMode ? { color: theme.text } : undefined} />
-          <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#d8b4fe' }}>
+          <Eye size={12} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'party') }} />
+          <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'party') }}>
             TESTIGO
           </span>
         </div>
         
-        <p className="text-[11px] text-center mt-2 font-bold" style={{ color: discreetMode ? theme.sub : 'rgba(192,132,252,0.8)' }}>
+        <p className="text-[11px] text-center mt-2 font-bold" style={{ color: discreetMode ? theme.sub : alertTextColor(theme.text, 'party') }}>
           Transferencia realizada
         </p>
       </div>
@@ -55,8 +56,8 @@ export const RenunciaResultBadge: React.FC<Props> = ({
             backgroundColor: discreetMode ? theme.cardBg : 'rgba(245, 158, 11, 0.15)',
             borderColor: discreetMode ? theme.border : 'rgba(245, 158, 11, 0.3)'
           }}>
-          <Shield size={10} style={{ color: discreetMode ? theme.text : '#fcd34d' }} />
-          <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : '#fcd34d' }}>
+          <Shield size={10} style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }} />
+          <span className="text-[11px] font-black uppercase tracking-widest" style={{ color: discreetMode ? theme.text : alertTextColor(theme.text, 'warning') }}>
             ROL TRANSFERIDO
           </span>
         </div>

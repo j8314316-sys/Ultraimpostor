@@ -98,8 +98,8 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
     vanguardia: {
         id: 'vanguardia',
         name: 'Vanguardia',
-        short: 'El impostor sugerido para empezar recibe una pista extra.',
-        detail: 'Compensa abrir la conversación sin saber la palabra: dos pistas en vez de una. La sugerencia de quién empieza es opcional para la mesa.',
+        short: 'El impostor sugerido para empezar recibe una compensación.',
+        detail: 'Compensa abrir la conversación sin saber la palabra: una segunda pista o saber una categoría a la que la palabra no pertenece, según Ajustes. La sugerencia de quién empieza es opcional para la mesa.',
     },
 };
 

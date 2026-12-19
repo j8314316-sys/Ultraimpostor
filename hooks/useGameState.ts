@@ -9,6 +9,7 @@ import {
     SettingsPreset,
     CategoryPreset,
     PendingRound,
+    PlayerProgression,
     UserCategory
 } from '../types';
 import { DEFAULT_PLAYERS, CURATED_COLLECTIONS, GAME_LIMITS } from '../constants';
@@ -94,6 +95,16 @@ import {
     saveVersioned,
     userCategoriesLoadIsUnreliable,
 } from '../utils/persistence';
+import {
+    SealedRoundPreview,
+    STORAGE_KEY_SEALED_PREVIEW,
+    clearSealedRoundPreview,
+    createSealedRoundPreview,
+    isSealedPreviewCurrent,
+    loadSealedRoundPreview,
+    saveSealedRoundPreview,
+    withSealedProgressions,
+} from '../utils/historyPreview';
 
 /**
  * Ajustes de fábrica. Se exporta para que la sección Sistema
@@ -342,11 +353,25 @@ const loadInitialSession = (): { players: Player[]; impostorCount: number } => {
 const initialHistory = loadInitialHistory();
 const initialSession = loadInitialSession();
 
+// Foto previa de la última ronda confirmada sin descifrar: al
+// reabrir en pleno debate (o ya en setup sin descifrar) las
+// superficies visibles siguen enseñando el estado anterior. Solo
+// manda si el historial real la reconoce como su última ronda.
+const initialSealedPreview = ((): SealedRoundPreview | null => {
+    const { preview } = loadSealedRoundPreview();
+    return isSealedPreviewCurrent(preview, initialHistory) ? preview : null;
+})();
+
 const loadInitialOnboarding = (): OnboardingState => {
     const { data } = loadVersioned<unknown>(ONBOARDING_STORAGE_KEY, undefined, 'object');
     const state = data === null ? emptyOnboarding() : sanitizeOnboarding(data);
-    // Quien ya ha jugado no necesita la intro de primera vez.
-    return initialHistory.roundCounter > 0 && !state.introSeen
+    // Quien ya ha jugado no necesita la intro de primera vez. Con
+    // foto sellada manda su contador: recargar tras la primera
+    // ronda sin descifrar no debe hacer desaparecer la intro.
+    const visibleRoundCounter = initialSealedPreview
+        ? initialSealedPreview.history.roundCounter
+        : initialHistory.roundCounter;
+    return visibleRoundCounter > 0 && !state.introSeen
         ? { ...state, introSeen: true }
         : state;
 };
@@ -426,6 +451,7 @@ const INITIAL_STATE: GameState = {
     pendingRound: null,
 };
 
+
 export const useGameState = () => {
     const [playerProfiles, setPlayerProfiles] = useState<StoredPlayerProfile[]>(initialProfiles);
     const [settingsPresets, setSettingsPresets] = useState<SettingsPreset[]>(() => {
@@ -450,6 +476,8 @@ export const useGameState = () => {
     });
     const [onboarding, setOnboarding] = useState<OnboardingState>(initialOnboarding);
     const [gameState, setGameStateRaw] = useState<GameState>(INITIAL_STATE);
+    const [sealedPreview, setSealedPreviewRaw] =
+        useState<SealedRoundPreview | null>(initialSealedPreview);
     const [restoredRound, setRestoredRound] = useState<InProgressRound | null>(() => loadRestoredRound());
 
     // Ref siempre al día: la generación y las decisiones leen de aquí,
@@ -467,6 +495,64 @@ export const useGameState = () => {
             return next;
         });
     }, []);
+
+    // Vista previa histórica sellada (utils/historyPreview): la foto
+    // previa a la ronda confirmada sin descifrar. Solo presentación;
+    // stateRef y la generación siguen con el historial real.
+    const sealedPreviewRef = useRef(sealedPreview);
+    const setSealedPreview = useCallback((preview: SealedRoundPreview | null) => {
+        sealedPreviewRef.current = preview;
+        setSealedPreviewRaw(preview);
+    }, []);
+    /** Desella (descifrar, empezar otra, importar/resetear). Con
+     *  roundId solo desella si es esa ronda: un aviso tardío de una
+     *  ronda anterior no debe destapar la vigente. */
+    const clearSealedPreview = useCallback((roundId?: string) => {
+        if (roundId && sealedPreviewRef.current?.roundId !== roundId) return;
+        clearSealedRoundPreview();
+        setSealedPreview(null);
+    }, [setSealedPreview]);
+    /** La progresión en memoria anterior a evaluar sustituye a la de
+     *  disco capturada al confirmar (puede ir por detrás). */
+    const attachSealedProgressions = useCallback((
+        roundId: string,
+        progressions: Record<string, PlayerProgression>
+    ) => {
+        const current = sealedPreviewRef.current;
+        if (!current || current.roundId !== roundId) return;
+        const next = withSealedProgressions(current, progressions);
+        saveSealedRoundPreview(next);
+        setSealedPreview(next);
+    }, [setSealedPreview]);
+    /** Mutación visible en setup sobre la foto (bloquear/borrar una
+     *  categoría): se espeja solo el campo tocado para que la UI
+     *  responda sin copiar derivados de la ronda sellada. */
+    const mirrorSealedHistory = useCallback((
+        update: (history: GameState['history']) => GameState['history']
+    ) => {
+        const current = sealedPreviewRef.current;
+        if (!current) return;
+        const next = { ...current, history: update(current.history) };
+        saveSealedRoundPreview(next);
+        setSealedPreview(next);
+    }, [setSealedPreview]);
+
+    // Otra pestaña sella/desella: seguir su foto si el historial
+    // local la reconoce; si la borró (descifró o empezó otra), la
+    // ronda anterior quedó cerrada también aquí.
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== STORAGE_KEY_SEALED_PREVIEW) return;
+            const { preview } = loadSealedRoundPreview();
+            setSealedPreview(
+                isSealedPreviewCurrent(preview, stateRef.current.history)
+                    ? preview
+                    : null
+            );
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [setSealedPreview]);
 
     const profilesRef = useRef(playerProfiles);
     profilesRef.current = playerProfiles;
@@ -887,15 +973,35 @@ export const useGameState = () => {
         if (!cat) return;
         const prev = stateRef.current;
         // Bloquear es reversible: volver a tocar desbloquea al
-        // instante (un toque accidental no condena 5 rondas).
-        const blacklist = { ...prev.history.temporaryBlacklist };
-        if ((blacklist[cat] ?? 0) > 0) delete blacklist[cat];
-        else blacklist[cat] = Math.min(100, Math.max(1, Math.round(rounds)));
+        // instante (un toque accidental no condena 5 rondas). Con
+        // foto sellada la mesa ve la blacklist anterior: la decisión
+        // se toma sobre lo visible y se aplica igual al real y a la
+        // foto (si no, desbloquear lo que ya expiró al confirmar
+        // bloquearía 5 rondas en el historial real).
+        const sealed = sealedPreviewRef.current;
+        const visibleBlacklist = sealed &&
+            isSealedPreviewCurrent(sealed, prev.history)
+            ? sealed.history.temporaryBlacklist || {}
+            : prev.history.temporaryBlacklist || {};
+        const shouldBlock = !((visibleBlacklist[cat] ?? 0) > 0);
+        const applyBlock = (source: Record<string, number>) => {
+            const next = { ...source };
+            if (shouldBlock) next[cat] = Math.min(100, Math.max(1, Math.round(rounds)));
+            else delete next[cat];
+            return next;
+        };
         setGameState({
             ...prev,
-            history: { ...prev.history, temporaryBlacklist: blacklist },
+            history: {
+                ...prev.history,
+                temporaryBlacklist: applyBlock(prev.history.temporaryBlacklist || {}),
+            },
         });
-    }, [setGameState]);
+        mirrorSealedHistory(history => ({
+            ...history,
+            temporaryBlacklist: applyBlock(history.temporaryBlacklist || {}),
+        }));
+    }, [setGameState, mirrorSealedHistory]);
 
     const toggleCollection = useCallback((colId: string) => {
         const collection = CURATED_COLLECTIONS.find(c => c.id === colId);
@@ -1036,6 +1142,12 @@ export const useGameState = () => {
                 };
             }
 
+            // Empezar otra ronda cierra la anterior a efectos de
+            // vista: su foto sellada cae antes de repartir. Si la
+            // generación hubiera fallado (catálogo, mesa corta,
+            // doble toque) no se llega aquí y la foto sigue.
+            clearSealedPreview();
+
             setGameState({
                 ...prev,
                 // Sin fases previas (propuesta de Jose, 2026-12-15):
@@ -1086,7 +1198,7 @@ export const useGameState = () => {
         } finally {
             generationInFlightRef.current = false;
         }
-    }, [setGameState]);
+    }, [setGameState, clearSealedPreview]);
 
     const handleArchitectRegenerate = useCallback(() => {
         const prev = stateRef.current;
@@ -1126,9 +1238,9 @@ export const useGameState = () => {
         const prev = stateRef.current;
         const pending = prev.pendingRound;
         if (!pending) return;
-        if (!claimDecision(`arquitecto:${pending.id}`)) return;
         const categoryId = resolveCategoryId(selection.categoryName, CATEGORY_ID_SET);
         if (!categoryId) return;
+        if (!claimDecision(`arquitecto:${pending.id}`)) return;
 
         // Palabra finalmente elegida; la provisional no se quema.
         const gameData = applyWordToGameData(prev.gameData, categoryId, selection.wordPair, {
@@ -1178,6 +1290,13 @@ export const useGameState = () => {
         const prev = stateRef.current;
         const pending = prev.pendingRound;
         if (!pending || pending.oracleHint) return null;
+        // Solo pistas reales del par (o el centinela sin pista): una
+        // opción inventada/corrupta no debe llegar al impostor ni
+        // consumir la decisión.
+        const validHints = realHints(pending.wordPair);
+        if (validHints.length > 0
+            ? !validHints.includes(selectedHint)
+            : selectedHint !== 'Sin pista en esta categoría') return null;
         if (!claimDecision(`oraculo:${pending.id}`)) return null;
         // Extra de Vanguardia sorteada (no la primera del catálogo)
         // y solo con la compensación de segunda pista; con categoría
@@ -1339,6 +1458,22 @@ export const useGameState = () => {
             prismaData: prev.prismaData,
             magistradoData: prev.magistradoData,
         });
+        // Vista previa histórica: sellar la foto ANTERIOR a esta
+        // ronda antes de enseñar resultados, persistida en el acto
+        // para sobrevivir a una recarga en el debate. Solo en
+        // confirmación real: en un duplicado la foto capturaría el
+        // estado ya actualizado y sellaría la fuga. La progresión
+        // de disco es el respaldo; useProgression la sustituye por
+        // la de memoria antes de evaluar.
+        if (!result.alreadyConfirmed && result.log?.id === pending.id) {
+            const preview = createSealedRoundPreview(
+                pending.id,
+                prev.history,
+                prev.partyState.sessionPartyRounds ?? 0
+            );
+            saveSealedRoundPreview(preview);
+            setSealedPreview(preview);
+        }
         // Fiesta: rondas de sesión e hidratación real cada 5 rondas
         // Fiesta confirmadas. El bloqueo se ve al volver a setup
         // (SetupView) y no se puede saltar repitiendo desde
@@ -1360,9 +1495,11 @@ export const useGameState = () => {
             },
         });
         return true;
-    }, [setGameState]);
+    }, [setGameState, setSealedPreview]);
 
-    /** Abandonar sin confirmar: no quema palabra ni mueve contadores. */
+    /** Abandonar sin confirmar: no quema palabra ni mueve contadores.
+     *  Salir tras confirmar tampoco desella la foto previa: solo
+     *  descifrar o empezar otra ronda cierran la anterior. */
     const abandonRound = useCallback(() => {
         const prev = stateRef.current;
         try { localStorage.removeItem(STORAGE_KEY_IN_PROGRESS); } catch { /* nada */ }
@@ -1583,7 +1720,20 @@ export const useGameState = () => {
                 explorerDeck: refs.explorerDeck,
             },
         });
-    }, [setGameState]);
+        mirrorSealedHistory(history => {
+            const previewRefs = pruneCategoryReferences({
+                selectedCategories: [],
+                favoriteCategories: [],
+                explorerDeck: history.explorerDeck || [],
+                temporaryBlacklist: history.temporaryBlacklist || {},
+            }, id);
+            return {
+                ...history,
+                temporaryBlacklist: previewRefs.temporaryBlacklist,
+                explorerDeck: previewRefs.explorerDeck,
+            };
+        });
+    }, [setGameState, mirrorSealedHistory]);
 
     const importUserCategories = useCallback(async (text: string) => {
         // Como al crear: aviso de pares duplicados con catálogo
@@ -1674,6 +1824,8 @@ export const useGameState = () => {
         exportUserCategoriesText,
         markProtocolExplained,
         dismissIntro,
+        clearSealedPreview,
+        attachSealedProgressions,
     }), [
         updateSettings, saveSettingsPreset, loadSettingsPreset,
         deleteSettingsPreset, addPlayer, removePlayer, cyclePlayerColor,
@@ -1686,11 +1838,12 @@ export const useGameState = () => {
         abandonRound, resumeRestoredRound, discardRestoredRound, applyPreset,
         undoPreset, upsertUserCategory, deleteUserCategory,
         importUserCategories, exportUserCategoriesText, markProtocolExplained,
-        dismissIntro,
+        dismissIntro, clearSealedPreview, attachSealedProgressions,
     ]);
 
     return {
         gameState,
+        sealedPreview,
         setGameState,
         savedPlayers,
         playerProfiles,

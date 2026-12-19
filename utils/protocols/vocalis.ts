@@ -14,9 +14,12 @@ import { stableHistoryKey } from '../identity';
  * se asume es solo a efectos del historial.
  *
  * Sorteo ponderado con memoria, probabilístico: sin rotación
- * garantizada. De fábrica no mira quién fue impostor ni se acopla
- * al reparto (salvo la exclusión del Arquitecto, que se mantiene):
- * P(iniciador impostor) = k/n. Solo si la mesa ajusta en Ajustes
+ * garantizada. De fábrica no mira quién fue impostor; sin
+ * Arquitecto, P(iniciador impostor) = k/n con pesos igualados. Con
+ * Arquitecto se le excluye el 90 % de las veces y, como es civil,
+ * la probabilidad sube un poco (mesa 6/1: 19,7 % frente a 16,7 %;
+ * revisión 2026-12-19, decisión de Jose si se compensa). Solo si
+ * la mesa ajusta en Ajustes
  * la probabilidad de que empiece el impostor sin Vanguardia
  * (Jose, 2026-12-19) el peso de los impostores se multiplica por
  * el factor del nivel; con Vanguardia activo el ajuste no actúa,

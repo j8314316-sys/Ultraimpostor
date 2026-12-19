@@ -114,7 +114,7 @@ export const applySifonDecision = (
                 // Quien ya reveló (p. ej. tras Integridad) conserva la
                 // pista que vio: no se le puede des-ver.
                 updatedSifonData.siphonedImpostorsIds.push(p.id);
-                return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true, oracleChosen: false, oracleTriggered: false, isVanguardia: false, vanguardiaExcludedCategory: undefined };
+                return { ...p, word: `Tu compañero impostor ${siphonerName} te ha robado la pista`, isSiphoned: true, oracleChosen: false, oracleTriggered: false, vanguardiaExcludedCategory: undefined };
             }
             if (!p.isImp && index > activeImpIndex && index !== excludedCivilIndex) {
                 // Civil posterior no inmediato: recibe la filtración.
@@ -124,10 +124,12 @@ export const applySifonDecision = (
         });
     } else if (decision === 'silence') {
         // --- SILENCIO ABSOLUTO ---
-        // El activo opera sin pistas. El resto no cambia.
+        // El activo opera sin pistas. El resto no cambia. Si era
+        // Vanguardia conserva la bandera: sigue siendo quien debe
+        // empezar a hablar, solo pierde la compensación.
         updatedGameData = updatedGameData.map(p => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: 'MODO FANTASMA \u2014 SIN PISTAS', oracleChosen: false, oracleTriggered: false, isVanguardia: false, vanguardiaExcludedCategory: undefined };
+                return { ...p, word: 'MODO FANTASMA \u2014 SIN PISTAS', oracleChosen: false, oracleTriggered: false, vanguardiaExcludedCategory: undefined };
             }
             return p;
         });

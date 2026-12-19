@@ -529,8 +529,8 @@ export const IdentityCard: React.FC<Props> = ({
                     />
                 </div>
 
-                <div ref={cardRef} role={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? 'button' : undefined} tabIndex={isOracleLockedOpen || decisionOpen || roleOpen ? -1 : 0} aria-pressed={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? false : undefined}
-                    aria-label={!isHolding && !decisionOpen && !roleOpen ? `Carta de ${player.name} oculta. Mantén pulsado para revelar tu rol en secreto, o pulsa Enter para mostrarla y Enter otra vez para ocultarla.` : undefined}
+                <div ref={cardRef} role={isOracleLockedOpen || decisionOpen || roleOpen ? undefined : isHolding ? 'group' : 'button'} tabIndex={isOracleLockedOpen || decisionOpen || roleOpen ? -1 : 0} aria-pressed={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? false : undefined}
+                    aria-label={!decisionOpen && !roleOpen ? (isHolding ? `Carta de ${player.name} revelada. Recorre su contenido con el lector; pulsa Enter para ocultarla.` : `Carta de ${player.name} oculta. Mantén pulsado para revelar tu rol en secreto, o pulsa Enter para mostrarla y Enter otra vez para ocultarla.`) : undefined}
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
                     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
                     onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}

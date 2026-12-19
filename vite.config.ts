@@ -55,15 +55,16 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Los iconos del manifest ya los añade el plugin al
         // precache; sin ignorarlos en el glob entraban dos veces.
-        // Los splash de iOS (apple-touch-startup-image) los cachea
-        // iOS al instalar desde el enlace de index.html: precachearlos
-        // inflaría la descarga de todos por unos PNG que solo usa iOS.
+        // Los splash de iOS (apple-touch-startup-image) y el
+        // apple-touch-icon los cachea iOS al instalar desde el enlace
+        // de index.html: precachearlos inflaría la descarga de todos
+        // por unos PNG que solo usa iOS (26.989 B el icono).
         // Fuentes generales no predeterminadas (Manrope, Plus Jakarta
         // Sans, Figtree e Inter clásica): fuera del precache para no
         // inflar la primera instalación; se descargan al elegirlas o
         // al ver el selector y quedan en caché runtime (abajo). Sora,
         // la predeterminada, sí va en el precache.
-        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'splash-*.png',
+        globIgnores: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'splash-*.png', 'apple-touch-icon.png',
           '**/manrope-*.woff2', '**/plus-jakarta-sans-*.woff2', '**/figtree-*.woff2', '**/inter-*.woff2'],
         runtimeCaching: [
           {

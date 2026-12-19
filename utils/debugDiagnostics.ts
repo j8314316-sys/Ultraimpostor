@@ -68,12 +68,29 @@ export const buildDebugDiagnostics = (
     ].join('\n');
 };
 
+/**
+ * Claves cuyo tamaño (o mera presencia) delataría la ronda sellada
+ * sin descifrar: historial y progresión ya actualizados, la propia
+ * foto previa y la ronda en curso. Se omiten SIEMPRE, haya sello o
+ * no, para que la ausencia no sea en sí una señal.
+ */
+const SENSITIVE_STORAGE_KEYS = [
+    'impostor_game_history_v2',
+    'impostor_progression_v1',
+    'impostor_sealed_round_preview_v1',
+    'impostor_in_progress_round_v1',
+];
+
 /** Tamaños por clave sin leer valores a ningún informe. */
 export const storageSizes = (storage: Storage): Record<string, number> => {
     const sizes: Record<string, number> = {};
     for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
-        if (key) sizes[key] = storage.getItem(key)?.length ?? 0;
+        if (!key) continue;
+        if (SENSITIVE_STORAGE_KEYS.some(
+            sensitive => key === sensitive || key.startsWith(`${sensitive}.corrupt-`)
+        )) continue;
+        sizes[key] = storage.getItem(key)?.length ?? 0;
     }
     return sizes;
 };

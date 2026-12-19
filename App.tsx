@@ -23,6 +23,7 @@ import { vibrate, setHapticsEnabled } from './utils/haptics';
 import { readableOn } from './utils/color';
 import { preloadCategoryCatalog } from './categories';
 import { isSharedStorageKey, themeColorFromBg } from './utils/pwaSupport';
+import { applySealedPreview, isSealedPreviewCurrent } from './utils/historyPreview';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
 const Background = lazy(() => import('./components/Background').then(m => ({ default: m.Background })));
@@ -82,12 +83,23 @@ const KONAMI_MESSAGE = '🎮 Código Konami activado. La mesa te ha visto. Eso e
 
 function App() {
     const {
-        gameState, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
+        gameState, sealedPreview, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
         architectOptions, architectRegenCount,
         restoredRound, userCategories, userCategoriesUnreliable, userCategoriesDroppedOnLoad, onboarding, activeExperiencePreset, actions
     } = useGameState();
     const gameStateRef = useRef(gameState);
     gameStateRef.current = gameState;
+    // Vista previa histórica: mientras la última ronda confirmada
+    // no se descifre ni empiece otra, toda superficie visible lee
+    // la foto anterior a esa ronda. La lógica interna (generar,
+    // decidir, confirmar, progresión) sigue con gameState real.
+    const visibleGameState = useMemo(
+        () => applySealedPreview(gameState, sealedPreview),
+        [gameState, sealedPreview]
+    );
+    const sealedRoundId = isSealedPreviewCurrent(sealedPreview, gameState.history)
+        ? sealedPreview.roundId
+        : null;
     const [storageWarning, setStorageWarning] = useState<string | null>(null);
     // Propias corruptas o de una versión futura: ajustes, presets,
     // conjuntos e historial no se guardan en esta sesión para no
@@ -359,7 +371,7 @@ function App() {
     const {
         partyPrompt, partyPaused, triggerPartyMessage, dismissPartyMessage,
         holdPartyMessage, pausePartyMessage, resumePartyMessage,
-    } = usePartyPrompts(gameState);
+    } = usePartyPrompts(visibleGameState);
     // Altavoz expandido no sobrevive al mensaje ni al cambio de fase:
     // el siguiente aviso no debe salir a pantalla completa sin pedirlo.
     useEffect(() => {
@@ -373,7 +385,10 @@ function App() {
         // Solo al cambiar de fase.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [gameState.phase]);
-    const { pendingUnlocks, dismissUnlocks, getPlayerProgression } = useProgression(gameState);
+    const {
+        pendingUnlocks, visibleProgressions, dismissUnlocks,
+        getPlayerProgression, invalidatePendingEvaluations,
+    } = useProgression(gameState, sealedPreview, actions.attachSealedProgressions);
     // Desbloqueos diferidos: se generan al confirmar la ronda, pero no
     // se muestran durante el debate ni al salir sin revelar (delatarían
     // roles/logros de la ronda que la mesa aún debate). Solo tras
@@ -386,12 +401,12 @@ function App() {
     }, [gameState.phase]);
     const latestConfirmedRoundId = gameState.history.matchLogs[0]?.id ?? null;
     const unlocksVisible = (gameState.phase === 'results' && resultsDecrypted) ||
-        (gameState.phase === 'setup' && lastDecryptedRoundId !== null &&
+        (gameState.phase === 'setup' && !sealedRoundId &&
+            lastDecryptedRoundId !== null &&
             lastDecryptedRoundId === latestConfirmedRoundId);
-    const nightSummaryExcludeRoundId = latestConfirmedRoundId &&
-        lastDecryptedRoundId !== latestConfirmedRoundId
-        ? latestConfirmedRoundId
-        : null;
+    // Defensa en profundidad: las superficies ya reciben la foto
+    // previa; la exclusión por id cubre cualquier lector directo.
+    const nightSummaryExcludeRoundId = sealedRoundId;
 
     const konamiSequenceRef = useRef<string[]>([]);
     const [konamiActivated, setKonamiActivated] = useState(false);
@@ -850,7 +865,7 @@ function App() {
                 >
                 <Suspense fallback={<LoadingSpinner theme={theme} />}>
                     <DebugConsole
-                        gameState={gameState}
+                        gameState={visibleGameState}
                         theme={theme}
                         excludeRoundId={nightSummaryExcludeRoundId}
                         onClose={() => setGameState(prev => ({ ...prev, debugState: { ...prev.debugState, isEnabled: false } }))}
@@ -868,6 +883,9 @@ function App() {
                                 const imported = JSON.parse(stateStr);
                                 if (!imported || typeof imported !== 'object') throw new Error('formato');
                                 const importedPlayers = sanitizePlayerList(imported.players);
+                                actions.clearSealedPreview();
+                                invalidatePendingEvaluations();
+                                setLastDecryptedRoundId(null);
                                 setGameState(prev => ({
                                     ...prev,
                                     phase: 'setup',
@@ -900,6 +918,9 @@ function App() {
                             } catch { return false; }
                         }}
                         onResetStats={() => {
+                            actions.clearSealedPreview();
+                            invalidatePendingEvaluations();
+                            setLastDecryptedRoundId(null);
                             setGameState(prev => ({
                                 ...prev,
                                 history: { ...prev.history, playerStats: {}, matchLogs: [] }
@@ -914,7 +935,7 @@ function App() {
             <Suspense fallback={<LoadingSpinner theme={theme} />}>
                 {gameState.phase === 'setup' && (
                     <SetupView
-                        gameState={gameState}
+                        gameState={visibleGameState}
                         setGameState={setGameState}
                         savedPlayers={savedPlayers}
                         onAddPlayer={actions.addPlayer}
@@ -958,6 +979,7 @@ function App() {
                         onboarding={onboarding}
                         onProtocolExplained={actions.markProtocolExplained}
                         nightSummaryExcludeRoundId={nightSummaryExcludeRoundId}
+                        visibleProgressions={visibleProgressions}
                         getPlayerProgression={getPlayerProgression}
                     />
                 )}
@@ -1009,13 +1031,18 @@ function App() {
 
                 {gameState.phase === 'results' && (
                     <ResultsView
-                        gameState={gameState}
+                        gameState={visibleGameState}
                         theme={theme}
                         onBack={handleBackToSetup}
                         onReplay={handleReplay}
                         getPlayerProgression={getPlayerProgression}
                         onRoundComplete={actions.recordRoundDuration}
                         onDecrypted={() => {
+                            // Descifrar desella: desde este render
+                            // las superficies enseñan el estado ya
+                            // actualizado de esta ronda.
+                            actions.clearSealedPreview(
+                                gameState.pendingRound?.id ?? latestConfirmedRoundId ?? undefined);
                             setResultsDecrypted(true);
                             setLastDecryptedRoundId(
                                 gameState.pendingRound?.id ?? latestConfirmedRoundId);
@@ -1136,7 +1163,7 @@ function App() {
             )}
 
             {gameState.phase === 'setup' && !restoredRound &&
-                shouldShowIntro(onboarding, gameState.history.roundCounter) && (
+                shouldShowIntro(onboarding, visibleGameState.history.roundCounter) && (
                 <IntroOverlay
                     theme={theme}
                     hintMode={gameState.settings.hintMode}
@@ -1173,7 +1200,8 @@ function App() {
                     theme={theme}
                     themeName={themeName}
                     setThemeName={setThemeName}
-                    gameState={gameState}
+                    gameState={visibleGameState}
+                    visibleProgressions={visibleProgressions}
                     onUpdateSettings={actions.updateSettings}
                     onOpenHowToPlay={openManual}
                     volume={volume}
@@ -1205,7 +1233,7 @@ function App() {
                     favoriteCategories={gameState.settings.favoriteCategories}
                     onToggleFavoriteCategory={actions.toggleFavoriteCategory}
                     onBlockCategory={actions.blockCategoryTemporarily}
-                    temporaryBlacklist={gameState.history.temporaryBlacklist}
+                    temporaryBlacklist={visibleGameState.history.temporaryBlacklist}
                     onSetCategories={actions.setCategories}
                     userCategories={userCategories}
                     onUpsertUserCategory={actions.upsertUserCategory}

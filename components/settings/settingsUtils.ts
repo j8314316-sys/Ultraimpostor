@@ -71,11 +71,11 @@ export const SECTION_KEYWORDS = {
     vocalis:
         'vocalis vanguardia quien empieza iniciador sugerido comenzar hablar probabilidad impostor segunda pista categoria excluida compensacion',
     revelacion:
-        'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol modo discreto secreto haptico haptica vibracion metodo',
+        'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol revisar carta modo discreto secreto haptico haptica vibracion metodo',
     memoria:
         'memoria dificultad recordar palabras fugaces retencion tiempo extra multiplicador accesibilidad lector',
     visual:
-        'visual tema temas claro clara oscuro colores estetica apariencia fondo brillo exclusivo sensorial vibrante retro estatico premium fuente fuentes tipografia letra sora manrope jakarta figtree inter material design m3 google claro oscuro esquema',
+        'visual tema temas claro clara oscuro negro oled colores estetica apariencia fondo brillo exclusivo sensorial vibrante retro estatico premium fuente fuentes tipografia letra sora manrope jakarta figtree inter material design m3 google claro oscuro esquema',
     interfaz:
         'interfaz diseno pestanas tabs navegacion nivel popups avisos accesibilidad texto grande contraste letra fuente tamano zoom lector talkback pantalla silenciar notificaciones prestigio',
     sensorial:

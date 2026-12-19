@@ -111,7 +111,7 @@ const BOOL_KEYS = [
     'renunciaMode', 'protocolMagistrado', 'rareCategoryBoost', 'rotationMode',
     'explorerMode', 'allowReReveal', 'clockRestEnabled', 'performanceMode', 'largeText',
     'highContrast', 'useSifonMode', 'usePrismaMode', 'usePrismaLiteMode',
-    'useTabbedLayout', 'disableUnlockPopups',
+    'useTabbedLayout', 'disableUnlockPopups', 'materialDesign',
     'partyAlcoholFree', 'partyVoiceEnabled', 'partySpeakerMode',
 ] as const;
 
@@ -125,6 +125,11 @@ const ENUM_KEYS: Record<string, readonly string[]> = {
     partyMessageFrequency: ['off', 'low', 'normal', 'high'],
     starterImpostorBias: ['very_low', 'low', 'normal', 'high', 'very_high'],
     vanguardiaCompensation: ['second_hint', 'excluded_category'],
+    // Fuente general y esquema Material: sin estas claves la copia
+    // de configuración perdía en silencio dos ajustes visibles
+    // (revisión general 2026-12-19).
+    uiFont: ['sora', 'manrope', 'jakarta', 'figtree', 'inter'],
+    materialScheme: ['auto', 'light', 'dark'],
 };
 
 interface ParsedConfig {

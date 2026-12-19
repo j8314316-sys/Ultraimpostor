@@ -24,6 +24,11 @@ const persistence = await importTs('utils/persistence.ts');
 const categories = await importTs('categories.ts');
 const { buildHistoryCsv, historyWithoutRound } = await importTs('utils/historyExport.ts');
 const { validateUserCategory } = await importTs('utils/userCategories.ts');
+const preview = await importTs('utils/historyPreview.ts');
+const { generateGameData } = await importTs('utils/gameLogic.ts');
+const { confirmRound } = await importTs('utils/roundTransaction.ts');
+// Catálogo diferido: el escenario de vista previa genera una ronda real.
+await categories.loadCategoryCatalog();
 
 let failures = 0;
 const check = (name, cond, detail = '') => {
@@ -161,6 +166,120 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         historyWithoutRound(history, null).matchLogs.length === 2);
 }
 
+// --- Vista previa histórica: confirmar sin descifrar no delata ---
+{
+    const players = ['Ana', 'Luis', 'Marta', 'Pablo']
+        .map((name, i) => ({ id: `p${i}`, name, avatarIdx: i }));
+    const config = (history, extra = {}) => ({
+        players, impostorCount: 2, useHintMode: true, useTrollMode: false,
+        useArchitectMode: false, useOracleMode: false, useVanguardiaMode: false,
+        useNexusMode: false, useRenunciaMode: false, useMagistradoMode: false,
+        useSifonMode: false, usePrismaMode: false, usePrismaLiteMode: false,
+        selectedCats: [], history,
+        memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5 },
+        categorySettings: { repetitionAvoidance: 'medium', rareBoost: false, favorites: [] },
+        ...extra,
+    });
+    const stateLike = (history, partySessionRounds = 5) => ({
+        history,
+        partyState: { sessionPartyRounds: partySessionRounds, isHydrationLocked: true },
+    });
+
+    // Escenario reproducido en la revisión: primera ronda, Ana y
+    // Luis impostores. El historial real los distingue; la foto no.
+    const before = persistence.emptyHistory();
+    const generated = generateGameData(config(before, {
+        debugOverrides: { forceImpostorIds: ['p0', 'p1'] },
+    }));
+    const sealed = preview.createSealedRoundPreview(
+        generated.pendingRound.id, before, 4,
+        { ana: { ...createNewProgression('ana'), xp: 10 } }
+    );
+    const confirmed = confirmRound(before, generated.pendingRound, {
+        gameData: generated.players,
+    });
+    const real = confirmed.history;
+    const visible = preview.applySealedPreview(stateLike(real), sealed);
+    const metric = (history, uid, key) =>
+        history.playerStats[uid]?.metrics[key];
+    check('escenario: el historial real sí distingue impostores de civiles',
+        metric(real, 'ana', 'totalSessions') === 1 &&
+        metric(real, 'ana', 'impostorRatio') === 1 &&
+        metric(real, 'ana', 'civilStreak') === 0 &&
+        metric(real, 'ana', 'quarantineRounds') === 1 &&
+        metric(real, 'marta', 'impostorRatio') === 0 &&
+        metric(real, 'marta', 'civilStreak') === 1 &&
+        metric(real, 'marta', 'quarantineRounds') === 0);
+    check('vista previa: setup/Centinela/estadísticas ven el estado anterior exacto',
+        JSON.stringify(visible.history) === JSON.stringify(before) &&
+        visible.history.roundCounter === 0 &&
+        visible.history.matchLogs.length === 0 &&
+        Object.keys(visible.history.playerStats).length === 0 &&
+        visible.partyState.sessionPartyRounds === 4 &&
+        visible.partyState.isHydrationLocked === true);
+    const exported = historyWithoutRound(visible.history, sealed.roundId);
+    check('vista previa: la exportación no lleva palabra ni derivados de la ronda',
+        !JSON.stringify(exported).includes(generated.pendingRound.wordPair.civ) &&
+        exported.roundCounter === 0 && exported.matchLogs.length === 0);
+    check('vista previa: la progresión visible es la anterior a evaluar',
+        sealed.progressions.ana.xp === 10);
+
+    // Troll: el real sube el contador sin sesiones; la foto no
+    // enseña ni el incremento ni su ausencia diferencial.
+    const trollBefore = persistence.emptyHistory();
+    const trollGen = generateGameData(config(trollBefore, {
+        useTrollMode: true,
+        debugOverrides: { forceTroll: 'espejo_total' },
+    }));
+    const trollSealed = preview.createSealedRoundPreview(
+        trollGen.pendingRound.id, trollBefore, 0, {});
+    const trollConfirmed = confirmRound(trollBefore, trollGen.pendingRound, {
+        gameData: trollGen.players,
+    });
+    const trollVisible = preview.applySealedPreview(
+        stateLike(trollConfirmed.history, 1), trollSealed);
+    check('vista previa Troll: ni contador ni ausencia de sesiones delatan el evento',
+        trollConfirmed.history.roundCounter === 1 &&
+        trollVisible.history.roundCounter === 0 &&
+        JSON.stringify(trollVisible.history) === JSON.stringify(trollBefore));
+
+    // Recarga: la foto saneada desde disco sigue mandando si es la
+    // última confirmada; importar/resetear/otra ronda la invalidan.
+    const restored = preview.sanitizeSealedRoundPreview(
+        JSON.parse(JSON.stringify(sealed)));
+    check('vista previa: sobrevive a recarga (saneado) y sigue vigente',
+        restored?.roundId === sealed.roundId &&
+        preview.isSealedPreviewCurrent(restored, real) &&
+        preview.visibleHistory(real, restored).roundCounter === 0);
+    const resetHistory = { ...real, playerStats: {}, matchLogs: [] };
+    const otherHistory = {
+        ...real,
+        matchLogs: [{ ...real.matchLogs[0], id: 'otra-ronda' }],
+        confirmedRoundIds: [...real.confirmedRoundIds, 'otra-ronda'],
+    };
+    check('vista previa: reset, importación u otra ronda la dejan obsoleta',
+        !preview.isSealedPreviewCurrent(restored, resetHistory) &&
+        !preview.isSealedPreviewCurrent(restored, otherHistory) &&
+        preview.applySealedPreview(stateLike(resetHistory), restored).history === resetHistory);
+    check('vista previa: foto corrupta se descarta sin romper',
+        preview.sanitizeSealedRoundPreview(null) === null &&
+        preview.sanitizeSealedRoundPreview({ roundId: 3 }) === null &&
+        preview.sanitizeSealedRoundPreview({ roundId: 'x' }) === null);
+
+    // Diagnóstico: tamaños sensibles fuera siempre (presencia y
+    // longitud delatarían la ronda sellada).
+    const { storageSizes } = await importTs('utils/debugDiagnostics.ts');
+    const fakeStorage = {
+        length: 4,
+        key: i => ['impostor_game_history_v2', 'impostor_sealed_round_preview_v1',
+            'impostor_game_history_v2.corrupt-1', 'impostor_theme_v1'][i],
+        getItem: () => 'x'.repeat(10),
+    };
+    const sizes = storageSizes(fakeStorage);
+    check('diagnóstico: tamaños de historial/foto/ronda en curso omitidos siempre',
+        Object.keys(sizes).join() === 'impostor_theme_v1');
+}
+
 // --- Guardas estáticas del bloque ---
 {
     const app = read('App.tsx');
@@ -170,6 +289,22 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         debug.includes('log.id !== excludeRoundId') &&
         debug.includes('historyWithoutRound(gameState.history, excludeRoundId)') &&
         debug.includes('buildHistoryCsv(data.matchLogs)'));
+    const gameHook = read('hooks/useGameState.ts');
+    const progressionHook = read('hooks/useProgression.ts');
+    const statsSection = read('components/settings/StatsSection.tsx');
+    check('vista previa: sellar solo al confirmar de verdad y desellar al descifrar/empezar otra',
+        gameHook.includes('!result.alreadyConfirmed && result.log?.id === pending.id') &&
+        gameHook.includes('saveSealedRoundPreview(preview)') &&
+        gameHook.includes('clearSealedPreview();') &&
+        app.includes('actions.clearSealedPreview(') &&
+        app.includes('gameState={visibleGameState}') &&
+        app.includes('temporaryBlacklist={visibleGameState.history.temporaryBlacklist}') &&
+        app.includes('usePartyPrompts(visibleGameState)'));
+    check('vista previa: progresión adjunta antes de evaluar y estadísticas sin leer disco',
+        progressionHook.indexOf('attachSealedProgressions?.(matchLog.id') <
+            progressionHook.indexOf('evaluateProgression(') &&
+        !statsSection.includes('loadAllProgressions') &&
+        statsSection.includes('visibleProgressions'));
     check('importación debug con tope de tamaño en archivo y en App',
         debug.includes('file.size > 5_000_000') &&
         app.includes('stateStr.length > 5_000_000'));
@@ -421,14 +556,14 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
     const report = buildDebugDiagnostics(state, {
         now: new Date('2026-12-15T12:00:00Z'), viewportWidth: 412, viewportHeight: 915,
         devicePixelRatio: 2.625, userAgent: 'Brave Android',
-        storageSizes: { impostor_game_history_v2: 1234 },
+        storageSizes: { impostor_theme_v1: 12 },
         serviceWorkerControlled: true, reducedMotion: false, online: true,
     });
     check('diagnóstico: sin palabra, impostores ni nombres; con entorno y forzados',
         !report.includes('PalabraSecreta') &&
         !report.includes('NombreSecreto') &&
         report.includes('412x915') && report.includes('arquitecto') &&
-        report.includes('impostores:1') && report.includes('impostor_game_history_v2: 1234'));
+        report.includes('impostores:1') && report.includes('impostor_theme_v1: 12'));
 }
 
 // --- Cabeceras de seguridad / CSP en Vercel (vercel.json) ---

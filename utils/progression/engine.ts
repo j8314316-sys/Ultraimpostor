@@ -575,6 +575,7 @@ export function evaluateProgression(
 
     const updatedProgression: PlayerProgression = {
         ...currentProg,
+        displayName: player.name,
         xp: newXP,
         totalXpAllTime: newTotalXP,
         level: newLevel,

@@ -13,17 +13,44 @@ import { useEffect } from 'react';
  * pantalla del reloj/debate tiene su propio wake lock con reposo
  * atenuado y suelta a los 10 min (hooks/useClockRest.ts).
  *
+ * Caducidad por inactividad (revisión general 2026-12-19): si el
+ * móvil se abandona a mitad de reparto, el bloqueo se suelta a los
+ * 10 min sin tocar para que el sistema pueda apagar la pantalla
+ * (batería y quemado OLED con una carta estática); cualquier toque
+ * o tecla lo vuelve a pedir y re-arma el plazo. La carta ya se
+ * tapa sola al ocultar la app, así que soltar no expone el secreto.
+ *
  * El sistema libera el bloqueo al ocultar la pestaña o con el
  * ahorro de batería; al volver a primer plano se vuelve a pedir.
  * Si el navegador no lo soporta o lo rechaza, no pasa nada: la app
  * funciona igual, solo sin la garantía de pantalla encendida.
  */
+
+/** Sin tocar durante este tiempo, el wake lock caduca. */
+export const WAKE_LOCK_IDLE_RELEASE_MS = 10 * 60 * 1000;
+
 export function useWakeLock(active: boolean): void {
     useEffect(() => {
         if (!active || !('wakeLock' in navigator)) return;
         let sentinel: WakeLockSentinel | null = null;
         let requesting = false;
         let cancelled = false;
+        let expired = false;
+        let idleTimer = 0;
+
+        const releaseCurrent = () => {
+            const current = sentinel;
+            sentinel = null;
+            if (current) void current.release().catch(() => { /* ya liberado */ });
+        };
+
+        const armIdleTimer = () => {
+            window.clearTimeout(idleTimer);
+            idleTimer = window.setTimeout(() => {
+                expired = true;
+                releaseCurrent();
+            }, WAKE_LOCK_IDLE_RELEASE_MS);
+        };
 
         const request = async () => {
             // Sin guarda de petición en vuelo, un bloqueo/desbloqueo
@@ -31,11 +58,11 @@ export function useWakeLock(active: boolean): void {
             // la primera: la primera quedaba huérfana (nadie la
             // liberaba) y la pantalla seguía encendida en
             // resultados/reposo hasta ocultar la pestaña.
-            if (cancelled || document.hidden || sentinel || requesting) return;
+            if (cancelled || expired || document.hidden || sentinel || requesting) return;
             requesting = true;
             try {
                 const next = await navigator.wakeLock.request('screen');
-                if (cancelled || sentinel) {
+                if (cancelled || expired || sentinel) {
                     void next.release().catch(() => { /* ya liberado */ });
                     return;
                 }
@@ -55,12 +82,27 @@ export function useWakeLock(active: boolean): void {
         const onVisibility = () => {
             if (!document.hidden) void request();
         };
+        const onActivity = () => {
+            // Tocar tras la caducidad vuelve a pedir el bloqueo;
+            // tocar en activo solo re-arma el plazo.
+            if (expired) {
+                expired = false;
+                void request();
+            }
+            armIdleTimer();
+        };
 
+        armIdleTimer();
         void request();
         document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('pointerdown', onActivity, { passive: true });
+        window.addEventListener('keydown', onActivity);
         return () => {
             cancelled = true;
+            window.clearTimeout(idleTimer);
             document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('pointerdown', onActivity);
+            window.removeEventListener('keydown', onActivity);
             const current = sentinel;
             sentinel = null;
             if (current) void current.release().catch(() => { /* ya liberado */ });

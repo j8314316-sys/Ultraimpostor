@@ -341,6 +341,26 @@ console.log('\n== FILTRACIÓN SIN IDENTIFICAR (decisión 1, 2026-12-15) ==');
     check('Sifón sin alternativa: no se entrega filtración',
         leakedIdx(s.updatedGameData, 'leakedSifonHints').length === 0 &&
         s.updatedGameData[2].isSiphoned === true);
+
+    // Revisión 2026-12-19: silencio/eclipse/aliado sifonado pierden
+    // la compensación, no la bandera de iniciador Vanguardia.
+    const vanguard = (roles, idx) => mk(roles).map((p, i) => i === idx
+        ? { ...p, isVanguardia: true, vanguardiaExcludedCategory: 'Animales' } : p);
+    const silence = sifonMod.applySifonDecision('silence', vanguard([true, false, false], 0),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] },
+        pair, 'p0');
+    const eclipse = prismaMod.applyPrismaDecision('eclipse', vanguard([true, false, false], 0),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [] }, pair, {}, undefined, 0, [], 'p0');
+    const ally = sifonMod.applySifonDecision('sifon', vanguard([true, false, false, true], 3),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] },
+        pair, 'p0');
+    check('Vanguardia conserva iniciador tras silencio/eclipse/sifonado',
+        silence.updatedGameData[0].isVanguardia === true &&
+        !silence.updatedGameData[0].vanguardiaExcludedCategory &&
+        eclipse.updatedGameData[0].isVanguardia === true &&
+        !eclipse.updatedGameData[0].vanguardiaExcludedCategory &&
+        ally.updatedGameData[3].isVanguardia === true &&
+        ally.updatedGameData[3].isSiphoned === true);
 }
 
 

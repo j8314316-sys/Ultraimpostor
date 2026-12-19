@@ -1,4 +1,4 @@
-import { useEffect, useRef, memo } from 'react';
+import { useEffect, useRef, useState, memo } from 'react';
 import { ThemeConfig } from '../types';
 import { prefersReducedMotion } from '../hooks/useDialog';
 import {
@@ -26,6 +26,25 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
     // NO reinicia las partículas (Fase 4), solo actualiza la ref.
     const liveRef = useRef({ theme, phase, isTroll, isParty, activeColor, performanceMode });
     liveRef.current = { theme, phase, isTroll, isParty, activeColor, performanceMode };
+
+    // Movimiento reducido en caliente: activar el ajuste con la app
+    // abierta debe parar el canvas ya montado, no solo al cambiar
+    // de tema (el CSS global no para este bucle JS).
+    const [reducedMotion, setReducedMotion] = useState(() => prefersReducedMotion());
+    useEffect(() => {
+        const sync = () => setReducedMotion(prefersReducedMotion());
+        const observer = new MutationObserver(sync);
+        observer.observe(document.documentElement, {
+            attributes: true, attributeFilter: ['data-motion'],
+        });
+        const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+        media.addEventListener?.('change', sync);
+        sync();
+        return () => {
+            observer.disconnect();
+            media.removeEventListener?.('change', sync);
+        };
+    }, []);
 
     const blob1Ref = useRef<HTMLDivElement>(null);
     const blob2Ref = useRef<HTMLDivElement>(null);
@@ -510,7 +529,7 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
     // (fps y nº de partículas se leen al montar: sin esto, activar
     // el ligero no aligeraba el canvas). Fase, color y fiesta se
     // leen de liveRef sin reiniciar.
-    }, [theme.particleType, theme.name, performanceMode]);
+    }, [theme.particleType, theme.name, performanceMode, reducedMotion]);
 
     // STATIC THEMES: sin partículas ni canvas. El retorno va DESPUÉS de
     // todos los hooks (Fase 1): antes estaba al principio y cambiar a

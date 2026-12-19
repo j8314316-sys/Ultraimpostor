@@ -67,8 +67,9 @@ ok(css.includes('[data-motion="reduced"]') && css.includes('prefers-reduced-moti
 const identity = read('components/IdentityCard.tsx');
 ok(identity.includes('toggleReveal') && identity.includes('e.detail === 0'),
     'carta hold: Enter/clic de lector alterna revelar/ocultar');
-ok(identity.includes("role={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? 'button' : undefined}"),
-    'carta revelada sin rol botón: el contenido se puede leer');
+ok(identity.includes("isHolding ? 'group' : 'button'")
+    && identity.includes('Recorre su contenido con el lector'),
+    'carta revelada como grupo etiquetado: contenido legible y Enter oculta');
 ok(identity.includes("'Carta revelada.'") && !/aria-live[^>]*>\s*\{[^}]*player\.(word|role)/.test(identity),
     'aria-live neutro, sin rol/palabra');
 const swipe = read('components/SwipeRevealCard.tsx');

@@ -151,7 +151,13 @@ export const globalWordUsageCount = (
     civ: string
 ): number => {
     if (!usage) return 0;
-    const current = usage[globalWordUsageKey(categoryId, civ)] || 0;
-    const legacy = usage[civ] || 0;
-    return Math.max(current, legacy);
+    // Solo claves propias: una civ «constructor»/«__proto__» de
+    // categoría propia heredaba del prototipo y el conteo salía NaN.
+    const own = (key: string) =>
+        Object.prototype.hasOwnProperty.call(usage, key) ? usage[key] : 0;
+    const current = own(globalWordUsageKey(categoryId, civ)) || 0;
+    const legacy = own(civ) || 0;
+    return Math.max(
+        Number.isFinite(current) ? current : 0,
+        Number.isFinite(legacy) ? legacy : 0);
 };

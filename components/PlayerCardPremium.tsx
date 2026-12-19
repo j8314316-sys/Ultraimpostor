@@ -78,7 +78,7 @@ export const PlayerCardPremium: React.FC<PlayerCardPremiumProps> = memo(({
           </span>
 
           {isEditing ? (
-            <div className="flex items-center gap-1.5 shrink-0 w-full justify-end">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0 w-full justify-end">
               <button
                 type="button"
                 aria-label={`Cambiar color de ${player.name}`}

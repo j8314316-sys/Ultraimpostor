@@ -222,6 +222,9 @@ export interface ExperienceConfigSnapshot {
     partyAlcoholFree?: boolean;
     partyVoiceEnabled?: boolean;
     partySpeakerMode?: boolean;
+    /** Quién empieza: el preset lo gobierna (Normal/segunda pista). */
+    starterImpostorBias?: StarterImpostorBias;
+    vanguardiaCompensation?: VanguardiaCompensation;
 }
 
 export interface OracleSetupData {
@@ -642,6 +645,8 @@ export interface RankDefinition {
 
 export interface PlayerProgression {
     uid: string;
+    /** Nombre visible con acentos/mayúsculas (uid va normalizado). */
+    displayName?: string;
     xp: number;
     totalXpAllTime: number;
     level: number;

@@ -165,8 +165,11 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                 <div className="w-[92px]" aria-hidden="true" />
             </div>
 
-            {/* Héroe: identidad, rango y nivel de un vistazo */}
-            <div className="px-4 pb-3">
+            {/* Héroe: identidad, rango y nivel de un vistazo. Con
+                texto grande/nombre largo/actividad completa puede
+                superar el alto útil: desplaza por dentro para no
+                estrangular pestañas y contenido. */}
+            <div tabIndex={0} role="region" aria-label="Resumen del agente" className="px-4 pb-3 max-h-[52dvh] overflow-y-auto overscroll-contain no-scrollbar shrink-0">
                 <div
                     className="rounded-[28px] border p-5 relative overflow-hidden"
                     style={{
@@ -356,7 +359,6 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                                 style={{
                                                     backgroundColor: isLocked ? withAlpha(theme.border, '40') : `${color}1f`,
                                                     borderColor: isLocked ? withAlpha(theme.border, '40') : `${color}80`,
-                                                    opacity: isLocked ? 0.75 : 1,
                                                 }}
                                             >
                                                 <div className="text-xl mb-1 flex items-center justify-center" style={{ filter: !isLocked ? `drop-shadow(0 0 4px ${color})` : 'none', color: theme.sub }}>
@@ -408,7 +410,6 @@ export const PlayerProfileView: React.FC<Props> = ({ progression, playerName, th
                                         style={{
                                             backgroundColor: trophy.unlocked ? `${theme.accent}1a` : withAlpha(theme.border, '40'),
                                             borderColor: trophy.unlocked ? `${theme.accent}66` : withAlpha(theme.border, '40'),
-                                            opacity: trophy.unlocked ? 1 : 0.75,
                                         }}
                                     >
                                         <span className="text-lg flex items-center" style={{ color: theme.sub }}>{trophy.unlocked ? '🏆' : <Lock size={16} aria-hidden="true" />}</span>

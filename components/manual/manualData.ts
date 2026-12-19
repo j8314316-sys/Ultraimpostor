@@ -84,7 +84,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Cerrar la ronda',
-        content: 'Cuando la mesa decida que la ronda ha terminado, mantened pulsado el botón de resultados para ver la palabra, los impostores y un resumen del reparto.\n\nTambién podéis salir sin revelar: la salida pide una doble confirmación y no destapa nada. La app no registra quién ganó en ninguno de los dos casos.',
+        content: 'Cuando la mesa decida que la ronda ha terminado, mantened pulsado el botón de resultados para ver la palabra, los impostores y un resumen del reparto.\n\nTambién podéis salir sin revelar: la salida pide una doble confirmación y no destapa nada. Mientras una ronda no se descifre ni empiece otra, las estadísticas, la progresión y el resumen de la noche siguen enseñando el estado anterior a esa ronda, para que salir al menú no delate a nadie; al descifrar, o al empezar la siguiente, se actualizan. La app no registra quién ganó en ninguno de los dos casos.',
         cards: [
           {
             type: 'info',
@@ -249,7 +249,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Vocalis: el iniciador sugerido',
-        content: 'Vocalis sugiere quién podría empezar a hablar. Es un sorteo con memoria: quien empezó en la ronda anterior casi nunca repite, quien empezó hace dos o tres rondas tiene menos probabilidad, y quien lleva más de diez rondas sin empezar tiene el triple. Sigue siendo probabilístico: no garantiza una rotación completa ni se puede predecir.\n\nLa sugerencia es para romper el hielo y la mesa puede empezar por quien quiera, pero la app asume que se siguió: el historial cuenta al iniciador sugerido de cada ronda como quien efectivamente empezó a hablar, y sobre esa base evita repetirle.\n\nDe fábrica el sorteo no mira el reparto: que empiece el impostor es tan probable como su proporción en la mesa. En Ajustes → Juego → Quién empieza podéis bajar o subir esa probabilidad para cuando Vanguardia no compensa; si la mesa conoce el ajuste, quién empieza empieza a decir algo sobre su rol, así que es una decisión de mesa, no un truco secreto.',
+        content: 'Vocalis sugiere quién podría empezar a hablar. Es un sorteo con memoria: quien empezó en la ronda anterior casi nunca repite, quien empezó hace dos o tres rondas tiene menos probabilidad, y quien lleva más de diez rondas sin empezar tiene el triple. Sigue siendo probabilístico: no garantiza una rotación completa ni se puede predecir.\n\nLa sugerencia es para romper el hielo y la mesa puede empezar por quien quiera, pero la app asume que se siguió: el historial cuenta al iniciador sugerido de cada ronda como quien efectivamente empezó a hablar, y sobre esa base evita repetirle.\n\nDe fábrica el sorteo no mira quién es impostor: que empiece es tan probable como su proporción en la mesa, salvo con Arquitecto, a quien casi nunca sugiere empezar (en mesa de 6 con 1 impostor, el iniciador es impostor el 19,7 % en vez del 16,7 %). En Ajustes → Juego → Quién empieza podéis bajar o subir esa probabilidad para cuando Vanguardia no compensa; si la mesa conoce el ajuste, quién empieza empieza a decir algo sobre su rol, así que es una decisión de mesa, no un truco secreto.',
       }
     ]
   },
@@ -305,7 +305,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Revelado',
-        content: 'Método de revelado (mantener o deslizar), modo discreto, pantalla de «pasar el teléfono» y, si lo activáis, «revisar rol» durante la conversación. Ojo: revisar rol permite abrir la carta de cualquier jugador de la lista, también las ajenas; activadlo solo si la mesa está de acuerdo. Mientras el móvil pasa de mano en mano, la app mantiene la pantalla encendida para que no se apague a mitad del revelado; en la pantalla principal y durante la conversación la suelta, para ahorrar batería.',
+        content: 'Método de revelado (mantener o deslizar), modo discreto, pantalla de «pasar el teléfono» y, si lo activáis, «revisar rol» durante la conversación. Ojo: revisar rol permite abrir la carta de cualquier jugador de la lista, también las ajenas; activadlo solo si la mesa está de acuerdo. Mientras el móvil pasa de mano en mano, la app mantiene la pantalla encendida para que no se apague a mitad del revelado, y la suelta si pasan diez minutos sin tocar. En la pantalla principal la suelta para ahorrar batería.',
       },
       {
         title: 'Modo ligero y rendimiento',
@@ -325,7 +325,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Reloj ambiental',
-        content: 'El temporizador de la pantalla de conversación es solo un reloj de ambiente: cuenta el tiempo, se puede pausar y no pone límite ni ordena terminar. La ronda dura lo que la mesa quiera.',
+        content: 'El temporizador de la pantalla de conversación es solo un reloj de ambiente: cuenta el tiempo, se puede pausar y no pone límite ni ordena terminar. La ronda dura lo que la mesa quiera. Con el reloj en marcha la pantalla se mantiene encendida; tras un minuto sin tocar entra el reposo del reloj: se atenúa, se desplaza unos píxeles cada minuto para cuidar la pantalla OLED y el primer toque solo despierta, sin pausar ni salir. A los diez minutos sin tocar deja que la pantalla se apague. Se puede apagar en Ajustes → Sistema y datos → «Reposo del reloj».',
       },
       {
         title: 'Herramienta de depuración',

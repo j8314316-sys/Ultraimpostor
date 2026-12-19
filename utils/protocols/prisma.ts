@@ -149,6 +149,8 @@ export const applyPrismaDecision = (
             return p;
         });
     } else if (decision === 'eclipse') {
+        // Como el silencio de Sifón: Vanguardia conserva la bandera
+        // de iniciador; solo pierde la compensación.
         updatedGameData = updatedGameData.map(p => {
             if (p.id === prismaData.activePlayerId) {
                 return {
@@ -157,7 +159,7 @@ export const applyPrismaDecision = (
                     prismaChoice: 'eclipse',
                     oracleChosen: false,
                     oracleTriggered: false,
-                    isVanguardia: false, vanguardiaExcludedCategory: undefined
+                    vanguardiaExcludedCategory: undefined
                 };
             }
             return p;

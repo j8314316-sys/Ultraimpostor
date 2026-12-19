@@ -648,9 +648,11 @@ export const selectLexiconWord = (
 export const realHints = (pair: CategoryData): string[] => {
     const hints = [...(pair.hints || [])];
     if (pair.hint && !hints.includes(pair.hint)) hints.push(pair.hint);
-    return hints
+    // Sin duplicados (también tras recortar): una pista repetida en
+    // el par salía dos veces en Oráculo/Sifón/Prisma/Vanguardia.
+    return [...new Set(hints
         .map(h => h.trim())
-        .filter(h => h.length > 0 && h !== 'Sin Pista' && h !== 'RUIDO');
+        .filter(h => h.length > 0 && h !== 'Sin Pista' && h !== 'RUIDO'))];
 };
 
 export const generateSmartHint = (pair: CategoryData): string => {

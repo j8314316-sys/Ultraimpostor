@@ -185,7 +185,7 @@ export const RevealMethodSection: React.FC<Props> = ({ gameState, theme, onUpdat
             <SettingRow
                 icon={<Eye size={16} />}
                 title="Revisar carta"
-                subtitle="Permite revisar la carta en resultados si alguien olvidó su rol"
+                subtitle="Durante la conversación permite abrir la carta de cualquier jugador, también ajenas: actívalo solo si la mesa está de acuerdo"
                 action={
                     <PremiumToggle
                         active={gameState.settings.allowReReveal ?? false}

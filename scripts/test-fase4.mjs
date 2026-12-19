@@ -210,7 +210,7 @@ const background = read('components/Background.tsx');
 // sigue sin reiniciar por fase/color.
 check('canvas: DPR acotado y sin reinicio por fase/color',
     background.includes('Math.min(window.devicePixelRatio || 1, BACKGROUND_MAX_DPR)')
-    && background.includes('[theme.particleType, theme.name, performanceMode]'));
+    && background.includes('[theme.particleType, theme.name, performanceMode, reducedMotion]'));
 check('canvas respeta prefers-reduced-motion',
     background.includes('prefersReducedMotion()'));
 

@@ -605,7 +605,7 @@ ok(setup.includes("milestone === MAX_PLAYERS") && setup.includes("translateX(-10
     && setup.includes("translateX(2px)"),
     'temas: marcas 3/4 separadas y 20 sin salirse de la tarjeta');
 const visualEngine = read('components/settings/VisualEngineSection.tsx');
-ok(visualEngine.includes('cardSurface(tConfig') && visualEngine.includes('inkOnBackground(tConfig, tConfig.text)'),
+ok(visualEngine.includes('cardSurface(tConfig') && visualEngine.includes("inkOnBackground(tConfig, tConfig.text, 4.5, 'last')"),
     'temas: miniaturas con tarjeta/acento/tinta distinguibles');
 ok(playerCard.includes('border: `1px solid ${avatarColor.text}59`')
     && playerCard.includes('getPlayerColor(colorIndex, theme)')
@@ -752,6 +752,13 @@ ok(appSrcM.includes('applyMaterialMode(materialDesign, materialScheme)')
     && materialSrc.includes("root.removeAttribute('data-material')")
     && !appSrcM.includes('setThemeName(material'),
     'material: apagar retira la capa sin tocar tema ni fuente guardados');
+// Revisión general 2026-12-19: la copia de configuración perdía en
+// silencio fuente general y Material por no estar en la lista blanca.
+const systemSrc = read('components/settings/SystemSection.tsx');
+ok(systemSrc.includes("'materialDesign'")
+    && systemSrc.includes("uiFont: ['sora', 'manrope', 'jakarta', 'figtree', 'inter']")
+    && systemSrc.includes("materialScheme: ['auto', 'light', 'dark']"),
+    'copia de configuracion: fuente general y Material viajan en exportar/importar');
 ok(['--md-primary', '--md-on-primary', '--md-primary-container', '--md-secondary-container',
     '--md-tertiary-container', '--md-surface', '--md-surface-container-highest',
     '--md-on-surface-variant', '--md-outline-variant', '--md-inverse-surface',
@@ -937,6 +944,45 @@ ok(!logrosProfile.includes("color: '#fff'") && !logrosProfile.includes("color: '
     && logrosProfile.includes('readableInkOnCard') && logrosProfile.includes('cardSurface'),
     'perfil: colores del tema con tinta AA, sin blanco fijo de panel oscuro');
 
+// Revisión general 2026-12-19: defectos objetivos de interfaz.
+ok(read('components/PlayerCardPremium.tsx').includes('flex flex-wrap items-center gap-1.5 shrink-0 w-full justify-end'),
+    'sala clásica: controles de edición envuelven sin recortar cambiar color a 412px');
+ok(!read('components/RoleContent.tsx').includes('#a78bfa 100%')
+    && !read('components/RoleContent.tsx').includes('#FFD700 100%)')
+    && read('components/RoleContent.tsx').includes("alertTextColor(theme.text, 'party')")
+    && read('components/RoleContent.tsx').includes("alertTextColor(theme.text, 'warning')"),
+    'carta sin discreto: palabra Oráculo/alcalde con tinta AA en temas claros');
+ok(!read('components/RenunciaResultBadge.tsx').includes('#d8b4fe')
+    && !read('components/RenunciaResultBadge.tsx').includes('#fcd34d')
+    && !read('components/MemoryRevealCard.tsx').includes('#f87171'),
+    'insignias Renuncia y pie Memoria sin pastel ilegible en claro');
+ok(!materialCss.includes('min-height: 40px') && !materialCss.includes('min-height: 2.5rem'),
+    'material: objetivos táctiles de 44px, no 40');
+ok(read('components/IdentityCard.tsx').includes("isHolding ? 'group' : 'button'")
+    && read('components/IdentityCard.tsx').includes('Recorre su contenido con el lector'),
+    'carta hold: TalkBack oye grupo etiquetado al revelar, sin tapar el contenido');
+ok(read('components/SwipeRevealCard.tsx').includes('pt-8 pb-28 px-6'),
+    'swipe: hueco inferior para que Ocultar/Siguiente no tapen el contenido');
+ok(read('components/manual/manualData.ts').includes('reposo del reloj')
+    && read('components/manual/manualData.ts').includes('diez minutos sin tocar'),
+    'manual: reposo del reloj y caducidad de pantalla explicados');
+ok(read('components/settings/settingsUtils.ts').includes('revisar carta')
+    && read('components/settings/settingsUtils.ts').includes('negro oled'),
+    'buscador de ajustes encuentra revisar carta y Negro OLED');
+ok(read('components/settings/VisualEngineSection.tsx').includes("inkOnBackground(tConfig, tConfig.text, 4.5, 'last')")
+    && !read('components/views/ResultsView.tsx').includes('aria-pressed={isHoldingDecrypt}'),
+    'selector de temas: nombre contra la parada inferior; Descifrar sin aria-pressed de toggle');
+ok(read('components/progression/PlayerProfileView.tsx').includes('max-h-[52dvh] overflow-y-auto')
+    && !read('components/progression/PlayerProfileView.tsx').includes('opacity: isLocked ? 0.75')
+    && !read('components/progression/PlayerProfileView.tsx').includes('opacity: trophy.unlocked ? 1 : 0.75'),
+    'ficha: héroe desplazable con texto grande y bloqueados legibles sin opacidad');
+ok(read('hooks/useGameState.ts').includes('validHints.includes(selectedHint)')
+    && read('hooks/useGameState.ts').indexOf('resolveCategoryId(selection.categoryName')
+        < read('hooks/useGameState.ts').indexOf('claimDecision(`arquitecto:'),
+    'decisiones: Oráculo solo pistas reales y Arquitecto valida antes de reclamar');
+ok(read('components/Background.tsx').includes("attributeFilter: ['data-motion']")
+    && read('components/Background.tsx').includes('performanceMode, reducedMotion'),
+    'fondo: movimiento reducido en caliente para el canvas montado');
 
 console.log(`\nInterfaz: ${checked - failures}/${checked} OK`);
 if (failures) process.exit(1);

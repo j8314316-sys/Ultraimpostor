@@ -461,7 +461,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
                             willChange: isDragging ? 'transform' : 'auto'
                         }}
                     >
-                        <div ref={revealedRef} tabIndex={-1} role="group" aria-label="Tu carta" className="h-full w-full py-8 px-6">
+                        <div ref={revealedRef} tabIndex={-1} role="group" aria-label="Tu carta" className="h-full w-full pt-8 pb-28 px-6">
                             {isRevealed && decisionContent ? (
                                 <div className="absolute inset-0">{decisionContent}</div>
                             ) : isRevealed ? (
