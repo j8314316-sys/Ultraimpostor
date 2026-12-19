@@ -26,6 +26,27 @@ export const CLOCK_REST_WAKE_LOCK_RELEASE_MS = 600_000;
 export const CLOCK_REST_SHIFT_MS = 60_000;
 
 /**
+ * Desvanecimiento del velo al entrar en reposo (pedido de Jose
+ * 2026-12-19: más suave que los 1,5 s lineales de la primera
+ * versión). 4 s con la curva in-out del sistema de movimiento
+ * (--ev-ease-in-out en index.css): arranca y aterriza sin tirón.
+ * Al despertar, fundido corto con ease-out: se siente inmediato
+ * al tocar, pero sin golpe. Movimiento reducido y modo ligero
+ * los acortan por CSS global (transition-duration !important).
+ */
+export const CLOCK_REST_FADE_IN_MS = 4_000;
+export const CLOCK_REST_FADE_OUT_MS = 600;
+
+/** El aviso «Toca para despertar» aparece cuando el velo ya casi
+ *  ha caído, y se va rápido al despertar: nada aparece de golpe. */
+export const CLOCK_REST_HINT_DELAY_MS = 1_600;
+export const CLOCK_REST_HINT_FADE_IN_MS = 2_000;
+export const CLOCK_REST_HINT_FADE_OUT_MS = 300;
+
+/** Desplazamiento anti-quemado: deriva lenta, no un paso. */
+export const CLOCK_REST_SHIFT_TRANSITION_MS = 4_000;
+
+/**
  * Posiciones del desplazamiento anti-quemado, en píxeles. Recorrido
  * corto y sin saltos bruscos entre pasos consecutivos: ningún píxel
  * queda encendido fijo y el movimiento no se nota de reojo.

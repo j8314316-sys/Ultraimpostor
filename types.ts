@@ -37,7 +37,7 @@ export type UiFontId = 'sora' | 'manrope' | 'jakarta' | 'figtree' | 'inter';
 /** Esquema del modo Material Design (M3): automático sigue la luz del tema guardado. */
 export type MaterialScheme = 'auto' | 'light' | 'dark';
 
-export type ThemeName = 'aura' | 'luminous' | 'silk_soul' | 'nebula_dream' | 'crystal_garden' | 'aurora_borealis' | 'liquid_gold' | 'luminescent_ocean' | 'zen_sunset' | 'midnight' | 'bond' | 'turing' | 'solar' | 'illojuan' | 'obsidian' | 'cyber' | 'material' | 'zenith' | 'protocol' | 'ethereal' | 'terminal84' | 'soft' | 'noir' | 'paper' | 'space' | 'nightclub' | 'clean_dark' | 'clean_light';
+export type ThemeName = 'aura' | 'luminous' | 'silk_soul' | 'nebula_dream' | 'crystal_garden' | 'aurora_borealis' | 'liquid_gold' | 'luminescent_ocean' | 'zen_sunset' | 'midnight' | 'bond' | 'turing' | 'solar' | 'illojuan' | 'obsidian' | 'cyber' | 'material' | 'zenith' | 'protocol' | 'ethereal' | 'terminal84' | 'soft' | 'noir' | 'paper' | 'space' | 'nightclub' | 'clean_dark' | 'clean_light' | 'oled';
 
 export interface CuratedCollection {
     id: string;

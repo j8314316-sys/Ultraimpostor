@@ -9,7 +9,7 @@ export const THEME_CATEGORIES: Record<ThemeCategory, ThemeName[]> = {
     oscuro: ['midnight', 'obsidian', 'space', 'zenith', 'bond', 'noir', 'protocol', 'ethereal'],
     vibrante: ['cyber', 'nightclub', 'solar', 'illojuan', 'material'],
     retro: ['terminal84', 'turing', 'paper', 'soft'],
-    'estático': ['clean_dark', 'clean_light']
+    'estático': ['clean_dark', 'oled', 'clean_light']
 };
 
 export const PREMIUM_THEMES: ThemeName[] = ['aura', 'luminous'];

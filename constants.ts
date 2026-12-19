@@ -59,7 +59,7 @@ export const CATEGORY_AFFINITY_GROUPS: Record<string, string[]> = Object.fromEnt
 
 // Contraste (tercera oleada): text/sub cumplen AA (≥4,5:1) y accent
 // ≥3:1 sobre la tarjeta efectiva (cardBg sobre el fondo, peor parada
-// del degradado) en los 28 temas. Si tocas un color, recalcula el
+// del degradado) en los 29 temas. Si tocas un color, recalcula el
 // ratio antes de darlo por bueno: los sub pastel sobre negro y los
 // degradados claros al final eran los fallos históricos.
 export const THEMES: Record<ThemeName, ThemeConfig> = {
@@ -425,6 +425,23 @@ export const THEMES: Record<ThemeName, ThemeConfig> = {
         font: "'Inter', sans-serif",
         border: "rgba(124, 140, 248, 0.18)",
         shadow: "0 4px 24px rgba(0, 0, 0, 0.5)",
+        particleType: 'none'
+    },
+    oled: {
+        // Negro puro de verdad: píxeles apagados en OLED. Superficies
+        // apenas por encima (blanco al 4 % sobre negro) solo para
+        // separar capas; dorado del velo sin brillos. Contraste:
+        // text 17,7:1, sub 8,4:1 y accent 9,0:1 sobre la tarjeta.
+        name: "Negro OLED",
+        bg: "#000000",
+        cardBg: "rgba(255, 255, 255, 0.04)",
+        accent: "#D4A94E", // Dorado del velo
+        text: "#F2F2F2",
+        sub: "#A8A8B0",
+        radius: "1.25rem",
+        font: "'Inter', sans-serif",
+        border: "rgba(212, 169, 78, 0.22)",
+        shadow: "0 4px 24px rgba(0, 0, 0, 0.6)",
         particleType: 'none'
     },
     clean_light: {
