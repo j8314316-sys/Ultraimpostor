@@ -1,6 +1,6 @@
 import { GamePlayer, CategoryData, SifonData, SifonDecision } from '../../types';
 import { shouldApplyDecision } from './decisionGuard';
-import { pickHints } from '../lexicon/wordSelection';
+import { impostorHintWord, pickHints } from '../lexicon/wordSelection';
 
 /**
  * PROTOCOLO SIFÓN
@@ -107,7 +107,7 @@ export const applySifonDecision = (
 
         updatedGameData = updatedGameData.map((p, index) => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : `PISTA: ${leaked[0]}`, isSiphoner: true, oracleChosen: false, oracleTriggered: false };
+                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0]), isSiphoner: true, oracleChosen: false, oracleTriggered: false };
             }
             if (p.isImp && index > activeImpIndex) {
                 // Aliado impostor que aún no ha revelado: queda sifonado.

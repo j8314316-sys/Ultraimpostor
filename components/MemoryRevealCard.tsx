@@ -80,7 +80,12 @@ export const MemoryRevealCard: React.FC<Props> = ({
         });
     }
     if (player.isImp && (player.isSiphoner || player.prismaChoice === 'overload')) {
-        badges.push({ label: `Tus pistas: ${player.word.replace(/^PISTAS?:\s*/, '')}`, icon: <Zap size={12} /> });
+        badges.push({
+            label: /sin pista/i.test(player.word)
+                ? 'Sin pistas esta ronda'
+                : `Tus pistas: ${player.word.replace(/^PISTAS?:\s*/, '')}`,
+            icon: <Zap size={12} />,
+        });
     }
     if (player.isSiphoned) {
         badges.push({ label: player.word, icon: <Eye size={12} /> });

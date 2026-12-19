@@ -660,8 +660,22 @@ export const generateSmartHint = (pair: CategoryData): string => {
     if (hints.length > 0) {
         return hints[Math.floor(Math.random() * hints.length)];
     }
-    return 'Sin pista en esta categoría';
+    return NO_CATEGORY_HINT;
 };
+
+/** Centinela de «esta categoría no tiene pistas» (categorías propias). */
+export const NO_CATEGORY_HINT = 'Sin pista en esta categoría';
+
+/**
+ * Campo `word` del impostor para una pista única. La ausencia de
+ * pista no se presenta como pista («PISTA: Sin pista en esta
+ * categoría» en la carta y en resultados, auditoría externa): va
+ * como estado explícito sin prefijo.
+ */
+export const impostorHintWord = (hint: string): string =>
+    hint === NO_CATEGORY_HINT
+        ? 'SIN PISTA EN ESTA CATEGORÍA'
+        : `PISTA: ${hint}`;
 
 /**
  * Hasta `count` pistas reales al azar, sin sesgo posicional del
@@ -674,7 +688,7 @@ export const pickHints = (pair: CategoryData, count: number): string[] =>
 
 export const generateVanguardHints = (pair: CategoryData): string => {
     const selected = pickHints(pair, 2);
-    if (selected.length === 0) return 'PISTA: Sin pista en esta categoría';
+    if (selected.length === 0) return impostorHintWord(NO_CATEGORY_HINT);
     if (selected.length === 1) return `PISTA: ${selected[0]}`;
     return `PISTAS: ${selected[0]} | ${selected[1]}`;
 };

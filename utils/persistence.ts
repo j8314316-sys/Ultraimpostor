@@ -58,6 +58,7 @@ import {
     normalizePlayerName,
     ownValue,
     rekeyByNormalizedName,
+    sanitizePlayerList,
     sanitizePlayers,
     setOwnProperty,
     statsKeyForName,
@@ -1646,26 +1647,15 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
     const gamePlayerNames = new Set(sanitizedGamePlayers.map(p => p.name));
     const gameData = sanitizedGamePlayers.map(p => {
         const record = p as unknown as Record<string, unknown>;
-        // Lista blanca de opcionales: heredar el spread crudo dejaba
-        // pasar partyRole/nexusPartners/leaked* corruptos que
-        // explotaban en la carta restaurada.
-        const {
-            partyRole: _pr, nexusPartners: _np, memoryWords: _mw,
-            leakedSifonHints: _ls, leakedPrismaHints: _lp,
-            isOracle: _io, isVanguardia: _iv, oracleChosen: _oc,
-            oracleTriggered: _ot, oracleHintChosen: _oh, isArchitect: _ia,
-            isAlcalde: _ial, isWitness: _iw, hasRejectedImpRole: _hr,
-            wasTransferred: _wt, isSiphoner: _is, isSiphoned: _isd,
-            isGlitchy: _ig, prismaChoice: _pc, memoryCorrectIndex: _mci,
-            vanguardiaExcludedCategory: _vec,
-            ...base
-        } = record;
-        void _pr; void _np; void _mw; void _ls; void _lp; void _io;
-        void _iv; void _oc; void _ot; void _oh; void _ia; void _ial;
-        void _iw; void _hr; void _wt; void _is; void _isd; void _ig;
-        void _pc; void _mci; void _vec;
+        // Lista blanca completa: el jugador restaurado se reconstruye
+        // solo con campos conocidos validados. Antes el resto salía
+        // de un ...base del objeto recuperado y cualquier propiedad
+        // inesperada sobrevivía al saneado (auditoría externa).
         return {
-            ...(base as unknown as GamePlayer),
+            id: p.id,
+            name: p.name,
+            ...(p.avatarIdx !== undefined ? { avatarIdx: p.avatarIdx } : {}),
+            ...(p.profileId ? { profileId: p.profileId } : {}),
             partyRole: PARTY_ROLES.includes(record.partyRole as string)
                 ? record.partyRole as GamePlayer['partyRole'] : undefined,
             // Nexus guarda NOMBRES de compañero (no IDs): solo gente
@@ -1721,7 +1711,7 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
     });
     if (gameData.length < 3) return null;
     const validIds = new Set(gameData.map(p => p.id));
-    const players = sanitizePlayers<Player>(data.players);
+    const players = sanitizePlayerList(data.players);
     const currentPlayerIndex = asInt(data.currentPlayerIndex, 0, 0, gameData.length - 1);
     const pendingNextIndex = typeof data.pendingNextIndex === 'number' &&
         Number.isInteger(data.pendingNextIndex) &&

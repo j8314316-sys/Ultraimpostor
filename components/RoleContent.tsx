@@ -222,7 +222,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                             style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: discreetMode ? theme.border : 'rgba(239,68,68,0.5)' }}>
                             {player.vanguardiaExcludedCategory
                                 ? `Te toca comenzar a hablar. La palabra no es de ${player.vanguardiaExcludedCategory}.`
-                                : player.word.includes('Sin pista')
+                                : /sin pista/i.test(player.word)
                                     ? 'Te toca comenzar a hablar. Esta categoría no tiene pistas'
                                     : player.oracleChosen
                                         ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'

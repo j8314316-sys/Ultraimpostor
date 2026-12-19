@@ -12,14 +12,14 @@ const { matchesSearch: matchesSettings, SECTION_KEYWORDS, searchNotices, hasSear
 const { runVocalisProtocol, vocalisWeight, vocalisImpostorStarterProbability, STARTER_IMPOSTOR_BIAS_FACTORS } = await importTs('utils/protocols/vocalis.ts');
 const { pickExcludedCategory, pickOracleExtraHint } = await importTs('utils/protocols/vanguardia.ts');
 const { sanitizeSettings } = await importTs('utils/persistence.ts');
-const { sanitizePlayers, truncateText } = await importTs('utils/identity.ts');
+const { sanitizePlayers, truncateText, cleanPlayerName, findDuplicatePlayer } = await importTs('utils/identity.ts');
 const { sanitizeInProgressRound } = await importTs('utils/persistence.ts');
 const { getPlayerInitials } = await importTs('utils/playerHelpers.ts');
 const { getTheme, THEMES } = await importTs('constants.ts');
 const { mergePendingUnlocks, MAX_PENDING_UNLOCKS } = await importTs('utils/progression/unlockQueue.ts');
 const { pruneProfiles, sanitizeProfiles, sanitizeSettingsPresets, sanitizeCategoryPresets } = await importTs('utils/persistence.ts');
 const { resolveCategoryIdsWithReport } = await importTs('utils/categoryId.ts');
-const { pickHints } = await importTs('utils/lexicon/wordSelection.ts');
+const { pickHints, impostorHintWord, generateVanguardHints, NO_CATEGORY_HINT } = await importTs('utils/lexicon/wordSelection.ts');
 const { impostorHintLabel } = await importTs('utils/resultsLabels.ts');
 const { nightSummaryShareText } = await importTs('utils/nightSummary.ts');
 
@@ -509,6 +509,42 @@ check('compartir resumen de Falsa Alarma dice «sin impostor», sin hueco',
         hits('háptica').includes('revelacion') &&
         hits('impulso').includes('categorias') &&
         hits('prestigio').includes('estadisticas'));
+}
+
+// Auditoría externa 2026-12-19: nombre con el mismo límite al crear
+// y al recuperar; ronda restaurada sin propiedades ajenas; ausencia
+// de pista sin presentarse como pista.
+{
+    const longA = 'Á'.repeat(40) + 'X';
+    const longB = 'Á'.repeat(40) + 'Y';
+    const family = '👨‍👩‍👧‍👦';
+    check('nombre: crear y recuperar truncan igual a 40 grafemas',
+        cleanPlayerName(longA) === cleanPlayerName(longB) &&
+        sanitizePlayers([{ id: '1', name: longA }, { id: '2', name: longB }]).length === 1 &&
+        findDuplicatePlayer([{ id: '1', name: cleanPlayerName(longA) }], cleanPlayerName(longB)) !== undefined &&
+        cleanPlayerName(`María ${family.repeat(50)}`).includes(family));
+    const restored = sanitizeInProgressRound({
+        pendingRound: { id: 'r-audit', categoryId: 'animales',
+            wordPair: { civ: 'Perro', imp: 'Gato', hints: ['Ladra'] },
+            initialWordPair: { civ: 'Perro', imp: 'Gato' } },
+        gameData: [1, 2, 3].map(i => ({ id: 'p' + i, name: 'Jug' + i,
+            word: i === 1 ? 'PISTA: Ladra' : 'Perro', realWord: 'Perro',
+            isImp: i === 1, category: 'animales', evil: 'x',
+            secretExtra: { a: 1 }, constructor: 'y' })),
+        players: [1, 2, 3].map(i => ({ id: 'p' + i, name: 'Jug' + i, evil: 'x' })),
+        currentPlayerIndex: 0,
+    });
+    check('ronda restaurada: lista blanca, sin propiedades inesperadas',
+        restored !== null &&
+        restored.gameData.every(p => !('evil' in p) && !('secretExtra' in p) &&
+            !Object.prototype.hasOwnProperty.call(p, 'constructor')) &&
+        restored.players.every(p => !('evil' in p)));
+    check('sin pista: estado explícito, nunca «PISTA: Sin pista…»',
+        impostorHintWord(NO_CATEGORY_HINT) === 'SIN PISTA EN ESTA CATEGORÍA' &&
+        impostorHintWord('Ladra') === 'PISTA: Ladra' &&
+        generateVanguardHints({ civ: 'X', imp: 'Y', hints: [] }) === 'SIN PISTA EN ESTA CATEGORÍA' &&
+        impostorHintLabel('SIN PISTA EN ESTA CATEGORÍA') === 'Sin pista en esta categoría' &&
+        impostorHintLabel('PISTA: Sin pista en esta categoría') === 'Sin pista en esta categoría');
 }
 
 if (failures > 0) { console.log(`Puro: ${failures} FALLOS`); process.exit(1); }

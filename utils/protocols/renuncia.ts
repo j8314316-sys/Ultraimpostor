@@ -1,6 +1,6 @@
 import { Player, InfinityVault, RenunciaData, RenunciaDecision, GamePlayer, CategoryData, GameState } from '../../types';
 import { getVault } from '../core/vault';
-import { generateSmartHint } from '../lexicon/wordSelection';
+import { generateSmartHint, impostorHintWord } from '../lexicon/wordSelection';
 import { statsKeyForName } from '../identity';
 import { calculateRenunciaProbabilityValue, streakWeight } from '../core/balance';
 import { shouldApplyDecision } from './decisionGuard';
@@ -138,9 +138,9 @@ const asImpostorAfterRenuncia = (
     role: 'Impostor' as const,
     word: candidate.word.startsWith('PISTAS:')
         ? `PISTA: ${candidate.word.replace(/^PISTAS:\s*/, '').split(' | ')[0]}`
-        : candidate.word.startsWith('PISTA:')
+        : candidate.word.startsWith('PISTA:') || /^SIN PISTA/i.test(candidate.word)
             ? candidate.word
-            : useHintMode ? `PISTA: ${generateSmartHint(wordPair)}` : 'ERES EL IMPOSTOR',
+            : useHintMode ? impostorHintWord(generateSmartHint(wordPair)) : 'ERES EL IMPOSTOR',
     oracleChosen: !!candidate.oracleChosen,
     oracleTriggered: !!candidate.oracleTriggered,
     isVanguardia: false, vanguardiaExcludedCategory: undefined,
