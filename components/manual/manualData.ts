@@ -142,7 +142,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Oráculo',
-        content: 'Un civil que, en su turno y dentro de su carta, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia), además de la elegida recibe una extra.\n\nRequiere el modo Pistas. Para que la pista llegue a tiempo, el Oráculo siempre va antes del primer impostor en el orden de revelado y con al menos un jugador de margen, nunca justo delante; su aparición es probabilística, así que si el impostor va de los primeros puede no haber Oráculo esa ronda, y que no salga no demuestra dónde va el impostor. Nadie anuncia quién es el Oráculo ni qué pista eligió; como mucho, la mesa puede fijarse en quién tardó más en su turno.',
+        content: 'Un civil que, en su turno y dentro de su carta, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia con segunda pista), además de la elegida recibe una extra sorteada; con categoría excluida conserva la elegida y sabe una categoría a la que la palabra no pertenece.\n\nRequiere el modo Pistas. Para que la pista llegue a tiempo, el Oráculo siempre va antes del primer impostor en el orden de revelado y con al menos un jugador de margen, nunca justo delante; su aparición es probabilística, así que si el impostor va de los primeros puede no haber Oráculo esa ronda, y que no salga no demuestra dónde va el impostor. Nadie anuncia quién es el Oráculo ni qué pista eligió; como mucho, la mesa puede fijarse en quién tardó más en su turno.',
       },
       {
         title: 'Magistrado (alcalde)',
@@ -157,7 +157,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Vanguardia',
-        content: 'Si el jugador sugerido para empezar a hablar resulta ser impostor, recibe una pista extra (dos en vez de una) para compensar que abre la conversación sin saber la palabra. Requiere el modo Pistas.',
+        content: 'Si el jugador sugerido para empezar a hablar resulta ser impostor, recibe una compensación por abrir la conversación sin saber la palabra: una segunda pista, o saber una categoría a la que la palabra no pertenece, según lo elegido en Ajustes → Juego → Quién empieza. Requiere el modo Pistas.',
       },
       {
         title: 'Testigo (Renuncia)',
@@ -205,7 +205,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Vanguardia',
-        content: 'Pista extra para el impostor si le toca ser el iniciador sugerido. Requiere Pistas.',
+        content: 'Compensación para el impostor si le toca ser el iniciador sugerido: segunda pista o categoría excluida, a elegir en Ajustes → Juego → Quién empieza. Requiere Pistas.',
       },
       {
         title: 'Nexus',
@@ -249,7 +249,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Vocalis: el iniciador sugerido',
-        content: 'Vocalis sugiere quién podría empezar a hablar. Es un sorteo con memoria: quien empezó en la ronda anterior casi nunca repite, quien empezó hace dos o tres rondas tiene menos probabilidad, y quien lleva más de diez rondas sin empezar tiene el triple. Sigue siendo probabilístico: no garantiza una rotación completa ni se puede predecir.\n\nLa sugerencia es para romper el hielo y la mesa puede empezar por quien quiera, pero la app asume que se siguió: el historial cuenta al iniciador sugerido de cada ronda como quien efectivamente empezó a hablar, y sobre esa base evita repetirle.',
+        content: 'Vocalis sugiere quién podría empezar a hablar. Es un sorteo con memoria: quien empezó en la ronda anterior casi nunca repite, quien empezó hace dos o tres rondas tiene menos probabilidad, y quien lleva más de diez rondas sin empezar tiene el triple. Sigue siendo probabilístico: no garantiza una rotación completa ni se puede predecir.\n\nLa sugerencia es para romper el hielo y la mesa puede empezar por quien quiera, pero la app asume que se siguió: el historial cuenta al iniciador sugerido de cada ronda como quien efectivamente empezó a hablar, y sobre esa base evita repetirle.\n\nDe fábrica el sorteo no mira el reparto: que empiece el impostor es tan probable como su proporción en la mesa. En Ajustes → Juego → Quién empieza podéis bajar o subir esa probabilidad para cuando Vanguardia no compensa; si la mesa conoce el ajuste, quién empieza empieza a decir algo sobre su rol, así que es una decisión de mesa, no un truco secreto.',
       }
     ]
   },

@@ -46,6 +46,7 @@ import { sanitizeMemoryTimeMultiplier } from './memoryTime';
 import {
     CATEGORIES_DATA,
     CATEGORY_ID_SET,
+    categoryDisplayName,
     canonicalCategoryCivCount,
     isCategoryCatalogLoaded,
     isCustomCategoryId,
@@ -1202,6 +1203,16 @@ export const sanitizeSettings = (
         architectMode: bool('architectMode'),
         oracleMode: bool('oracleMode'),
         vanguardiaMode: bool('vanguardiaMode'),
+        starterImpostorBias: asEnum(
+            s.starterImpostorBias,
+            ['very_low', 'low', 'normal', 'high', 'very_high'] as const,
+            defaults.starterImpostorBias ?? 'normal'
+        ),
+        vanguardiaCompensation: asEnum(
+            s.vanguardiaCompensation,
+            ['second_hint', 'excluded_category'] as const,
+            defaults.vanguardiaCompensation ?? 'second_hint'
+        ),
         nexusMode: bool('nexusMode'),
         passPhoneMode: bool('passPhoneMode'),
         shuffleEnabled: bool('shuffleEnabled'),
@@ -1633,12 +1644,13 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             isAlcalde: _ial, isWitness: _iw, hasRejectedImpRole: _hr,
             wasTransferred: _wt, isSiphoner: _is, isSiphoned: _isd,
             isGlitchy: _ig, prismaChoice: _pc, memoryCorrectIndex: _mci,
+            vanguardiaExcludedCategory: _vec,
             ...base
         } = record;
         void _pr; void _np; void _mw; void _ls; void _lp; void _io;
         void _iv; void _oc; void _ot; void _oh; void _ia; void _ial;
         void _iw; void _hr; void _wt; void _is; void _isd; void _ig;
-        void _pc; void _mci;
+        void _pc; void _mci; void _vec;
         return {
             ...(base as unknown as GamePlayer),
             partyRole: PARTY_ROLES.includes(record.partyRole as string)
@@ -1659,6 +1671,14 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
             leakedPrismaHints: stringList(record.leakedPrismaHints, 4),
             isOracle: asBool(record.isOracle),
             isVanguardia: asBool(record.isVanguardia),
+            // Solo con Vanguardia y nunca la categoría real: un dato
+            // corrupto no debe decirle al impostor una mentira.
+            vanguardiaExcludedCategory: asBool(record.isVanguardia) &&
+                typeof record.vanguardiaExcludedCategory === 'string' &&
+                record.vanguardiaExcludedCategory.trim() &&
+                record.vanguardiaExcludedCategory.trim() !== categoryDisplayName(categoryId)
+                ? record.vanguardiaExcludedCategory.trim().slice(0, 80)
+                : undefined,
             oracleChosen: asBool(record.oracleChosen),
             oracleTriggered: asBool(record.oracleTriggered),
             oracleHintChosen: asBool(record.oracleHintChosen),

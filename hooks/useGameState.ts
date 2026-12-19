@@ -17,6 +17,7 @@ import { generateArchitectOptions, nextRotationCategory, realHints } from '../ut
 import { applyRenunciaDecision } from '../utils/protocols/renuncia';
 import { applySifonDecision } from '../utils/protocols/sifon';
 import { applyPrismaDecision } from '../utils/protocols/prisma';
+import { pickOracleExtraHint } from '../utils/protocols/vanguardia';
 import { clearedDebugForces, hasArmedDebugForces } from '../utils/debugForces';
 import {
     CANONICAL_CATEGORIES_DATA,
@@ -110,6 +111,8 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     architectMode: false,
     oracleMode: false,
     vanguardiaMode: false,
+    starterImpostorBias: 'normal',
+    vanguardiaCompensation: 'second_hint',
     nexusMode: false,
     // Puerta neutra activada de fábrica: entre jugador y jugador
     // (y antes del primero) solo se ve «Pasa el móvil a X».
@@ -964,6 +967,8 @@ export const useGameState = () => {
                 useArchitectMode: prev.settings.architectMode,
                 useOracleMode: prev.settings.oracleMode,
                 useVanguardiaMode: prev.settings.vanguardiaMode,
+                starterImpostorBias: prev.settings.starterImpostorBias,
+                vanguardiaCompensation: prev.settings.vanguardiaCompensation,
                 useNexusMode: prev.settings.nexusMode,
                 useRenunciaMode: prev.settings.renunciaMode,
                 useMagistradoMode: prev.settings.protocolMagistrado,
@@ -1130,6 +1135,8 @@ export const useGameState = () => {
             hintMode: pending.hintMode,
             memoryModeConfig: pending.memoryModeConfig,
             oracleHint: pending.oracleHint,
+            vanguardiaCompensation: prev.settings.vanguardiaCompensation,
+            selectedCategoryIds: prev.settings.selectedCategories,
         });
 
         let oracleSetup = prev.oracleSetup;
@@ -1172,7 +1179,12 @@ export const useGameState = () => {
         const pending = prev.pendingRound;
         if (!pending || pending.oracleHint) return null;
         if (!claimDecision(`oraculo:${pending.id}`)) return null;
-        const extraHint = realHints(pending.wordPair).find(h => h !== selectedHint);
+        // Extra de Vanguardia sorteada (no la primera del catálogo)
+        // y solo con la compensación de segunda pista; con categoría
+        // excluida el iniciador conserva su pista compartida.
+        const extraHint = prev.settings.vanguardiaCompensation === 'excluded_category'
+            ? undefined
+            : pickOracleExtraHint(realHints(pending.wordPair), selectedHint);
         // Categoría sin pistas: el Oráculo solo continuó, no eligió
         // nada; marcar oracleChosen diría al impostor que su pista
         // fue elegida a mano cuando no había ninguna que elegir.

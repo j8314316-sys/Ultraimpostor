@@ -68,6 +68,8 @@ export const SECTION_KEYWORDS = {
         'fiesta party alcohol sin alcohol intensidad retos voz altavoz mensajes frecuencia aperitivo hora punta after hours resaca camarero vip alguacil bufon cronista anfitrion roles sociales brindis hidratacion agua pausa',
     magistrado:
         'magistrado alcalde minimo jugadores protocolo desempate mesa',
+    vocalis:
+        'vocalis vanguardia quien empieza iniciador sugerido comenzar hablar probabilidad impostor segunda pista categoria excluida compensacion',
     revelacion:
         'revelacion cartas mantener deslizar hold swipe sensibilidad velocidad pulsar consulta de rol modo discreto secreto haptico haptica vibracion metodo',
     memoria:

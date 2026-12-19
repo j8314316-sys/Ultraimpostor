@@ -157,7 +157,7 @@ export const applyPrismaDecision = (
                     prismaChoice: 'eclipse',
                     oracleChosen: false,
                     oracleTriggered: false,
-                    isVanguardia: false
+                    isVanguardia: false, vanguardiaExcludedCategory: undefined
                 };
             }
             return p;

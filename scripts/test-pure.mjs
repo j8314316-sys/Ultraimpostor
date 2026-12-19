@@ -9,7 +9,9 @@ const { buildOracleOptions } = await importTs('utils/oracleHints.ts');
 const { parseColor, withAlpha, readableOn, contrastRatio, alertTextColor, readableOnDark, readableAccent } = await importTs('utils/color.ts');
 const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
 const { matchesSearch: matchesSettings, SECTION_KEYWORDS, searchNotices, hasSearchResults } = await importTs('components/settings/settingsUtils.ts');
-const { runVocalisProtocol, vocalisWeight } = await importTs('utils/protocols/vocalis.ts');
+const { runVocalisProtocol, vocalisWeight, vocalisImpostorStarterProbability, STARTER_IMPOSTOR_BIAS_FACTORS } = await importTs('utils/protocols/vocalis.ts');
+const { pickExcludedCategory, pickOracleExtraHint } = await importTs('utils/protocols/vanguardia.ts');
+const { sanitizeSettings } = await importTs('utils/persistence.ts');
 const { sanitizePlayers, truncateText } = await importTs('utils/identity.ts');
 const { sanitizeInProgressRound } = await importTs('utils/persistence.ts');
 const { getPlayerInitials } = await importTs('utils/playerHelpers.ts');
@@ -178,6 +180,82 @@ check('vocalis favorece a quien nunca empezó (clave estable)', pabloStarts > 80
         manual.includes('la app asume que se siguió') &&
         manual.includes('«Puede empezar»') &&
         !manual.includes('si queréis, puede empezar'));
+}
+// Ajustes de Jose (2026-12-19): sesgo del iniciador impostor sin
+// Vanguardia y compensación Vanguardia elegible.
+{
+    // Probabilidad resultante, escenario canónico pesos igualados:
+    // k·m/(k·m+n−k). Normal = k/n exacto en todas las mesas.
+    let normalOk = true;
+    for (let n = 4; n <= 8; n++) for (const k of [1, 2]) {
+        if (Math.abs(vocalisImpostorStarterProbability(n, k, 'normal') - k / n) > 1e-12) normalOk = false;
+    }
+    check('sesgo iniciador: Normal = k/n exacto (mesas 4-8, k=1-2)', normalOk);
+    check('sesgo iniciador: cifras por nivel en 6/1',
+        Math.abs(vocalisImpostorStarterProbability(6, 1, 'very_low') * 100 - 4.76) < 0.01 &&
+        Math.abs(vocalisImpostorStarterProbability(6, 1, 'low') * 100 - 9.09) < 0.01 &&
+        Math.abs(vocalisImpostorStarterProbability(6, 1, 'high') * 100 - 28.57) < 0.01 &&
+        Math.abs(vocalisImpostorStarterProbability(6, 1, 'very_high') * 100 - 44.44) < 0.01 &&
+        STARTER_IMPOSTOR_BIAS_FACTORS.normal === 1);
+    // Neutro idéntico a hoy: misma secuencia de azar, mismo elegido
+    // con y sin pasar impostores/nivel normal.
+    const seq = [0.42, 0.1, 0.9, 0.3, 0.7, 0.2, 0.55, 0.05, 0.8, 0.35, 0.65, 0.15];
+    const runSeeded = (opts) => {
+        let i = 0; const orig = Math.random;
+        Math.random = () => seq[i++ % seq.length];
+        try {
+            const six = ['A', 'B', 'C', 'D', 'E', 'F'].map((name, j) => ({ id: `p${j}`, name }));
+            return runVocalisProtocol(six, { lastStartingPlayers: [] }, false, opts)?.id;
+        } finally { Math.random = orig; }
+    };
+    check('sesgo iniciador: neutro idéntico al sorteo de siempre',
+        runSeeded({}) === runSeeded({ impostorIds: ['p0'], starterImpostorBias: 'normal' }));
+    // Monte Carlo: el sesgo mueve la frecuencia hacia la fórmula.
+    const six = ['A', 'B', 'C', 'D', 'E', 'F'].map((name, j) => ({ id: `p${j}`, name }));
+    let impStarts = 0; const N = 4000;
+    for (let i = 0; i < N; i++) {
+        if (runVocalisProtocol(six, { lastStartingPlayers: [] }, false,
+            { impostorIds: ['p0'], starterImpostorBias: 'very_low' })?.id === 'p0') impStarts++;
+    }
+    check('sesgo iniciador: Muy baja en 6/1 ≈4,8 % (Monte Carlo)',
+        impStarts / N > 0.02 && impStarts / N < 0.08);
+    // Categoría excluida: nunca la real; con selección ≥3 sale de la
+    // selección; con 2 sale de fuera (no revela por eliminación).
+    const all = ['a', 'b', 'c', 'd', 'e', 'f'];
+    let exclOk = true;
+    for (let i = 0; i < 500; i++) {
+        const r = () => (i % 97) / 97;
+        const e1 = pickExcludedCategory('a', ['a', 'b', 'c'], all, r);
+        const e2 = pickExcludedCategory('a', ['a', 'b'], all, r);
+        const e3 = pickExcludedCategory('a', [], all, r);
+        if (e1 === 'a' || !['b', 'c'].includes(e1)) exclOk = false;
+        if (e2 === 'a' || e2 === 'b') exclOk = false;
+        if (e3 === 'a' || !all.includes(e3)) exclOk = false;
+    }
+    check('vanguardia: categoría excluida nunca es la real ni revela con 2', exclOk);
+    // Extra del Oráculo sorteada: salen las dos opciones posibles.
+    const extras = new Set();
+    for (let i = 0; i < 200; i++) extras.add(pickOracleExtraHint(['X', 'Y', 'Z'], 'X'));
+    check('vanguardia: extra del Oráculo sorteada, no primera del catálogo',
+        extras.has('Y') && extras.has('Z') && !extras.has('X'));
+    // Saneado: defecto neutro/segunda pista y corrupto cae a defecto.
+    const defaults = { starterImpostorBias: 'normal', vanguardiaCompensation: 'second_hint', memoryModeConfig: {} };
+    const clean = sanitizeSettings({ starterImpostorBias: 'basura', vanguardiaCompensation: 42 }, defaults);
+    const kept = sanitizeSettings({ starterImpostorBias: 'low', vanguardiaCompensation: 'excluded_category' }, defaults);
+    check('ajustes quién empieza: saneado con defecto neutro',
+        clean.starterImpostorBias === 'normal' &&
+        clean.vanguardiaCompensation === 'second_hint' &&
+        kept.starterImpostorBias === 'low' &&
+        kept.vanguardiaCompensation === 'excluded_category');
+    // Textos: la caja no promete pista adicional con una sola y la
+    // excluida se dice en claro; ajustes explican el coste.
+    const role = fs.readFileSync(new URL('../components/RoleContent.tsx', import.meta.url), 'utf8');
+    const section = fs.readFileSync(new URL('../components/settings/VocalisSection.tsx', import.meta.url), 'utf8');
+    check('vanguardia: carta honesta y ajustes con coste explicado',
+        role.includes('La palabra no es de') &&
+        role.includes("player.word.startsWith('PISTAS:')") &&
+        section.includes('quién empieza empieza a decir algo sobre su rol') &&
+        section.includes('Categoría excluida'));
 }
 // Saneado adversarial de jugadores.
 const cleaned = sanitizePlayers([

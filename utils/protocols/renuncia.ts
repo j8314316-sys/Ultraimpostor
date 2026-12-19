@@ -109,7 +109,7 @@ const asCivilAfterRenuncia = (p: GamePlayer, extra: Partial<GamePlayer>): GamePl
     isImp: false,
     role: 'Civil' as const,
     word: p.realWord,
-    isVanguardia: false,
+    isVanguardia: false, vanguardiaExcludedCategory: undefined,
     oracleChosen: false,
     oracleTriggered: false,
     nexusPartners: undefined,
@@ -143,7 +143,7 @@ const asImpostorAfterRenuncia = (
             : useHintMode ? `PISTA: ${generateSmartHint(wordPair)}` : 'ERES EL IMPOSTOR',
     oracleChosen: !!candidate.oracleChosen,
     oracleTriggered: !!candidate.oracleTriggered,
-    isVanguardia: false,
+    isVanguardia: false, vanguardiaExcludedCategory: undefined,
     ...extra,
 });
 

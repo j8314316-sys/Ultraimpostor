@@ -220,11 +220,15 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                     <div className="mt-2 flex flex-col items-center animate-in fade-in zoom-in duration-300">
                         <p className="text-xs font-black uppercase tracking-wide text-center max-w-[240px] leading-tight p-2 rounded border"
                             style={{ color: theme.text, backgroundColor: theme.cardBg, borderColor: discreetMode ? theme.border : 'rgba(239,68,68,0.5)' }}>
-                            {player.word.includes('Sin pista')
-                                ? 'Te toca comenzar a hablar. Esta categoría no tiene pistas'
-                                : player.oracleChosen
-                                    ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'
-                                    : 'Te toca comenzar a hablar: tienes una pista adicional.'}
+                            {player.vanguardiaExcludedCategory
+                                ? `Te toca comenzar a hablar. La palabra no es de ${player.vanguardiaExcludedCategory}.`
+                                : player.word.includes('Sin pista')
+                                    ? 'Te toca comenzar a hablar. Esta categoría no tiene pistas'
+                                    : player.oracleChosen
+                                        ? 'Te toca comenzar a hablar. Tu pista la eligió el Oráculo'
+                                        : player.word.startsWith('PISTAS:')
+                                            ? 'Te toca comenzar a hablar: tienes una pista adicional.'
+                                            : 'Te toca comenzar a hablar.'}
                         </p>
                     </div>
                 )}
