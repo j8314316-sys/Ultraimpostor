@@ -1381,10 +1381,8 @@
   border-radius: 999px !important;
   box-shadow: var(--md-elev-1) !important;
 }
-[data-material="on"] .md-decrypt-progress {
-  background: var(--md-tertiary) !important;
-  border-radius: 999px !important;
-  opacity: 0.35;
+[data-material="on"] .md-decrypt-ring {
+  stroke: var(--md-tertiary) !important;
 }
 [data-material="on"] .md-decrypt-icon {
   background-color: var(--md-tertiary) !important;

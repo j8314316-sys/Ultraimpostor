@@ -45,7 +45,7 @@ check('withAlpha sobre hex y sobre inválido',
 check('readableOn claro/oscuro y contraste máximo',
     readableOn('#ffffff') === '#000000' && readableOn('#000000') === '#ffffff' &&
     contrastRatio('#000000', '#ffffff') > 20);
-// Avisos por tema (bloque 1, 2026-12-14): en los 28 temas, el color
+// Avisos por tema (bloque 1, 2026-12-14): en los 29 temas, el color
 // de aviso se lee sobre el extremo de su lado (tarjeta clara si el
 // texto del tema es oscuro, oscura si es claro) y readableOnDark
 // deja cualquier acento/rango legible sobre el panel casi negro.
@@ -63,7 +63,7 @@ check('readableOn claro/oscuro y contraste máximo',
     for (const rankColor of ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#4b5563', 'basura']) {
         if (contrastRatio(readableOnDark(rankColor), '#0a0a0a') < 4.5) darkOk = false;
     }
-    check('alertTextColor ≥4,5:1 en los 28 temas (4 tipos)', alertOk);
+    check('alertTextColor ≥4,5:1 en los 29 temas (4 tipos)', alertOk);
     // Acento como texto pequeño (bloque 4): readableAccent ≥4,5:1
     // contra la tarjeta efectiva (cardBg sobre cada parada del fondo).
     let accentOk = true;
@@ -78,7 +78,7 @@ check('readableOn claro/oscuro y contraste máximo',
             if (contrastRatio(fg, eff) < 4.5) accentOk = false;
         }
     }
-    check('readableAccent ≥4,5:1 en los 28 temas', accentOk);
+    check('readableAccent ≥4,5:1 en los 29 temas', accentOk);
     check('readableOnDark ≥4,5:1 para acentos y rangos oscuros', darkOk);
 }
 // Buscador sin acentos.

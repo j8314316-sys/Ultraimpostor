@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { GameState, ThemeConfig, PlayerProgression } from '../../types';
-import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ChevronDown, ArrowRight, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play } from 'lucide-react';
+import { Eye, AlertTriangle, Ghost, Clock, Beer, RotateCcw, Crown, Zap, Network, Menu, BatteryWarning, X, ChevronLeft, ChevronDown, Flame, Activity, FileText, Sparkles, Compass, Moon, Pause, Play, Fingerprint } from 'lucide-react';
 import { playerColor } from '../../constants';
 import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 
@@ -12,6 +12,14 @@ import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
 import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 import { useClockRest } from '../../hooks/useClockRest';
+import {
+    CLOCK_REST_FADE_IN_MS,
+    CLOCK_REST_FADE_OUT_MS,
+    CLOCK_REST_HINT_DELAY_MS,
+    CLOCK_REST_HINT_FADE_IN_MS,
+    CLOCK_REST_HINT_FADE_OUT_MS,
+    CLOCK_REST_SHIFT_TRANSITION_MS,
+} from '../../utils/clockRest';
 import { categoryDisplayName } from '../../categories';
 import { vibrate } from '../../utils/haptics';
 import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
@@ -31,19 +39,27 @@ interface Props {
 }
 
 // --- DÍGITO DEL RELOJ: directo, sin flip ni retraso de 300 ms ---
-const ClockDigit: React.FC<{ value: number; theme: ThemeConfig }> = memo(({ value, theme }) => (
+// Tamaño con presencia (Jose, 2026-12-19): a 412 px el dígito pasa
+// de ~37×49 px (y escala 0,9) a ~64×87 px en MM:SS. Con horas
+// (HH:MM:SS, seis dígitos) entra el tamaño compacto ~47×64 px para
+// no desbordar los 380 px útiles; ambos con tabular-nums.
+const ClockDigit: React.FC<{ value: number; theme: ThemeConfig; compact?: boolean }> = memo(({ value, theme, compact }) => (
     <div
-        className="relative overflow-hidden rounded-xl sm:rounded-2xl flex items-center justify-center"
+        className="relative overflow-hidden rounded-2xl sm:rounded-3xl flex items-center justify-center shrink-0"
         style={{
-            width: 'clamp(2.25rem, 9vw, 3.5rem)',
-            height: 'clamp(3rem, 12vw, 5rem)',
+            width: compact ? 'clamp(2.6rem, 11.5vw, 3.8rem)' : 'clamp(3.4rem, 15.5vw, 5rem)',
+            height: compact ? 'clamp(3.6rem, 15.5vw, 5.2rem)' : 'clamp(4.6rem, 21vw, 6.8rem)',
             backgroundColor: theme.cardBg,
             border: `1px solid ${theme.border}`,
         }}
     >
         <span
-            className="text-3xl sm:text-6xl font-black ev-nums"
-            style={{ color: theme.text, fontFamily: "'JetBrains Mono', monospace" }}
+            className="font-black ev-nums leading-none"
+            style={{
+                color: theme.text,
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: compact ? 'clamp(2rem, 9.5vw, 3.2rem)' : 'clamp(2.6rem, 12.5vw, 4.2rem)',
+            }}
         >
             {value}
         </span>
@@ -120,28 +136,28 @@ const AmbientClock: React.FC<{
     return (
         <div className="flex flex-col items-center gap-3">
             <div
-                className="relative flex items-center justify-center gap-1 sm:gap-2 scale-90 sm:scale-100 transition-transform"
+                className="relative flex items-center justify-center gap-1.5 sm:gap-2 max-w-full"
                 role="timer"
                 aria-label={`Reloj ambiental: ${hh > 0 ? `${hh} hora${hh === 1 ? '' : 's'}, ` : ''}${mm} minuto${mm === 1 ? '' : 's'} y ${ss} segundo${ss === 1 ? '' : 's'}`}
             >
                 {hh > 0 && (
                     <>
-                        <ClockDigit value={Math.floor(hh / 10)} theme={theme} />
-                        <ClockDigit value={hh % 10} theme={theme} />
-                        <div aria-hidden="true" className="flex flex-col gap-1.5 sm:gap-2 px-1">
-                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full" style={{ backgroundColor: theme.accent }} />
-                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full delay-500" style={{ backgroundColor: theme.accent }} />
+                        <ClockDigit value={Math.floor(hh / 10)} theme={theme} compact />
+                        <ClockDigit value={hh % 10} theme={theme} compact />
+                        <div aria-hidden="true" className="flex flex-col gap-2.5 sm:gap-3 px-0.5 shrink-0">
+                            <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full" style={{ backgroundColor: theme.accent }} />
+                            <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full delay-500" style={{ backgroundColor: theme.accent }} />
                         </div>
                     </>
                 )}
-                <ClockDigit value={Math.floor(mm / 10)} theme={theme} />
-                <ClockDigit value={mm % 10} theme={theme} />
-                <div aria-hidden="true" className="flex flex-col gap-1.5 sm:gap-2 px-1">
-                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full" style={{ backgroundColor: theme.accent }} />
-                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full delay-500" style={{ backgroundColor: theme.accent }} />
+                <ClockDigit value={Math.floor(mm / 10)} theme={theme} compact={hh > 0} />
+                <ClockDigit value={mm % 10} theme={theme} compact={hh > 0} />
+                <div aria-hidden="true" className="flex flex-col gap-2.5 sm:gap-3 px-0.5 shrink-0">
+                    <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full" style={{ backgroundColor: theme.accent }} />
+                    <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full delay-500" style={{ backgroundColor: theme.accent }} />
                 </div>
-                <ClockDigit value={Math.floor(ss / 10)} theme={theme} />
-                <ClockDigit value={ss % 10} theme={theme} />
+                <ClockDigit value={Math.floor(ss / 10)} theme={theme} compact={hh > 0} />
+                <ClockDigit value={ss % 10} theme={theme} compact={hh > 0} />
             </div>
             {(pausedExternally || manuallyPaused) && (
                 <p className="text-xs font-semibold text-center" style={{ color: theme.text }} role="status">
@@ -550,16 +566,31 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
                 {/* Reposo del reloj: velo de atenuado + aviso. El velo
                     no captura toques; el primer toque despierta en el
-                    contenedor. TalkBack lo oye por el status. */}
+                    contenedor. TalkBack lo oye por el status.
+                    Desvanecimiento suave (Jose, 2026-12-19): entrada
+                    larga con in-out, despertar corto con ease-out
+                    para sentirse inmediato sin golpe; el aviso
+                    aparece cuando el velo ya casi ha caído. */}
                 <div
                     aria-hidden="true"
-                    className="fixed inset-0 z-40 pointer-events-none bg-black transition-opacity duration-[1500ms]"
-                    style={{ opacity: clockRest.resting ? 0.85 : 0 }}
+                    className="fixed inset-0 z-40 pointer-events-none bg-black transition-opacity"
+                    style={{
+                        opacity: clockRest.resting ? 0.85 : 0,
+                        transitionDuration: `${clockRest.resting ? CLOCK_REST_FADE_IN_MS : CLOCK_REST_FADE_OUT_MS}ms`,
+                        transitionTimingFunction: clockRest.resting
+                            ? 'var(--ev-ease-in-out)'
+                            : 'var(--ev-ease-out)',
+                    }}
                 />
                 <p
                     aria-hidden="true"
-                    className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-50 text-center text-xs font-semibold text-white/40 pointer-events-none transition-opacity duration-[1500ms]"
-                    style={{ opacity: clockRest.resting ? 1 : 0 }}
+                    className="fixed inset-x-0 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-50 text-center text-xs font-semibold text-white/40 pointer-events-none transition-opacity"
+                    style={{
+                        opacity: clockRest.resting ? 1 : 0,
+                        transitionDuration: `${clockRest.resting ? CLOCK_REST_HINT_FADE_IN_MS : CLOCK_REST_HINT_FADE_OUT_MS}ms`,
+                        transitionDelay: clockRest.resting ? `${CLOCK_REST_HINT_DELAY_MS}ms` : '0ms',
+                        transitionTimingFunction: 'var(--ev-ease-in-out)',
+                    }}
                 >
                     Toca para despertar
                 </p>
@@ -575,39 +606,14 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         transform: clockRest.resting
                             ? `translate(${clockRest.offset.x}px, ${clockRest.offset.y}px)`
                             : undefined,
-                        transition: 'transform 2000ms ease',
+                        // En reposo, deriva lenta anti-quemado; al
+                        // despertar vuelve a su sitio con el fundido
+                        // corto, sin quedarse desplazado segundos.
+                        transition: `transform ${clockRest.resting ? CLOCK_REST_SHIFT_TRANSITION_MS : CLOCK_REST_FADE_OUT_MS}ms var(--ev-ease-in-out)`,
                     }}
                 >
 
-                <header className="sticky top-0 z-30 w-full pt-[calc(0.5rem+env(safe-area-inset-top))] px-4 sm:px-6 pb-2" style={{ background: theme.bg }}>
-                    <div 
-                        className="flex items-center justify-between p-3 rounded-2xl border animate-in slide-in-from-top"
-                        style={{
-                            backgroundColor: theme.cardBg,
-                            borderColor: theme.border
-                        }}
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="flex flex-col">
-                                <span className="text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: theme.sub }}>
-                                    Ronda #{Math.max(1, (lastLog.round as number) || gameState.history.roundCounter)}
-                                </span>
-                                <span className="text-xs sm:text-sm font-bold" style={{ color: theme.text }}>
-                                    {gameState.players.length} Jugadores
-                                </span>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/20">
-                            <div className="relative">
-                                <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                <div className="absolute inset-0 w-1.5 h-1.5 rounded-full bg-red-500" />
-                            </div>
-                            <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-wider" style={{ color: alertTextColor(theme.text, 'error') }}>EN LA MESA</span>
-                        </div>
-                    </div>
-                </header>
-
-                <div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-10 px-4 py-6">
+                <div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-10 px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-6">
                     <AmbientClock
                         theme={theme}
                         pausedExternally={timerPaused}
@@ -641,7 +647,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     <div className="w-full max-w-xs sm:max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
                         <button
                             type="button"
-                            aria-label="Mantén pulsado para revelar la palabra y los impostores, o pulsa Enter para revelarlos directamente"
+                            aria-label="Descifrar: mantén pulsado para revelar la palabra y los impostores, o pulsa Enter para revelarlos directamente"
                             aria-pressed={isHoldingDecrypt}
                             onClick={e => { if (e.detail === 0) decryptNow(); }}
                             className="md-decrypt group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
@@ -669,63 +675,62 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 }}
                             />
 
-                            {/* GPU-Accelerated Progress Bar */}
-                            <div 
-                                className="md-decrypt-progress absolute inset-0 origin-left transition-transform"
-                                style={{
-                                    transform: isHoldingDecrypt ? 'scaleX(1)' : 'scaleX(0)',
-                                    transition: isHoldingDecrypt ? 'transform 1000ms linear' : 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
-                                    background: `linear-gradient(90deg, ${theme.accent}30, ${theme.accent}80)`,
-                                    borderRadius: '24px'
-                                }}
-                            />
-
-                            {/* Content Layer */}
+                            {/* Contenido: huella con anillo de progreso
+                                (elección de Jose, 2026-12-19). El anillo
+                                se llena en el mismo segundo de hold que
+                                descifra; si se suelta antes, se vacía
+                                sin descifrar. Mismo gesto y acción. */}
                             <div className="relative z-10 h-full flex items-center px-5 sm:px-6">
-                                <div className={`relative flex items-center justify-center transition-all duration-500 ${isHoldingDecrypt ? 'scale-105 rotate-90' : 'scale-100 rotate-0'}`} style={{ width: '3rem', height: '3rem' }}>
-                                    <div 
-                                        className="absolute inset-0 rounded-full border-2 transition-all duration-500"
-                                        style={{ 
-                                            borderColor: isHoldingDecrypt ? theme.accent : 'rgba(255,255,255,0.30)',
-                                            transform: isHoldingDecrypt ? 'scale(1.1)' : 'scale(1)'
-                                        }}
-                                    />
-                                    <div 
-                                        className="md-decrypt-icon relative z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300"
+                                <div className="relative flex items-center justify-center shrink-0" style={{ width: '3.5rem', height: '3.5rem' }}>
+                                    <svg
+                                        aria-hidden="true"
+                                        className="absolute inset-0 -rotate-90"
+                                        width="56" height="56" viewBox="0 0 56 56"
+                                    >
+                                        <circle cx="28" cy="28" r="25" fill="none" strokeWidth="3"
+                                            style={{ stroke: theme.border }} />
+                                        <circle
+                                            className="md-decrypt-ring"
+                                            cx="28" cy="28" r="25" fill="none" strokeWidth="3"
+                                            strokeLinecap="round"
+                                            strokeDasharray={2 * Math.PI * 25}
+                                            style={{
+                                                stroke: theme.accent,
+                                                strokeDashoffset: isHoldingDecrypt ? 0 : 2 * Math.PI * 25,
+                                                transition: isHoldingDecrypt
+                                                    ? 'stroke-dashoffset 1000ms linear'
+                                                    : 'stroke-dashoffset 300ms cubic-bezier(0.16, 1, 0.3, 1)',
+                                            }}
+                                        />
+                                    </svg>
+                                    <div
+                                        className="md-decrypt-icon relative z-10 w-11 h-11 rounded-full flex items-center justify-center transition-colors duration-300"
                                         style={{
                                             backgroundColor: isHoldingDecrypt ? theme.accent : theme.cardBg,
                                             color: isHoldingDecrypt ? readableOn(theme.accent) : theme.text,
                                             border: `1px solid ${theme.border}`
                                         }}
                                     >
-                                        <Sparkles size={18} className={isHoldingDecrypt ? 'animate-pulse' : ''} />
+                                        <Fingerprint size={22} aria-hidden="true" />
                                     </div>
                                 </div>
 
                                 <div className="flex-1 ml-5 text-left">
-                                    <span 
-                                        className="block font-black uppercase tracking-[0.25em] text-xs sm:text-sm transition-all duration-300"
-                                        style={{ 
+                                    <span
+                                        className="block font-black uppercase tracking-[0.25em] text-sm sm:text-base transition-all duration-300"
+                                        style={{
                                             color: theme.text,
                                             textShadow: isHoldingDecrypt ? `0 0 15px ${theme.accent}50` : 'none'
                                         }}
                                     >
-                                        {isHoldingDecrypt ? "Revelando…" : "Mantener pulsado"}
+                                        {isHoldingDecrypt ? "Revelando…" : "Descifrar"}
                                     </span>
-                                    <span 
+                                    <span
                                         className="block text-[11px] uppercase tracking-wider mt-0.5 font-semibold"
                                         style={{ color: theme.sub }}
                                     >
-                                        {isHoldingDecrypt ? "Revelando el reparto…" : "Para ver la palabra y los impostores"}
+                                        {isHoldingDecrypt ? "Revelando el reparto…" : "Mantén pulsado para ver la palabra y los impostores"}
                                     </span>
-                                </div>
-
-                                <div className="mr-2">
-                                    <ArrowRight 
-                                        size={18} 
-                                        style={{ color: theme.sub }} 
-                                        className={`transition-all duration-500 ${isHoldingDecrypt ? 'translate-x-1 opacity-100 text-white' : 'translate-x-0'}`} 
-                                    />
                                 </div>
                             </div>
                         </button>

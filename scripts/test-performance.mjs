@@ -466,11 +466,80 @@ check('impostor-shake finita y apagada en modo ligero',
         read('hooks/useGameState.ts').includes('clockRestEnabled: true') &&
         read('utils/persistence.ts').includes('clockRestEnabled: asBool(s.clockRestEnabled, true)') &&
         read('components/settings/SystemSection.tsx').includes('Reposo del reloj'));
+    // Desvanecimiento suave (Jose, 2026-12-19): entrada larga
+    // in-out, despertar corto ease-out, aviso con retraso y
+    // desplazamiento en deriva lenta. Movimiento reducido y modo
+    // ligero acortan por CSS global (!important sobre el inline).
+    check('reposo del reloj: desvanecimiento suave entrada/despertar',
+        clockRest.CLOCK_REST_FADE_IN_MS === 4000 &&
+        clockRest.CLOCK_REST_FADE_OUT_MS === 600 &&
+        clockRest.CLOCK_REST_HINT_DELAY_MS === 1600 &&
+        clockRest.CLOCK_REST_HINT_FADE_IN_MS === 2000 &&
+        clockRest.CLOCK_REST_HINT_FADE_OUT_MS === 300 &&
+        clockRest.CLOCK_REST_SHIFT_TRANSITION_MS === 4000 &&
+        results.includes('CLOCK_REST_FADE_IN_MS : CLOCK_REST_FADE_OUT_MS') &&
+        results.includes("? 'var(--ev-ease-in-out)'") &&
+        results.includes(": 'var(--ev-ease-out)'") &&
+        results.includes('CLOCK_REST_HINT_DELAY_MS') &&
+        !results.includes('duration-[1500ms]'));
+    check('reposo del reloj: reducido/ligero acortan el fundido (CSS)',
+        (() => {
+            const css = fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+            return css.includes('@media (prefers-reduced-motion: reduce)') &&
+                css.includes('[data-motion="reduced"] *') &&
+                css.includes('[data-perf="low"] *') &&
+                css.includes('transition-duration: 0.01ms !important') &&
+                css.includes('transition-duration: 80ms !important');
+        })());
     check('reposo del reloj: bucles parados bajo el velo (CSS)',
         fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
             .includes('.ev-clock-rest *'));
     // El reloj ya iba por marcas de tiempo: tras apagar la pantalla
     // o pasar a segundo plano muestra el transcurrido real.
+    // Reloj más grande (Jose, 2026-12-19): dígito ~64×87 px a
+    // 412 px en MM:SS y compacto ~47×64 con horas; la aritmética
+    // debe caber en los 380 px útiles (412 - px-4) sin desbordar.
+    check('reloj grande con presencia y sin desbordar a 412 px',
+        results.includes("width: compact ? 'clamp(2.6rem, 11.5vw, 3.8rem)' : 'clamp(3.4rem, 15.5vw, 5rem)'") &&
+        results.includes("fontSize: compact ? 'clamp(2rem, 9.5vw, 3.2rem)' : 'clamp(2.6rem, 12.5vw, 4.2rem)'") &&
+        results.includes('compact={hh > 0}') &&
+        results.includes('ev-nums') &&
+        !results.includes('scale-90 sm:scale-100') &&
+        (() => {
+            const vw = 412, usable = vw - 32, gap = 6, colon = 12;
+            const digit = Math.min(Math.max(3.4 * 16, 0.155 * vw), 5 * 16);
+            const compact = Math.min(Math.max(2.6 * 16, 0.115 * vw), 3.8 * 16);
+            const mmss = 4 * digit + 3 * gap + colon;
+            const hhmmss = 6 * compact + 5 * gap + 2 * colon;
+            return digit >= 60 && mmss <= usable && hhmmss <= usable;
+        })());
+    // Botón «Descifrar» con huella y anillo (Jose, 2026-12-19):
+    // mismo hold de 1 s y misma acción; soltar vacía el anillo.
+    check('descifrar: huella, anillo de progreso y mismo hold',
+        results.includes('<Fingerprint size={22}') &&
+        results.includes('md-decrypt-ring') &&
+        results.includes('strokeDashoffset: isHoldingDecrypt ? 0 : 2 * Math.PI * 25') &&
+        results.includes("'stroke-dashoffset 1000ms linear'") &&
+        results.includes('window.setTimeout(decryptNow, 1000)') &&
+        results.includes('"Descifrar"') &&
+        results.includes('aria-label="Descifrar: mantén pulsado') &&
+        !results.includes('"Mantener pulsado"') &&
+        fs.readFileSync(new URL('../material.css', import.meta.url), 'utf8')
+            .includes('.md-decrypt-ring'));
+    // Sin cartel superior en la pantalla del reloj (Jose,
+    // 2026-12-19): fuera Ronda/Jugadores/EN LA MESA.
+    check('pantalla del reloj sin cartel superior',
+        !results.includes('EN LA MESA') &&
+        !results.includes('Ronda #'));
+    // Tema estático «Negro OLED» (Jose, 2026-12-19): fondo negro
+    // puro, en la categoría estática tras Pizarra Nocturna; el
+    // contraste lo verifica test-contrast sobre los 29 temas.
+    check('tema Negro OLED estático con fondo #000000',
+        read('constants.ts').includes('name: "Negro OLED"') &&
+        read('constants.ts').includes('bg: "#000000"') &&
+        read('components/settings/settingsUtils.ts')
+            .includes("'estático': ['clean_dark', 'oled', 'clean_light']") &&
+        read('types.ts').includes("'oled'"));
     check('reloj ambiental por marcas de tiempo, no contando ticks',
         results.includes('accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000') &&
         results.includes('En segundo plano no se ticka'));

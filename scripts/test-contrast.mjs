@@ -4,7 +4,7 @@
  *
  * Calcula el ratio WCAG de text/sub/accent sobre la tarjeta
  * efectiva (cardBg translúcida sobre cada parada del fondo,
- * quedándose con la peor) para los 28 temas de constants.ts.
+ * quedándose con la peor) para los 29 temas de constants.ts.
  * Exige AA para texto normal (≥4,5:1) en text/sub y ≥3:1 en
  * accent (etiquetas grandes/negrita y elementos gráficos).
  * Si un color nuevo rompe el ratio, este test lo caza antes
@@ -128,7 +128,7 @@ failures += suffixFailures;
 // Superficie opaca y tinta sobre fondo (auditoría en vivo
 // 2026-12-15): cardSurface compone cardBg sobre la primera parada
 // del fondo; text/sub deben cumplir AA sobre esa composición en
-// los 28 temas (antes withAlpha(cardBg,'F5') volvía blanco sólido
+// los 29 temas (antes withAlpha(cardBg,'F5') volvía blanco sólido
 // el cristal de Aura/Deep Space: blanco sobre blanco). Y la tinta
 // de cabecera ajustada por inkOnBackground debe llegar a 4,5:1
 // contra la primera parada (Jardín de Cristal estaba a 1,05:1).
@@ -169,7 +169,7 @@ failures += suffixFailures;
             console.log(`  FALLO ${name} tinta de cabecera sobre fondo: ${inkRatio.toFixed(2)}:1 < 4,5:1`);
         }
     }
-    console.log(`  ${surfaceFailures === 0 ? 'OK  ' : 'FALLO'} cardSurface e inkOnBackground AA en los 28 temas`);
+    console.log(`  ${surfaceFailures === 0 ? 'OK  ' : 'FALLO'} cardSurface e inkOnBackground AA en los 29 temas`);
     failures += surfaceFailures;
 
     // Ningún panel puede volver a subir el alfa del cristal.
@@ -187,7 +187,7 @@ failures += suffixFailures;
 
 // Tarjetas de jugador teñidas según el tema (decisión de Jose
 // 2026-12-15): réplica de tintedPlayerColor (utils/color.ts) para
-// exigir por aritmética, en los 28 temas y los 12 colores, que el
+// exigir por aritmética, en los 29 temas y los 12 colores, que el
 // nombre se lee (≥4,85:1 con readableOn), que ningún jugador se
 // confunde con otro (distancia CIELAB ≥12 entre cualquier par) ni
 // se funde con el fondo (≥18 contra cualquier parada), y que el
@@ -363,7 +363,7 @@ failures += suffixFailures;
         tintFailures++;
         console.log('  FALLO el tinte no depende del tema (Alma de Seda ≈ Terminal 1984)');
     }
-    console.log(`  ${tintFailures === 0 ? 'OK  ' : 'FALLO'} tarjetas teñidas: nombre ≥4,85:1, ΔE entre jugadores ≥12 y contra el fondo ≥18 en los 28 temas`);
+    console.log(`  ${tintFailures === 0 ? 'OK  ' : 'FALLO'} tarjetas teñidas: nombre ≥4,85:1, ΔE entre jugadores ≥12 y contra el fondo ≥18 en los 29 temas`);
     failures += tintFailures;
 }
 
