@@ -439,6 +439,11 @@ export const confirmRound = (
                 .filter(w => w !== pending.wordPair.civ))]
                 .slice(0, HISTORY_CAPS.architectCooldownWords)
             : [],
+        // Vocalis asume que la mesa siguió la sugerencia (Jose,
+        // 2026-12-19): el iniciador designado de cada ronda
+        // confirmada cuenta como quien empezó a hablar, Troll
+        // incluido. Una ronda abandonada sin confirmar no cuenta:
+        // la sugerencia ni siquiera se llegó a mostrar.
         lastStartingPlayers: [statsKeyForName(pending.designatedStarterName), ...history.lastStartingPlayers]
             .slice(0, HISTORY_CAPS.lastStartingPlayers),
         lastBartenders: pending.partyRoleIds?.bartender?.length

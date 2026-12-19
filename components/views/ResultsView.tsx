@@ -522,7 +522,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     if (!isDecrypted) {
         return (
             <div
-                className="flex flex-col h-full items-center relative z-10 animate-in fade-in duration-700 overflow-y-auto overflow-x-hidden"
+                className="flex flex-col h-full items-center relative z-10 animate-in fade-in duration-700 overflow-y-auto overflow-x-hidden no-scrollbar"
                 onPointerDownCapture={e => {
                     if (!clockRestEnabled) return;
                     if (clockRest.resting) {
@@ -600,8 +600,20 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         : ''}
                 </span>
 
+                {/* Caja de recorte del desplazamiento anti-quemado:
+                    el transform del hijo no debe expandir el área
+                    de scroll. Sin ella, los pasos con y>0 empujaban
+                    el contenido min-h-full 1-4 px fuera del
+                    contenedor overflow-y-auto y Brave enseñaba la
+                    scrollbar un minuto sí y otro no (Jose,
+                    2026-12-19). overflow-clip recorta ese exceso
+                    sin crear otro contenedor de scroll, y shrink-0
+                    deja que la caja crezca si el contenido es más
+                    alto que la pantalla, para que el scroll
+                    genuino siga llegando a los controles. */}
+                <div className="flex flex-col min-h-full w-full shrink-0 overflow-clip">
                 <div
-                    className={`flex flex-col min-h-full w-full items-center ${clockRest.resting ? 'ev-clock-rest' : ''}`}
+                    className={`flex flex-col flex-1 shrink-0 w-full items-center ${clockRest.resting ? 'ev-clock-rest' : ''}`}
                     style={{
                         transform: clockRest.resting
                             ? `translate(${clockRest.offset.x}px, ${clockRest.offset.y}px)`
@@ -766,6 +778,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                     </div>
                 </div>
                 </div>
+                </div>
             </div>
         );
     }
@@ -773,7 +786,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     // --- RENDER: RESULTS ---
     return (
         <div className="h-full flex flex-col">
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden" tabIndex={0} role="region" aria-label="Resultados de la ronda" data-scroll-region>
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar" tabIndex={0} role="region" aria-label="Resultados de la ronda" data-scroll-region>
         <div className="flex flex-col min-h-full w-full items-center p-6 pb-6 animate-in slide-in-from-bottom duration-700 relative z-10 pt-[calc(1.5rem+env(safe-area-inset-top))]">
 
             {/* 1. HERO SECTION: THE WORD */}

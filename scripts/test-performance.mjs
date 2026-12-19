@@ -494,6 +494,21 @@ check('impostor-shake finita y apagada en modo ligero',
     check('reposo del reloj: bucles parados bajo el velo (CSS)',
         fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
             .includes('.ev-clock-rest *'));
+    // Scrollbar en reposo (Jose, 2026-12-19): los pasos del
+    // desplazamiento con y>0 expandían el área de scroll del
+    // contenedor overflow-y-auto y Brave enseñaba la barra un
+    // minuto sí y otro no. El contenido desplazado va dentro de
+    // una caja overflow-clip (shrink-0 para no recortar el scroll
+    // genuino en pantallas bajas) y ambas regiones de ResultsView
+    // ocultan la barra como el resto de la app.
+    check('reposo del reloj: sin scrollbar por el desplazamiento',
+        results.includes('overflow-y-auto overflow-x-hidden no-scrollbar') &&
+        results.includes('min-h-full w-full shrink-0 overflow-clip') &&
+        results.includes('flex-1 shrink-0 w-full items-center') &&
+        results.indexOf('overflow-clip') <
+            results.indexOf('translate(${clockRest.offset.x}px') &&
+        fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+            .includes('.no-scrollbar::-webkit-scrollbar { display: none; }'));
     // El reloj ya iba por marcas de tiempo: tras apagar la pantalla
     // o pasar a segundo plano muestra el transcurrido real.
     // Reloj más grande (Jose, 2026-12-19): dígito ~64×87 px a

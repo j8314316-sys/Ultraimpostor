@@ -23,7 +23,8 @@ export interface ManualSection {
  * en la vida real, en la mesa. La app no vota, no arbitra, no sabe
  * quién ha ganado y no dirige la conversación. El temporizador es un
  * reloj ambiental opcional y el iniciador sugerido (Vocalis) es solo
- * eso: una sugerencia que la mesa puede ignorar.
+ * eso: una sugerencia que la mesa puede ignorar, aunque el historial
+ * de Vocalis asume que se siguió (decisión de Jose, 2026-12-19).
  */
 export const manualSections: ManualSection[] = [
   {
@@ -79,7 +80,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'En la mesa',
-        content: 'A partir de ahí, la partida es vuestra: turnos de descripción, preguntas, acusaciones, votaciones a mano alzada o lo que acordéis.\n\nLa app sugiere un iniciador (protocolo Vocalis) para romper el hielo —«si queréis, puede empezar…»— y muestra un reloj ambiental que podéis pausar o ignorar. Ninguna de las dos cosas obliga a nada ni pone límite a la conversación.',
+        content: 'A partir de ahí, la partida es vuestra: turnos de descripción, preguntas, acusaciones, votaciones a mano alzada o lo que acordéis.\n\nLa app sugiere un iniciador (protocolo Vocalis) para romper el hielo —«Puede empezar»— y muestra un reloj ambiental que podéis pausar o ignorar. Ninguna de las dos cosas obliga a nada ni pone límite a la conversación; eso sí, para no repetir iniciador la app da por hecho que la sugerencia se siguió, así que cuenta al sugerido como quien empezó.',
       },
       {
         title: 'Cerrar la ronda',
@@ -248,7 +249,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Vocalis: el iniciador sugerido',
-        content: 'Vocalis sugiere quién podría empezar a hablar, evitando repetir a quien empezó en rondas recientes. Es una sugerencia para romper el hielo: la mesa puede empezar por quien quiera.',
+        content: 'Vocalis sugiere quién podría empezar a hablar. Es un sorteo con memoria: quien empezó en la ronda anterior casi nunca repite, quien empezó hace dos o tres rondas tiene menos probabilidad, y quien lleva más de diez rondas sin empezar tiene el triple. Sigue siendo probabilístico: no garantiza una rotación completa ni se puede predecir.\n\nLa sugerencia es para romper el hielo y la mesa puede empezar por quien quiera, pero la app asume que se siguió: el historial cuenta al iniciador sugerido de cada ronda como quien efectivamente empezó a hablar, y sobre esa base evita repetirle.',
       }
     ]
   },
