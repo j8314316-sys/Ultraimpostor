@@ -12,7 +12,7 @@ import { PreviewModal } from './categorySelector/PreviewModal';
 import { SavePresetModal } from './categorySelector/SavePresetModal';
 import { UserCategoriesPanel } from './UserCategoriesPanel';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
-import { useDialogA11y } from '../hooks/useDialog';
+import { focusAfterRender, useDialogA11y } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { readableOn, withAlpha, readableAccent } from '../utils/color';
 import { MAX_PRESETS } from '../utils/persistence';
@@ -250,6 +250,9 @@ export const CategorySelector: React.FC<Props> = ({
     const handleDeletePreset = useCallback((id: string) => {
         setPresets(prev => prev.filter(p => p.id !== id));
         setDeleteConfirmId(null);
+        // El botón enfocado se desmonta con el conjunto: foco al
+        // buscador, destino estable de la pantalla.
+        focusAfterRender('#category-search');
     }, []);
 
     // La vista previa marca y desmarca (en sin filtro no se ofrece:
@@ -365,7 +368,7 @@ export const CategorySelector: React.FC<Props> = ({
                                                     type="button"
                                                     autoFocus
                                                     aria-label={`Cancelar borrado del conjunto ${preset.name}`}
-                                                    onClick={() => setDeleteConfirmId(null)}
+                                                    onClick={() => { setDeleteConfirmId(null); focusAfterRender(`[data-delete-preset="${CSS.escape(preset.id)}"]`); }}
                                                     className="min-h-[44px] shrink-0 px-3 rounded-xl flex items-center justify-center text-xs font-extrabold"
                                                     style={{ color: theme.sub }}
                                                 >
@@ -383,14 +386,19 @@ export const CategorySelector: React.FC<Props> = ({
                                             ) : (
                                                 <button
                                                     type="button"
+                                                    data-delete-preset={preset.id}
                                                     aria-label={`Borrar conjunto ${preset.name}`}
                                                     onClick={() => {
                                                         setDeleteConfirmId(preset.id);
                                                         if (deleteConfirmTimeoutRef.current !== null) {
                                                             window.clearTimeout(deleteConfirmTimeoutRef.current);
                                                         }
-                                                        deleteConfirmTimeoutRef.current = window.setTimeout(
-                                                            () => setDeleteConfirmId(null), CONFIRM_WINDOW_MS);
+                                                        deleteConfirmTimeoutRef.current = window.setTimeout(() => {
+                                                            setDeleteConfirmId(null);
+                                                            focusAfterRender(
+                                                                `[data-delete-preset="${CSS.escape(preset.id)}"]`,
+                                                                { onlyIfFocusLost: true });
+                                                        }, CONFIRM_WINDOW_MS);
                                                     }}
                                                     className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center opacity-70 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity bg-red-500/80 text-white shadow-sm"
                                                 >
@@ -489,7 +497,7 @@ export const CategorySelector: React.FC<Props> = ({
                                     <button
                                         type="button"
                                         aria-label="Limpiar búsqueda de categorías"
-                                        onClick={() => { setSearchQuery(''); scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                        onClick={() => { setSearchQuery(''); scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); searchInputRef.current?.focus({ preventScroll: true }); }}
                                         className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center transition-all hover:scale-110"
                                         style={{ backgroundColor: theme.accent }}
                                     >

@@ -55,16 +55,21 @@ export const nearestMedal = (
         try { value = medal.getValue(prog.counters, vault); } catch { continue; }
         if (!Number.isFinite(value)) continue;
         const progress = Math.min(1, Math.max(0, value / next.threshold));
-        if (!best || progress > best.progress) {
+        // Cercanía real: lo que falta, no el ratio (4/5 está a 1;
+        // 90/100 está a 10 aunque el ratio sea mayor). Valor y
+        // resto enteros para pintar (los segundos venían en coma).
+        const remaining = Math.max(0, Math.ceil(next.threshold - value));
+        if (!best || remaining < best.remaining ||
+            (remaining === best.remaining && progress > best.progress)) {
             best = {
                 id: medal.id,
                 name: medal.name,
                 tier,
                 nextTier: next.nextTier,
-                value,
+                value: Math.floor(value),
                 threshold: next.threshold,
                 progress,
-                remaining: Math.max(0, next.threshold - value),
+                remaining,
             };
         }
     }

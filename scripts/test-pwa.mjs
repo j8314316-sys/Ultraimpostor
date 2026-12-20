@@ -158,6 +158,24 @@ check('barra integrada: viewport-fit cover, translúcida iOS y color guardado pr
     indexHtml.includes('viewport-fit=cover') &&
     indexHtml.includes('apple-mobile-web-app-status-bar-style" content="black-translucent"') &&
     indexHtml.includes("localStorage.getItem('impostor_theme_color_v1')"));
+// Noche 2026-12-20: Material/fuente/contraste/texto grande/
+// movimiento/ligero se aplicaban en efectos tras el primer
+// pintado (fogonazo con el aspecto de fábrica). El script inline
+// los deja puestos antes, solo con tipos exactos y sin aplicar
+// ajustes de una versión futura; su hash CSP lo guarda
+// test-seguridad.
+check('arranque: atributos de ajustes antes del primer pintado',
+    indexHtml.includes("localStorage.getItem('impostor_settings_persist_v1')") &&
+    indexHtml.includes("root.setAttribute('data-material', 'on')") &&
+    indexHtml.includes("root.setAttribute('data-material-scheme', scheme)") &&
+    indexHtml.includes("'--ev-ui-font'") &&
+    indexHtml.includes("root.setAttribute('data-contrast', 'high')") &&
+    indexHtml.includes("root.setAttribute('data-text', 'large')") &&
+    indexHtml.includes("root.setAttribute('data-motion', 'reduced')") &&
+    indexHtml.includes("root.setAttribute('data-perf', 'low')") &&
+    indexHtml.includes('s.schemaVersion <= 2') &&
+    indexHtml.includes('background-color: inherit') &&
+    !indexHtml.includes('class="bg-black'));
 
 // --- Red de seguridad y UI de instalación ---
 const indexTsx = read('index.tsx');

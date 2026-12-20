@@ -158,9 +158,27 @@ export const validateUserCategory = (
             } else if (words.length === 2) {
                 warnings.push(`${label}: la pista «${hint}» tiene dos palabras. Solo debería pasar con nombres propios.`);
             }
-            if (ownKey(hint) === ownKey(pair.civ) ||
-                ownKey(hint) === ownKey(pair.imp)) {
-                errors.push(`${label}: la pista «${hint}» repite una de las palabras y delataría la ronda.`);
+            // La pista llega tal cual a la carta del impostor: si
+            // contiene la palabra civil o el señuelo como token
+            // («perro grande», «perro-grande», «perro/gato») se la
+            // regala, aunque la pista entera no sea la palabra.
+            const tokensOf = (value: string): string[] =>
+                value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(ownKey);
+            const secretTokens = new Set([
+                ...tokensOf(pair.civ), ...tokensOf(pair.imp),
+            ]);
+            const hintTokens = tokensOf(hint);
+            if (hintTokens.some(token => secretTokens.has(token))) {
+                errors.push(`${label}: la pista «${hint}» contiene una de las palabras y delataría la ronda.`);
+            } else if (hintTokens.some(token =>
+                [...secretTokens].some(secret =>
+                    token === `${secret}s` || token === `${secret}es`))) {
+                warnings.push(`${label}: la pista «${hint}» parece el plural de una de las palabras; puede delatar la ronda.`);
+            }
+            // El impostor no ve la categoría en su carta: una pista
+            // que la nombra se la regala.
+            if (name && ownKey(hint) === nameKey) {
+                warnings.push(`${label}: la pista «${hint}» es el nombre de la categoría, que el impostor no ve en su carta.`);
             }
             // «Arroz/Fideo» son dos pistas disfrazadas de una: cada
             // lado distingue civil de impostor y regala la palabra.

@@ -37,6 +37,7 @@ import { generateMemoryWords } from './memoryWordGenerator';
 import { generateSmartHint, generateVanguardHints, impostorHintWord, trimCategorySelectionTelemetry, realHints } from './lexicon/wordSelection';
 import { globalWordUsageCount, globalWordUsageKey } from './categoryId';
 import { appendNightRecord, nightRecordFromLog, nightTotalAfterAppend } from './nightSummary';
+import { PARTY_NO_HOLDER } from './partyLogic';
 
 /** Topes de crecimiento del historial (poda al confirmar y al cargar). */
 export const HISTORY_CAPS = {
@@ -493,6 +494,12 @@ export const confirmRound = (
                 const ids = pending.partyRoleIds[role];
                 if (ids && ids.length > 0) {
                     next[role] = [...ids, ...(prev[role] ?? [])]
+                        .slice(0, HISTORY_CAPS.partyRoleHistory);
+                } else if ((prev[role] ?? []).length > 0) {
+                    // Ronda Fiesta sin este rol (mesa pequeña): la
+                    // recencia caduca igual, o el último titular
+                    // quedaba penalizado para siempre.
+                    next[role] = [PARTY_NO_HOLDER, ...(prev[role] ?? [])]
                         .slice(0, HISTORY_CAPS.partyRoleHistory);
                 }
             }

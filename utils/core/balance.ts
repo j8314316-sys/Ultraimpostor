@@ -116,7 +116,9 @@ export const calculateParanoiaScoreFromIndices = (
     for (const idx of last) frequency.set(idx, (frequency.get(idx) || 0) + 1);
     const maxFreq = Math.max(...frequency.values());
     if (maxFreq >= 2) {
-        const normalizedFreq = maxFreq / (5 / groupSize);
+        // Esperado según la ventana REAL: si faltan jugadores de la
+        // mesa quedan <5 índices y normalizar por 5 deformaba.
+        const normalizedFreq = maxFreq / (last.length / groupSize);
         if (normalizedFreq >= 2.5) score += 20;
         else if (normalizedFreq >= 1.8) score += 8;
     }

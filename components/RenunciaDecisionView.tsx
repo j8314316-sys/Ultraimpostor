@@ -39,7 +39,7 @@ export const RenunciaDecisionView: React.FC<Props> = ({
 
   const handleConfirm = () => {
     if (!selected) return;
-    vibrate([30, 50]);
+    if (!discreetMode) vibrate([30, 50]);
     onDecision(selected);
   };
 

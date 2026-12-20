@@ -126,6 +126,24 @@ export const PresetsScreen: React.FC<Props> = memo(({
                         </p>
                     </div>
 
+                    {canUndo && lastChanges === null && (
+                        <div
+                            className="rounded-2xl border p-3 flex items-center gap-3"
+                            style={{ borderColor: `${theme.accent}50`, backgroundColor: `${theme.accent}0D` }}
+                        >
+                            <p className="text-xs flex-1" style={{ color: theme.sub }}>
+                                Hay una configuración anterior guardada de un preset aplicado.
+                            </p>
+                            <button
+                                onClick={handleUndo}
+                                className="ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs shrink-0"
+                                style={{ borderColor: theme.accent, color: readableAccent(theme) }}
+                            >
+                                <Undo2 size={11} /> Deshacer
+                            </button>
+                        </div>
+                    )}
+
                     {lastChanges !== null && (
                         <div
                             className="rounded-2xl border p-3 animate-in fade-in slide-in-from-top-2 duration-300"

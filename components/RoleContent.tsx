@@ -236,7 +236,7 @@ export const RoleContent: React.FC<RoleContentProps> = ({
                 {/* Mensaje especial para el Alcalde */}
                 {player.isAlcalde && (
                     <p className="text-xs font-semibold text-center leading-snug max-w-[260px]" style={{ color: discreetMode ? theme.sub : alertTextColor(theme.text, 'warning') }}>
-                        Si la mesa empata al votar en persona, tu voto desempata: cuenta doble solo en ese empate. La app no vota ni adjudica.
+                        Si la mesa empata al votar en persona, tu voto desempata: cuenta doble solo en ese empate.
                     </p>
                 )}
 

@@ -77,6 +77,19 @@ export const SettingsDrawer: React.FC<Props> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const deferredSearchQuery = useDeferredValue(searchQuery);
     const searching = searchQuery.trim().length > 0;
+    // Primer carácter: la consulta diferida aún es '' y pasarla tal
+    // cual montaba los cuatro grupos enteros sin filtrar (las
+    // secciones solo se descartan si la consulta no casa) para
+    // desmontar casi todo un instante después. Con el primer
+    // carácter se filtra ya; el diferido sigue protegiendo el
+    // tecleo posterior, cuando las secciones ya están montadas.
+    // Y al limpiar, simétrico: sin búsqueda no se filtra aunque el
+    // diferido aún lleve la consulta vieja (pestaña en blanco).
+    const sectionSearchQuery = !searching
+        ? ''
+        : !deferredSearchQuery.trim()
+            ? searchQuery
+            : deferredSearchQuery;
     const tabs = useTabList(TABS.map(t => t.id), activeTab, setActiveTab);
     const searchHasResults = !searching || hasSearchResults(searchQuery);
     const notices = searching ? searchNotices(searchQuery) : [];
@@ -95,6 +108,13 @@ export const SettingsDrawer: React.FC<Props> = ({
     }, [searching, isInline, isOpen]);
 
     const scrollRef = useRef<HTMLDivElement>(null);
+    const searchInputRef = useRef<HTMLInputElement>(null);
+    // Limpiar desmonta el propio botón: sin devolver el foco al
+    // campo, caía a <body> y el teclado/lector empezaba de cero.
+    const clearSearch = () => {
+        setSearchQuery('');
+        searchInputRef.current?.focus({ preventScroll: true });
+    };
     // Cambiar de pestaña (o buscar) entra por arriba: antes Cartas/
     // Sistema abrían a mitad de lista con el encabezado cortado.
     useEffect(() => {
@@ -186,6 +206,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                             <Search size={16} style={{ color: theme.sub }} aria-hidden="true" />
                         </div>
                         <input
+                            ref={searchInputRef}
                             type="search"
                             enterKeyHint="search"
                             autoComplete="off"
@@ -204,7 +225,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         {searchQuery && (
                             <button
                                 type="button"
-                                onClick={() => setSearchQuery('')}
+                                onClick={clearSearch}
                                 aria-label="Limpiar búsqueda"
                                 className="absolute inset-y-0 right-1 w-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl transition-all active:scale-90"
                                 style={{ color: theme.sub }}
@@ -260,26 +281,26 @@ export const SettingsDrawer: React.FC<Props> = ({
                 {/* Sections Rendering based on activeTab or Search */}
                 {(searching || activeTab === 'Juego') && (
                     <div {...(searching ? {} : tabs.panelProps('Juego'))} className="space-y-6">
-                        <CategoryLogicSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <WordDifficultySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <PartySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <MagistradoSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <VocalisSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <CategoryLogicSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <WordDifficultySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <PartySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <MagistradoSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <VocalisSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
                     </div>
                 )}
 
                 {(searching || activeTab === 'Cartas') && (
                     <div {...(searching ? {} : tabs.panelProps('Cartas'))} className="space-y-6">
-                        <RevealMethodSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <MemorySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <RevealMethodSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <MemorySectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
                     </div>
                 )}
 
                 {(searching || activeTab === 'Visual') && (
                     <div {...(searching ? {} : tabs.panelProps('Visual'))} className="space-y-6">
-                        <VisualEngineSectionM themeName={themeName} setThemeName={setThemeName} theme={theme} uiFont={gameState.settings.uiFont ?? 'sora'} onUiFont={(uiFont) => onUpdateSettings({ uiFont })} materialDesign={gameState.settings.materialDesign === true} onMaterialDesign={(materialDesign) => onUpdateSettings({ materialDesign })} materialScheme={gameState.settings.materialScheme ?? 'auto'} onMaterialScheme={(materialScheme) => onUpdateSettings({ materialScheme })} searchQuery={deferredSearchQuery} />
-                        <InterfaceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <SensorialSectionM gameState={gameState} theme={theme} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <VisualEngineSectionM themeName={themeName} setThemeName={setThemeName} theme={theme} uiFont={gameState.settings.uiFont ?? 'sora'} onUiFont={(uiFont) => onUpdateSettings({ uiFont })} materialDesign={gameState.settings.materialDesign === true} onMaterialDesign={(materialDesign) => onUpdateSettings({ materialDesign })} materialScheme={gameState.settings.materialScheme ?? 'auto'} onMaterialScheme={(materialScheme) => onUpdateSettings({ materialScheme })} searchQuery={sectionSearchQuery} />
+                        <InterfaceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <SensorialSectionM gameState={gameState} theme={theme} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
                     </div>
                 )}
 
@@ -324,11 +345,11 @@ export const SettingsDrawer: React.FC<Props> = ({
                         </div>
                     </button>
                         )}
-                        <PerformanceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
-                        <PresetsSectionM presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={deferredSearchQuery} />
-                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={deferredSearchQuery} visibleProgressions={visibleProgressions} />
+                        <PerformanceSectionM gameState={gameState} theme={theme} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
+                        <PresetsSectionM presets={settingsPresets} currentSettings={gameState.settings} onSave={onSaveSettingsPreset} onLoad={onLoadSettingsPreset} onDelete={onDeleteSettingsPreset} theme={theme} searchQuery={sectionSearchQuery} />
+                        <StatsSectionM gameState={gameState} theme={theme} searchQuery={sectionSearchQuery} visibleProgressions={visibleProgressions} />
                         {/* Sistema y datos al final: Restablecer es lo ultimo de la pestana. */}
-                        <SystemSectionM gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={deferredSearchQuery} />
+                        <SystemSectionM gameState={gameState} theme={theme} themeName={themeName} setThemeName={setThemeName} volume={volume} setVolume={setVolume} onUpdateSettings={onUpdateSettings} searchQuery={sectionSearchQuery} />
                     </div>
                 )}
 
@@ -346,7 +367,7 @@ export const SettingsDrawer: React.FC<Props> = ({
                         </p>
                         <button
                             type="button"
-                            onClick={() => setSearchQuery('')}
+                            onClick={clearSearch}
                             className="ev-btn ev-btn-ghost min-h-[48px] px-5 border text-sm"
                             style={{ borderColor: `${theme.accent}40`, color: readableAccent(theme), backgroundColor: `${theme.accent}12` }}
                         >

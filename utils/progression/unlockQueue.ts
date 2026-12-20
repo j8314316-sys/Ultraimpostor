@@ -11,6 +11,7 @@ import { ProgressionUnlockEvent } from '../../types';
 export const MAX_PENDING_UNLOCKS = 60;
 
 const playerOf = (event: ProgressionUnlockEvent): string => {
+    if (event.playerName) return event.playerName;
     const desc = event.description || '';
     const colon = desc.indexOf(': ');
     return colon > 0 ? desc.slice(0, colon) : 'La mesa';
@@ -33,7 +34,8 @@ const summarize = (events: ProgressionUnlockEvent[]): ProgressionUnlockEvent[] =
             type: 'trophy' as const,
             id: `resumen-${player}-${group.length}-${group[0].id}`,
             name: `${group.length} desbloqueos`,
-            description: `${player}: ${shown}${rest}`,
+            description: `${shown}${rest}`,
+            playerName: player,
             xpGained: group.reduce((sum, e) => sum + (e.xpGained || 0), 0),
             icon: '🏅',
         };

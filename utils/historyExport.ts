@@ -24,7 +24,10 @@ export const buildHistoryCsv = (logs: MatchLog[]): string => {
             csvField(log.word),
             csvField(log.category),
             csvField(log.impostors.join(', ')),
-            csvField(new Date(log.timestamp).toISOString()),
+            // Timestamp importado fuera de rango Date: sin guarda,
+            // toISOString lanzaba y la exportación moría en silencio.
+            csvField(Number.isFinite(log.timestamp) && Math.abs(log.timestamp) <= 8.64e15
+                ? new Date(log.timestamp).toISOString() : ''),
         ].join(','));
     }
     return lines.join('\n') + '\n';

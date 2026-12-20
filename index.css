@@ -40,6 +40,13 @@
 [data-perf="low"] .aura-blob-pulse {
   animation: none !important;
 }
+@keyframes aura-blob-pulse {
+  0%, 100% { opacity: var(--aura-opacity, 0.05); }
+  50% { opacity: calc(var(--aura-opacity, 0.05) * 0.55); }
+}
+.aura-blob-pulse {
+  animation: aura-blob-pulse 8s ease-in-out infinite;
+}
 
 /* Stop all looping/pulse animations — the costliest CSS */
 [data-perf="low"] .animate-ping,
@@ -91,6 +98,28 @@
   filter: none !important;
 }
 
+/* Sin blur, los resplandores decorativos (blobs aura de 40-60vw,
+   halo del título, resplandor de Fiesta, auras de la carta)
+   quedaban como formas sólidas de borde duro. Una máscara radial
+   estática devuelve el fundido sin pasada de desenfoque: se pinta
+   una vez y no anima. Los blur-* decorativos son vacíos, pero
+   backdrop-blur-* lleva texto encima (insignia TESTIGO, overlay
+   de debug): fuera de la máscara o los extremos se desvanecen. */
+[data-perf="low"] [class*="blur-"]:not([class*="backdrop-blur"]) {
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 35%, transparent 72%);
+  mask-image: radial-gradient(ellipse closest-side, #000 35%, transparent 72%);
+}
+
+/* En ligero tampoco quedan sombras por filtro ni mezclas de
+   composición: las clases drop-shadow-* y mix-blend-* seguían
+   componiendo aunque el blur cayera. */
+[data-perf="low"] [class*="drop-shadow"] {
+  filter: none !important;
+}
+[data-perf="low"] [class*="mix-blend-"] {
+  mix-blend-mode: normal !important;
+}
+
 /* Entradas sin fundido en ligero: con delay + fill-mode-both la
    zona quedaba en blanco un instante al buscar en ajustes (QA). */
 [data-perf="low"] .animate-in {
@@ -102,7 +131,8 @@
    Hereda el color de texto del campo en vez del gris del navegador. */
 ::placeholder {
   color: inherit;
-  opacity: 0.65;
+  /* 0,8: al 65 % caía bajo AA en 6 de 29 temas (Nebulosa 2,94:1). */
+  opacity: 0.8;
 }
 [data-perf="low"] ::placeholder {
   opacity: 0.8 !important;
@@ -339,6 +369,11 @@ body {
 :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
+  /* Doble anillo blanco/negro: currentColor en botones de acento
+     es la tinta SOBRE el acento y contra el fondo exterior caía
+     bajo 3:1 en 22 de 29 temas; uno de los dos anillos contrasta
+     siempre con el fondo que haya detrás. */
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #000000;
 }
 /* Dentro de superficies recortadas el contorno exterior se corta:
    foco interior, igual de visible y sin salirse de la tarjeta. */

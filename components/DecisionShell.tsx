@@ -59,6 +59,7 @@ export const DecisionShell: React.FC<ShellProps> = ({
     // del dueño. El título queda como siguiente parada al deslizar,
     // que ya es lectura deliberada.
     const shellRef = useInitialFocus<HTMLDivElement>();
+    const confirmHintId = React.useId();
     return (
         <div
             ref={shellRef}
@@ -96,7 +97,10 @@ export const DecisionShell: React.FC<ShellProps> = ({
                 Renuncia/Sifón, 2026-12-19). Con shrink-0 cada opción
                 conserva su alto natural y el exceso hace scroll
                 interior, con confirmar fijo al pie. */}
-            <div className={compact
+            <div
+                role="radiogroup"
+                aria-label={heading}
+                className={compact
                 ? 'w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-2 my-2 [&>*]:shrink-0'
                 : 'w-full max-w-sm flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col gap-3 my-4 [&>*]:shrink-0'}>
                 {children}
@@ -117,15 +121,21 @@ export const DecisionShell: React.FC<ShellProps> = ({
                 className={`ev-action-bar w-full ${compact ? '' : 'max-w-sm'} mt-auto border-t`}
                 style={{ background: theme.bg, borderColor: theme.border, paddingBottom: compact ? '0.75rem' : undefined }}
             >
+                {confirmDisabled && (
+                    <span id={confirmHintId} className="sr-only">
+                        Elige una opción para poder confirmar.
+                    </span>
+                )}
                 <button
                     type="button"
-                    onClick={onConfirm}
-                    disabled={confirmDisabled}
+                    onClick={() => { if (!confirmDisabled) onConfirm(); }}
+                    aria-disabled={confirmDisabled}
+                    aria-describedby={confirmDisabled ? confirmHintId : undefined}
                     style={{
                         backgroundColor: theme.accent,
                         color: readableOn(theme.accent),
                     }}
-                    className={`ev-btn ev-btn-primary w-full ${compact ? 'min-h-[48px] text-sm' : 'min-h-[56px] text-base'}`}
+                    className={`ev-btn ev-btn-primary w-full ${confirmDisabled ? 'opacity-50' : ''} ${compact ? 'min-h-[48px] text-sm' : 'min-h-[56px] text-base'}`}
                 >
                     {confirmLabel}
                 </button>
@@ -167,7 +177,8 @@ export const DecisionOption: React.FC<OptionProps> = ({
         <button
             type="button"
             onClick={onSelect}
-            aria-pressed={selected}
+            role="radio"
+            aria-checked={selected}
             disabled={disabled}
             className={`ev-inner ev-pressable relative w-full shrink-0 ${compact ? 'p-3' : 'p-4'} border text-left ${selected ? 'ev-selected' : ''} ${disabled ? 'opacity-55' : ''}`}
             style={{

@@ -5,7 +5,7 @@ import { loadAllProgressions, saveAllProgressions, getProgression, createNewProg
 import { mergePendingUnlocks } from '../utils/progression/unlockQueue';
 import { getVault } from '../utils/core/vault';
 import { createPlayerId, ownValue, setOwnProperty, statsKeyForName } from '../utils/identity';
-import { SealedRoundPreview, isSealedPreviewCurrent } from '../utils/historyPreview';
+import { SealedRoundPreview, effectiveSealedPreview } from '../utils/historyPreview';
 
 /**
  * Precarga el motor de progresión (motor + definiciones de
@@ -20,6 +20,8 @@ export const preloadProgressionEngine = (): void => {
 };
 
 const SESSION_ID_KEY = 'impostor_session_id_v1';
+/** Sin sessionStorage, cada arranque es sesión nueva (no constante). */
+let fallbackSessionId: string | null = null;
 
 /** Sesión = arranque de la app (sessionStorage sobrevive a recargas). */
 const getSessionId = (): string => {
@@ -30,7 +32,8 @@ const getSessionId = (): string => {
         sessionStorage.setItem(SESSION_ID_KEY, created);
         return created;
     } catch {
-        return 'sesion-sin-storage';
+        fallbackSessionId ??= createPlayerId();
+        return fallbackSessionId;
     }
 };
 
@@ -148,7 +151,11 @@ export function useProgression(
                 sessionId: getSessionId(),
                 dayKey: localDayKey(),
                 now: Date.now(),
-                theme: getAppliedTheme(snapshot.theme),
+                // Con Material activo el tema visible es Material,
+                // no el guardado que volverá al apagarlo.
+                theme: snapshot.settings.materialDesign
+                    ? 'material'
+                    : getAppliedTheme(snapshot.theme),
             };
 
             for (const player of snapshot.gameData) {
@@ -168,7 +175,7 @@ export function useProgression(
                 );
 
                 setOwnProperty(updatedProgressions, uid, updatedProgression);
-                allUnlocks.push(...unlocks.map(u => ({ ...u, description: `${player.name}: ${u.description || u.name}` })));
+                allUnlocks.push(...unlocks.map(u => ({ ...u, playerName: player.name, description: u.description || u.name })));
             }
 
             progressionsRef.current = updatedProgressions;
@@ -194,8 +201,12 @@ export function useProgression(
     const defaultProgressionsRef = useRef<Map<string, PlayerProgression>>(new Map());
     // Superficies visibles: con foto sellada vigente manda la foto
     // previa, no la progresión ya evaluada de la ronda sin descifrar.
-    const visibleProgressions = isSealedPreviewCurrent(sealedPreview, gameState.history)
-        ? sealedPreview.progressions
+    // Foto efectiva: en emergencia (sin foto persistida) la
+    // progresión visible es la redactada a cero, nunca la real ya
+    // evaluada de la ronda sin descifrar.
+    const effectivePreview = effectiveSealedPreview(gameState.history, sealedPreview);
+    const visibleProgressions = effectivePreview
+        ? effectivePreview.progressions
         : progressions;
 
     const getPlayerProgression = useCallback((playerName: string): PlayerProgression => {

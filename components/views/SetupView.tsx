@@ -27,7 +27,7 @@ import { ProgressionBadge } from '../progression/ProgressionBadge';
 import { fireConfetti } from '../../utils/effects';
 import { PlayerBank } from '../PlayerBank';
 import { PlayerCardPremium } from '../PlayerCardPremium';
-import { clampImpostorCount, findDuplicatePlayer, normalizePlayerName, statsKeyForName } from '../../utils/identity';
+import { clampImpostorCount, cleanPlayerName, findDuplicatePlayer, normalizePlayerName, statsKeyForName } from '../../utils/identity';
 import { PresetsScreen } from '../PresetsScreen';
 import { experiencePresetById } from '../../utils/experiencePresets';
 import { PresetTableContext, recommendPreset } from '../../utils/presetAdvice';
@@ -39,7 +39,7 @@ import { deriveNightRecords } from '../../utils/nightSummary';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../../utils/userCategories';
 import { Moon } from 'lucide-react';
 import {
-    calculatePartyIntensity, PARTY_INTENSITY_LABELS, PARTY_ROLE_INFO, partyRolesForTable,
+    calculatePartyIntensity, PARTY_INTENSITY_LABELS, partyRoleNamesForTable,
 } from '../../utils/partyLogic';
 import { vibrate } from '../../utils/haptics';
 import { armedDebugForces } from '../../utils/debugForces';
@@ -289,7 +289,10 @@ export const SetupView: React.FC<Props> = ({
     const isRecommended = playerCount >= RECOMMENDED_PLAYERS.min && playerCount <= RECOMMENDED_PLAYERS.max;
 
     const validatePlayerName = useCallback((name: string): { valid: boolean; error?: string } => {
-        const trimmed = name.trim();
+        // Sobre el nombre limpio: pegar solo controles bidi pasaba
+        // la validación, quedaba vacío al limpiar y el aviso decía
+        // «Ya existe un jugador», que era falso.
+        const trimmed = cleanPlayerName(name);
         if (trimmed.length === 0) return { valid: false, error: 'El nombre no puede estar vacío' };
         if (trimmed.length < 2)  return { valid: false, error: 'Mínimo 2 caracteres' };
         if (trimmed.length > 20) return { valid: false, error: 'Máximo 20 caracteres' };
@@ -301,8 +304,18 @@ export const SetupView: React.FC<Props> = ({
     useEffect(() => {
         const trimmed = newPlayerName.trim();
         if (trimmed.length >= 1) {
+            const query = normalizePlayerName(trimmed);
             const matches = savedPlayers
-                .filter(name => normalizePlayerName(name).includes(normalizePlayerName(trimmed)) && !findDuplicatePlayer(gameState.players, name))
+                .filter(name => normalizePlayerName(name).includes(query) && !findDuplicatePlayer(gameState.players, name))
+                // Exacto > prefijo > subcadena: la coincidencia exacta
+                // no debe quedar fuera del corte de 5 tras cinco «Ana…».
+                .sort((a, b) => {
+                    const rank = (n: string) => {
+                        const norm = normalizePlayerName(n);
+                        return norm === query ? 0 : norm.startsWith(query) ? 1 : 2;
+                    };
+                    return rank(a) - rank(b);
+                })
                 .slice(0, 5);
             setAutocompleteResults(matches);
             setAutocompleteIndex(-1);
@@ -571,7 +584,10 @@ export const SetupView: React.FC<Props> = ({
             (nightDerived.records.some(record => record.id === nightSummaryExcludeRoundId) ? 1 : 0)
     );
     const unseenActiveProtocols = onboarding
-        ? activeProtocolIds(gameState.settings).filter(id => shouldExplainProtocol(onboarding, id))
+        ? activeProtocolIds(gameState.settings, {
+            playerCount: gameState.players.length,
+            impostorCount: gameState.impostorCount,
+        }).filter(id => shouldExplainProtocol(onboarding, id))
         : [];
 
     // Presets en pantalla aparte (2026-12-15): la principal solo
@@ -699,8 +715,7 @@ export const SetupView: React.FC<Props> = ({
             new Date(),
             gameState.settings.partyIntensity ?? 'auto'
         );
-        const roleNames = partyRolesForTable(gameState.players.length)
-            .map(role => PARTY_ROLE_INFO[role].name);
+        const roleNames = partyRoleNamesForTable(gameState.players.length);
         return (
             <div
                 className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold leading-relaxed border"

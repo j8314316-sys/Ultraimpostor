@@ -33,14 +33,14 @@ const CATEGORY_AFFINITY_GROUPS_BY_NAME: Record<string, string[]> = {
     ],
     'knowledge': [
         "Personas famosas", "Profesiones", "Escuela y educación", "Filosofía", "Zodiaco",
-        "Mitología Griega", "Ciencia y tecnología", "Tecnología del Mañana", "Elementos Químicos",
+        "Mitología Griega", "Ciencia y tecnología", "Tecnología del Mañana", "Elementos Químicos", "Personas famosas y marcas",
         "Astronomía", "Cuerpo Humano (Órganos)", "Oficios en Extinción"
     ],
     'lifestyle': [
         "Objetos cotidianos", "Marcas y logotipos", "Moda (Inditex)", "Vida Nocturna",
         "Aficiones y actividades", "Juegos de Mesa Clásicos", "Papelería y Oficina",
         "Colores y formas", "Emociones y sentimientos", "Emociones Complejas",
-        "Herramientas de Bricolaje", "Instrumentos de Cuerda", "Electrodomésticos Pequeños"
+        "Herramientas de Bricolaje", "Instrumentos de Cuerda", "Electrodomésticos Pequeños", "Fiestas Populares"
     ],
     'sports': [
         "Deportes", "Deportes de Raqueta", "Superhéroes"

@@ -11,12 +11,13 @@ import { GameState, TrollScenario, ThemeConfig, InfinityVault } from '../types';
 
 import { ownValue, statsKeyForName } from '../utils/identity';
 import { buildHistoryCsv, historyWithoutRound } from '../utils/historyExport';
-import { readableOn, withAlpha, readableAccent, cardSurface } from '../utils/color';
+import { readableOn, readableAccent, cardSurface } from '../utils/color';
 import { useDialogA11y } from '../hooks/useDialog';
 import { useTabList } from '../hooks/useTabList';
 import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
 import { APP_VERSION } from '../utils/appVersion';
 import { buildDebugDiagnostics, storageSizes } from '../utils/debugDiagnostics';
+import { downloadBlob } from '../utils/download';
 
 interface Props {
     gameState: GameState;
@@ -103,15 +104,16 @@ export const DebugConsole: React.FC<Props> = ({
                 setShowShortcuts(true);
             }
             
-            // Esc = Cerrar debug console
-            if (e.key === 'Escape') {
+            // Esc = Cerrar debug console, salvo con la ayuda de
+            // atajos abierta: ese Esc cierra solo la ayuda.
+            if (e.key === 'Escape' && !showShortcuts) {
                 onClose();
             }
         };
 
         window.addEventListener('keydown', handleKeyboard);
         return () => window.removeEventListener('keydown', handleKeyboard);
-    }, [onClose, gameState.debugState.forceArchitect, onForceArchitect, onForceTroll]);
+    }, [onClose, gameState.debugState.forceArchitect, onForceArchitect, onForceTroll, showShortcuts]);
 
     // Auto-refresh
     useEffect(() => {
@@ -313,7 +315,7 @@ export const DebugConsole: React.FC<Props> = ({
                         style={{ 
                             borderColor: theme.border,
                             color: theme.sub,
-                            backgroundColor: withAlpha(theme.bg, '80')
+                            backgroundColor: cardSurface(theme, 'CC')
                         }}>
                         <div className="flex flex-wrap gap-3">
                             <span>⌘⇧D: Toggle</span>
@@ -361,7 +363,7 @@ export const DebugConsole: React.FC<Props> = ({
                                 { keys: 'Esc', desc: 'Cerrar Console' }
                             ].map((shortcut, i) => (
                                 <div key={i} className="flex items-center justify-between p-2 rounded-lg"
-                                    style={{ backgroundColor: withAlpha(theme.bg, '80') }}>
+                                    style={{ backgroundColor: cardSurface(theme, 'CC') }}>
                                     <kbd 
                                         className="px-2 py-1 rounded font-mono text-[10px]"
                                         style={{ 
@@ -642,7 +644,7 @@ const InfinitumTab: React.FC<{
                 </div>
                 {rows.map(row => (
                     <div key={row.name} className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs"
-                        style={{ backgroundColor: withAlpha(theme.bg, '80') }}>
+                        style={{ backgroundColor: cardSurface(theme, 'CC') }}>
                         <span className="flex-1 min-w-0 truncate font-bold" style={{ color: theme.text }}>
                             {row.name}
                         </span>
@@ -824,7 +826,7 @@ const TelemetryTab: React.FC<{
                     {showTimeline && (
                         <div className="mt-4 p-4 rounded-xl border"
                             style={{
-                                backgroundColor: withAlpha(theme.bg, '80'),
+                                backgroundColor: cardSurface(theme, 'CC'),
                                 borderColor: theme.border
                             }}>
                             <h4 className="text-xs font-bold mb-3" style={{ color: theme.text }}>
@@ -967,7 +969,7 @@ const StateTab: React.FC<{
                             {expandedPlayer === key && (
                                 <div className="mt-2 p-3 rounded-lg text-[10px] font-mono space-y-1"
                                     style={{ 
-                                        backgroundColor: withAlpha(theme.bg, '80'),
+                                        backgroundColor: cardSurface(theme, 'CC'),
                                         borderWidth: '1px',
                                         borderColor: theme.border
                                     }}>
@@ -1013,22 +1015,10 @@ const ToolsTab: React.FC<{
         const data = historyWithoutRound(gameState.history, excludeRoundId);
         
         if (exportFormat === 'json') {
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `entrevelo-historial-${Date.now()}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
+            downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `entrevelo-historial-${Date.now()}.json`);
         } else if (exportFormat === 'csv') {
             const csv = buildHistoryCsv(data.matchLogs);
-            const blob = new Blob([csv], { type: 'text/csv' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `entrevelo-historial-${Date.now()}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
+            downloadBlob(new Blob([csv], { type: 'text/csv' }), `entrevelo-historial-${Date.now()}.csv`);
         } else if (exportFormat === 'txt') {
             let txt = '═══════════════════════════════════\n';
             txt += `  ENTREVELO v${APP_VERSION} - HISTORIAL\n`;
@@ -1041,13 +1031,7 @@ const ToolsTab: React.FC<{
                 txt += `├─ Categoría: ${log.category}\n`;
                 txt += `└─ Impostores: ${log.impostors.join(', ')}\n\n`;
             });
-            const blob = new Blob([txt], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `entrevelo-historial-${Date.now()}.txt`;
-            a.click();
-            URL.revokeObjectURL(url);
+            downloadBlob(new Blob([txt], { type: 'text/plain' }), `entrevelo-historial-${Date.now()}.txt`);
         }
     };
 
@@ -1076,13 +1060,7 @@ const ToolsTab: React.FC<{
                         setImportStatus('Diagnóstico copiado: pégalo en el chat.');
                     } catch {
                         // Sin permiso de portapapeles: descargar el mismo texto.
-                        const blob = new Blob([report], { type: 'text/plain' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `entrevelo-diagnostico-${Date.now()}.txt`;
-                        a.click();
-                        URL.revokeObjectURL(url);
+                        downloadBlob(new Blob([report], { type: 'text/plain' }), `entrevelo-diagnostico-${Date.now()}.txt`);
                         setImportStatus('Sin portapapeles: diagnóstico descargado como .txt.');
                     }
                 }}

@@ -50,8 +50,12 @@ ok(dialog.includes("panel.closest('[inert]')") && dialog.includes('targetDialog 
 
 // 2. CSS global: foco, objetivos, contraste, colores forzados.
 const css = read('index.css');
-ok(css.includes(':focus-visible') && css.includes('outline: 2px solid currentColor'),
-    'foco visible global');
+ok(css.includes(':focus-visible') && css.includes('outline: 2px solid currentColor') &&
+    css.includes('box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #000000'),
+    'foco visible global con doble anillo (contrasta en los 29 temas)');
+ok(read('components/views/ResultsView.tsx').includes('onPointerCancel={handlePointerUpOrLeave}') &&
+    read('components/views/ResultsView.tsx').includes('holdPointerIdRef'),
+    'descifrar: pointercancel y segundo dedo no completan el gesto');
 ok(css.includes('min-width: 2.75rem') && css.includes('min-height: 2.75rem'),
     'objetivos ≥44×44 en botones');
 ok(css.includes('@media (forced-colors: active)'), 'colores forzados (High Contrast)');
@@ -308,15 +312,15 @@ ok(roleContent.includes('flex-1 min-h-0') && roleContent.includes('overflow-y-au
    roleContent.includes('touch-pan-y') && roleContent.includes('overscroll-contain') &&
    roleContent.includes('my-auto w-full flex flex-col items-center'),
     'Oráculo en carta: scroll interior contenido, centrado seguro');
-ok(read('components/IdentityCard.tsx').includes("calc((100dvh - 21rem) * 0.75)") &&
-   read('components/IdentityCard.tsx').includes('aspect-[3/4]'),
+ok(read('components/IdentityCard.tsx').includes('max-w-[364px]') &&
+   read('components/IdentityCard.tsx').includes('maxHeight: reviewMode ? undefined : stretched ? 588 : 485'),
     'carta hold: tamaño completo intacto (no se arregla encogiendo)');
 
 // 16. Memoria: las palabras perecederas se leen antes que los
 // badges (DOM tras la lista, orden visual con order-*).
 ok(memory.indexOf('badges.map') > memory.indexOf('<ul') &&
-   memory.includes('order-2 flex flex-wrap') &&
-   memory.includes('order-3 flex-1 w-full flex flex-col justify-center'),
+   memory.includes('order-2 shrink-0 flex flex-wrap') &&
+   memory.includes('order-3 flex-1 min-h-0 overflow-y-auto'),
     'memoria: badges tras la lista en el DOM, visual intacto');
 
 // 17. Multiplicador de tiempo de Memoria ×1/×1,5/×2 (noche
@@ -439,6 +443,38 @@ for (const [file, label] of [
         results.includes('impostorHintLabel(imp.word)'),
         'resultados: Falsa Alarma y pista clasificada, sin huecos');
 }
+
+{
+    // Noche 2026-12-20: limpiar una búsqueda desmontaba el propio
+    // botón y el foco caía a <body>. Vuelve al campo en los
+    // cuatro buscadores (ajustes, manual, categorías, banco).
+    ok(read('components/SettingsDrawer.tsx').includes('searchInputRef.current?.focus') &&
+        read('components/manual/ManualView.tsx').includes('clearSearchAndFocus') &&
+        read('components/CategorySelector.tsx').includes('searchInputRef.current?.focus') &&
+        read('components/PlayerBank.tsx').includes('searchRef.current?.focus'),
+        'limpiar búsqueda devuelve el foco al campo, no a <body>');
+    // Resolver confirmaciones de borrado (confirmar/cancelar/
+    // caducar) tampoco deja el foco en <body>.
+    ok(read('hooks/useDialog.ts').includes('export function focusAfterRender') &&
+        read('components/settings/PresetsSection.tsx').includes('data-delete-profile') &&
+        read('components/CategorySelector.tsx').includes('data-delete-preset') &&
+        read('components/UserCategoriesPanel.tsx').includes('data-delete-category') &&
+        read('components/PlayerBank.tsx').includes('data-delete-bank'),
+        'borrar/cancelar/caducar devuelve el foco al disparador o destino estable');
+}
+
+ok(read('components/ShufflePassScene.tsx').includes('useDialogA11y(true, finishOnce)'),
+    'reparto: diálogo modal con trampa de foco, Escape salta');
+ok(read('components/manual/ManualSection.tsx').includes('<h3 className="m-0">') &&
+   !read('components/manual/ManualSection.tsx').includes("maxHeight: isOpen ? '2000px'"),
+    'manual: subsecciones h3 y acordeón sin tope que recorte');
+ok(read('components/DecisionShell.tsx').includes('aria-disabled={confirmDisabled}') &&
+   read('components/DecisionShell.tsx').includes('role="radio"'),
+    'decisiones: confirmar alcanzable y opciones radio');
+ok(read('components/MagistradoAnnouncement.tsx').includes("phase === 'fanfare'"),
+    'Magistrado: el lector no destripa la fanfarria');
+ok(read('components/IdentityCard.tsx').includes('data-protocol-explanation'),
+    'carta hold: tabular a la explicación no la tapa');
 
 console.log(`\nAccesibilidad: ${checked - failures}/${checked} OK`);
 if (failures > 0) process.exit(1);

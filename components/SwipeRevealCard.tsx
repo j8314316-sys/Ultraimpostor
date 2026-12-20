@@ -100,6 +100,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     const [isTransmitting, setIsTransmitting] = useState(false);
 
     const startY = useRef(0);
+    const activePointerId = useRef<number | null>(null);
     const currentY = useRef(0);
     const rafId = useRef<number | null>(null);
     const lastHapticAt = useRef({ threshold30: false, threshold70: false });
@@ -211,7 +212,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     };
 
     const handlePointerDown = (e: React.PointerEvent) => {
-        if (isRevealed || isExiting) return;
+        if (isRevealed || isExiting || activePointerId.current !== null) return;
+        activePointerId.current = e.pointerId;
 
         startY.current = e.clientY;
         currentY.current = e.clientY;
@@ -224,7 +226,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     };
 
     const handlePointerMove = (e: React.PointerEvent) => {
-        if (!isDragging || isRevealed) return;
+        if (!isDragging || isRevealed || e.pointerId !== activePointerId.current) return;
         currentY.current = e.clientY;
         if (rafId.current === null) {
             rafId.current = requestAnimationFrame(() => {
@@ -240,7 +242,8 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
     };
 
     const handlePointerUp = (e: React.PointerEvent) => {
-        if (!isDragging) return;
+        if (!isDragging || e.pointerId !== activePointerId.current) return;
+        activePointerId.current = null;
 
         if (rafId.current !== null) {
             cancelAnimationFrame(rafId.current);
@@ -324,7 +327,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         // (antes el swipe la descartaba y nunca llegaba).
         onOracleConfirm?.(hint);
         setIsTransmitting(true);
-        vibrate([50, 100, 50]);
+        if (!(settings.discreetRevealMode ?? true)) vibrate([50, 100, 50]);
         later(() => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
@@ -368,7 +371,7 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             }}
         >
             <div
-                className={`${decisionStretched ? 'mb-2 gap-1' : 'mb-4 gap-2'} flex flex-col items-center animate-in fade-in slide-in-from-top duration-700 max-w-full`}
+                className={`${decisionStretched ? 'mb-2 gap-1' : 'mb-4 gap-2'} shrink-0 flex flex-col items-center animate-in fade-in slide-in-from-top duration-700 max-w-full`}
                 style={{
                     opacity: isExiting ? 0 : 1,
                     transform: isExiting ? 'translate3d(0, -20px, 0)' : 'translate3d(0, 0, 0)',
@@ -403,20 +406,18 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
             </div>
 
             <div
-                className="relative aspect-[3/4] mx-auto"
+                className="relative flex-1 min-h-0 w-full max-w-[364px] mx-auto"
                 style={{
                     isolation: 'isolate',
                     transform: 'translateZ(0)',
-                    // Tamaño de antes del PR #16, igual que hold:
-                    // todo el ancho útil (364px a 412px), acotado
-                    // solo por el alto real (OnePlus 9, 100dvh).
-                    width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))',
-                    // Estirada en decisión: 485 -> 588 px a 412×915,
-                    // igual que hold; en pantallas bajas manda el
-                    // tope 100dvh-14rem y el scroll interior.
-                    height: decisionStretched ? 'min(588px, calc(100dvh - 14rem))' : 'min(485px, calc(100dvh - 19rem), calc((100vw - 3rem) * 4 / 3))',
-                    maxHeight: decisionStretched ? 'calc(100dvh - 10rem)' : 'calc(100dvh - 19rem)',
-                    transition: 'height var(--ev-dur-slow) var(--ev-ease-out)',
+                    // Alto por construcción, igual que hold (Jose,
+                    // 2026-12-20): ancho completo 364 a 412, tope
+                    // 485 (588 estirada en decisión) y único elemento
+                    // flexible; en pantallas bajas cede alto la carta
+                    // y Siguiente jugador (dentro, bottom-8) nunca
+                    // queda fuera ni hay scroll de página.
+                    maxHeight: decisionStretched ? 588 : 485,
+                    transition: 'max-height var(--ev-dur-slow) var(--ev-ease-out)',
                 }}
             >
                 {/* Aura con máscara: se extiende 18px por lado y muere

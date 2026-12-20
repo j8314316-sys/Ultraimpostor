@@ -80,17 +80,41 @@ const editDistance = (a: string, b: string): number => {
 
 /**
  * Frecuencia global de cada pista en el catálogo cargado. Se cachea
- * por tamaño total: el catálogo canónico carga una vez y las
- * categorías propias cambian el total cuando se crean o editan.
+ * por huella del contenido (categorías, civ y pistas): clavear solo
+ * por nº total de pares dejaba la caché obsoleta al editar una
+ * categoría propia sin cambiar el total, hasta recargar la app.
+ * La huella recorre el catálogo una vez por selección de palabra
+ * (2.991 pares: coste despreciable frente a clasificar).
  */
-let cachedFrequency: { totalPairs: number; freq: Map<string, number> } | null = null;
+let cachedFrequency: { fingerprint: number; freq: Map<string, number> } | null = null;
+
+const catalogFingerprint = (catalog: Record<string, CategoryData[]>): number => {
+    // FNV-1a sobre ids, civ y pistas reales; el orden de inserción
+    // del registro es estable para un mismo estado del catálogo.
+    let hash = 0x811c9dc5;
+    const mix = (text: string): void => {
+        for (let i = 0; i < text.length; i++) {
+            hash ^= text.charCodeAt(i);
+            hash = Math.imul(hash, 0x01000193);
+        }
+        hash ^= 0x1f;
+        hash = Math.imul(hash, 0x01000193);
+    };
+    for (const [categoryId, pairs] of Object.entries(catalog)) {
+        mix(categoryId);
+        for (const pair of pairs) {
+            mix(pair.civ);
+            for (const hint of realHintList(pair)) mix(hint);
+        }
+    }
+    return hash >>> 0;
+};
 
 export const globalHintFrequency = (
     catalog: Record<string, CategoryData[]>
 ): Map<string, number> => {
-    let totalPairs = 0;
-    for (const pairs of Object.values(catalog)) totalPairs += pairs.length;
-    if (cachedFrequency && cachedFrequency.totalPairs === totalPairs) {
+    const fingerprint = catalogFingerprint(catalog);
+    if (cachedFrequency && cachedFrequency.fingerprint === fingerprint) {
         return cachedFrequency.freq;
     }
     const freq = new Map<string, number>();
@@ -102,7 +126,7 @@ export const globalHintFrequency = (
             }
         }
     }
-    cachedFrequency = { totalPairs, freq };
+    cachedFrequency = { fingerprint, freq };
     return freq;
 };
 
@@ -256,23 +280,32 @@ export const AUTO_SESSION_GAP_MS = 4 * 60 * 60 * 1000;
  * el impostor ya va a ciegas y la palabra afloja; con dos o más
  * protocolos que le dan información puede apretar; mesas grandes y
  * repartos con muchos impostores aflojan un poco. Freno
- * anti-racha: tras dos rondas difíciles seguidas la siguiente no
- * puede ser difícil, y tras dos fáciles la fácil casi desaparece.
+ * anti-racha: tras dos rondas difíciles seguidas el objetivo
+ * difícil desaparece (la palabra real aún puede caer en el tercil
+ * difícil por la ponderación suave, ~1 de cada 8), y tras dos
+ * fáciles la fácil casi desaparece.
  * Ningún nivel supera el 60 %: la mesa no puede predecir la ronda.
  */
 export const autoDifficultyProbabilities = (
     context: AutoDifficultyContext
 ): AutoDifficultyProbabilities => {
     const now = context.now ?? Date.now();
-    const logs = context.history.matchLogs || [];
-    const recentLogs = logs.filter(log =>
-        log.timestamp > now - AUTO_SESSION_GAP_MS && log.timestamp <= now);
-    // Sin rondas recientes no hay sesión: la rampa empieza de cero
-    // aunque el historial sea veterano (pausa larga o noche nueva).
-    let sessionRounds = recentLogs.length > 0 &&
-        now - Math.max(...recentLogs.map(log => log.timestamp)) <= AUTO_SESSION_GAP_MS
-        ? recentLogs.length
-        : 0;
+    const logs = [...(context.history.matchLogs || [])]
+        .filter(log => log.timestamp <= now)
+        .sort((a, b) => b.timestamp - a.timestamp);
+    // Sesión = rondas desde la última pausa larga ENTRE rondas,
+    // no ventana deslizante de 4 h: una noche larga sin pausa no
+    // debe enfriar la rampa sola, y tras una pausa la rampa
+    // recalienta aunque el historial sea veterano.
+    const sessionLogs: typeof logs = [];
+    if (logs.length > 0 && now - logs[0].timestamp <= AUTO_SESSION_GAP_MS) {
+        sessionLogs.push(logs[0]);
+        for (let i = 1; i < logs.length; i++) {
+            if (logs[i - 1].timestamp - logs[i].timestamp > AUTO_SESSION_GAP_MS) break;
+            sessionLogs.push(logs[i]);
+        }
+    }
+    let sessionRounds = sessionLogs.length;
     // Cambio de mesa grande (entran/salen 3+): recalentar un poco,
     // la mesa nueva no hereda la rampa de la anterior.
     const lastLog = logs[0];
@@ -297,8 +330,10 @@ export const autoDifficultyProbabilities = (
     }
 
     let normal = Math.max(0.05, 1 - easy - hard);
-    // Freno anti-racha sobre niveles realmente jugados.
-    const lastLevels = logs
+    // Freno anti-racha sobre niveles realmente jugados EN ESTA
+    // sesión: tras una pausa larga, la racha de la noche anterior
+    // no debe enfriar el calentamiento.
+    const lastLevels = sessionLogs
         .map(log => log.wordDifficultyLevel)
         .filter((level): level is WordDifficultyLevel => !!level)
         .slice(0, 2);

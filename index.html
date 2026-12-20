@@ -5,15 +5,78 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#000000">
     <script>
-        // Barra de estado integrada desde el primer pintado: el
-        // último color de tema guardado (App lo actualiza al
-        // cambiar de tema). Sin esto, un tema claro arrancaba con
-        // la franja negra del meta estático.
+        // Antes del primer pintado: barra de estado integrada y
+        // atributos raíz de los ajustes guardados (Material, fuente
+        // general, contraste, texto grande, movimiento reducido y
+        // ligero manual). Sin esto se aplicaban en efectos de React
+        // tras el primer pintado y la app arrancaba un instante con
+        // el aspecto de fábrica antes de saltar al elegido. Solo se
+        // leen valores con el tipo exacto esperado; cualquier duda
+        // deja el defecto y los efectos de App lo corrigen igual.
+        // OJO: editar este script exige actualizar su hash sha256
+        // en la CSP de vercel.json (guarda en test-seguridad).
         try {
+            var root = document.documentElement;
             var c = localStorage.getItem('impostor_theme_color_v1');
             if (c && /^#[0-9a-fA-F]{3,6}$/.test(c)) {
                 document.querySelector('meta[name="theme-color"]').setAttribute('content', c);
-                document.documentElement.style.backgroundColor = c;
+                root.style.backgroundColor = c;
+            }
+            if (localStorage.getItem('impostor_reduced_motion_v1') === '1') {
+                root.setAttribute('data-motion', 'reduced');
+            }
+            var raw = localStorage.getItem('impostor_settings_persist_v1');
+            var parsed = raw ? JSON.parse(raw) : null;
+            var s = parsed && typeof parsed === 'object' ? parsed : null;
+            if (s && 'data' in s) {
+                // Sobre versionado { schemaVersion, savedAt, data };
+                // de una versión futura no se aplica nada.
+                s = (typeof s.schemaVersion !== 'number' || s.schemaVersion <= 2) &&
+                    s.data && typeof s.data === 'object' ? s.data : null;
+            }
+            if (s) {
+                if (s.materialDesign === true) {
+                    root.setAttribute('data-material', 'on');
+                    var scheme = s.materialScheme;
+                    if (scheme !== 'light' && scheme !== 'dark') {
+                        // Automático: como resolveMaterialScheme,
+                        // luminancia del fondo guardado (el color de
+                        // tema es su primer tono) sobre 0,35 = claro.
+                        scheme = 'dark';
+                        var m = c && /^#([0-9a-fA-F]{6})$/.exec(c);
+                        if (m) {
+                            var n = parseInt(m[1], 16);
+                            var chan = function (v) {
+                                v = v / 255;
+                                return v <= 0.03928 ? v / 12.92
+                                    : Math.pow((v + 0.055) / 1.055, 2.4);
+                            };
+                            var lum = 0.2126 * chan((n >> 16) & 255) +
+                                0.7152 * chan((n >> 8) & 255) +
+                                0.0722 * chan(n & 255);
+                            if (lum > 0.35) scheme = 'light';
+                        }
+                    }
+                    root.setAttribute('data-material-scheme', scheme);
+                }
+                var fonts = {
+                    sora: 'Sora', manrope: 'Manrope',
+                    jakarta: 'Plus Jakarta Sans', figtree: 'Figtree',
+                    inter: 'Inter'
+                };
+                if (fonts[s.uiFont]) {
+                    root.style.setProperty('--ev-ui-font',
+                        "'" + fonts[s.uiFont] + "', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif");
+                }
+                if (s.highContrast === true) root.setAttribute('data-contrast', 'high');
+                if (s.largeText === true) {
+                    root.style.fontSize = '112.5%';
+                    root.setAttribute('data-text', 'large');
+                }
+                if (s.performancePreference === 'on' ||
+                    (s.performancePreference === undefined && s.performanceMode === true)) {
+                    root.setAttribute('data-perf', 'low');
+                }
             }
         } catch (e) { /* almacenamiento no disponible */ }
     </script>
@@ -46,9 +109,15 @@
     
     <style>
         /* Prevent pull-to-refresh on mobile */
+        html {
+            background-color: black;
+        }
         body {
             overscroll-behavior-y: contain;
-            background-color: black;
+            /* Hereda el color de tema que el script de arranque
+               puso en <html>: con body negro fijo, un tema claro
+               fogonazeaba negro hasta que React teñía el body. */
+            background-color: inherit;
         }
 
         /* Global disable text selection and context menu on long press */
@@ -87,8 +156,9 @@
         }
     </style>
 </head>
-<body class="bg-black text-white overflow-hidden h-[100dvh] w-full">
+<body class="text-white overflow-hidden h-[100dvh] w-full">
     <div id="root" class="h-full w-full"></div>
+    <noscript><p style="padding:2rem;font-family:system-ui,sans-serif">Entrevelo necesita JavaScript para repartir los roles. Actívalo y recarga.</p></noscript>
     <script type="module" src="/index.tsx"></script>
 </body>
 </html>

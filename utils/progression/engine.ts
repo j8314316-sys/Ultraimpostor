@@ -100,10 +100,11 @@ export function updateCounters(
     // un móvil olvidado abierto no infle el contador. El 0 (carta no
     // mirada / restaurada) no entra en la ventana de últimas 10.
     const vt = Math.min(Math.max(player.viewTime || 0, 0) / 1000, 120);
-    c.totalViewTimeSeconds += vt;
-    // En Memoria el tiempo es el efectivo configurado, igual para
-    // todos: no debe alimentar medallas de rápido/lento ni la ventana.
+    // En Memoria el tiempo es el configurado, igual para todos (y
+    // con pausas no es ni el real): no alimenta medallas de
+    // rápido/lento, la ventana ni los «segundos reales» totales.
     const memoryRound = !!gameState.settings.memoryModeConfig?.enabled;
+    if (!memoryRound) c.totalViewTimeSeconds += vt;
     if (!memoryRound && vt > 0) {
         c.viewTimesLast10 = [vt, ...(c.viewTimesLast10 || []).filter(t => t > 0)].slice(0, 10);
     }
@@ -130,6 +131,7 @@ export function updateCounters(
     if (!c.distinctCategoriesPlayed.includes(cat)) {
         c.distinctCategoriesPlayed = [...c.distinctCategoriesPlayed, cat];
     }
+    const distinctBeforeRound = c.distinctCategoriesInSession;
     if (!c.distinctCategoriesInSession.includes(cat)) {
         c.distinctCategoriesInSession = [...c.distinctCategoriesInSession, cat];
     }
@@ -140,8 +142,8 @@ export function updateCounters(
         c.impStreakCurrent += 1;
         c.impStreakMax = Math.max(c.impStreakMax, c.impStreakCurrent);
 
-        if (vt > 0 && vt < 0.8) c.impFastRevealCount += 1;
-        if (vt > 6) c.impSlowRevealCount += 1;
+        if (!memoryRound && vt > 0 && vt < 0.8) c.impFastRevealCount += 1;
+        if (!memoryRound && vt > 6) c.impSlowRevealCount += 1;
 
         if (matchLog.paranoiaLevel > 70) c.impWithParanoiaGt7Count += 1; // paranoia 0-100
 
@@ -164,7 +166,7 @@ export function updateCounters(
         if (gameState.debugState.easterEggUnlocked) c.impAsKonamiCount += 1;
     } else {
         c.impStreakCurrent = 0;
-        if (vt > 0 && vt < 0.8) c.civilFastRevealCount += 1;
+        if (!memoryRound && vt > 0 && vt < 0.8) c.civilFastRevealCount += 1;
     }
 
     // Troll events
@@ -317,10 +319,15 @@ export function updateCounters(
     if ((gameState.history.lastWords || []).slice(1).includes(matchLog.word)) {
         c.repeatedWordCount += 1;
     }
-    const selectedCount = gameState.settings.selectedCategories.length;
+    // Rotación perfecta: solo en la transición a conjunto completo
+    // de la selección actual. Comparar longitudes contaba cada
+    // ronda tras completar y daba falsos positivos al cambiar la
+    // selección a otro conjunto del mismo tamaño ya visto.
+    const selectedCats = gameState.settings.selectedCategories;
     if ((gameState.settings.rotationMode || gameState.settings.explorerMode) &&
-        selectedCount > 0 &&
-        c.distinctCategoriesInSession.length === selectedCount) {
+        selectedCats.length > 0 &&
+        selectedCats.every(catId => c.distinctCategoriesInSession.includes(catId)) &&
+        !selectedCats.every(catId => distinctBeforeRound.includes(catId))) {
         c.rotationCompleteCount += 1;
     }
 
@@ -568,8 +575,14 @@ export function evaluateProgression(
     }
 
     // Build XP log entries
+    // La actividad reciente también explica la XP de desbloqueos:
+    // sin esto el total saltaba sin entrada que lo justificara.
     const newXPLog = [
         ...breakdown.map(b => ({ round: matchLog.round, amount: b.amount, reason: b.reason, timestamp: Date.now() })),
+        ...unlocks.filter(u => u.xpGained > 0).map(u => ({
+            round: matchLog.round, amount: u.xpGained,
+            reason: `Desbloqueo: ${u.name}`, timestamp: Date.now(),
+        })),
         ...currentProg.xpLog
     ].slice(0, 50);
 

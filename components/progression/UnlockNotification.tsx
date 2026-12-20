@@ -84,19 +84,21 @@ export const UnlockNotification: React.FC<Props> = ({ unlocks, theme, onDismiss 
     // Panel sólido #0f172a: el color como texto se aclara hasta leerse.
     const tierTextColor = readableOnDark(tierColor);
     const typeLabel = TYPE_LABELS[current.type] || 'DESBLOQUEO';
-    // La descripción llega como «{nombre}: {detalle}» (useProgression):
-    // el nombre se muestra como destinatario, no enterrado en el texto.
+    // El destinatario viaja en su campo (playerName); el prefijo
+    // «{nombre}: » solo se lee de eventos antiguos sin campo.
     const descRaw = current.description || '';
-    const colonIdx = descRaw.indexOf(': ');
-    const playerName = colonIdx > 0 ? descRaw.substring(0, colonIdx) : null;
-    const description = (playerName ? descRaw.substring(colonIdx + 2) : descRaw)
+    const colonIdx = current.playerName ? -1 : descRaw.indexOf(': ');
+    const playerName = current.playerName
+        ?? (colonIdx > 0 ? descRaw.substring(0, colonIdx) : null);
+    const description = (colonIdx > 0 ? descRaw.substring(colonIdx + 2) : descRaw)
         .replace(/\bGOLD\b/g, 'Oro').replace(/\bSILVER\b/g, 'Plata').replace(/\bBRONZE\b/g, 'Bronce');
     const isPrestige = current.type === 'prestige';
 
     if (isPrestige) {
         const descStr = current.description || '';
-        const colonIdx = descStr.indexOf(': ');
-        const playerName = colonIdx !== -1 ? descStr.substring(0, colonIdx) : 'Agente';
+        const colonIdx = current.playerName ? -1 : descStr.indexOf(': ');
+        const playerName = current.playerName
+            ?? (colonIdx !== -1 ? descStr.substring(0, colonIdx) : 'Agente');
         
         const prestigeCount = parseInt(current.id.replace('prestige_', '')) || 1;
         const newEra: ProgressionEra = prestigeCount === 1 ? 'prestidigitacion'

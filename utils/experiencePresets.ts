@@ -76,6 +76,7 @@ export const snapshotFromSettings = (
     nexusMode: settings.nexusMode,
     passPhoneMode: settings.passPhoneMode,
     shuffleEnabled: settings.shuffleEnabled,
+    shuffleAnimation: settings.shuffleAnimation,
     discreetRevealMode: settings.discreetRevealMode,
     selectedCategories: [...settings.selectedCategories],
     renunciaMode: settings.renunciaMode,
@@ -111,6 +112,8 @@ const applySnapshot = (settings: Settings, snapshot: ExperienceConfigSnapshot): 
     nexusMode: snapshot.nexusMode,
     passPhoneMode: snapshot.passPhoneMode,
     shuffleEnabled: snapshot.shuffleEnabled,
+    ...(snapshot.shuffleAnimation !== undefined
+        ? { shuffleAnimation: snapshot.shuffleAnimation } : {}),
     discreetRevealMode: snapshot.discreetRevealMode,
     selectedCategories: [...snapshot.selectedCategories],
     renunciaMode: snapshot.renunciaMode,
@@ -182,6 +185,7 @@ export const buildPresetSnapshot = (
         nexusMode: false,
         passPhoneMode: true,
         shuffleEnabled: false,
+        shuffleAnimation: 'none',
         discreetRevealMode: true,
         selectedCategories: [],
         renunciaMode: false,
@@ -344,6 +348,14 @@ const describeChanges = (
     if (before.memoryModeConfig.enabled !== after.memoryModeConfig.enabled) {
         changes.push(`Memoria: ${after.memoryModeConfig.enabled ? 'activada' : 'desactivada'}`);
     }
+    // La subconfiguración también se resetea al aplicar: sin esta
+    // línea, Memoria apagada con subconfiguración distinta daba
+    // «faltan 0 cambios» y activada extrema solo prometía apagarla.
+    const memorySub = (c: ExperienceConfigSnapshot['memoryModeConfig']) =>
+        [c.difficulty, c.displayTime, c.wordCount, c.highlightIntensity].join('|');
+    if (memorySub(before.memoryModeConfig) !== memorySub(after.memoryModeConfig)) {
+        changes.push('Memoria: dificultad, tiempo y palabras a los valores del preset');
+    }
     const beforeCats = before.selectedCategories;
     const afterCats = after.selectedCategories;
     if (beforeCats.join('|') !== afterCats.join('|')) {
@@ -462,15 +474,33 @@ export const undoExperiencePreset = (
     const backup = settings.experiencePresetBackup;
     if (!backup) return null;
     const before = snapshotFromSettings(settings, impostorCount, playerCount);
+    // Deshacer solo revierte lo que el preset gobernó: favoritas,
+    // campos Fiesta, mínimo del Magistrado y tiempo extra de
+    // Memoria no los tocó al aplicar, así que cambiarlos después
+    // no debe pisarlos en silencio al deshacer.
+    const restore: ExperienceConfigSnapshot = {
+        ...backup,
+        favoriteCategories: before.favoriteCategories,
+        partyIntensity: before.partyIntensity,
+        partyMessageFrequency: before.partyMessageFrequency,
+        partyAlcoholFree: before.partyAlcoholFree,
+        partyVoiceEnabled: before.partyVoiceEnabled,
+        partySpeakerMode: before.partySpeakerMode,
+        magistradoMinPlayers: before.magistradoMinPlayers,
+        memoryModeConfig: {
+            ...backup.memoryModeConfig,
+            timeMultiplier: before.memoryModeConfig.timeMultiplier,
+        },
+    };
     return {
         settings: {
-            ...applySnapshot(settings, backup),
+            ...applySnapshot(settings, restore),
             experiencePresetId: null,
             experiencePresetBackup: null,
             experiencePresetApplied: null,
         },
         impostorCount: backup.impostorCount,
-        changes: describeChanges(before, backup),
+        changes: describeChanges(before, restore),
     };
 };
 

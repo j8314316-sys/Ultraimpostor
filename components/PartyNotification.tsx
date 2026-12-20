@@ -58,7 +58,7 @@ export const PartyNotification: React.FC<Props> = ({
 
     // Text-to-Speech: opt-in doble (voz Fiesta + sonido general).
     useEffect(() => {
-        if (!prompt || !soundEnabled) {
+        if (!prompt || !soundEnabled || !window.speechSynthesis) {
             window.speechSynthesis?.cancel();
             return;
         }

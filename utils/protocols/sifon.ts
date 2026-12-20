@@ -111,7 +111,10 @@ export const applySifonDecision = (
 
         updatedGameData = updatedGameData.map((p, index) => {
             if (p.id === sifonData.activePlayerId) {
-                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0] ?? 'Sin pista en esta categoría'), isSiphoner: leaked.length > 0, oracleChosen: false, oracleTriggered: false };
+                // Sin categoría excluida de Vanguardia: ya lleva las
+                // pistas robadas (como silencio/víctima, sin doble
+                // compensación).
+                return { ...p, word: leaked.length > 1 ? `PISTAS: 1) ${leaked[0]} | 2) ${leaked[1]}` : impostorHintWord(leaked[0] ?? 'Sin pista en esta categoría'), isSiphoner: leaked.length > 0, oracleChosen: false, oracleTriggered: false, vanguardiaExcludedCategory: undefined };
             }
             if (leaked.length > 0 && p.isImp && index > activeImpIndex) {
                 // Aliado impostor que aún no ha revelado: queda sifonado.

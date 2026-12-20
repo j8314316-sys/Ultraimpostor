@@ -21,8 +21,9 @@ tiene los tres niveles y el ajuste nunca se queda sin candidatas.
   difícil con objetivo Difícil en Objetos, 4.000 selecciones), el
   intermedio ~13 % y el opuesto ~2 %. No es un filtro cerrado a
   propósito: la anti-repetición, la exhaustión y el enfriamiento del
-  Arquitecto siguen mandando, ninguna palabra quemada resucita por
-  ser del nivel, y si en la categoría elegida no quedan palabras del
+  Arquitecto siguen mandando: el nivel no resucita palabras
+  quemadas mientras queden sin usar (al agotarse la categoría el
+  ciclo reinicia, como siempre), y si no quedan palabras del
   nivel se degrada solo a lo más parecido disponible, sin bucles.
 - **Automático**: sortea el objetivo de cada ronda (su «normal» sí
   es el tercio intermedio) con la rampa de abajo.

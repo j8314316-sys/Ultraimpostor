@@ -5,7 +5,7 @@ import { UI_FONTS } from '../../utils/uiFont';
 import { THEMES } from '../../constants';
 import { SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle, SegmentedControl } from './SettingsComponents';
 import { THEME_CATEGORIES, PREMIUM_THEMES, ThemeCategory, getThemeCategory, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { withAlpha, readableAccent, cardSurface, inkOnBackground } from '../../utils/color';
+import { withAlpha, readableAccent, readableAccentOnTint, cardSurface, inkOnBackground } from '../../utils/color';
 import { useTabList } from '../../hooks/useTabList';
 
 export const VisualEngineSection: React.FC<{
@@ -82,7 +82,9 @@ export const VisualEngineSection: React.FC<{
             <SectionHeader
                 icon={<Monitor size={16} />}
                 title="Temas visuales"
-                subtitle={`${totalThemes} temas disponibles`}
+                subtitle={materialDesign
+                    ? 'Material está activo: apágalo para cambiar de tema. El guardado no se toca.'
+                    : `${totalThemes} temas disponibles`}
                 badge={isPremium ? 'Destacado' : undefined}
                 theme={theme}
             />
@@ -103,7 +105,7 @@ export const VisualEngineSection: React.FC<{
                             className="min-w-0 min-h-[48px] py-2.5 px-2 rounded-xl text-xs font-extrabold break-words leading-tight text-center flex items-center justify-center transition-colors duration-200 relative overflow-hidden"
                             style={{
                                 backgroundColor: activeTab === cat ? `${theme.accent}20` : 'transparent',
-                                color: activeTab === cat ? readableAccent(theme) : theme.sub
+                                color: activeTab === cat ? readableAccentOnTint(theme, 0x20 / 255) : theme.sub
                             }}
                         >
                             {activeTab === cat && (
@@ -130,10 +132,11 @@ export const VisualEngineSection: React.FC<{
                             <button
                                 key={t}
                                 type="button"
+                                disabled={materialDesign}
                                 aria-pressed={isActive}
-                                aria-label={`Tema ${tConfig.name}${isActive ? ' (activo)' : ''}`}
+                                aria-label={`Tema ${tConfig.name}${isActive ? ' (guardado)' : ''}${materialDesign ? ' (Material activo: apágalo para cambiar)' : ''}`}
                                 onClick={() => setThemeName(t)}
-                                className={`md-no-fill relative group h-24 rounded-2xl border overflow-hidden transition-all duration-500 ${
+                                className={`md-no-fill relative group h-24 rounded-2xl border overflow-hidden transition-all duration-500 disabled:opacity-50 disabled:cursor-not-allowed ${
                                     isActive
                                         ? 'ring-2 ring-offset-2 ring-offset-black/50 scale-[1.02]'
                                         : 'hover:scale-[0.98]'

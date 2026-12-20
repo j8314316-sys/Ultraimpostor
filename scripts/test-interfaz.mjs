@@ -235,7 +235,7 @@ ok(!revealingView.includes('!isArchitectCard && !isSifonCard')
 ok(read('components/SwipeRevealCard.tsx').includes('isRevealed && decisionContent')
     && read('components/SwipeRevealCard.tsx').includes('isRevealed && !decisionContent')
     && memory.includes('decisionContent ? (')
-    && memory.includes('paused || decisionContent')
+    && memory.includes('paused || hasDecision')
     && memory.includes('!paused && !decisionContent && badges.map')
     && read('components/IdentityCard.tsx').includes('decisionOpen && decisionContent'),
     'silueta: decisión montada solo tras el gesto, sin badges ni cuenta atrás');
@@ -290,7 +290,8 @@ ok(!read('components/RenunciaResultBadge.tsx').includes('absolute top-4')
     ok(revealingView.includes('decisionOpen && !!decisionContent && !decisionHidden')
         && (revealingView.match(/decisionStretched=\{decisionStretched\}/g) || []).length === 3,
         'carta estirada: solo con la decisión abierta tras el gesto, en los tres métodos');
-    ok([idc, swc, mem].every(src => src.includes('min(588px, calc(100dvh - 14rem))')
+    ok([idc, swc, mem].every(src => src.includes('588')
+        && src.includes('maxHeight') && src.includes('flex-1 min-h-0')
         && src.includes('var(--ev-dur-slow)'))
         && 588 - 12 - 60 - 16 - 25 - 61 > 380
         && 670 + 60 + 28 < 915,
@@ -328,10 +329,10 @@ ok(oracle.includes('discreetMode') && oracle.includes('Sigue manteniendo…')
     && oracle.includes('No se pudo preparar esta carta') && oracle.includes('ev-action-bar'),
     'Oráculo: discreto, progreso al mantener, error neutro y confirmar fijo');
 const swipe = read('components/SwipeRevealCard.tsx');
-ok(swipe.includes('w-12 h-12') && swipe.includes('100dvh - 19rem')
+ok(swipe.includes('w-12 h-12') && swipe.includes('max-w-[364px]')
     && swipe.includes('Desliza hacia arriba') && swipe.includes('Math.max(0.85')
     && !swipe.includes("touchAction: 'none',\n                WebkitOverflowScrolling"),
-    'swipe: avatar 48, carta acotada por dvh, pista legible, touch solo en tapa');
+    'swipe: avatar 48, carta 364 flexible, pista legible, touch solo en tapa');
 ok(memory.includes('seed ??') && memory.includes('player.id')
     && memory.includes('Sigue manteniendo…') && memory.includes('wordsToShow.length === 0')
     && !memory.includes('backdrop-blur') && !memory.includes('bg-white/5'),
@@ -404,6 +405,12 @@ ok(manualView.includes('secciones') && manualView.includes('jumpToSection')
     'manual: búsqueda por palabras con contador, chips de salto y restaurar al limpiar');
 ok(manualSidebar.includes('Secciones visitadas') && manualView.includes('visitedSections'),
     'manual: progreso veraz de secciones visitadas');
+ok(manualView.includes("handleSearchChange('', false)"),
+    'manual: elegir sección en el índice durante búsqueda no vuelve a la anterior');
+ok(!read('components/Background.tsx').includes('animate-[pulse_8s_infinite]') &&
+    css.includes('@keyframes aura-blob-pulse') &&
+    css.includes('var(--aura-opacity'),
+    'aura: pulso alrededor de la opacidad base, sin pulse genérico a 0,5');
 
 const drawer = read('components/SettingsDrawer.tsx');
 ok(drawer.includes('sticky top-0 z-30') && drawer.includes('--ev-settings-header-h')
@@ -427,7 +434,7 @@ ok(!/Boost de Rareza|Layout por pestañas|Silenciar Popups|Motor Visual|Experien
 ok(read('components/settings/VisualEngineSection.tsx').includes('var(--ev-settings-header-h')
     && read('components/settings/SystemSection.tsx').includes('flex flex-col gap-3 sm:flex-row'),
     'ajustes: sticky de temas bajo la cabecera y stepper Magistrado apilado en móvil');
-ok(read('components/settings/PartySection.tsx').includes('×${count}'),
+ok(read('components/settings/PartySection.tsx').includes('partyRoleNamesForTable'),
     'Fiesta en ajustes: Bufón ×2, no «Bufón, Bufón»');
 
 const categories = read('components/CategorySelector.tsx');
@@ -468,30 +475,55 @@ ok(bank.includes('getPlayerColorForName(name, theme)') && bank.includes('data-di
     'banco/perfil: avatar estable, sin robar teclado, colectables legibles');
 
 
-// Revelación sin scroll en OnePlus 9 (412x915, bug 2026-12-14):
-// raíz sin desplazar, zona central solo vertical de rescate, pie
-// fijo con Abandonar en safe-area y resplandor contenido.
-ok(revealingView.includes('overflow-hidden') && revealingView.includes('overflow-y-auto overflow-x-hidden')
-    && !revealingView.includes('100vw'),
-    'revelación: sin scroll horizontal ni 100vw desbordante');
+// Revelación sin scroll (Jose, OnePlus 9, 2026-12-20): tras las
+// cartas estiradas la pantalla hacía scroll en cualquier método y
+// «Siguiente jugador» se cortaba por abajo. Ahora la zona central
+// no desplaza (overflow-hidden) y el alto se reparte por
+// construcción: carta flex-1 min-h-0 con tope 485/588 y ancho 364,
+// cabecera y botón shrink-0, pie fijo de 92 (48 en decisión).
+// Aritmética 412×915: raíz 16+12 + pie 8+92 = 128; central 787.
+// Hold: pt32 + cartel ~88 + gaps 48 + carta 485 + botón 56 = 709
+// (+py 8) < 787, botón entero con 70 de aire. Swipe: cabecera
+// ~119 + carta 485 = 604 < 787. Puerta 485 < 787. Decisión: pie
+// 8+48, central 831; hold estirado pt8+cartel~56+gaps24+carta588
+// = 676 < 831. En pantallas bajas (p. ej. 780: central 652) la
+// carta cede alto (hold 652-8-224=420) y desplaza por dentro;
+// el botón nunca sale. Con explicación, esta se acota al 38% con
+// scroll propio y la carta cede el resto.
+ok(revealingView.includes('overflow-hidden flex flex-col')
+    && !revealingView.includes('overflow-y-auto overflow-x-hidden flex flex-col')
+    && !revealingView.includes('100vw')
+    && revealingView.includes('max-h-[38%] overflow-y-auto')
+    && 915 - 128 === 787 && 32 + 88 + 48 + 485 + 56 + 8 < 787
+    && 119 + 485 < 787 && 8 + 56 + 24 + 588 < 915 - 84
+    && 780 - 128 - 8 - (32 + 88 + 48 + 56) === 420,
+    'revelación: sin scroll de página, botón entero a 412×915 en todo método');
+ok(identity.includes('flex-1 min-h-0 w-full max-w-[364px]')
+    && identity.includes('maxHeight: reviewMode ? undefined : stretched ? 588 : 485')
+    && identity.includes("'h-14'} shrink-0 w-full flex items-center justify-center relative`")
+    && swipe.includes('flex-1 min-h-0 w-full max-w-[364px]')
+    && swipe.includes('maxHeight: decisionStretched ? 588 : 485')
+    && memory.includes('h-full min-h-0') && memory.includes('maxHeight: decisionStretched ? 588 : 448')
+    && revealingView.includes('? 92 :') && revealingView.includes('? 48 : 0)'),
+    'revelación: carta flexible 364, botón y pie fijos en hold/swipe/Memoria');
 ok(revealingView.indexOf('overflow-x-hidden') < revealingView.indexOf('Abandonar ronda')
     && revealingView.includes('pb-[calc(0.75rem+env(safe-area-inset-bottom))]'),
     'revelación: Abandonar en pie fijo dentro de safe-area');
-ok(!identity.includes("width: '140%'") && identity.includes('calc((100dvh - 21rem) * 0.75)'),
-    'carta hold: resplandor contenido y ancho acotado por alto');
-ok(read('components/SwipeRevealCard.tsx').includes('calc((100dvh - 19rem) * 0.75)'),
-    'carta swipe: ancho acotado por alto');
+ok(!identity.includes("width: '140%'") && identity.includes('max-w-[364px]'),
+    'carta hold: resplandor contenido y ancho completo 364');
+ok(read('components/SwipeRevealCard.tsx').includes('max-w-[364px]'),
+    'carta swipe: ancho completo 364');
 // Carta a tamaño completo sin corte de aura/sombra (Jose tras
 // PR #16, 2026-12-14): 364px a 412px en hold y swipe; el aura va a
 // todo ancho con máscara que muere en los bordes de pantalla y la
 // sombra tiene alcance (blur + spread) <=16px, dentro del margen
 // de 24px por lado. Nada de encoger la carta con aire lateral.
-ok(identity.includes("calc((100dvh - 21rem) * 0.75)") && identity.includes("calc((100dvh - 24rem) * 0.75)")
+ok(identity.includes('max-w-[364px]') && identity.includes("calc((100dvh - 24rem) * 0.75)")
     && !identity.includes('calc(100% - 2.5rem)')
     && identity.includes('maskImage') && identity.includes('transparent 96%')
     && identity.includes('0 0 22px -8px') && !identity.includes('0 0 80px'),
     'carta hold: 364px, aura enmascarada y sombra contenida');
-ok(swipe.includes("width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))'")
+ok(swipe.includes('max-w-[364px]')
     && !swipe.includes('calc(100% - 2.5rem)') && !swipe.includes("inset: '24px'")
     && swipe.includes('maskImage') && swipe.includes('transparent 96%')
     && swipe.includes('0 16px 32px -16px') && !swipe.includes('0 20px 60px'),
@@ -501,14 +533,14 @@ ok(swipe.includes("width: 'min(364px, 100%, calc((100dvh - 19rem) * 0.75))'")
 // y el cartel sube 32px + ~2 de escala 0.95, quedan ~11px limpios.
 // Antes gap 16 + subida 24 dejaba el cartel montado sobre el borde.
 ok(identity.includes('relative z-20') && identity.includes('-translate-y-8')
-    && identity.includes("'gap-6 pt-8'") && 24 + 34 - (40 + 485 * 0.03 / 2) > 8,
+    && identity.includes('gap-6 pt-8 h-full min-h-0') && 24 + 34 - (40 + 485 * 0.03 / 2) > 8,
     'cartel Tu carta: separación limpia en reposo y al mantener');
 // Cartel cortado por arriba al mantener (OnePlus 9, 2026-12-15):
 // sube 32px (16 en revisión) y necesita ese aire reservado dentro
 // de la carcasa; a 412x915 el total (aire 32 + cartel ~88 + gap 24
 // + carta 485 + gap 24 + botón 56 = 709) cabe en la zona de scroll
 // (915 - raíz 28 - chip/puntos 40 - abandonar 56 = 791) sin scroll.
-ok(identity.includes("'gap-6 pt-8'") && identity.includes("'gap-3 pt-4'")
+ok(identity.includes('gap-6 pt-8 h-full min-h-0') && identity.includes("'gap-3 pt-4'")
     && identity.includes('-translate-y-4')
     && 32 >= 32 && 16 >= 16
     && 32 + 88 + 24 + 485 + 24 + 56 < 915 - 28 - 40 - 56,
@@ -525,7 +557,7 @@ const margen = (412 - 364) / 2;
 ok(margen === 24 && 18 < margen && 14 + 364 * 0.03 / 2 < margen
     && 18 - 6 < (412 - 320) / 2,
     'auras: alcance (aura 18, sombra hold 19,5, botón 12) muere dentro del margen');
-ok(revealingView.includes('w-[calc(100%+3rem)] -mx-6 px-6 overflow-y-auto overflow-x-hidden'),
+ok(revealingView.includes('w-[calc(100%+3rem)] -mx-6 px-6 overflow-hidden'),
     'revelación: el recorte va al borde de pantalla, no al de la carta');
 ok(identity.includes("left: -18") && identity.includes('black 18px')
     && swipe.includes("left: '-18px'") && swipe.includes('black 18px')
@@ -1138,6 +1170,16 @@ ok(artBytes > 0 && artBytes < 900 * 1024,
         'reparto: Saltar desde el inicio y botón Soy [nombre] al terminar');
     ok(scene.includes('aria-live="polite"') && scene.includes('aria-label={`Soy ${playerName}'),
         'reparto: turno anunciado una vez y etiqueta con nombre completo');
+    // Doble toque Saltar→Soy X: misma zona, ventana muerta de
+    // 400 ms tras terminar; foco cuando la generación habilita;
+    // escena modal para lector de pantalla; sin ronda no se arma
+    // el salto de la primera puerta.
+    ok(scene.includes('Date.now() - finishedAtRef.current < 400')
+        && scene.includes('onClick={handleConfirm}')
+        && scene.includes('[finished, confirmEnabled]')
+        && scene.includes('role="dialog"') && scene.includes('aria-modal="true"')
+        && read('App.tsx').includes('if (pendingGameResult?.startsRevealing) setSkipFirstGate(true)'),
+        'reparto: doble toque no confirma, foco al habilitar, puerta no se arma sin ronda');
     ok(scene.includes('data-shuffle-main-piece') && scene.includes('is-finished'),
         'reparto: misma pieza principal en barajado y puerta');
     // Entre turnos no se repite: la escena solo nace al empezar ronda.

@@ -6,7 +6,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { ThemeConfig } from '../../types';
 import { Minus, Plus } from 'lucide-react';
 import { vibrate } from '../../utils/haptics';
-import { withAlpha, readableAccent, alertTextColor, cardSurface } from '../../utils/color';
+import { withAlpha, readableAccent, readableAccentOnTint, alertTextColor, cardSurface } from '../../utils/color';
 import { CONFIRM_WINDOW_MS } from '../../utils/confirmWindow';
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,10 @@ export const SectionHeader: React.FC<{
     badge?: string;
     theme: ThemeConfig;
 }> = ({ icon, title, subtitle, badge, theme }) => (
-    <div className="flex items-center justify-between gap-2 px-2 py-2 mb-2">
+    <div
+        className="flex items-center justify-between gap-2 px-3 py-2.5 mb-2 rounded-2xl border"
+        style={{ backgroundColor: cardSurface(theme), borderColor: withAlpha(theme.border, '40') }}
+    >
         <div className="flex items-center gap-3 min-w-0">
             <div
                 className="p-2 rounded-xl"
@@ -367,7 +370,7 @@ export const SegmentedControl = <T extends string>({
         role="radiogroup"
         aria-label={ariaLabel}
         className={wrap ? "md-segmented-control grid grid-cols-3 gap-1.5 p-1.5 rounded-xl border" : "md-segmented-control flex gap-1.5 p-1.5 rounded-xl border"}
-        style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
+        style={{ backgroundColor: withAlpha(theme.border, '2e'), borderColor: withAlpha(theme.border, '40') }}
     >
         {options.map((opt, i) => (
             <button
@@ -383,7 +386,7 @@ export const SegmentedControl = <T extends string>({
                 className="flex-1 min-w-0 min-h-[44px] py-2.5 px-1 rounded-lg text-xs font-extrabold break-words transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
-                    color: value === opt ? readableAccent(theme) : theme.sub,
+                    color: value === opt ? readableAccentOnTint(theme) : theme.sub,
                     boxShadow: value === opt ? `0 4px 12px -4px ${theme.accent}40` : 'none'
                 }}
             >
@@ -415,7 +418,7 @@ export const IconSegmentedControl = <T extends string>({
         role="radiogroup"
         aria-label={ariaLabel}
         className="md-segmented-control flex gap-1 p-1 rounded-xl border"
-        style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
+        style={{ backgroundColor: withAlpha(theme.border, '2e'), borderColor: withAlpha(theme.border, '40') }}
     >
         {options.map((opt, i) => (
             <button
@@ -430,7 +433,7 @@ export const IconSegmentedControl = <T extends string>({
                 className="flex-1 min-h-[44px] py-2 px-1 flex flex-col items-center justify-center gap-1 rounded-lg transition-all duration-200"
                 style={{
                     backgroundColor: value === opt ? `${theme.accent}25` : 'transparent',
-                    color: value === opt ? readableAccent(theme) : theme.sub,
+                    color: value === opt ? readableAccentOnTint(theme) : theme.sub,
                     boxShadow: value === opt ? `0 4px 12px -4px ${theme.accent}40` : 'none'
                 }}
                 aria-label={labels?.[opt] ?? opt}

@@ -222,6 +222,15 @@ for (const [group, refs] of Object.entries(CATEGORY_AFFINITY_GROUPS)) {
 }
 check('grupos de afinidad resuelven a categorías existentes',
     badAffinityRefs.length === 0, badAffinityRefs.join('; '));
+// Toda categoría en exactamente un grupo: fuera de grupo nunca
+// recibía el bonus de diversidad (quedaba a 1/1,5 sistemático).
+const affinityCounts = new Map();
+for (const refs of Object.values(CATEGORY_AFFINITY_GROUPS)) {
+    for (const ref of refs) affinityCounts.set(ref, (affinityCounts.get(ref) || 0) + 1);
+}
+const affinityGaps = CATEGORY_IDS.filter(id => affinityCounts.get(id) !== 1);
+check('toda categoría en exactamente un grupo de afinidad',
+    affinityGaps.length === 0, affinityGaps.join(', '));
 
 // Resolución de nombres antiguos
 check('«Objetos cotidianos» y «cotidianos» resuelven a objetos-cotidianos',

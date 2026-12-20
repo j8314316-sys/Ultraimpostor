@@ -75,6 +75,9 @@ export const buildDebugDiagnostics = (
  * no, para que la ausencia no sea en sí una señal.
  */
 const SENSITIVE_STORAGE_KEYS = [
+    // Onboarding: su tamaño delata qué protocolos se explicaron en
+    // el revelado (y por tanto que afectaron a alguien).
+    'impostor_onboarding_v1',
     'impostor_game_history_v2',
     'impostor_progression_v1',
     'impostor_sealed_round_preview_v1',

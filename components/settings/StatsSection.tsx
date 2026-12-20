@@ -30,6 +30,8 @@ interface StatsSectionProps {
 
 /** Mínimo de rondas por persona para que un ratio signifique algo. */
 const MIN_ROUNDS_FOR_RATIO = 5;
+/** Objeto vacío estable: uno nuevo por render invalidaba los memos. */
+const EMPTY_PROGRESSIONS: Record<string, PlayerProgression> = {};
 
 export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, searchQuery = '', visibleProgressions }) => {
     // Hooks SIEMPRE antes de cualquier retorno (buscador incluido).
@@ -38,7 +40,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
 
 
     const visible = matchesSearch(searchQuery, SECTION_KEYWORDS.estadisticas);
-    const progressions = visible ? visibleProgressions : {};
+    const progressions = visible ? visibleProgressions : EMPTY_PROGRESSIONS;
 
     // El uid histórico es el nombre normalizado (sin acentos): nunca se
     // muestra crudo. Se resuelve al nombre visible de la mesa si está,
@@ -194,7 +196,9 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
                         </span>
                         <p className="text-sm font-extrabold" style={{ color: theme.text }}>El velo aún no guarda trayectorias</p>
                         <p className="text-xs leading-snug max-w-[260px]" style={{ color: theme.sub }}>
-                            En cuanto se reparta la primera ronda, cada agente aparecerá aquí con su nivel, sus medallas y su próximo desbloqueo.
+                            {stats.totalRounds > 0
+                                ? 'Hay rondas en el historial, pero ninguna trayectoria guardada: aparecerán al completar el próximo revelado.'
+                                : 'En cuanto se reparta la primera ronda, cada agente aparecerá aquí con su nivel, sus medallas y su próximo desbloqueo.'}
                         </p>
                     </div>
                 </ContentCard>

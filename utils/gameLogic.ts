@@ -576,15 +576,23 @@ export const generateGameData = (config: GameConfig): {
     // cubrir los impostores, no se reduce a nadie. La cuarentena
     // (0,01) y los forzados de Centinela quedan como están.
     const restFactorById = new Map<string, number>();
-    if (impostorRestMode) {
+    // Ciego sortea sin ponderar y Leteo atenúa/olvida el historial
+    // reciente: aplicar el descanso encima reintroduciría justo la
+    // memoria que la ruptura viene a quitar (la cuarentena, en
+    // cambio, se conserva en ambos por diseño).
+    if (impostorRestMode && breakProtocolType !== 'blind'
+        && breakProtocolType !== 'leteo') {
+        // matchLogs va de más reciente a más antiguo
+        // (roundTransaction antepone): las dos últimas rondas son
+        // las dos primeras entradas, no las dos últimas del array.
         const recentLogs = (history.matchLogs || [])
-            .filter(log => !log.isTroll).slice(-2);
+            .filter(log => !log.isTroll).slice(0, 2);
         const factorFor = (name: string): number => {
             const key = statsKeyForName(name);
             const inLog = (log?: { impostors: string[] }) =>
                 !!log?.impostors.some(n => statsKeyForName(n) === key);
-            if (inLog(recentLogs[recentLogs.length - 1])) return 0.25;
-            if (inLog(recentLogs[recentLogs.length - 2])) return 0.5;
+            if (inLog(recentLogs[0])) return 0.25;
+            if (inLog(recentLogs[1])) return 0.5;
             return 1;
         };
         const freshCount = players.filter(p => factorFor(p.name) === 1).length;
@@ -648,9 +656,11 @@ export const generateGameData = (config: GameConfig): {
                 const selectedKeys = players
                     .filter(p => selectedIds.includes(p.id))
                     .map(p => stableHistoryKey(p));
-                // Leteo grado 3 es olvido completo: la penalización
-                // Nexus tampoco aplica, o el 2º sorteo no es uniforme.
-                const newWeight = leteoGrade === 3
+                // Leteo grado 3 es olvido completo y Ciego ignora el
+                // historial: la penalización por compañero anterior
+                // tampoco aplica en ninguno, o el 2º sorteo no es
+                // uniforme (en Ciego solo manda la cuarentena).
+                const newWeight = leteoGrade === 3 || breakProtocolType === 'blind'
                     ? pw.weight
                     : applySynergyFactor(pw.weight, pw.vault, selectedKeys, players.length);
                 // Telemetría clonada por sorteo: compartir el objeto

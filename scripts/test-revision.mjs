@@ -55,6 +55,30 @@ console.log('\n== MEMORIA SIN CUELGUES ==');
     check('hard: distractores de la misma categoría',
         hard.displayWords.every(w => animalCivs.has(w)));
     categories.registerUserCategories([]);
+    // Grafías de la misma palabra: la lista del impostor nunca
+    // contiene la secreta disfrazada («Pérro» si la real es «perro»)
+    // ni distractores duplicados entre sí.
+    categories.registerUserCategories([{
+        id: 'custom:grafias', name: 'Grafías',
+        pairs: [
+            { civ: 'perro', imp: 'lobo', hints: ['Animal'] },
+            { civ: 'Pérro', imp: 'zorro', hints: ['Animal'] },
+            { civ: 'GATO', imp: 'tigre', hints: ['Animal'] },
+            { civ: 'gato', imp: 'león', hints: ['Animal'] },
+            { civ: 'Casa', imp: 'Piso', hints: ['Hogar'] },
+            { civ: 'Árbol', imp: 'Flor', hints: ['Naturaleza'] },
+            { civ: 'arbol', imp: 'Hoja', hints: ['Naturaleza'] },
+        ],
+    }]);
+    const norm = w => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let grafiasOk = true;
+    for (let i = 0; i < 200; i++) {
+        const set = memory.generateMemoryWords('custom:grafias', 'perro', true, 'hard', 5);
+        const keys = set.displayWords.map(norm);
+        if (keys.includes('perro') || new Set(keys).size !== keys.length) grafiasOk = false;
+    }
+    check('Memoria: sin la secreta con otra grafía ni duplicados normalizados', grafiasOk);
+    categories.registerUserCategories([]);
 }
 
 console.log('\n== CATEGORÍAS: PESOS, LASTWORDS, EXHAUSTIÓN, USO GLOBAL ==');

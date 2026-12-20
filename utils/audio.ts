@@ -91,7 +91,14 @@ export function startAmbient(): void {
     if (typeof document !== 'undefined' &&
         document.documentElement.dataset.idle === 'true') return;
     const ac = ensureContext();
-    if (!ac || !master || ac.state !== 'running') return;
+    if (!ac || !master) return;
+    if (ac.state !== 'running') {
+        // Reanudación asíncrona (primer gesto, iOS interrumpido):
+        // sin reintento el ambiente quedaba mudo hasta el siguiente
+        // efecto, aunque el ajuste estuviera activado.
+        void ac.resume().then(() => startAmbient()).catch(() => { /* sin gesto válido */ });
+        return;
+    }
 
     const gain = ac.createGain();
     gain.gain.value = 0;

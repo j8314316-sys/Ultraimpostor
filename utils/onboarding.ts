@@ -185,7 +185,10 @@ export const protocolsForPlayer = (
     return ids;
 };
 
-/** Protocolos activados en setup (aviso previo al reparto). */
+/** Protocolos activados en setup (aviso previo al reparto).
+ * Solo los elegibles con esta mesa: explicar un protocolo inerte
+ * (Nexus con 1 impostor, Magistrado bajo su mínimo…) quemaba el
+ * «Entendido» y cuando por fin podía salir ya no se explicaba. */
 export const activeProtocolIds = (settings: {
     hintMode: boolean;
     trollMode: boolean;
@@ -196,11 +199,12 @@ export const activeProtocolIds = (settings: {
     nexusMode: boolean;
     renunciaMode: boolean;
     protocolMagistrado: boolean;
+    magistradoMinPlayers?: number;
     useSifonMode: boolean;
     usePrismaMode: boolean;
     usePrismaLiteMode: boolean;
     memoryModeConfig: { enabled: boolean };
-}): string[] => [
+}, table: { playerCount: number; impostorCount: number }): string[] => [
     ...(settings.hintMode ? ['hints'] : []),
     ...(settings.trollMode ? ['troll'] : []),
     ...(settings.partyMode ? ['party'] : []),
@@ -208,10 +212,12 @@ export const activeProtocolIds = (settings: {
     ...(settings.architectMode ? ['architect'] : []),
     ...(settings.oracleMode && settings.hintMode ? ['oracle'] : []),
     ...(settings.vanguardiaMode && settings.hintMode ? ['vanguardia'] : []),
-    ...(settings.nexusMode ? ['nexus'] : []),
-    ...(settings.renunciaMode ? ['renuncia'] : []),
-    ...(settings.protocolMagistrado ? ['magistrado'] : []),
-    ...(settings.useSifonMode ? ['sifon'] : []),
-    ...(settings.usePrismaMode ? ['prisma'] : []),
-    ...(settings.usePrismaLiteMode ? ['prismaLite'] : []),
+    ...(settings.nexusMode && table.impostorCount >= 2 ? ['nexus'] : []),
+    ...(settings.renunciaMode && table.playerCount >= 5 && table.impostorCount >= 2 ? ['renuncia'] : []),
+    ...(settings.protocolMagistrado &&
+        table.playerCount >= (settings.magistradoMinPlayers ?? 6) &&
+        table.playerCount - table.impostorCount >= 3 ? ['magistrado'] : []),
+    ...(settings.useSifonMode && settings.hintMode && table.impostorCount >= 2 ? ['sifon'] : []),
+    ...(settings.usePrismaMode && settings.hintMode && table.impostorCount === 1 ? ['prisma'] : []),
+    ...(settings.usePrismaLiteMode && settings.hintMode && table.impostorCount === 1 ? ['prismaLite'] : []),
 ];

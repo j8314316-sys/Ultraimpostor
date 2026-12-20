@@ -97,9 +97,9 @@ export const VocalisSection: React.FC<{
                                 Descanso de impostores
                             </span>
                             <span className="text-[11px] leading-snug block" style={{ color: theme.sub }}>
-                                Quien fue impostor en la ronda anterior tiene mucha menos
-                                probabilidad de repetir, y quien lo fue hace dos rondas,
-                                algo menos. No es imposible que repita. Ojo: si la mesa
+                                Quien fue impostor en la última ronda (sin contar
+                                rondas Troll) tiene mucha menos probabilidad de
+                                repetir, y quien lo fue en la anterior, algo menos. No es imposible que repita. Ojo: si la mesa
                                 sabe que está activado, quien acaba de ser impostor parte
                                 con ventaja para parecer civil.
                             </span>

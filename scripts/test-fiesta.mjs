@@ -5,12 +5,13 @@
  * sin ganador. Azar con semilla (mulberry32) para no tener flakiness.
  */
 import { importTs } from './ts-loader.mjs';
+import { readFileSync } from 'node:fs';
 
 const party = await importTs('utils/partyLogic.ts');
 const {
     assignPartyRoles, calculatePartyIntensity, getPartyMessage,
     pickPartyTarget, partyRoleIdsFrom, PARTY_ROLE_INFO,
-    partyRolesForTable, partyRolePower, partyMessageIntervalMs,
+    partyRolesForTable, partyRoleNamesForTable, partyRolePower, partyMessageIntervalMs, PARTY_NO_HOLDER,
     drawFromBag, PARTY_PROMPT_POOLS,
 } = party;
 const persistence = await importTs('utils/persistence.ts');
@@ -172,6 +173,30 @@ console.log('\n== FIESTA: ROLES QUE ESCALAN (FASE 3) ==');
     check('12-15: +Anfitrión', partyRolesForTable(12).includes('anfitrion') && partyRolesForTable(15).length === 6);
     check('16-20: segundo Bufón, 7 especiales',
         partyRolesForTable(20).filter(r => r === 'bufon').length === 2 && partyRolesForTable(20).length === 7);
+    check('resumen 16+: «Bufón ×2», sin duplicar el nombre',
+        partyRoleNamesForTable(16).includes('Bufón ×2') &&
+        partyRoleNamesForTable(16).filter(n => n.startsWith('Bufón')).length === 1 &&
+        partyRoleNamesForTable(6).includes('Bufón'));
+    // Recencia que caduca sin el rol en mesa: tras 3 rondas Fiesta
+    // sin VIP, la última VIP vuelve a pesar como base (antes ×0,001
+    // para siempre: salía ~0 % de las veces).
+    {
+        const mesa = ['Ana', 'Beto', 'Cora', 'Dario', 'Elena', 'Fede']
+            .map((name, i) => ({ id: `p${i}`, name }));
+        const hist = { lastBartenders: [], partyRoleHistory: {
+            vip: [PARTY_NO_HOLDER, PARTY_NO_HOLDER, PARTY_NO_HOLDER, 'ana'],
+        } };
+        let anaVip = 0; const N = 4000; const rng = mulberry32(99);
+        for (let i = 0; i < N; i++) {
+            const a = assignPartyRoles(mesa, hist, rng);
+            if (a[0].partyRole === 'vip') anaVip++;
+        }
+        check('periódico Fiesta suprimido sobre escena/diálogos',
+        readFileSync(new URL('../hooks/usePartyPrompts.ts', import.meta.url), 'utf8')
+            .includes('suppressedRef.current'));
+    check('recencia Fiesta caduca sin el rol en mesa', anaVip / N > 0.03,
+            `Ana VIP ${(anaVip / N * 100).toFixed(1)} %`);
+    }
     const big = assignPartyRoles(players(20), emptyHistory, mulberry32(5));
     const ids = partyRoleIdsFrom(big);
     check('20 jugadores: 7 especiales, 2 Bufones distintos',
@@ -198,6 +223,23 @@ console.log('\n== FIESTA: ROLES QUE ESCALAN (FASE 3) ==');
         }
     }
     check('roles nuevos sin repetición inmediata apreciable', repeats <= 6, `repeticiones=${repeats}`);
+    // Dos Bufones (16+): ambos titulares de la ronda anterior pesan
+    // igual (recencia en rondas, no en posición en la lista).
+    {
+        const history = {
+            lastBartenders: [],
+            partyRoleHistory: { bufon: ['jugador0', 'jugador1'] },
+        };
+        let first = 0, second = 0;
+        for (let t = 0; t < 4000; t++) {
+            const assigned = assignPartyRoles(players(16), history, mulberry32(5000 + t));
+            if (assigned[0].partyRole === 'bufon') first++;
+            if (assigned[1].partyRole === 'bufon') second++;
+        }
+        check('Bufones de anoche simétricos (ni ×100 de diferencia)',
+            first < 40 && second < 40 && Math.abs(first - second) < 30,
+            `primero=${first} segundo=${second} de 4000`);
+    }
 }
 
 console.log('\n== FIESTA: SIN ALCOHOL Y BOLSA (FASE 2) ==');
@@ -254,6 +296,13 @@ console.log('\n== FIESTA: SIN ALCOHOL Y BOLSA (FASE 2) ==');
         new Set(drawn).size === pool.length);
     const secondRound = Array.from({ length: pool.length }, () => drawFromBag('k', pool, bags, mulberry32(12)));
     check('bolsa se rebaraja al agotarse', new Set(secondRound).size === pool.length);
+    // Bolsa de otra mesa: al encoger el pool, las plantillas que ya
+    // no valen no salen aunque quedaran en la bolsa.
+    const staleBags = new Map([['k', ['ALGUACIL manda', 'Batería al {BATTERY}%', 'Vale']]]);
+    const pruned = Array.from({ length: 3 }, () =>
+        drawFromBag('k', ['Vale', 'También vale'], staleBags, mulberry32(13)));
+    check('bolsa podada contra el pool actual (mesa/batería)',
+        pruned.every(t => t === 'Vale' || t === 'También vale'), pruned.join('|'));
 
     // Mensajes sin alcohol vía getPartyMessage en todas las fases.
     const gameData = players(8).map((p, i) => ({ ...p, isImp: i === 0, partyRole: 'civil' }));
@@ -282,6 +331,46 @@ console.log('\n== FIESTA: SIN ALCOHOL Y BOLSA (FASE 2) ==');
         if (!resacaPool.some(t => msg.startsWith(t.split('{')[0].slice(0, 12)))) manualOk = false;
     }
     check('intensidad manual Resaca manda en setup', manualOk);
+
+    // Resaca manual: revelado y cierre también bajan a agua.
+    {
+        const resaca = { ...state, settings: { ...state.settings, partyIntensity: 'resaca', partyAlcoholFree: false } };
+        let bad = 0;
+        for (let seed = 0; seed < 200; seed++) {
+            for (const phase of ['revealing', 'results']) {
+                const msg = getPartyMessage(phase, resaca, 50, 1, { rng: mulberry32(seed + 5000) });
+                if (!msg || /\bbebe\b|trago/i.test(msg)) bad++;
+            }
+        }
+        check('Resaca: revelado y cierre sin tragos', bad === 0, `malos=${bad}`);
+    }
+    // Contador real: el cierre no dice «0 rondas» en la primera.
+    {
+        const sealed = { ...state, partyState: { intensity: 'aperitivo', sessionPartyRounds: 0 },
+            settings: { ...state.settings, partyAlcoholFree: false } };
+        let sawZero = 0; let sawOne = 0;
+        for (let seed = 0; seed < 400; seed++) {
+            const msg = getPartyMessage('results', sealed, 50, undefined,
+                { rng: mulberry32(seed + 9000), nightRounds: 1 });
+            if (msg.includes('0 rondas')) sawZero++;
+            if (msg.includes('1 ronda Fiesta')) sawOne++;
+        }
+        check('cierre con contador real (1, no 0)', sawZero === 0 && sawOne > 0, `cero=${sawZero} uno=${sawOne}`);
+    }
+    // Sin categoría única no sale la instrucción imposible, y el
+    // duelo de miradas nunca es contra uno mismo.
+    {
+        const multi = { ...state, settings: { ...state.settings, partyIntensity: 'after_hours', partyAlcoholFree: false } };
+        let badCategory = 0; let selfDuel = 0; let duels = 0;
+        for (let seed = 0; seed < 600; seed++) {
+            const msg = getPartyMessage('setup', multi, 50, undefined, { rng: mulberry32(seed + 20000) });
+            if (msg.includes('la categoría de la ronda')) badCategory++;
+            const duel = msg.match(/DUELO DE MIRADAS: (\S+) contra (\S+)\./);
+            if (duel) { duels++; if (duel[1] === duel[2]) selfDuel++; }
+        }
+        check('sin categoría única no se nombra la categoría', badCategory === 0, `malos=${badCategory}`);
+        check('duelo de miradas nunca contra uno mismo', duels > 0 && selfDuel === 0, `duelos=${duels} propios=${selfDuel}`);
+    }
 }
 
 console.log('\n== FIESTA: AJUSTES SANEADOS ==');

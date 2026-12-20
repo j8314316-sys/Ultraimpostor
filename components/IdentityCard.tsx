@@ -114,6 +114,7 @@ export const IdentityCard: React.FC<Props> = ({
     const nextButtonRef = useRef<HTMLButtonElement>(null);
     const startPos = useRef({ x: 0, y: 0 });
     const isPointerDown = useRef(false);
+    const activePointerId = useRef<number | null>(null);
     // Antirrebote de puerta neutra: el segundo toque de un doble
     // toque accidental aterriza sobre la carta recien montada y la
     // destapaba un instante, marcandola como vista sin leerla.
@@ -144,6 +145,7 @@ export const IdentityCard: React.FC<Props> = ({
         dragPos.current = { x: 0, y: 0 };
         totalViewTime.current = 0;
         isPointerDown.current = false;
+        activePointerId.current = null;
         setOracleSelectionMade(!!player.oracleHintChosen);
         setIsTransmitting(false);
         setDecisionOpen(false);
@@ -188,9 +190,16 @@ export const IdentityCard: React.FC<Props> = ({
     }, [decisionContent]);
 
     useEffect(() => {
-        const handleGlobalRelease = () => {
+        const handleGlobalRelease = (event: Event) => {
+            // Solo suelta el puntero que empezó el gesto: un
+            // segundo dedo no debe destapar la decisión ajena.
+            if (activePointerId.current !== null) {
+                const pid = (event as PointerEvent).pointerId;
+                if (typeof pid !== 'number' || pid !== activePointerId.current) return;
+            }
             if (isPointerDown.current) {
                 isPointerDown.current = false;
+                activePointerId.current = null;
                 setIsDragging(false);
                 dragPos.current = { x: 0, y: 0 };
                 applyDragTransform();
@@ -309,16 +318,18 @@ export const IdentityCard: React.FC<Props> = ({
         // Con la carta del Oráculo bloqueada abierta, los botones de
         // pista mandan: no capturar ni prevenir su click.
         if ((e.target as Element).closest('button')) return;
+        if (isPointerDown.current) return;
         e.preventDefault();
         try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch (err) { }
         isPointerDown.current = true;
+        activePointerId.current = e.pointerId;
         startPos.current = { x: e.clientX, y: e.clientY };
         startReveal();
     };
 
     const dragRafRef = useRef<number | null>(null);
     const handlePointerMove = (e: React.PointerEvent) => {
-        if (!isPointerDown.current) return;
+        if (!isPointerDown.current || e.pointerId !== activePointerId.current) return;
         const deltaX = e.clientX - startPos.current.x;
         const deltaY = e.clientY - startPos.current.y;
         if (!isDragging && Math.hypot(deltaX, deltaY) > 5) setIsDragging(true);
@@ -367,7 +378,7 @@ export const IdentityCard: React.FC<Props> = ({
     const handleOracleOptionSelect = (hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;
         setIsTransmitting(true);
-        vibrate([50, 100, 50]);
+        if (!discreetMode) vibrate([50, 100, 50]);
         if (oracleTimerRef.current) window.clearTimeout(oracleTimerRef.current);
         oracleTimerRef.current = window.setTimeout(() => {
             setIsTransmitting(false);
@@ -442,7 +453,7 @@ export const IdentityCard: React.FC<Props> = ({
     // la zona de scroll el cartel elevado sale por el borde
     // superior y queda recortado (OnePlus 9, 2026-12-15).
     return (
-        <div className={`flex flex-col items-center ${reviewMode ? 'gap-3 pt-4' : stretched ? 'gap-3 pt-2' : 'gap-6 pt-8'} w-full max-w-sm z-10 relative`} style={{ transition: 'gap var(--ev-dur-slow) var(--ev-ease-out), padding-top var(--ev-dur-slow) var(--ev-ease-out)' }}>
+        <div className={`flex flex-col items-center justify-center ${reviewMode ? 'gap-3 pt-4' : stretched ? 'gap-3 pt-2 h-full min-h-0' : 'gap-6 pt-8 h-full min-h-0'} w-full max-w-sm z-10 relative`} style={{ transition: 'gap var(--ev-dur-slow) var(--ev-ease-out), padding-top var(--ev-dur-slow) var(--ev-ease-out)' }}>
             
             {/* ENCABEZADO CON ANIMACIÓN CINEMATOGRÁFICA Y AURA */}
             {/* Al mantener, la carta se eleva 40px (+7,3 de escala):
@@ -451,7 +462,7 @@ export const IdentityCard: React.FC<Props> = ({
                 dejaba el cartel montado sobre el borde, OnePlus 9
                 2026-12-15). En revisión la elevación es menor y el
                 cartel sube menos. */}
-            <div className={`relative z-20 text-center origin-center ${isHolding ? (reviewMode ? 'scale-95 -translate-y-4' : 'scale-95 -translate-y-8') : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 ${stretched ? 'py-2' : 'py-3'} max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border, transition: 'transform 300ms ease-out, padding var(--ev-dur-slow) var(--ev-ease-out)' }}>
+            <div className={`relative z-20 shrink-0 text-center origin-center ${isHolding ? (reviewMode ? 'scale-95 -translate-y-4' : 'scale-95 -translate-y-8') : 'scale-100 translate-y-0'} rounded-[2rem] border px-6 ${stretched ? 'py-2' : 'py-3'} max-w-full overflow-hidden`} style={{ backgroundColor: theme.cardBg, borderColor: theme.border, transition: 'transform 300ms ease-out, padding var(--ev-dur-slow) var(--ev-ease-out)' }}>
                 {/* En decisión «TU CARTA» desaparece y el nombre se
                     eleva: el hueco va a la carta estirada. */}
                 <p aria-hidden={stretched} style={{ color: theme.sub, maxHeight: stretched ? 0 : 24, opacity: stretched ? 0 : 1, marginBottom: stretched ? 0 : 8, overflow: 'hidden', transition: 'max-height var(--ev-dur-slow) var(--ev-ease-out), opacity var(--ev-dur-fast) ease-out, margin-bottom var(--ev-dur-slow) var(--ev-ease-out)' }} className="ev-eyebrow">Tu carta</p>
@@ -501,7 +512,13 @@ export const IdentityCard: React.FC<Props> = ({
 
             {/* Tamaño de antes del PR #16: todo el ancho útil
                 (364px a 412px), acotado solo por el alto. */}
-            <div className="aspect-[3/4] relative mx-auto" style={{ width: reviewMode ? 'min(100%, calc((100dvh - 24rem) * 0.75))' : 'min(100%, calc((100dvh - 21rem) * 0.75))', height: reviewMode ? undefined : stretched ? 'min(588px, calc(100dvh - 14rem))' : 'min(485px, calc(100dvh - 21rem), calc((100vw - 3rem) * 4 / 3))', transition: `transform 0.3s ease-out, ${stretchTransition}` }}>
+            {/* Alto por construcción (Jose, 2026-12-20): la carta es
+                el único elemento flexible (flex-1 min-h-0) con tope
+                485/588 y ancho completo 364 a 412; si la pantalla es
+                baja cede alto ella y el contenido desplaza dentro,
+                nunca empuja Siguiente jugador fuera ni crea scroll
+                de página. En revisión conserva su proporción. */}
+            <div className={`${reviewMode ? 'aspect-[3/4]' : 'flex-1 min-h-0 w-full max-w-[364px]'} relative mx-auto`} style={{ width: reviewMode ? 'min(100%, calc((100dvh - 24rem) * 0.75))' : undefined, maxHeight: reviewMode ? undefined : stretched ? 588 : 485, transition: `transform 0.3s ease-out, max-height var(--ev-dur-slow) var(--ev-ease-out)` }}>
                 {/* Aura: se extiende 18px por lado y la máscara
                     horizontal la lleva a alfa 0 al final de esos 18px,
                     es decir 6px ANTES del borde de pantalla (margen
@@ -548,7 +565,11 @@ export const IdentityCard: React.FC<Props> = ({
                 <div ref={cardRef} role={isOracleLockedOpen || decisionOpen || roleOpen ? undefined : isHolding ? 'group' : 'button'} tabIndex={isOracleLockedOpen || decisionOpen || roleOpen ? -1 : 0} aria-pressed={!isHolding && !isOracleLockedOpen && !decisionOpen && !roleOpen ? false : undefined}
                     aria-label={!decisionOpen && !roleOpen ? (isHolding ? `Carta de ${player.name} revelada. Recorre su contenido con el lector; pulsa Enter para ocultarla.` : `Carta de ${player.name} oculta. Mantén pulsado para revelar tu rol en secreto, o pulsa Enter para mostrarla y Enter otra vez para ocultarla.`) : undefined}
                     onKeyDown={handleKeyDown} onKeyUp={handleKeyUp}
-                    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) endReveal(); }}
+                    onBlur={e => {
+                        const next = e.relatedTarget as Element | null;
+                        if (!e.currentTarget.contains(next) &&
+                            !next?.closest?.('[data-protocol-explanation]')) endReveal();
+                    }}
                     onClick={e => { if (e.detail === 0 && !(e.target as Element).closest('button')) toggleReveal(); }}
                     onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onContextMenu={(e) => e.preventDefault()} style={{ ...premiumStyle, borderRadius: theme.radius, backdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, WebkitBackdropFilter: theme.blur ? `blur(${theme.blur})` : undefined, transition: isDragging ? 'none' : `${currentTransition}, border-color 0.3s ease, background 0.3s ease`, transform: `translate3d(0px, ${isHolding ? liftPx : 0}px, 0) scale(${isHolding ? liftScale : 1})`, touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab', willChange: isHolding || isDragging ? 'transform' : 'auto' } as React.CSSProperties} className={`w-full h-full relative overflow-hidden select-none touch-none group premium-border ${isHolding && !discreetMode && (player.isImp || player.isGlitchy) && impostorEffectsEnabled ? 'animate-impostor-shake' : ''}`}>
                     {isHolding && !discreetMode && (player.isImp || player.isGlitchy) && (
@@ -680,7 +701,7 @@ export const IdentityCard: React.FC<Props> = ({
                 {isHolding ? 'Carta revelada.' : ''}
             </div>
             {!hideNextAction && (
-            <div className={`${stretched ? 'h-0' : 'h-14'} w-full flex items-center justify-center relative overflow-hidden`} style={{ transition: stretchTransition }}>
+            <div className={`${stretched ? 'h-0 overflow-hidden' : 'h-14'} shrink-0 w-full flex items-center justify-center relative`} style={{ transition: stretchTransition }}>
                 <button
                     ref={nextButtonRef}
                     onClick={() => { if (isButtonVisible) { vibrate(20); nextAction(totalViewTime.current); } }}

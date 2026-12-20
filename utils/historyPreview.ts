@@ -171,11 +171,41 @@ export const emergencySealedPreview = (
                 .filter(id => id !== roundId),
             nightRounds: (history.nightRounds || []).slice(1),
             nightRoundsTotal: Math.max(0, (history.nightRoundsTotal || 0) - 1),
+            // Derivados que también delatan el tipo de ronda o su
+            // contenido si sobreviven a la redacción (auditoría
+            // 2026-12-20): pistas Troll vistas, contadores de
+            // ruptura/Arquitecto, rotación y tiempos de la ronda.
+            usedTrollHints: [],
+            consecutiveNormalRounds: 0,
+            lastTrollRound: 0,
+            lastArchitectRound: 0,
+            lastLeteoRound: undefined,
+            rotationIndex: 0,
+            lastRoundDurations: [],
+            lastSetupDuration: undefined,
+            roundStartTime: undefined,
+            setupStartTime: undefined,
         },
         progressions: {},
         partySessionRounds: 0,
     };
 };
+
+/**
+ * Foto que manda en presentación: la previa exacta si es vigente;
+ * si no hay foto válida pero el historial trae marca de ronda sin
+ * descifrar, la de emergencia. TODA superficie visible (historial,
+ * progresión, exclusión de exportaciones) debe pasar por aquí:
+ * usar solo la foto válida dejaba la progresión real al descubierto
+ * en el fallo de cuota (auditoría 2026-12-20).
+ */
+export const effectiveSealedPreview = (
+    history: GameState['history'],
+    preview: SealedRoundPreview | null | undefined
+): SealedRoundPreview | null =>
+    isSealedPreviewCurrent(preview, history)
+        ? preview
+        : emergencySealedPreview(history);
 
 /** Historial que deben enseñar las superficies visibles. */
 export const visibleHistory = (
@@ -197,9 +227,7 @@ export const applySealedPreview = (
     gameState: GameState,
     preview: SealedRoundPreview | null | undefined
 ): GameState => {
-    const effective = isSealedPreviewCurrent(preview, gameState.history)
-        ? preview
-        : emergencySealedPreview(gameState.history);
+    const effective = effectiveSealedPreview(gameState.history, preview);
     if (!effective) return gameState;
     return {
         ...gameState,

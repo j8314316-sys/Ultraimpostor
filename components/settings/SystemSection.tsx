@@ -18,6 +18,7 @@ import {
     subscribeInstallState, getInstallState, promptInstall, currentInstallAdvice,
 } from '../../utils/pwaSupport';
 import { CATEGORY_ID_SET } from '../../categories';
+import { downloadBlob } from '../../utils/download';
 import { resolveCategoryIdsWithReport } from '../../utils/categoryId';
 import { sanitizeMemoryTimeMultiplier } from '../../utils/memoryTime';
 import { APP_VERSION } from '../../utils/appVersion';
@@ -394,13 +395,8 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
 
     const handleExportFile = () => {
         try {
-            const blob = new Blob([buildExportText()], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'entrevelo-ajustes.json';
-            link.click();
-            URL.revokeObjectURL(url);
+            downloadBlob(new Blob([buildExportText()], { type: 'application/json' }),
+                'entrevelo-ajustes.json');
             setMessage('Archivo de ajustes descargado.');
         } catch {
             setMessage('No se pudo descargar; usa «Copiar» y pega el texto donde quieras guardarlo.');
@@ -698,9 +694,11 @@ export const SystemSection: React.FC<SystemSectionProps> = ({
                                 ¿Aplicar la configuración importada?
                             </p>
                             <p id={importDescId} className="text-xs leading-relaxed" style={{ color: theme.sub }}>
-                                Sustituye tus ajustes actuales
+                                Aplica los ajustes que trae el archivo
                                 {confirmingImport.themeName ? ', el tema' : ''}
-                                {confirmingImport.volume !== undefined ? ' y el volumen' : ''}.
+                                {confirmingImport.volume !== undefined ? ' y el volumen' : ''}
+                                {confirmingImport.reducedMotion !== undefined ? ' y el movimiento reducido' : ''};
+                                lo que el archivo no incluya se queda como está.
                                 Jugadores, perfiles e historial no se tocan.
                                 {confirmingImport.unknownCategories > 0 && (
                                     <> {confirmingImport.unknownCategories} categoría{confirmingImport.unknownCategories === 1 ? '' : 's'} del archivo no {confirmingImport.unknownCategories === 1 ? 'existe' : 'existen'} en este dispositivo y se {confirmingImport.unknownCategories === 1 ? 'omitirá' : 'omitirán'}.</>
