@@ -5,7 +5,7 @@ import { getMemoryConfigForDifficulty } from '../../utils/memoryWordGenerator';
 import { MEMORY_TIME_MULTIPLIERS, effectiveMemorySeconds } from '../../utils/memoryTime';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { DIFFICULTY_LABELS, matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
-import { withAlpha, alertTextColor, readableAccent } from '../../utils/color';
+import { withAlpha, alertTextColor, readableAccentOnTint } from '../../utils/color';
 
 interface Props {
     gameState: GameState;
@@ -68,7 +68,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                         {/* Custom segmented for difficulty — extreme gets red color */}
                         <div
                             className="grid grid-cols-4 gap-2 p-1.5 rounded-xl border"
-                            style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
+                            style={{ backgroundColor: withAlpha(theme.border, '2e'), borderColor: withAlpha(theme.border, '40') }}
                         >
                             {DIFFICULTY_OPTIONS.map(d => {
                                 const isActive = memoryModeConfig.difficulty === d;
@@ -86,7 +86,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                                 ? isExtreme ? '#dc262660' : `${theme.accent}25`
                                                 : 'transparent',
                                             color: isActive
-                                                ? isExtreme ? alertTextColor(theme.text, 'error') : readableAccent(theme)
+                                                ? isExtreme ? alertTextColor(theme.text, 'error') : readableAccentOnTint(theme)
                                                 : theme.sub
                                         }}
                                     >
@@ -108,7 +108,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                         </p>
                         <div
                             className="grid grid-cols-3 gap-2 p-1.5 rounded-xl border"
-                            style={{ backgroundColor: withAlpha(theme.bg, '40'), borderColor: withAlpha(theme.border, '40') }}
+                            style={{ backgroundColor: withAlpha(theme.border, '2e'), borderColor: withAlpha(theme.border, '40') }}
                         >
                             {MEMORY_TIME_MULTIPLIERS.map((multiplier: MemoryTimeMultiplier) => {
                                 const isActive = memoryModeConfig.timeMultiplier === multiplier;
@@ -126,7 +126,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                         className="min-h-[44px] py-2.5 px-1 rounded-lg text-[11px] font-extrabold break-words transition-all duration-200"
                                         style={{
                                             backgroundColor: isActive ? `${theme.accent}25` : 'transparent',
-                                            color: isActive ? readableAccent(theme) : theme.sub
+                                            color: isActive ? readableAccentOnTint(theme) : theme.sub
                                         }}
                                     >
                                         {label} · {seconds}s
@@ -149,7 +149,7 @@ export const MemorySection: React.FC<Props & { searchQuery?: string }> = ({ game
                                 style={{ backgroundColor: `${theme.accent}08`, borderColor: withAlpha(theme.border, '40') }}
                             >
                                 <div className="text-lg mb-1">{stat.icon}</div>
-                                <p className="text-xl font-black mb-1" style={{ color: readableAccent(theme) }}>{stat.val}</p>
+                                <p className="text-xl font-black mb-1" style={{ color: readableAccentOnTint(theme) }}>{stat.val}</p>
                                 <p className="text-[11px] font-bold" style={{ color: theme.sub }}>{stat.lbl}</p>
                             </div>
                         ))}

@@ -7,20 +7,49 @@ import { loadManualArt } from './manualArtLoaders';
 import { ChevronDown } from 'lucide-react';
 import { HighlightedText } from './manualSearch';
 
-const ManualArtwork: React.FC<{ art: ManualArt; theme: ThemeConfig }> = ({ art, theme }) => {
-  // La escena se importa solo cuando su sección se abre; el marco
-  // reserva el mismo hueco para que nada salte al llegar la imagen.
+const ManualArtwork: React.FC<{
+  art: ManualArt;
+  theme: ThemeConfig;
+  /** false = aún no toca importarla (subsección cerrada). */
+  enabled?: boolean;
+}> = ({ art, theme, enabled = true }) => {
+  // La escena se importa solo cuando puede verse: su subsección
+  // abierta y el marco cerca de pantalla. Antes el panel cerrado
+  // (hidden pero montado) importaba igual, y buscar en el manual
+  // montaba todas las secciones e importaba las 16 escenas
+  // (~727 KB de fuente) aunque solo se mirara la primera. El
+  // marco reserva el mismo hueco para que nada salte al llegar.
   const [src, setSrc] = useState<string | null>(null);
+  const [near, setNear] = useState(false);
+  const figureRef = React.useRef<HTMLElement | null>(null);
   React.useEffect(() => {
+    if (!enabled || near) return;
+    const el = figureRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '600px 0px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [enabled, near]);
+  React.useEffect(() => {
+    if (!enabled || !near) return;
     let alive = true;
     loadManualArt(art.name)
       .then(loaded => { if (alive) setSrc(loaded); })
       .catch(() => { /* sin imagen, el marco y el alt quedan */ });
     return () => { alive = false; };
-  }, [art.name]);
+  }, [art.name, enabled, near]);
 
   return (
     <figure
+      ref={figureRef}
       className={`overflow-hidden rounded-2xl border mb-6 ${art.format !== 'wide' ? 'max-w-sm mx-auto w-full' : ''}`}
       style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}
     >
@@ -112,7 +141,9 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
                 backgroundColor: theme.cardBg
               }}
             >
-              {/* Header del acordeón */}
+              {/* Header del acordeón: h3 envuelve al botón (rotor
+                  de encabezados sin anidar título en botón). */}
+              <h3 className="m-0">
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -120,7 +151,6 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
                 onClick={() => toggleSubsection(idx)}
                 className="w-full min-h-[52px] flex items-center justify-between gap-3 p-4 sm:p-5 text-left transition-colors"
               >
-                {/* Fix 10: subsecciones usan h3 dentro de cada sección */}
                 <span
                   className="text-base sm:text-lg font-extrabold flex items-center gap-3 break-words"
                   style={{ color: theme.text }}
@@ -137,23 +167,22 @@ export const ManualSection: React.FC<Props> = ({ section, theme, searchQuery, he
                   }}
                 />
               </button>
+              </h3>
 
               {/* Contenido animado */}
               <div
                 id={`${baseId}-panel-${idx}`}
                 hidden={!isOpen}
                 style={{
-                  maxHeight: isOpen ? '2000px' : '0px',
-                  overflow: 'hidden',
-                  transition: isOpen
-                    ? 'max-height 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease'
-                    : 'max-height 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.2s ease',
+                  // Sin tope de alto: con fuente grande las
+                  // subsecciones largas se recortaban sin scroll.
+                  transition: 'opacity 0.3s ease',
                   opacity: isOpen ? 1 : 0
                 }}
               >
                 <div className="px-4 sm:px-5 pb-6 pt-1">
                   {manualArtBySubsection[`${section.id}:${subsection.title}`] && (
-                    <ManualArtwork art={manualArtBySubsection[`${section.id}:${subsection.title}`]} theme={theme} />
+                    <ManualArtwork art={manualArtBySubsection[`${section.id}:${subsection.title}`]} theme={theme} enabled={isOpen} />
                   )}
                   <p
                     className="text-sm sm:text-base leading-relaxed mb-6 whitespace-pre-line"

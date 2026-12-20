@@ -12,6 +12,7 @@ import { statsKeyForName } from '../../utils/identity';
 import { NightSummary } from '../NightSummary';
 import { useDialogA11y, useInitialFocus } from '../../hooks/useDialog';
 import { useClockRest } from '../../hooks/useClockRest';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import {
     CLOCK_REST_FADE_IN_MS,
     CLOCK_REST_FADE_OUT_MS,
@@ -71,7 +72,7 @@ const AmbientClock: React.FC<{
     theme: ThemeConfig;
     pausedExternally: boolean;
     onSeconds: (seconds: number) => void;
-    /** Avisa de la pausa manual: el reposo solo pide wake lock en marcha. */
+    /** Avisa de la pausa manual: el wake lock solo se pide en marcha. */
     onPausedChange: (paused: boolean) => void;
 }> = memo(({ theme, pausedExternally, onSeconds, onPausedChange }) => {
     const [seconds, setSeconds] = useState(0);
@@ -442,20 +443,46 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
         (paused: boolean) => setClockManuallyPaused(paused), []);
 
     // Reposo del reloj: solo en la pantalla de debate, sin modal de
-    // revisión abierto. El wake lock solo con el reloj en marcha.
-    const clockRestEnabled = !isDecrypted && !showReReveal &&
+    // revisión abierto.
+    // Con el anuncio del Magistrado abierto tampoco: el velo
+    // entraba tras él y al cerrarlo el debate ya estaba atenuado.
+    const clockRestEnabled = !isDecrypted && !showReReveal && !timerPaused &&
         (gameState.settings.clockRestEnabled ?? true);
-    const clockRest = useClockRest(
-        clockRestEnabled, !timerPaused && !clockManuallyPaused);
-    // Tras despertar con un toque, el click que ese mismo toque
-    // genera al soltar no debe llegar a ningún botón.
-    const suppressClickUntilRef = useRef(0);
+    const clockRest = useClockRest(clockRestEnabled);
+    // Pantalla encendida con el reloj en marcha, independiente del
+    // reposo (noche 2026-12-20): apagar «Reposo del reloj» quita el
+    // atenuado, no la promesa del manual de pantalla encendida en
+    // marcha; y revisar una carta tampoco la suelta. Caduca a los
+    // 10 min sin tocar (useWakeLock) y se suelta al pausar/descifrar.
+    // El anuncio del Magistrado es lectura activa: tampoco suelta
+    // la pantalla (la caducidad de 10 min sigue protegiendo).
+    useWakeLock(!isDecrypted && !clockManuallyPaused);
+    // Tras despertar con un toque, el click que ese mismo gesto
+    // genera al soltar no debe llegar a ningún botón. Por gesto,
+    // no por ventana de tiempo: un toque largo en reposo (>700 ms)
+    // despertaba al bajar y activaba el botón al soltar, y un
+    // toque de verdad justo tras despertar veía su click comido.
+    // La bandera la consume el primer click; si el gesto no genera
+    // click (scroll), se limpia poco después de soltar.
+    const suppressNextClickRef = useRef(false);
+    const suppressClearTimerRef = useRef<number | null>(null);
     const wakeFromRest = () => {
-        suppressClickUntilRef.current = Date.now() + 700;
+        suppressNextClickRef.current = true;
         clockRest.wake();
+    };
+    const scheduleSuppressClear = () => {
+        if (!suppressNextClickRef.current) return;
+        if (suppressClearTimerRef.current !== null) {
+            window.clearTimeout(suppressClearTimerRef.current);
+        }
+        suppressClearTimerRef.current = window.setTimeout(() => {
+            suppressNextClickRef.current = false;
+            suppressClearTimerRef.current = null;
+        }, 350);
     };
 
     const holdTimeoutRef = useRef<number | null>(null);
+    const holdPointerIdRef = useRef<number | null>(null);
     const wordHeadingRef = useInitialFocus<HTMLHeadingElement>(isDecrypted ? 'decrypted' : null);
 
     const decryptNow = () => {
@@ -468,7 +495,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
     const handlePointerDown = (e: React.PointerEvent) => {
         e.preventDefault();
-        if (isDecrypted) return;
+        if (isDecrypted || holdPointerIdRef.current !== null) return;
+        holdPointerIdRef.current = e.pointerId;
         setIsHoldingDecrypt(true);
         vibrate(15);
 
@@ -478,6 +506,11 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
 
     const handlePointerUpOrLeave = (e: React.PointerEvent) => {
         e.preventDefault();
+        // Solo el puntero que empezó el gesto lo cancela; un segundo
+        // dedo no debe ni completar ni cancelar el descifrado.
+        if (holdPointerIdRef.current !== null &&
+            e.pointerId !== holdPointerIdRef.current) return;
+        holdPointerIdRef.current = null;
         setIsHoldingDecrypt(false);
         if (holdTimeoutRef.current) {
             clearTimeout(holdTimeoutRef.current);
@@ -535,11 +568,13 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         clockRest.wake();
                     }
                 }}
+                onPointerUpCapture={scheduleSuppressClear}
+                onKeyUpCapture={scheduleSuppressClear}
                 onClickCapture={e => {
-                    if (clockRest.resting || Date.now() < suppressClickUntilRef.current) {
+                    if (clockRest.resting || suppressNextClickRef.current) {
                         e.preventDefault();
                         e.stopPropagation();
-                        suppressClickUntilRef.current = 0;
+                        suppressNextClickRef.current = false;
                         if (clockRest.resting) clockRest.wake();
                     }
                 }}
@@ -665,6 +700,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             onPointerDown={handlePointerDown}
                             onPointerUp={handlePointerUpOrLeave}
                             onPointerLeave={handlePointerUpOrLeave}
+                            onPointerCancel={handlePointerUpOrLeave}
                             onKeyDown={e => {
                                 if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
                                     e.preventDefault();

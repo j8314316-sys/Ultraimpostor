@@ -591,11 +591,16 @@ export const Background = memo(({ theme, phase, isTroll, isParty, activeColor, p
                 {/* BLOB 3 */}
                 <div
                     ref={blob3Ref}
-                    className={`aura-blob-pulse absolute rounded-full animate-[pulse_8s_infinite] ${performanceMode ? 'blur-[60px]' : 'blur-[100px]'}`}
+                    className={`aura-blob-pulse absolute rounded-full ${performanceMode ? 'blur-[60px]' : 'blur-[100px]'}`}
                     style={{
                         width: '60vw',
                         height: '60vw',
                         background: useActiveColor ? activeColor : (isLuminous ? '#67E8F9' : '#00FF85'),
+                        // Pulso propio (index.css) alrededor de esta
+                        // opacidad: el pulse genérico de Tailwind
+                        // subía a 0,5 absoluto y en reposo podía
+                        // quedar congelado ahí.
+                        ['--aura-opacity' as string]: (isLuminous ? 0.16 : 0.05) * calm,
                         opacity: (isLuminous ? 0.16 : 0.05) * calm,
                         top: '50%',
                         left: '50%',

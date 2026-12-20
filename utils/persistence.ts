@@ -1035,9 +1035,20 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
         .sort((a, b) => b[1] - a[1])
         .slice(0, HISTORY_CAPS.globalWordUsageEntries);
 
+    // Sin duplicados y del más reciente al más antiguo ANTES del
+    // tope: el resto del sistema asume matchLogs[0] = última ronda,
+    // y un historial importado en orden cronológico conservaba las
+    // 100 más antiguas perdiendo las recientes.
+    const seenLogIds = new Set<string>();
     const matchLogs = (Array.isArray(h.matchLogs) ? h.matchLogs : [])
         .map(sanitizeMatchLog)
         .filter((log): log is MatchLog => log !== null)
+        .filter(log => {
+            if (seenLogIds.has(log.id)) return false;
+            seenLogIds.add(log.id);
+            return true;
+        })
+        .sort((a, b) => b.timestamp - a.timestamp || b.round - a.round)
         .slice(0, HISTORY_CAPS.matchLogs);
 
     return {
@@ -1096,6 +1107,47 @@ export const sanitizeHistory = (raw: unknown): GameState['history'] => {
             ? h.sealedRoundId
             : undefined,
     };
+};
+
+export interface ImportedGameState {
+    history: GameState['history'];
+    /** Solo en estado completo; el historial suelto conserva ajustes. */
+    settingsRaw?: unknown;
+    playersRaw?: unknown;
+    impostorCount?: number;
+}
+
+/**
+ * Valida un JSON de «Importar Estado» ANTES de tocar nada. Acepta
+ * estado completo con `history` objeto, o el historial exportado
+ * tal cual en la raíz (lo que descarga «Descargar Historial»).
+ * Cualquier otra forma —`{}`, la copia de ajustes, la de
+ * categorías propias— devuelve null: antes se aceptaba todo y
+ * `sanitizeHistory(undefined)` borraba el historial en silencio.
+ */
+export const parseImportedGameState = (raw: unknown): ImportedGameState | null => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const record = raw as Record<string, unknown>;
+    if (record.kind === 'settings' || record.kind === 'user-categories') return null;
+    const isRecord = (v: unknown): v is Record<string, unknown> =>
+        !!v && typeof v === 'object' && !Array.isArray(v);
+    if (isRecord(record.history)) {
+        return {
+            history: sanitizeHistory(record.history),
+            settingsRaw: isRecord(record.settings) ? record.settings : undefined,
+            playersRaw: record.players,
+            impostorCount: typeof record.impostorCount === 'number' &&
+                Number.isFinite(record.impostorCount)
+                ? Math.min(5, Math.max(1, Math.round(record.impostorCount)))
+                : undefined,
+        };
+    }
+    // Historial en raíz: claves distintivas del historial exportado.
+    if (Array.isArray(record.matchLogs) || isRecord(record.playerStats) ||
+        Array.isArray(record.nightRounds)) {
+        return { history: sanitizeHistory(record) };
+    }
+    return null;
 };
 
 /** Sanea la foto de configuración de un preset de experiencia. */
@@ -1337,7 +1389,10 @@ export const sanitizeSettings = (
             ? false : asBool(s.usePrismaLiteMode, false),
         useTabbedLayout: asBool(s.useTabbedLayout, false),
         disableUnlockPopups: asBool(s.disableUnlockPopups, false),
-        experiencePresetId: typeof s.experiencePresetId === 'string' && s.experiencePresetId
+        // ID acotado: una cadena de MB importada hacía imposible
+        // guardar ajustes por cuota en cada cambio.
+        experiencePresetId: typeof s.experiencePresetId === 'string' &&
+            s.experiencePresetId && s.experiencePresetId.length <= 128
             ? s.experiencePresetId
             : null,
         experiencePresetBackup: sanitizeExperienceSnapshot(s.experiencePresetBackup, snapshotDefaults),
@@ -1352,7 +1407,12 @@ export const sanitizeSettingsPresets = (
     if (!Array.isArray(raw)) return [];
     const presets: SettingsPreset[] = [];
     const seenIds = new Set<string>();
-    for (const entry of raw.slice(0, MAX_PRESETS)) {
+    // Escanear más allá del tope y cortar tras filtrar: cortar a
+    // los primeros 50 antes de validar perdía un perfil válido en
+    // la posición 51 tras 50 corruptos, y el guardado de montaje
+    // hacía la pérdida permanente.
+    for (const entry of raw.slice(0, MAX_PRESETS * 10)) {
+        if (presets.length >= MAX_PRESETS) break;
         const preset = asRecord(entry);
         const name = truncateText(stripTextControls(asString(preset.name)).trim(), 60);
         if (!name) continue;
@@ -1375,7 +1435,8 @@ export const sanitizeCategoryPresets = (raw: unknown): Array<{
     if (!Array.isArray(raw)) return [];
     const presets = [];
     const seenIds = new Set<string>();
-    for (const entry of raw.slice(0, MAX_PRESETS)) {
+    for (const entry of raw.slice(0, MAX_PRESETS * 10)) {
+        if (presets.length >= MAX_PRESETS) break;
         const preset = asRecord(entry);
         const name = truncateText(stripTextControls(asString(preset.name)).trim(), 60);
         if (!name) continue;

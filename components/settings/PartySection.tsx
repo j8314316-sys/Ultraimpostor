@@ -2,7 +2,7 @@ import React from 'react';
 import { readableAccent } from '../../utils/color';
 import { Beer, Gauge, Megaphone, MessageSquare, Sparkles, Volume2 } from 'lucide-react';
 import { GameState, PartyIntensitySetting, PartyMessageFrequency, ThemeConfig } from '../../types';
-import { PARTY_INTENSITY_LABELS, partyRolesForTable, PARTY_ROLE_INFO } from '../../utils/partyLogic';
+import { PARTY_INTENSITY_LABELS, partyRoleNamesForTable } from '../../utils/partyLogic';
 import { SectionContainer, SectionHeader, ContentCard, SettingRow, PremiumToggle, SegmentedControl } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS } from './settingsUtils';
 
@@ -25,15 +25,7 @@ export const PartySection: React.FC<Props> = ({ gameState, theme, onUpdateSettin
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.fiesta)) return null;
 
     const settings = gameState.settings;
-    // Sin duplicados en la lista: con 16+ hay dos Bufones y se dice
-    // «Bufón ×2», no «Bufón, Bufón».
-    const roleCounts = new Map<string, number>();
-    for (const role of partyRolesForTable(gameState.players.length)) {
-        const name = PARTY_ROLE_INFO[role].name;
-        roleCounts.set(name, (roleCounts.get(name) ?? 0) + 1);
-    }
-    const roles = [...roleCounts.entries()]
-        .map(([name, count]) => count > 1 ? `${name} ×${count}` : name);
+    const roles = partyRoleNamesForTable(gameState.players.length);
 
     return (
         <SectionContainer className="animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">

@@ -152,6 +152,42 @@ console.log('\n== PRESETS DE EXPERIENCIA ==');
         JSON.stringify(undone.settings.selectedCategories) === JSON.stringify(original.selectedCategories) &&
         undone.settings.experiencePresetId === null);
 
+    // Noche 2026-12-20: deshacer no pisa lo que el preset no
+    // gobernó (favoritas, Fiesta, mínimo Magistrado, tiempo extra).
+    const touchedAfter = {
+        ...applied.settings,
+        favoriteCategories: ['animales'],
+        partyAlcoholFree: !applied.settings.partyAlcoholFree,
+        magistradoMinPlayers: 9,
+        memoryModeConfig: { ...applied.settings.memoryModeConfig, timeMultiplier: 2 },
+    };
+    const undoneTouched = presets.undoExperiencePreset(touchedAfter, applied.impostorCount);
+    check('deshacer respeta favoritas/Fiesta/mínimo/tiempo tocados tras aplicar',
+        undoneTouched !== null &&
+        JSON.stringify(undoneTouched.settings.favoriteCategories) === JSON.stringify(['animales']) &&
+        undoneTouched.settings.partyAlcoholFree === touchedAfter.partyAlcoholFree &&
+        undoneTouched.settings.magistradoMinPlayers === 9 &&
+        undoneTouched.settings.memoryModeConfig.timeMultiplier === 2);
+    // «Qué cambiaría» incluye la subconfiguración de Memoria:
+    // sin coincidir, nunca puede prometer 0 cambios.
+    const memoryExtreme = defaultSettings();
+    memoryExtreme.memoryModeConfig = {
+        enabled: false, difficulty: 'extreme', displayTime: 30,
+        wordCount: 12, highlightIntensity: 1, timeMultiplier: 1,
+    };
+    const memoryChanges = presets.presetChanges(memoryExtreme, 1, 'clasico', {
+        playerCount: 6, magistradoMinPlayers: 6,
+    });
+    check('qué cambiaría describe el reseteo de Memoria (nunca 0 sin coincidir)',
+        memoryChanges.some(c => c.includes('Memoria: dificultad')) &&
+        presets.EXPERIENCE_PRESETS.every(preset =>
+            presets.presetMatchesCurrent(memoryExtreme, 1, preset.id, {
+                playerCount: 6, magistradoMinPlayers: 6,
+            }) || presets.presetChanges(memoryExtreme, 1, preset.id, {
+                playerCount: 6, magistradoMinPlayers: 6,
+            }).length > 0),
+        memoryChanges.join(' | '));
+
     const second = presets.applyExperiencePreset(applied.settings, applied.impostorCount, 'paranoia', {
         playerCount: 6, magistradoMinPlayers: 6,
     });
@@ -288,6 +324,35 @@ const ctx = (existing = [], editingId) => ({
         editorial.warnings.some(w => w.includes('barra')) &&
         editorial.warnings.some(w => w.includes('invertido')),
         editorial.warnings.join(' | '));
+
+    // Noche 2026-12-20: la pista llega tal cual al impostor; si
+    // contiene la palabra como token la regala aunque no sea la
+    // pista entera. Plural y nombre de categoría: aviso.
+    const leaked = userCats.validateUserCategory({
+        name: 'Animales de casa',
+        pairs: [
+            { civ: 'Perro', imp: 'Gato', hints: ['perro grande'] },
+            { civ: 'Perro', imp: 'Lobo', hints: ['perro-grande'] },
+            { civ: 'Gato', imp: 'Tigre', hints: ['gato negro'] },
+            { civ: 'Casa', imp: 'Piso', hints: ['animal'] },
+        ],
+    }, ctx());
+    check('pista que contiene la palabra como token es error, no aviso',
+        leaked.value === null &&
+        leaked.errors.filter(e => e.includes('contiene una de las palabras')).length === 3,
+        leaked.errors.join(' | '));
+    const hintWarned = userCats.validateUserCategory({
+        name: 'Mascotas',
+        pairs: [
+            { civ: 'Perro', imp: 'Gato', hints: ['perros'] },
+            { civ: 'Casa', imp: 'Piso', hints: ['Mascotas'] },
+        ],
+    }, ctx());
+    check('pista en plural o nombre de categoría avisa sin bloquear',
+        hintWarned.value !== null &&
+        hintWarned.warnings.some(w => w.includes('plural')) &&
+        hintWarned.warnings.some(w => w.includes('nombre de la categoría')),
+        hintWarned.warnings.join(' | '));
 
     const idA = userCats.createUserCategoryId('Cosas de la abuela', new Set());
     const idB = userCats.createUserCategoryId('Cosas de la abuela', new Set([idA]), () => 'xyz1');
@@ -597,7 +662,21 @@ console.log('\n== ONBOARDING CONTEXTUAL ==');
             oracleMode: true, vanguardiaMode: true, nexusMode: false, renunciaMode: false,
             protocolMagistrado: false, useSifonMode: false, usePrismaMode: false,
             usePrismaLiteMode: false, memoryModeConfig: { enabled: false },
-        }).includes('oracle'));
+        }, { playerCount: 6, impostorCount: 1 }).includes('oracle'));
+    const allOn = {
+        hintMode: true, trollMode: false, partyMode: false, architectMode: false,
+        oracleMode: false, vanguardiaMode: false, nexusMode: true, renunciaMode: true,
+        protocolMagistrado: true, useSifonMode: true, usePrismaMode: true,
+        usePrismaLiteMode: true, memoryModeConfig: { enabled: false },
+    };
+    const inert = onboarding.activeProtocolIds(allOn, { playerCount: 4, impostorCount: 1 });
+    const eligible = onboarding.activeProtocolIds(allOn, { playerCount: 8, impostorCount: 2 });
+    check('avisos de setup no queman protocolos inertes en esta mesa',
+        inert.includes('prisma') && !inert.includes('nexus') && !inert.includes('renuncia') &&
+        !inert.includes('magistrado') && !inert.includes('sifon') &&
+        eligible.includes('nexus') && eligible.includes('renuncia') &&
+        eligible.includes('magistrado') && eligible.includes('sifon') &&
+        !eligible.includes('prisma'));
 }
 
 console.log('\n== PROGRESIÓN SIN VICTORIAS ==');
@@ -679,6 +758,44 @@ console.log('\n== PROGRESIÓN SIN VICTORIAS ==');
             .every(key => categories.CATEGORY_ID_SET.has(key)) &&
         result.updatedProgression.counters.distinctCategoriesPlayed
             .every(id => categories.CATEGORY_ID_SET.has(id)));
+    // Memoria: el tiempo configurado no alimenta lento/rápido/total.
+    {
+        const memState = { ...gameState, settings: { ...gameState.settings,
+            memoryModeConfig: { enabled: true } } };
+        const memPlayer = { ...player, isImp: true, viewTime: 10000 };
+        const c = engine.updateCounters(
+            progStorage.createNewProgression('ana').counters,
+            memPlayer, log, memState, r.players,
+            { sessionId: 's1', dayKey: '2026-12-13', now: Date.now() });
+        check('Memoria no alimenta contadores de tiempo por rol',
+            c.impSlowRevealCount === 0 && c.impFastRevealCount === 0 &&
+            c.totalViewTimeSeconds === 0 && c.slowRevealCount === 0);
+    }
+    // Rotación perfecta: solo la transición, conjuntos no tamaños.
+    {
+        const rotState = { ...gameState, settings: { ...gameState.settings,
+            rotationMode: true, selectedCategories: ['cat-a', 'cat-b'] } };
+        const base = progStorage.createNewProgression('ana').counters;
+        base.lastSessionId = 's1';
+        base.distinctCategoriesInSession = ['cat-a'];
+        const logB = { ...log, categoryId: 'cat-b', category: 'B' };
+        const done = engine.updateCounters(base, player, logB, rotState, r.players,
+            { sessionId: 's1', dayKey: '2026-12-13', now: Date.now() });
+        const again = engine.updateCounters(done, player, logB, rotState, r.players,
+            { sessionId: 's1', dayKey: '2026-12-13', now: Date.now() });
+        const swapped = { ...rotState, settings: { ...rotState.settings,
+            selectedCategories: ['cat-a', 'cat-c'] } };
+        const falsePositive = engine.updateCounters(done, player, logB, swapped, r.players,
+            { sessionId: 's1', dayKey: '2026-12-13', now: Date.now() });
+        check('rotación perfecta solo al completar el conjunto',
+            done.rotationCompleteCount === 1 && again.rotationCompleteCount === 1 &&
+            falsePositive.rotationCompleteCount === 1);
+    }
+    // XP de desbloqueos explicada en la actividad reciente.
+    check('xpLog incluye la XP de desbloqueos',
+        result.unlocks.filter(u => u.xpGained > 0).every(u =>
+            result.updatedProgression.xpLog.some(e =>
+                e.amount === u.xpGained && e.reason === `Desbloqueo: ${u.name}`)));
 }
 
 console.log(failures === 0 ? '\nFase 3 OK.' : `\nFase 3: ${failures} fallo(s).`);

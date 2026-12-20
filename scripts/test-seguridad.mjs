@@ -125,6 +125,12 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         csv.includes('"Mi, categoría"') &&
         csv.includes('"Ana ""la mala"", @Luis"') &&
         csv.includes(new Date(1700000000000).toISOString()));
+    // Timestamp importado fuera de rango: fecha vacía, no excepción.
+    const csvBadDate = buildHistoryCsv([{
+        round: 1, word: 'Perro', category: 'Animales',
+        impostors: ['Ana'], timestamp: 1e20,
+    }]);
+    check('CSV con timestamp imposible no lanza', csvBadDate.includes('"Perro"'));
 }
 
 // --- Exportación sin la ronda sin descifrar: derivados podados ---
@@ -270,13 +276,14 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
     // longitud delatarían la ronda sellada).
     const { storageSizes } = await importTs('utils/debugDiagnostics.ts');
     const fakeStorage = {
-        length: 4,
+        length: 5,
         key: i => ['impostor_game_history_v2', 'impostor_sealed_round_preview_v1',
-            'impostor_game_history_v2.corrupt-1', 'impostor_theme_v1'][i],
+            'impostor_game_history_v2.corrupt-1', 'impostor_onboarding_v1',
+            'impostor_theme_v1'][i],
         getItem: () => 'x'.repeat(10),
     };
     const sizes = storageSizes(fakeStorage);
-    check('diagnóstico: tamaños de historial/foto/ronda en curso omitidos siempre',
+    check('diagnóstico: tamaños de historial/foto/ronda/onboarding omitidos siempre',
         Object.keys(sizes).join() === 'impostor_theme_v1');
 }
 
@@ -299,7 +306,10 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         app.includes('actions.clearSealedPreview(') &&
         app.includes('gameState={visibleGameState}') &&
         app.includes('temporaryBlacklist={visibleGameState.history.temporaryBlacklist}') &&
-        app.includes('usePartyPrompts(visibleGameState)'));
+        // Fiesta lee la foto sellada; solo el contador de sesión
+        // real la acompaña (no deriva de roles, como la pausa).
+        app.includes('usePartyPrompts(') && app.includes('visibleGameState,') &&
+        app.includes('gameState.partyState.sessionPartyRounds,'));
     check('vista previa: progresión adjunta antes de evaluar y estadísticas sin leer disco',
         progressionHook.indexOf('attachSealedProgressions?.(matchLog.id') <
             progressionHook.indexOf('evaluateProgression(') &&
@@ -736,8 +746,83 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         visibleNoPhoto.sealedRoundId === undefined);
     check('sellado: confirmar escribe la marca con el historial',
         useGame.includes('sealedRoundId: pending.id'));
+    // Emergencia completa: progresión redactada y derivados del
+    // tipo de ronda fuera (pistas Troll, contadores, tiempos).
+    const trollSealed = persistence.sanitizeHistory({
+        ...sealedHistory,
+        usedTrollHints: ['pista troll secreta'],
+        consecutiveNormalRounds: 0,
+        lastTrollRound: 1,
+        lastArchitectRound: 1,
+        rotationIndex: 3,
+        lastRoundDurations: [120],
+        roundStartTime: 12345,
+    });
+    const emergencyTroll = preview.effectiveSealedPreview(trollSealed, null);
+    check('sellado sin foto: progresión y derivados Troll redactados',
+        !!emergencyTroll && emergencyTroll.roundId === 'ronda-sellada-1' &&
+        Object.keys(emergencyTroll.progressions).length === 0 &&
+        emergencyTroll.history.usedTrollHints.length === 0 &&
+        emergencyTroll.history.lastTrollRound === 0 &&
+        emergencyTroll.history.lastArchitectRound === 0 &&
+        emergencyTroll.history.rotationIndex === 0 &&
+        emergencyTroll.history.lastRoundDurations.length === 0 &&
+        emergencyTroll.history.roundStartTime === undefined &&
+        read('hooks/useProgression.ts').includes('effectiveSealedPreview(gameState.history, sealedPreview)') &&
+        read('App.tsx').includes('effectiveSealedPreview(gameState.history, sealedPreview)'));
 }
 
+
+// --- Importar Estado: archivo equivocado no borra; historial suelto sí ---
+{
+    const parse = persistence.parseImportedGameState;
+    check('importar {} / ajustes / categorías se rechaza sin tocar nada',
+        parse({}) === null &&
+        parse({ app: 'entrevelo', kind: 'settings', settings: {} }) === null &&
+        parse({ app: 'entrevelo', kind: 'user-categories', categories: [] }) === null &&
+        parse([]) === null && parse(null) === null && parse('x') === null);
+    const log = (id, ts) => ({
+        id, timestamp: ts, round: ts, category: 'Objetos', word: 'Silla',
+        impostors: ['A'], civilians: ['B', 'C'], isTroll: false,
+        trollScenario: null, paranoiaLevel: 0, breakProtocol: null, architect: null,
+    });
+    const rootHistory = parse({ matchLogs: [log('vieja', 1), log('nueva', 2), log('nueva', 2)] });
+    check('historial exportado en raíz se reimporta, ordenado y sin duplicados',
+        !!rootHistory && rootHistory.settingsRaw === undefined &&
+        rootHistory.history.matchLogs.map(l => l.id).join(',') === 'nueva,vieja');
+    const full = parse({ history: { matchLogs: [log('a', 5)] }, settings: { hintMode: true }, impostorCount: 99 });
+    check('estado completo válido: historial, ajustes e impostores acotados',
+        !!full && full.history.matchLogs.length === 1 &&
+        full.settingsRaw?.hintMode === true && full.impostorCount === 5);
+    check('App valida la importación antes de desellar',
+        read('App.tsx').indexOf('parseImportedGameState(JSON.parse(stateStr))') <
+        read('App.tsx').indexOf('actions.clearSealedPreview();\n                                invalidatePendingEvaluations();\n                                setLastDecryptedRoundId(null);\n                                setGameState(prev => ({\n                                    ...prev,\n                                    phase: \'setup\',\n                                    pendingRound: null,\n                                    pendingNextIndex: null,\n                                    currentPlayerIndex: 0,\n                                    players:'));
+    // Reset: historial entero vacío, sin nightRounds que destapen.
+    const app = read('App.tsx');
+    check('reset de estadísticas sustituye el historial entero',
+        app.includes('history: emptyHistory(),') &&
+        !app.includes('playerStats: {}, matchLogs: []'));
+    // Saneados asociados: ID de preset acotado y perfiles tras corruptos.
+    const defaults = {
+        memoryModeConfig: { enabled: false, difficulty: 'normal', displayTime: 10, wordCount: 5, highlightIntensity: 0.5, timeMultiplier: 1 },
+        magistradoMinPlayers: 6, categoryRepetitionAvoidance: 'medium',
+        partyIntensity: 'auto', partyMessageFrequency: 'normal',
+        starterImpostorBias: 'normal', vanguardiaCompensation: 'second_hint',
+        revealMethod: 'hold', swipeSensitivity: 'medium', holdRevealSpeed: 'medium',
+    };
+    check('experiencePresetId gigante no sobrevive al saneado',
+        persistence.sanitizeSettings(
+            { experiencePresetId: 'x'.repeat(100000) }, defaults).experiencePresetId === null);
+    const corrupt = Array.from({ length: 50 }, () => ({ name: '' }));
+    const presets = persistence.sanitizeSettingsPresets(
+        [...corrupt, { id: 'ok', name: 'Válido', settings: {}, createdAt: 1 }], defaults);
+    check('perfil válido tras 50 corruptos no se pierde',
+        presets.length === 1 && presets[0].name === 'Válido');
+    const catPresets = persistence.sanitizeCategoryPresets(
+        [...corrupt, { id: 'ok', name: 'Válido', emoji: '⭐', categories: [], createdAt: 1 }]);
+    check('preset de categorías válido tras 50 corruptos no se pierde',
+        catPresets.length === 1 && catPresets[0].name === 'Válido');
+}
 
 if (failures > 0) {
     console.error(`\n${failures} comprobación(es) de seguridad fallaron`);

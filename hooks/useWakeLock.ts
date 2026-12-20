@@ -10,8 +10,8 @@ import { useEffect } from 'react';
  *
  * No se usa en setup ni tras descifrar: ahí el móvil reposa sobre
  * la mesa y que la pantalla duerma ahorra batería y calor. La
- * pantalla del reloj/debate tiene su propio wake lock con reposo
- * atenuado y suelta a los 10 min (hooks/useClockRest.ts).
+ * pantalla del reloj/debate también lo pide mientras el reloj
+ * corre (ResultsView), independiente del reposo atenuado.
  *
  * Caducidad por inactividad (revisión general 2026-12-19): si el
  * móvil se abandona a mitad de reparto, el bloqueo se suelta a los
@@ -83,12 +83,13 @@ export function useWakeLock(active: boolean): void {
             if (!document.hidden) void request();
         };
         const onActivity = () => {
-            // Tocar tras la caducidad vuelve a pedir el bloqueo;
-            // tocar en activo solo re-arma el plazo.
-            if (expired) {
-                expired = false;
-                void request();
-            }
+            // Tocar vuelve a pedir el bloqueo siempre (request ya
+            // se protege de duplicados): tras la caducidad, tras un
+            // rechazo inicial (ahorro de batería) o si el sistema
+            // soltó el sentinel en visible, antes no se reintentaba
+            // hasta ocultar y mostrar la pestaña.
+            expired = false;
+            void request();
             armIdleTimer();
         };
 

@@ -142,6 +142,15 @@ check('pausa adaptativa: backoff sano y espera en ligero',
     adaptivePauseMs({ low: true, slowWindows: 0, fastWindows: 0, lowSince: 0 }, 0, 0) === 30000 &&
     adaptivePauseMs({ low: true, slowWindows: 0, fastWindows: 0, lowSince: 0 }, 0, 120000) === 15000);
 const adaptive = fs.readFileSync(new URL('../hooks/useAdaptivePerformance.ts', import.meta.url), 'utf8');
+check('ligero: resplandores con fundido por máscara, no formas sólidas',
+    fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+        .includes('[data-perf="low"] [class*="blur-"]:not([class*="backdrop-blur"])') &&
+    fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+        .includes('mask-image: radial-gradient(ellipse closest-side, #000 35%, transparent 72%)') &&
+    fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+        .includes('[data-perf="low"] [class*="drop-shadow"]') &&
+    fs.readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+        .includes('[data-perf="low"] [class*="mix-blend-"]'));
 check('adaptativo no mide en reposo (lectura falsa de sano)',
     adaptive.includes("document.documentElement.dataset.idle === 'true'"));
 const app = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
@@ -153,8 +162,8 @@ check('mover el ratón despierta el reposo sin re-armar en activo',
 // decisiones previas), nunca en setup/debate; se suelta al salir y
 // se vuelve a pedir al volver a primer plano.
 const wakeLock = fs.readFileSync(new URL('../hooks/useWakeLock.ts', import.meta.url), 'utf8');
-check('wake lock solo en revelado/arquitecto/oráculo, no en reposo',
-    /useWakeLock\(\s*gameState\.phase === 'revealing' \|\|\s*gameState\.phase === 'architect' \|\|\s*gameState\.phase === 'oracle'\s*\)/.test(app));
+check('wake lock en revelado/arquitecto/oráculo/reparto, no en setup',
+    /useWakeLock\(\s*gameState\.phase === 'revealing' \|\|\s*gameState\.phase === 'architect' \|\|\s*gameState\.phase === 'oracle' \|\|[\s\S]*?isShuffling\s*\)/.test(app));
 check('wake lock se suelta al limpiar y se re-pide al volver',
     wakeLock.includes("navigator.wakeLock.request('screen')") &&
     wakeLock.includes('current.release()') &&
@@ -393,7 +402,7 @@ check('impostor-shake finita y apagada en modo ligero',
     // consulta de batería; la cadencia se reinicia al volver.
     const partyHook = read('hooks/usePartyPrompts.ts');
     check('segundo plano: Fiesta no dispara ni vibra oculta',
-        (partyHook.match(/if \(document\.hidden\)/g) || []).length >= 3 &&
+        (partyHook.match(/if \(document\.hidden[ )]/g) || []).length >= 3 &&
         partyHook.includes('lastPeriodicRef.current = Date.now();\n                return;'));
     const debug = read('components/DebugConsole.tsx');
     check('segundo plano: debug no se re-renderiza oculto',
@@ -446,19 +455,27 @@ check('impostor-shake finita y apagada en modo ligero',
     const hook = read('hooks/useClockRest.ts');
     check('reposo del reloj: temporizadores con limpieza total',
         hook.includes('window.clearTimeout(restTimer)') &&
-        hook.includes('window.clearTimeout(releaseTimer)') &&
         hook.includes('window.clearInterval(shiftTimer)') &&
         hook.includes("document.removeEventListener('visibilitychange', onVisibility)"));
-    check('reposo del reloj: wake lock solo en marcha y soltado a los 10 min',
-        hook.includes('enabled && running && !wakeLockReleased') &&
-        hook.includes('setWakeLockReleased(true), CLOCK_REST_WAKE_LOCK_RELEASE_MS') &&
-        hook.includes("navigator.wakeLock.request('screen')") &&
-        hook.includes('current.release()'));
+    // Noche 2026-12-20: el wake lock del debate ya no cuelga del
+    // reposo. Apagar «Reposo del reloj» quitaba también la pantalla
+    // encendida en marcha que promete el manual, y revisar una
+    // carta la soltaba. Lo pide ResultsView con useWakeLock (caduca
+    // a los 10 min sin tocar) solo con el reloj en marcha y sin
+    // descifrar, sin mirar el ajuste de reposo ni el modal.
+    check('debate: wake lock en marcha, independiente del reposo',
+        !hook.includes("navigator.wakeLock.request('screen')") &&
+        read('components/views/ResultsView.tsx')
+            .includes('useWakeLock(!isDecrypted && !clockManuallyPaused)') &&
+        read('components/views/ResultsView.tsx')
+            .includes('!isDecrypted && !showReReveal && !timerPaused') &&
+        wakeLock.includes('WAKE_LOCK_IDLE_RELEASE_MS = 10 * 60 * 1000'));
     const results = read('components/views/ResultsView.tsx');
     check('reposo del reloj: primer toque solo despierta, click tragado',
         results.includes('onPointerDownCapture') &&
         results.includes('Primer toque en reposo: solo despierta') &&
-        results.includes('suppressClickUntilRef') &&
+        results.includes('suppressNextClickRef') &&
+        !results.includes('Date.now() + 700') &&
         results.includes('onClickCapture') &&
         results.includes('onKeyDownCapture'));
     check('reposo del reloj: velo, desplazamiento y aviso accesible',

@@ -4,7 +4,7 @@ import { ThemeConfig, Player } from '../types';
 import { X, Search, UserPlus, Trash2, Check, Database } from 'lucide-react';
 import { getPlayerColorForName, getPlayerInitials } from '../utils/playerHelpers';
 import { normalizePlayerName } from '../utils/identity';
-import { useDialogA11y, useInitialFocus } from '../hooks/useDialog';
+import { focusAfterRender, useDialogA11y, useInitialFocus } from '../hooks/useDialog';
 import { useDelayedUnmount } from '../hooks/useDelayedUnmount';
 import { matchesSearchText } from '../utils/searchText';
 import { alertTextColor, readableAccent, cardSurface } from '../utils/color';
@@ -133,7 +133,7 @@ export const PlayerBank: React.FC<Props> = ({
                             <button
                                 type="button"
                                 aria-label="Limpiar búsqueda del banco"
-                                onClick={() => setSearchQuery('')}
+                                onClick={() => { setSearchQuery(''); searchRef.current?.focus({ preventScroll: true }); }}
                                 className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg"
                                 style={{ color: theme.sub }}
                             >
@@ -206,7 +206,7 @@ export const PlayerBank: React.FC<Props> = ({
                                                     ref={cancelDeleteRef}
                                                     type="button"
                                                     aria-label={`Cancelar borrado de ${name}`}
-                                                    onClick={() => setConfirmDelete(null)}
+                                                    onClick={() => { setConfirmDelete(null); focusAfterRender(`[data-delete-bank="${CSS.escape(name)}"]`); }}
                                                     className="w-11 h-11 flex items-center justify-center rounded-lg border transition-colors"
                                                     style={{ borderColor: theme.border, color: theme.text }}
                                                     title="Cancelar"
@@ -231,6 +231,7 @@ export const PlayerBank: React.FC<Props> = ({
                                             <>
                                                 <button
                                                     type="button"
+                                                    data-delete-bank={name}
                                                     aria-label={`Eliminar a ${name} del banco`}
                                                     onClick={() => setConfirmDelete(name)}
                                                     className="w-11 h-11 flex items-center justify-center rounded-lg opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:bg-red-500/20 transition-all active:opacity-100 active:bg-red-500/20"

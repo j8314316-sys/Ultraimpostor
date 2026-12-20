@@ -77,6 +77,17 @@ export const partyRolesForTable = (playerCount: number): PartyRoleId[] => {
     return roles;
 };
 
+/** Nombres para resúmenes: «Bufón ×2», nunca «Bufón, Bufón». */
+export const partyRoleNamesForTable = (playerCount: number): string[] => {
+    const counts = new Map<string, number>();
+    for (const role of partyRolesForTable(playerCount)) {
+        const name = PARTY_ROLE_INFO[role].name;
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([name, count]) =>
+        count > 1 ? `${name} ×${count}` : name);
+};
+
 // --- INTENSIDAD ---
 const INTENSITY_THRESHOLDS = {
     aperitivo: 2, // Rondas fiesta de sesión 1-2
@@ -128,23 +139,45 @@ export const partyMessageIntervalMs = (frequency: PartyMessageFrequency): number
  * estadísticas: siempre la misma persona y filtraba datos).
  */
 const RECENCY_WEIGHTS = [0.001, 0.1, 0.3];
+/**
+ * Marcador de «ronda Fiesta sin este rol en la mesa» en el
+ * historial: sin él, si la mesa encoge y el rol desaparece, su
+ * último titular quedaba penalizado ×0,001 para siempre (la
+ * recencia no caducaba). Más largo que el límite de nombre (40
+ * grafemas): ninguna clave de jugador puede coincidir.
+ */
+export const PARTY_NO_HOLDER = '·sin-titular·esta-ronda-fiesta·no-es-un-jugador·';
 const NEVER_WEIGHT = 3.0;
 const BASE_WEIGHT = 100;
 
-const weightFor = (playerId: string, recentIds: string[] | undefined): number => {
+const weightFor = (
+    playerId: string,
+    recentIds: string[] | undefined,
+    // Titulares por ronda de ese rol (Bufón ×2 desde 16): la
+    // recencia se mide en rondas, no en posición en la lista, o
+    // los dos Bufones de anoche pesarían ×0,001 y ×0,1 (100×).
+    holdersPerRound = 1
+): number => {
     const idx = recentIds ? recentIds.indexOf(playerId) : -1;
     if (idx === -1) return BASE_WEIGHT * NEVER_WEIGHT;
-    if (idx < RECENCY_WEIGHTS.length) return BASE_WEIGHT * RECENCY_WEIGHTS[idx];
+    // Cada marcador sin titular es una ronda entera; el resto se
+    // agrupa por titulares por ronda.
+    const before = recentIds!.slice(0, idx);
+    const absentRounds = before.filter(id => id === PARTY_NO_HOLDER).length;
+    const roundsAgo = absentRounds +
+        Math.floor((idx - absentRounds) / Math.max(1, holdersPerRound));
+    if (roundsAgo < RECENCY_WEIGHTS.length) return BASE_WEIGHT * RECENCY_WEIGHTS[roundsAgo];
     return BASE_WEIGHT;
 };
 
 const weightedPick = <T extends { id: string; name: string }>(
     candidates: T[],
     recentIds: string[] | undefined,
-    rng: () => number
+    rng: () => number,
+    holdersPerRound = 1
 ): T | null => {
     if (candidates.length === 0) return null;
-    const weights = candidates.map(p => weightFor(stableHistoryKey(p), recentIds));
+    const weights = candidates.map(p => weightFor(stableHistoryKey(p), recentIds, holdersPerRound));
     const total = weights.reduce((a, b) => a + b, 0);
     let ticket = rng() * total;
     for (let i = 0; i < candidates.length; i++) {
@@ -164,11 +197,15 @@ export const assignPartyRoles = (
         bartender: history.lastBartenders ?? [],
     };
     const assigned = new Map<string, PartyRoleId>();
-    for (const role of partyRolesForTable(players.length)) {
+    const roles = partyRolesForTable(players.length);
+    for (const role of roles) {
         const candidates = players.filter(p => !assigned.has(p.id));
         // El segundo Bufón tampoco repite al primero de esta ronda:
         // ya está en `assigned` y queda fuera de candidatos.
-        const picked = weightedPick(candidates, roleHistory[role], rng);
+        const picked = weightedPick(
+            candidates, roleHistory[role], rng,
+            roles.filter(r => r === role).length
+        );
         if (picked) assigned.set(picked.id, role);
     }
     return players.map(p => ({ ...p, partyRole: assigned.get(p.id) ?? 'civil' }));
@@ -231,6 +268,13 @@ export interface PartyMessageOptions {
     bags?: Map<string, string[]>;
     /** Nombre público de la categoría en juego, si se conoce sin delatar. */
     categoryName?: string;
+    /**
+     * Contador real de rondas Fiesta de la sesión. La superficie
+     * visible lee la foto sellada (contador anterior a confirmar),
+     * pero el contador no deriva de roles: sin esto el brindis de
+     * cierre de la primera ronda decía «0 rondas Fiesta».
+     */
+    nightRounds?: number;
 }
 
 /** Saca una plantilla de la bolsa del pool, rebarajando al agotarla. */
@@ -241,6 +285,15 @@ export const drawFromBag = (
     rng: () => number
 ): string => {
     let bag = bags.get(poolKey);
+    // Podar contra el pool actual: la bolsa vive toda la sesión y
+    // el pool cambia con la mesa (roles presentes) y la batería;
+    // sin podar salían plantillas de otra mesa («ALGUACIL…» en
+    // mesa de 3, «Batería al %» sin dato).
+    if (bag && bag.length > 0) {
+        const valid = new Set(pool);
+        bag = bag.filter(template => valid.has(template));
+        bags.set(poolKey, bag);
+    }
     if (!bag || bag.length === 0) {
         bag = [...pool];
         for (let i = bag.length - 1; i > 0; i--) {
@@ -265,13 +318,20 @@ const injectVariables = (
     const now = options.now ?? new Date();
     const timeString = now.getHours() + ':' + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
 
+    let targetId: string | undefined;
     if (result.includes('{TARGET}')) {
         const target = pickPartyTarget(gameState.players, options.recentTargetIds, rng);
+        targetId = target?.id;
         if (target) options.onTargetPicked?.(stableHistoryKey(target));
         result = result.replace(/{TARGET}/g, target ? target.name : 'alguien');
     }
     if (result.includes('{RANDOM_PLAYER}')) {
-        const randomP = gameState.players[Math.floor(rng() * gameState.players.length)];
+        // Duelo contra uno mismo: con {TARGET} en la plantilla, el
+        // rival se sortea entre los demás (antes 1/6 en mesa de 6).
+        const rivals = targetId
+            ? gameState.players.filter(p => p.id !== targetId)
+            : gameState.players;
+        const randomP = rivals[Math.floor(rng() * rivals.length)];
         result = result.replace(/{RANDOM_PLAYER}/g, randomP ? randomP.name : 'alguien');
     }
     // {CURRENT_PLAYER}: quien tiene el móvil según el orden de
@@ -297,7 +357,7 @@ const injectVariables = (
     }
     // {CATEGORY}: nombre público de la categoría; nunca la palabra.
     result = result.replace(/{CATEGORY}/g, options.categoryName || 'la categoría de la ronda');
-    const nightRounds = gameState.partyState.sessionPartyRounds ?? 0;
+    const nightRounds = options.nightRounds ?? gameState.partyState.sessionPartyRounds ?? 0;
     result = result.replace(/{NIGHT_ROUNDS} rondas/g, nightRounds === 1 ? '1 ronda' : `${nightRounds} rondas`);
     result = result.replace(/{NIGHT_ROUNDS}/g, String(nightRounds));
     result = result.replace(/{BATTERY}/g, battery === null ? '' : battery.toString());
@@ -504,7 +564,7 @@ export const getPartyMessage = (
 ): string => {
     const rng = options.rng ?? Math.random;
     const alcoholFree = options.alcoholFree ?? gameState.settings.partyAlcoholFree ?? false;
-    const sessionRounds = gameState.partyState.sessionPartyRounds ?? 0;
+    const sessionRounds = options.nightRounds ?? gameState.partyState.sessionPartyRounds ?? 0;
     // En setup el mensaje anuncia la ronda que viene; en revelado y
     // resultados, la que se está jugando.
     const intensity = calculatePartyIntensity(
@@ -512,10 +572,14 @@ export const getPartyMessage = (
         options.now ?? new Date(),
         gameState.settings.partyIntensity ?? 'auto'
     );
+    // Resaca baja el ritmo en TODAS las fases: revelado y cierre
+    // usaban siempre los pools con alcohol y pedían un trago en
+    // cada pase de móvil justo cuando la mesa quiere agua.
+    const softPools = alcoholFree || intensity === 'resaca';
     const rawPool = phase === 'revealing'
-        ? (alcoholFree ? REVEALING_PROMPTS_ALCOHOL_FREE : REVEALING_PROMPTS)
+        ? (softPools ? REVEALING_PROMPTS_ALCOHOL_FREE : REVEALING_PROMPTS)
         : phase === 'results'
-            ? (alcoholFree ? CLOSING_PROMPTS_ALCOHOL_FREE : CLOSING_PROMPTS)
+            ? (softPools ? CLOSING_PROMPTS_ALCOHOL_FREE : CLOSING_PROMPTS)
             : (alcoholFree ? PROMPTS_ALCOHOL_FREE[intensity] : PROMPTS[intensity]);
     // Nada de citar roles que no están en esta mesa (mesa de 3: solo
     // Camarero; sin VIP ni Bufón que valgan).
@@ -533,10 +597,13 @@ export const getPartyMessage = (
     ];
     const pool = (rawPool || []).filter(template =>
         roleMentions.every(([pattern, role]) => !pattern.test(template) || presentRoles.has(role)) &&
-        (battery !== null || !template.includes('{BATTERY}'))
+        (battery !== null || !template.includes('{BATTERY}')) &&
+        // Sin categoría única conocida no se nombra «la categoría
+        // de la ronda» en la sala: la instrucción era imposible.
+        (!!options.categoryName || !template.includes('{CATEGORY}'))
     );
     if (pool.length === 0) return '';
-    const poolKey = `${phase}:${intensity}:${alcoholFree ? 'sin' : 'con'}`;
+    const poolKey = `${phase}:${intensity}:${softPools ? 'sin' : 'con'}`;
     const template = options.bags
         ? drawFromBag(poolKey, pool, options.bags, rng)
         : pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];

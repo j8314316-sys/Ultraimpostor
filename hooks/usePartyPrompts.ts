@@ -27,7 +27,12 @@ const PROMPT_MS = 8000;
 // quedó dentro; a los 16 s se reanuda solo.
 const MAX_PAUSE_MS = 16000;
 
-export const usePartyPrompts = (gameState: GameState) => {
+export const usePartyPrompts = (
+    gameState: GameState,
+    realSessionRounds?: number,
+    /** Escena/diálogo modal sobre setup: el periódico no irrumpe. */
+    periodicSuppressed = false
+) => {
     const [partyPrompt, setPartyPrompt] = useState<PartyPrompt | null>(null);
     const [partyPaused, setPartyPaused] = useState(false);
     const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
@@ -47,6 +52,14 @@ export const usePartyPrompts = (gameState: GameState) => {
     // {CURRENT_PLAYER} debe nombrar a quien tiene el móvil AHORA.
     const gameStateRef = useRef(gameState);
     gameStateRef.current = gameState;
+    // Contador real (no el de la foto sellada) para los mensajes:
+    // no deriva de roles y el cierre contaba una ronda menos.
+    const realRoundsRef = useRef(realSessionRounds);
+    realRoundsRef.current = realSessionRounds;
+    const suppressedRef = useRef(periodicSuppressed);
+    suppressedRef.current = periodicSuppressed;
+    const promptRef = useRef<PartyPrompt | null>(null);
+    promptRef.current = partyPrompt;
 
     const partyMode = gameState.settings.partyMode;
 
@@ -154,6 +167,7 @@ export const usePartyPrompts = (gameState: GameState) => {
             },
             bags: bagsRef.current,
             categoryName: categoryId ? categoryDisplayName(categoryId) : undefined,
+            nightRounds: realRoundsRef.current,
         });
         if (!msg) return;
         setPartyPrompt({ text: msg, phase });
@@ -189,7 +203,13 @@ export const usePartyPrompts = (gameState: GameState) => {
             // mensaje ni vibración: el móvil en el bolsillo no debe
             // vibrar por un aviso de mesa. La cadencia se reinicia
             // para que al volver no salte uno al instante.
-            if (document.hidden) {
+            if (document.hidden || suppressedRef.current) {
+                lastPeriodicRef.current = Date.now();
+                return;
+            }
+            // Altavoz retenido: el periódico no sustituye el
+            // mensaje que la mesa aún no ha descartado.
+            if (fresh.settings.partySpeakerMode && promptRef.current) {
                 lastPeriodicRef.current = Date.now();
                 return;
             }

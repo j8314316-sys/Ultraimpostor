@@ -1,19 +1,25 @@
 import { CATEGORIES_DATA, CATEGORY_IDS } from '../categories';
 import { MemoryDifficulty } from '../types';
 import { shuffleArray } from './utils/helpers';
+import { normalizePlayerName } from './identity';
 
 export interface MemoryWordSet {
     displayWords: string[];
     correctIndex: number; // -1 for impostors
 }
 
-/** Palabras civiles únicas de una categoría (hay civ repetidas con otro imp). */
+/** Palabras civiles únicas de una categoría (hay civ repetidas con otro imp).
+ *  Deduplicación y exclusión por clave normalizada: «perro» y «Pérro»
+ *  son la misma palabra a ojos de la mesa, y la lista del impostor
+ *  nunca debe contener la secreta con otra grafía (manual). */
 const uniqueCivs = (category: string, exclude: string): string[] => {
+    const excludeKey = normalizePlayerName(exclude);
     const seen = new Set<string>();
     const words: string[] = [];
     for (const item of CATEGORIES_DATA[category] || []) {
-        if (item.civ === exclude || seen.has(item.civ)) continue;
-        seen.add(item.civ);
+        const key = normalizePlayerName(item.civ);
+        if (key === excludeKey || seen.has(key)) continue;
+        seen.add(key);
         words.push(item.civ);
     }
     return words;
@@ -45,14 +51,15 @@ export const generateMemoryWords = (
     const needed = isImpostor ? wanted : wanted - 1;
 
     const sameCategory = shuffleArray(uniqueCivs(category, realWord));
-    const sameSet = new Set(sameCategory);
+    const sameSet = new Set(sameCategory.map(normalizePlayerName));
     const otherCategories: string[] = [];
     const seenOther = new Set<string>();
     for (const other of CATEGORY_IDS) {
         if (other === category) continue;
         for (const word of uniqueCivs(other, realWord)) {
-            if (sameSet.has(word) || seenOther.has(word)) continue;
-            seenOther.add(word);
+            const key = normalizePlayerName(word);
+            if (sameSet.has(key) || seenOther.has(key)) continue;
+            seenOther.add(key);
             otherCategories.push(word);
         }
     }
@@ -68,10 +75,11 @@ export const generateMemoryWords = (
             ...outside.slice(0, needed - fromSame),
         ];
         if (distractors.length < needed) {
-            const used = new Set(distractors);
+            const used = new Set(distractors.map(normalizePlayerName));
             distractors = [
                 ...distractors,
-                ...[...sameCategory, ...outside].filter(w => !used.has(w)),
+                ...[...sameCategory, ...outside].filter(
+                    w => !used.has(normalizePlayerName(w))),
             ].slice(0, needed);
         }
     } else {

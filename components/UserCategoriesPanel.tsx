@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ThemeConfig, UserCategory, CategoryData } from '../types';
 import { UserCategoryInput, MergeReport, ImportEntryError } from '../utils/userCategories';
 import { readableOn, alertTextColor, readableAccent } from '../utils/color';
-import { useInlineAlertDialog } from '../hooks/useDialog';
+import { focusAfterRender, useInlineAlertDialog } from '../hooks/useDialog';
 import { CONFIRM_WINDOW_MS } from '../utils/confirmWindow';
+import { downloadBlob } from '../utils/download';
 import {
     Plus, Pencil, Trash2, Download, Upload, Copy, Check, X, AlertTriangle, FolderHeart,
 } from 'lucide-react';
@@ -145,7 +146,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         busyRef.current = true;
         setBusy(true);
         try {
-        const filled = pairs.filter(p => p.civ.trim() || p.imp.trim() || p.hint.trim());
+        const filled = pairs.filter(p => p.civ.trim() || p.imp.trim() || p.hint.trim() || (p.extraHints?.length ?? 0) > 0);
         const input: UserCategoryInput = {
             name,
             pairs: filled.map(p => ({
@@ -163,9 +164,14 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             if (result.id) setEditingId(result.id);
             setNotice(`«${name.trim()}» está disponible en esta sesión, pero no se ha podido guardar en el dispositivo. Si cierras la app se perderá: libera espacio y vuelve a guardar, o expórtala ahora.`);
         } else if (result.ok) {
-            setNotice(editingId
+            // Los avisos no bloquean, pero deben leerse: resetForm
+            // los limpiaba y en un guardado limpio nunca se veían.
+            const base = editingId
                 ? `«${name.trim()}» actualizada.`
-                : `«${name.trim()}» creada y en juego.`);
+                : `«${name.trim()}» creada y en juego.`;
+            setNotice(result.warnings.length > 0
+                ? `${base} Avisos: ${result.warnings.join(' ')}`
+                : base);
             resetForm();
         }
         } finally {
@@ -176,13 +182,8 @@ export const UserCategoriesPanel: React.FC<Props> = ({
 
     const handleExportDownload = () => {
         try {
-            const blob = new Blob([onExportText()], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'entrevelo-categorias-propias.json';
-            a.click();
-            URL.revokeObjectURL(url);
+            downloadBlob(new Blob([onExportText()], { type: 'application/json' }),
+                'entrevelo-categorias-propias.json');
         } catch {
             setNotice('No se pudo descargar; usa «Copiar» y pega el texto donde quieras guardarlo.');
         }
@@ -337,7 +338,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                     <button
                                         type="button"
                                         autoFocus
-                                        onClick={() => setDeleteConfirmId(null)}
+                                        onClick={() => { setDeleteConfirmId(null); focusAfterRender(`[data-delete-category="${CSS.escape(category.id)}"]`); }}
                                         aria-label={`Cancelar borrado de ${category.name}`}
                                         className="ev-btn min-h-[48px] px-3 text-xs border"
                                         style={{ borderColor: theme.border, color: theme.sub }}
@@ -350,6 +351,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                             const eraLaUnica = selectedCategories.length === 1 && selectedCategories[0] === category.id;
                                             const persisted = onDelete(category.id);
                                             setDeleteConfirmId(null);
+                                            focusAfterRender('[data-new-category]');
                                             setNotice(persisted === false
                                                 ? `«${category.name}» borrada en esta sesión, pero el borrado no se ha podido guardar en el dispositivo: reaparecerá al reabrir.`
                                                 : eraLaUnica
@@ -367,9 +369,15 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                         onClick={() => {
                                             if (deleteConfirmTimeoutRef.current) clearTimeout(deleteConfirmTimeoutRef.current);
                                             setDeleteConfirmId(category.id);
-                                            deleteConfirmTimeoutRef.current = window.setTimeout(() => setDeleteConfirmId(null), CONFIRM_WINDOW_MS);
+                                            deleteConfirmTimeoutRef.current = window.setTimeout(() => {
+                                                setDeleteConfirmId(null);
+                                                focusAfterRender(
+                                                    `[data-delete-category="${CSS.escape(category.id)}"]`,
+                                                    { onlyIfFocusLost: true });
+                                            }, CONFIRM_WINDOW_MS);
                                         }}
                                         disabled={showForm}
+                                        data-delete-category={category.id}
                                         aria-label={showForm ? `Borrar ${category.name}: cierra el formulario primero` : `Borrar ${category.name}`}
                                         className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform disabled:opacity-40"
                                         style={{ borderColor: theme.border, color: alertTextColor(theme.text, 'error') }}
@@ -386,6 +394,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             {!showForm && (
                 <div className="flex flex-wrap gap-2">
                     <button
+                        data-new-category
                         onClick={startCreate}
                         className="ev-btn min-h-[48px] px-3 text-xs"
                         style={{ backgroundColor: theme.accent, color: readableOn(theme.accent) }}
@@ -559,6 +568,24 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                         />
                                     </div>
                                 </div>
+                                {(pair.extraHints?.length ?? 0) > 0 && (
+                                    <div className="flex items-start justify-between gap-2">
+                                        <p className="text-[11px] leading-snug" style={{ color: theme.sub }}>
+                                            Pistas extra importadas: {pair.extraHints!.join(' · ')}.
+                                            También pueden salirle al impostor; se conservan al guardar.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setPair({ extraHints: [] })}
+                                            disabled={busy}
+                                            aria-label={`Quitar pistas extra del par ${index + 1}`}
+                                            className="min-h-[44px] px-2 shrink-0 rounded-lg text-xs font-bold disabled:opacity-40"
+                                            style={{ color: alertTextColor(theme.text, 'error') }}
+                                        >
+                                            Quitar
+                                        </button>
+                                    </div>
+                                )}
                             </fieldset>
                             );
                         })}

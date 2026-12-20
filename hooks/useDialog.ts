@@ -281,3 +281,26 @@ export function useInitialFocus<T extends HTMLElement = HTMLElement>(
     }, [key]);
     return ref;
 }
+
+/**
+ * Devuelve el foco tras resolver una confirmación inline cuyo
+ * botón enfocado se desmonta (borrar/cancelar/caducar): sin esto
+ * caía a <body>. Busca por selector en el siguiente fotograma,
+ * cuando el disparador (o el destino estable) ya volvió al DOM.
+ * Con `onlyIfFocusLost`, no roba el foco si el usuario ya tabuló
+ * a otro control (caducidad de la ventana de confirmación).
+ */
+export function focusAfterRender(
+    selector: string,
+    options?: { onlyIfFocusLost?: boolean }
+): void {
+    requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (options?.onlyIfFocusLost && active && active !== document.body &&
+            document.contains(active)) {
+            return;
+        }
+        document.querySelector<HTMLElement>(selector)
+            ?.focus({ preventScroll: true });
+    });
+}

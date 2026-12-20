@@ -100,11 +100,30 @@ const manual = read('components/manual/ManualView.tsx');
 ok(manual.includes('Limpiar') && (manual.match(/searchField\('manual-search-/g) || []).length === 2,
     'limpiar búsqueda con texto en escritorio y móvil, no otra X');
 ok(read('components/manual/ManualSection.tsx').includes('leading-[1.2] pt-2'), 'título del manual sin acento recortado');
+// Noche 2026-12-20: buscar montaba todas las secciones y cada
+// ilustración se importaba aunque su subsección estuviera cerrada
+// o fuera de pantalla (las 16 escenas de golpe).
+{
+    const section = read('components/manual/ManualSection.tsx');
+    ok(section.includes('enabled={isOpen}') &&
+        section.includes('IntersectionObserver') &&
+        section.includes("rootMargin: '600px 0px'") &&
+        section.includes('if (!enabled || !near) return;'),
+        'manual: ilustraciones solo al abrir su subsección y acercarse a pantalla');
+    ok(read('components/manual/ManualView.tsx').includes('useDeferredValue(searchQuery)') &&
+        read('components/manual/manualSearch.tsx').includes('normalizedCache'),
+        'manual: búsqueda diferida y resaltado con caché de normalización');
+}
 
 // 9. Encabezado de ajustes coherente con la pestaña.
 const drawer = read('components/SettingsDrawer.tsx');
 ok(drawer.includes("{searching ? 'Buscar ajustes' : activeTab}") && !drawer.includes('toUpperCase()'),
     'encabezado de ajustes según pestaña activa, en frase');
+// Noche 2026-12-20: con el primer carácter la consulta diferida
+// aún es '' y las secciones se montaban todas sin filtrar.
+ok(drawer.includes('const sectionSearchQuery = !searching') &&
+    !drawer.includes('searchQuery={deferredSearchQuery}'),
+    'buscar ajustes filtra desde el primer carácter, sin montar todo');
 
 // 10. Puerta de paso descrita con veracidad.
 ok(read('components/settings/SensorialSection.tsx').includes('La primera carta siempre pide confirmar'),
@@ -161,6 +180,21 @@ ok(css.includes('.animate-flip-in') && css.includes('.animate-flip-out'),
 // Estados vacíos y textos.
 ok(read('components/settings/StatsSection.tsx').includes('El velo aún no guarda trayectorias'),
     'clasificación vacía explicada');
+ok(read('components/settings/SettingsComponents.tsx').includes('cardSurface(theme)')
+   && read('components/settings/SettingsComponents.tsx').includes('readableAccentOnTint'),
+    'ajustes: cabecera sólida y acento AA sobre su tinte');
+ok(read('components/settings/VisualEngineSection.tsx').includes('disabled={materialDesign}'),
+    'Material activo: selector de temas bloqueado, guardado intacto');
+ok(!read('components/settings/SettingsComponents.tsx').includes('withAlpha(theme.bg')
+   && !read('components/DebugConsole.tsx').includes('withAlpha(theme.bg'),
+    'sin withAlpha sobre degradado (color inválido)');
+ok(read('App.tsx').includes('roundIdAtSchedule'),
+    'avance diferido con token de ronda e índice');
+ok(read('components/MemoryRevealCard.tsx').includes('onMemorizedRef'),
+    'Memoria: callbacks en refs, sin atasco en reveal');
+ok(read('components/IdentityCard.tsx').includes('activePointerId') &&
+   read('components/SwipeRevealCard.tsx').includes('activePointerId'),
+    'cartas: solo suelta el puntero que empezó el gesto');
 ok(read('components/UserCategoriesPanel.tsx').includes('Todavía no tienes categorías propias'),
     'categorías propias: estado vacío');
 ok(read('components/PlayerBank.tsx').includes('Ningún perfil guardado coincide'),
@@ -172,6 +206,20 @@ ok(!setup.includes('Espere {hydrationTimer}'), 'hidratación en tú («Espera»)
 ok(read('components/UserCategoriesPanel.tsx')
     .includes('No se pudo descargar; usa «Copiar»'),
     'descarga de categorías propias con fallback a copiar');
+
+// Ciclo 5: menores objetivos con guarda.
+ok(read('hooks/useGameState.ts').includes('forceImpostorIds: (prev.debugState.forceImpostorIds ?? [])'),
+    'quitar jugador poda su forzado de Centinela');
+ok(!read('hooks/useProgression.ts').includes("'sesion-sin-storage'"),
+    'sin sessionStorage cada arranque es sesión nueva');
+ok(read('components/settings/StatsSection.tsx').includes('stats.totalRounds > 0'),
+    'estadísticas vacías no niegan rondas del historial');
+ok(read('components/DebugConsole.tsx').includes("e.key === 'Escape' && !showShortcuts"),
+    'Esc con ayuda de atajos cierra solo la ayuda');
+ok(read('components/UserCategoriesPanel.tsx').includes('Pistas extra importadas'),
+    'categorías propias: pistas extra visibles al editar');
+ok(setup.includes('partyRoleNamesForTable') && !setup.includes('PARTY_ROLE_INFO[role].name'),
+    'resumen Fiesta de setup sin «Bufón, Bufón»');
 
 console.log(`\nQA interfaz: ${checked - failures}/${checked} OK`);
 if (failures > 0) process.exit(1);

@@ -217,6 +217,8 @@ export interface ExperienceConfigSnapshot {
     nexusMode: boolean;
     passPhoneMode: boolean;
     shuffleEnabled: boolean;
+    /** Estilo de reparto gobernado junto a shuffleEnabled. */
+    shuffleAnimation?: ShuffleAnimationId;
     discreetRevealMode: boolean;
     selectedCategories: string[];
     renunciaMode: boolean;
@@ -815,6 +817,8 @@ export interface ProgressionUnlockEvent {
     id: string;
     name: string;
     description?: string;
+    /** Destinatario; campo propio (un nombre con «: » rompía el prefijo). */
+    playerName?: string;
     xpGained: number;
     tier?: MedalTier;
     icon?: string;

@@ -319,6 +319,17 @@ check('getTheme rechaza nombres del prototipo',
         withPrestige.some(e => e.type === 'prestige'));
     check('cola bajo el tope queda intacta',
         mergePendingUnlocks([mk('Ana', 1)], [mk('Luis', 2)]).length === 2);
+    // Nombre con «: »: el destinatario viaja en su campo y agrupa bien.
+    const colon = [];
+    for (let i = 0; i < 70; i++) colon.push({
+        type: 'trophy', id: `c${i}`, name: `Trofeo ${i}`,
+        description: `Detalle ${i}`, playerName: 'Ana: la roja', xpGained: 5,
+    });
+    const colonMerged = mergePendingUnlocks([], colon);
+    check('desbloqueos de «Ana: la roja» agrupan bajo su nombre entero',
+        colonMerged.length <= MAX_PENDING_UNLOCKS &&
+        colonMerged.some(e => e.playerName === 'Ana: la roja' && e.name.includes('desbloqueos')) &&
+        colonMerged.reduce((sum, e) => sum + e.xpGained, 0) === 350);
 }
 // Banco de perfiles: la poda protege guardados aunque sean antiguos.
 {

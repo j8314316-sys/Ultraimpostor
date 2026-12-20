@@ -63,6 +63,12 @@ console.log('\n== PARANOIA: CONCENTRACIÓN Y MESA DE 3 ==');
         [0, 5, 0, 10, 15], 20, 30, 20);
     check('concentración: repetir en la ventana sí suma',
         conRepeticion === 40, `score=${conRepeticion}`);
+    // Ventana corta (ausentes filtrados): normalizar por su tamaño
+    // real, no por 5. [0,3,0] en mesa de 6: esperado 0,5, ratio 4.
+    const ventanaCorta = balance.calculateParanoiaScoreFromIndices(
+        [0, 3, 0], 6, 30, 20);
+    check('concentración: ventana corta normaliza por su tamaño',
+        ventanaCorta === 40, `score=${ventanaCorta}`);
     // Mesa de 3 sin rotación consistente: antes 70 siempre.
     const sinRotacion = balance.calculateParanoiaScoreFromIndices(
         [0, 1, 0, 2, 0], 3, 30, 20);
@@ -373,6 +379,12 @@ console.log('\n== FILTRACIÓN SIN IDENTIFICAR (decisión 1, 2026-12-15) ==');
         ns.updatedGameData.every(p => !p.isSiphoned && !(p.leakedSifonHints?.length)) &&
         np.updatedGameData[0].word === 'SIN PISTA EN ESTA CATEGORÍA');
 
+    const siphoner = sifonMod.applySifonDecision('sifon', vanguard([true, false, false, false], 0),
+        { activePlayerId: 'p0', decision: 'pending', leakedHints: [], siphonedImpostorsIds: [] },
+        pair, 'p0');
+    check('sifonador Vanguardia: pistas robadas sin categoría excluida (sin doble compensación)',
+        siphoner.updatedGameData[0].isVanguardia === true &&
+        !siphoner.updatedGameData[0].vanguardiaExcludedCategory);
     check('Vanguardia conserva iniciador tras silencio/eclipse/sifonado',
         silence.updatedGameData[0].isVanguardia === true &&
         !silence.updatedGameData[0].vanguardiaExcludedCategory &&
@@ -688,9 +700,16 @@ console.log('\n== DESCANSO DE IMPOSTORES (Jose, 2026-12-19) ==');
             };
         }
         const names = players(n).map(p => p.name);
+        // Orden real del historial: más reciente primero
+        // (roundTransaction antepone). Los registros viejos del
+        // final nombran a jugadores «frescos»: si el descanso
+        // leyera el final del array en vez del principio, los
+        // penalizaría a ellos y esta guarda caería.
         h.matchLogs = [
-            { impostors: names.slice(k, 2 * k), isTroll: false },
             { impostors: names.slice(0, k), isTroll: false },
+            { impostors: names.slice(k, 2 * k), isTroll: false },
+            { impostors: names.slice(2 * k, 3 * k), isTroll: false },
+            { impostors: names.slice(3 * k, 4 * k), isTroll: false },
         ];
         return h;
     };
@@ -731,6 +750,49 @@ console.log('\n== DESCANSO DE IMPOSTORES (Jose, 2026-12-19) ==');
     }));
     check('descanso: el forzado de Centinela manda igual',
         forced.players[1].isImp === true);
+    // Ciego/Leteo rompen el patrón: el descanso no reintroduce la
+    // memoria reciente que la ruptura quita. Sin cuarentena en la
+    // mesa de prueba, Ciego es uniforme: el de hace 2 rondas sale
+    // ~1/6 con descanso igual que sin él.
+    const blindRate = (rest) => {
+        let hits = 0; const T = 2000;
+        for (let t = 0; t < T; t++) {
+            seedRng(930000 + t);
+            const cfg = restCfg(6, 1, rest, {
+                debugOverrides: { forceBreakProtocol: 'blind' },
+            });
+            // Sin cuarentena: en Ciego solo ella pondera.
+            Object.values(cfg.history.playerStats).forEach(v => {
+                v.metrics.quarantineRounds = 0;
+            });
+            if (gameLogic.generateGameData(cfg).players[1].isImp) hits++;
+        }
+        return hits / T;
+    };
+    const blindOff = blindRate(false), blindOn = blindRate(true);
+    check('descanso: no rompe Ciego (uniforme con y sin descanso)',
+        Math.abs(blindOn - blindOff) < 0.03 && blindOn > 0.12,
+        `sin ${(blindOff * 100).toFixed(1)}% · con ${(blindOn * 100).toFixed(1)}%`);
+    // Ciego con 2 impostores: la penalización por compañero
+    // anterior tampoco pondera el 2º sorteo (solo la cuarentena).
+    // Jugador1 «fue compañero de todos»: si la sinergia aplicara,
+    // saldría ~24 % en vez del 33 % uniforme en 6/2.
+    let blindPairHits = 0; const BT = 3000;
+    for (let t = 0; t < BT; t++) {
+        seedRng(940000 + t);
+        const cfg = restCfg(6, 2, false, {
+            debugOverrides: { forceBreakProtocol: 'blind' },
+        });
+        Object.values(cfg.history.playerStats).forEach(v => {
+            v.metrics.quarantineRounds = 0;
+        });
+        cfg.history.playerStats['jugador1'].sequenceAnalytics.lastImpostorPartners =
+            ['jugador0', 'jugador2', 'jugador3', 'jugador4', 'jugador5'];
+        if (gameLogic.generateGameData(cfg).players[1].isImp) blindPairHits++;
+    }
+    check('Ciego 6/2 uniforme pese a compañeros anteriores',
+        Math.abs(blindPairHits / BT - 1 / 3) < 0.035,
+        `${(blindPairHits / BT * 100).toFixed(1)}% (uniforme 33,3%)`);
 }
 
 

@@ -229,12 +229,50 @@ export const generateArchitectOptions = (
         ];
         let found: LexiconSelection | null = null;
         for (const tier of tiers) {
-            for (const cat of shuffleArray(pool)) {
-                const wordPair = (CATEGORIES_DATA[cat] || []).find(w =>
-                    !taken.has(w.civ) && tier(cat, w));
-                if (wordPair) { found = { categoryName: cat, wordPair }; break; }
+            // Todas las candidatas del nivel, no la primera del
+            // catálogo: coger la primera hacía el fallback
+            // predecible («la primera palabra de la lista») y ajeno
+            // al nivel de dificultad pedido. Misma ponderación que
+            // la vía normal: uso inverso × dificultad.
+            const tierCandidates: LexiconSelection[] = [];
+            for (const cat of pool) {
+                for (const w of CATEGORIES_DATA[cat] || []) {
+                    if (!taken.has(w.civ) && tier(cat, w)) {
+                        tierCandidates.push({ categoryName: cat, wordPair: w });
+                    }
+                }
             }
-            if (found) break;
+            if (tierCandidates.length === 0) continue;
+            const levelsByCat = new Map<string, ReturnType<typeof classifyCategoryWords>>();
+            const weighted = tierCandidates.map(candidate => {
+                let level: WordDifficultyLevel = 'normal';
+                if (difficultyTarget) {
+                    if (!levelsByCat.has(candidate.categoryName)) {
+                        levelsByCat.set(candidate.categoryName, classifyCategoryWords(
+                            CATEGORIES_DATA[candidate.categoryName] || [],
+                            globalHintFrequency(CATEGORIES_DATA)
+                        ));
+                    }
+                    level = levelsByCat.get(candidate.categoryName)
+                        ?.get(candidate.wordPair.civ)?.level ?? 'normal';
+                }
+                return {
+                    candidate,
+                    weight: (1 / (globalWordUsageCount(
+                        history?.globalWordUsage,
+                        candidate.categoryName,
+                        candidate.wordPair.civ
+                    ) + 1)) * difficultyWeightMultiplier(difficultyTarget, level),
+                };
+            });
+            const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+            let ticket = Math.random() * total;
+            found = weighted[weighted.length - 1].candidate;
+            for (const item of weighted) {
+                ticket -= item.weight;
+                if (ticket <= 0) { found = item.candidate; break; }
+            }
+            break;
         }
         // Pool de una sola palabra distinta: duplicar es inevitable;
         // la puerta del protocolo (architectAvailableWordCount) evita

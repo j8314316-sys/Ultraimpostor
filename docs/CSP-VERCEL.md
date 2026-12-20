@@ -14,7 +14,7 @@ app en blanco en la mesa, y eso solo se ve en dispositivo.
 incluidos `index.html`, assets, `manifest.webmanifest` y `sw.js`:
 
 - `Content-Security-Policy`:
-  `default-src 'none'; script-src 'self' 'sha256-DQpPhvBj34y8MS9zIxKBRSd21om6B/qsk5dK6Ty97Ks='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+  `default-src 'none'; script-src 'self' 'sha256-8PIeMSyLgaVXAy1YpfPbFQldNRhDh4R/6NZ+Hd/3hvo='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: no-referrer`
 - `Permissions-Policy` restrictiva (cámara, micro, ubicación, pago,

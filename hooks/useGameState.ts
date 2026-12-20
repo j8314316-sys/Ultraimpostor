@@ -191,17 +191,19 @@ export const STORAGE_KEY_REDUCED_MOTION = 'impostor_reduced_motion_v1';
 /** Campos que el Modo ligero «Siempre» fuerza mientras está activo. */
 export type PerfSnapshot = Pick<
     GameState['settings'],
-    'impostorEffects' | 'shuffleEnabled' | 'hapticFeedback' | 'holdRevealSpeed'
+    'impostorEffects' | 'shuffleEnabled' | 'shuffleAnimation' | 'hapticFeedback' | 'holdRevealSpeed'
 >;
 const PERF_PRESET: PerfSnapshot = {
     impostorEffects: false,
     shuffleEnabled: false,
+    shuffleAnimation: 'none',
     hapticFeedback: false,
     holdRevealSpeed: 'high',
 };
 const perfSnapshotOf = (settings: GameState['settings']): PerfSnapshot => ({
     impostorEffects: settings.impostorEffects,
     shuffleEnabled: settings.shuffleEnabled,
+    shuffleAnimation: settings.shuffleAnimation,
     hapticFeedback: settings.hapticFeedback,
     holdRevealSpeed: settings.holdRevealSpeed,
 });
@@ -218,6 +220,9 @@ export const sanitizePerfSnapshot = (raw: unknown): PerfSnapshot | null => {
     return {
         impostorEffects: parsed.impostorEffects,
         shuffleEnabled: parsed.shuffleEnabled,
+        // Fotos antiguas sin animación: se respeta la vigente al salir.
+        shuffleAnimation: ['none', 'sealed', 'orbit', 'illusionist', 'dossier'].includes(parsed.shuffleAnimation as string)
+            ? parsed.shuffleAnimation : undefined,
         hapticFeedback: parsed.hapticFeedback,
         holdRevealSpeed: parsed.holdRevealSpeed as PerfSnapshot['holdRevealSpeed'],
     };
@@ -815,6 +820,9 @@ export const useGameState = () => {
             const refreshed: StoredPlayerProfile = {
                 ...existing,
                 saved: existing.saved || saved,
+                // Perfil nacido en el banco sin color: adopta el
+                // asignado al añadir, o cambiaba según la posición.
+                avatarIdx: existing.avatarIdx ?? avatarIdx,
                 lastSeenAt: Date.now(),
             };
             setPlayerProfiles(prev => prev.map(p =>
@@ -863,17 +871,32 @@ export const useGameState = () => {
             ...prev,
             players,
             impostorCount: clampImpostorCount(prev.impostorCount, players.length),
+            // Un forzado de Centinela de quien ya no está en la mesa
+            // seguía contando en el distintivo y ocupando el cupo.
+            debugState: {
+                ...prev.debugState,
+                forceImpostorIds: (prev.debugState.forceImpostorIds ?? [])
+                    .filter(forcedId => forcedId !== id),
+            },
         });
     }, [setGameState]);
 
     const cyclePlayerColor = useCallback((id: string) => {
         const prev = stateRef.current;
+        const target = prev.players.find(p => p.id === id);
+        if (!target) return;
+        const avatarIdx = ((target.avatarIdx ?? 0) + 1) % 12;
         setGameState({
             ...prev,
-            players: prev.players.map(p => p.id === id
-                ? { ...p, avatarIdx: ((p.avatarIdx ?? 0) + 1) % 12 }
-                : p),
+            players: prev.players.map(p => p.id === id ? { ...p, avatarIdx } : p),
         });
+        // El color elegido persiste en el perfil: al quitar y
+        // reañadir no debe volver el color anterior.
+        if (target.profileId) {
+            setPlayerProfiles(profiles => profiles.map(p =>
+                p.profileId === target.profileId ? { ...p, avatarIdx } : p
+            ));
+        }
     }, [setGameState]);
 
     const saveToBank = useCallback((name: string) => {
@@ -932,7 +955,7 @@ export const useGameState = () => {
             const snapshot = loadPerfSnapshot();
             if (snapshot) {
                 (Object.keys(PERF_PRESET) as Array<keyof PerfSnapshot>).forEach(key => {
-                    if (prev.settings[key] === PERF_PRESET[key]) {
+                    if (snapshot[key] !== undefined && prev.settings[key] === PERF_PRESET[key]) {
                         merged = { ...merged, [key]: snapshot[key] };
                     }
                 });

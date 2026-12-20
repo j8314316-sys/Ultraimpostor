@@ -100,7 +100,7 @@ check('ajustes/manual/desbloqueos accesibles sin IDs duplicados ni anidados',
     && settingsDrawer.includes('tabs.tabProps(tab.id)')
     && settingsDrawer.includes('tabs.panelProps(')
     && manualSection.includes('hidden={!isOpen}') && manualSection.includes('aria-controls=')
-    && !manualSection.includes('<h3')
+    && manualSection.includes('<h3 className="m-0">')
     // Bloque C: fuera la pill flotante; anterior/siguiente en flujo.
     && manualView.includes('Anterior sección') && !manualView.includes('FLOATING NAVIGATION PILL')
     && unlockNotification.includes("currentIndex < unlocks.length - 1 ? 'Siguiente' : 'Cerrar'")

@@ -368,7 +368,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     );
 
     const protocolExplanation = unseenProtocolForPlayer && onProtocolExplained ? (
-        <div className="mt-3 w-full">
+        <div data-protocol-explanation className="mt-3 w-full shrink-0 max-h-[38%] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar">
             <ProtocolExplanationCard
                 protocolId={unseenProtocolForPlayer}
                 theme={theme}
@@ -482,7 +482,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     // Puerta neutra idéntica para pase, primera carta y «Ocultar»
     // una decisión: nombre público y nada que señale qué hay detrás.
     const neutralGate = (name: string, onConfirm: () => void, withRef = false) => (
-        <div className="w-full aspect-[3/4] max-h-[calc(100dvh-10rem)] flex flex-col items-center justify-center relative animate-in zoom-in-95 duration-500">
+        <div className="m-auto w-full max-w-[364px] h-full max-h-[485px] min-h-0 flex flex-col items-center justify-center relative animate-in zoom-in-95 duration-500">
             <div
                 className="ev-dialog absolute inset-0 border"
                 style={{ background: theme.cardBg, borderColor: theme.border }}
@@ -524,10 +524,12 @@ export const RevealingView: React.FC<Props> = React.memo(({
         && currentPlayer.isArchitect && !architectOptions;
 
     return (
-        // Sin scroll de pantalla (bug OnePlus 9): la raíz no desplaza;
-        // solo la zona central admite scroll vertical de rescate
-        // (texto grande/nombres largos) y el pie —chip, puntos y
-        // Abandonar— queda siempre visible dentro de la safe-area.
+        // Sin scroll de pantalla (Jose, OnePlus 9, 2026-12-20): la
+        // zona central NO desplaza; el alto se reparte por
+        // construcción (flex-1 min-h-0) y la carta cede alto antes
+        // que empujar Siguiente jugador o el pie fuera. El scroll,
+        // si hace falta en pantallas bajas, vive dentro de la carta
+        // (RoleContent/DecisionShell) o de la explicación.
         <div className="flex flex-col h-full max-h-full items-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] relative z-10 overflow-hidden">
             {auraExplosion}
 
@@ -540,10 +542,10 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 pantalla, no en el borde de la carta. Antes recortaba
                 justo donde la máscara del aura aún era opaca y se veía
                 la línea de corte en el OnePlus 9 (2026-12-15). */}
-            <div className="flex-1 min-h-0 w-[calc(100%+3rem)] -mx-6 px-6 overflow-y-auto overflow-x-hidden flex flex-col">
+            <div className="flex-1 min-h-0 w-[calc(100%+3rem)] -mx-6 px-6 overflow-hidden flex flex-col">
             <div
                 key={gameState.currentPlayerIndex + (transitionName || '')}
-                className={`w-full max-w-sm m-auto flex flex-col items-center justify-center py-1 ${isExiting ? 'card-exit' : 'card-enter'}`}
+                className={`w-full max-w-sm mx-auto h-full min-h-0 flex flex-col items-center justify-center py-1 ${isExiting ? 'card-exit' : 'card-enter'}`}
             >
                 {(transitionName || firstGateOpen) ? (
                     neutralGate(transitionName ?? currentPlayer.name, () => {
@@ -569,8 +571,8 @@ export const RevealingView: React.FC<Props> = React.memo(({
                     // primera vez se monta tras ver la carta o con la
                     // decisión abierta dentro de la carcasa, y se tapa
                     // al ocultar o pasar a segundo plano.
-                    <div className="relative w-full">
-                        {standardCard}
+                    <div className="relative w-full h-full min-h-0 flex flex-col">
+                        <div className="flex-1 min-h-0 w-full flex flex-col">{standardCard}</div>
                         {(hasSeenCurrentCard || decisionOpen)
                             && !explanationCovered
                             && protocolExplanation}
@@ -587,9 +589,9 @@ export const RevealingView: React.FC<Props> = React.memo(({
                 estirado, chip a la izquierda, puntos al centro y
                 Abandonar a la derecha, todo en 48px. */}
             <div
-                className="relative mt-3 shrink-0 w-full max-w-sm"
+                className="relative mt-2 shrink-0 w-full max-w-sm"
                 style={{
-                    height: decisionStretched ? 48 : (!transitionName && !decisionHidden ? 100 : (onAbandonRound ? 44 : 0)),
+                    height: decisionStretched ? 48 : (!transitionName && !decisionHidden ? 92 : (onAbandonRound ? 44 : 0)),
                     transition: 'height var(--ev-dur-slow) var(--ev-ease-out)',
                 }}
             >
@@ -652,7 +654,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
                             backgroundColor: theme.cardBg,
                             borderColor: confirmAbandon ? alertTextColor(theme.text, 'error') : theme.border,
                             left: decisionStretched ? '100%' : '50%',
-                            top: decisionStretched ? 0 : (!transitionName && !decisionHidden ? 56 : 0),
+                            top: decisionStretched ? 0 : (!transitionName && !decisionHidden ? 48 : 0),
                             maxWidth: decisionStretched ? '46%' : '100%',
                             transform: decisionStretched ? 'translateX(-100%)' : 'translateX(-50%)',
                             transition: 'left var(--ev-dur-slow) var(--ev-ease-out), top var(--ev-dur-slow) var(--ev-ease-out), transform var(--ev-dur-slow) var(--ev-ease-out), max-width var(--ev-dur-slow) var(--ev-ease-out)',

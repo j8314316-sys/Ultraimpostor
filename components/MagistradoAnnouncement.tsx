@@ -38,7 +38,9 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={`Magistrado: ${alcaldeName} es el alcalde`}
+            aria-label={phase === 'fanfare'
+                ? 'Magistrado: anuncio del alcalde'
+                : `Magistrado: ${alcaldeName} es el alcalde`}
             className="md-magistrado fixed inset-0 z-[200] flex items-center justify-center p-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-700"
             onClick={phase === 'fanfare' ? () => setPhase('main') : undefined}
             style={{ backgroundColor: 'rgba(0, 0, 0, 0.95)' }}>
@@ -120,7 +122,7 @@ export const MagistradoAnnouncement: React.FC<Props> = ({
                                     Voto de calidad
                                 </div>
                                 <div className="text-xs opacity-80 mt-1" style={{ color: '#cbd5e1' }}>
-                                    Costumbre de mesa: si hay empate al votar en persona, su voto cuenta doble. La app no vota ni adjudica.
+                                    Costumbre de mesa: si hay empate al votar en persona, su voto cuenta doble.
                                 </div>
                             </div>
                         </div>

@@ -4,7 +4,7 @@ import { Save, Download, Trash2, Check } from 'lucide-react';
 import { SectionContainer, SectionHeader, ContentCard } from './SettingsComponents';
 import { matchesSearch, SECTION_KEYWORDS, normalizeSearchText } from './settingsUtils';
 import { readableOn, withAlpha, alertTextColor, readableAccent, cardSurface } from '../../utils/color';
-import { useInlineAlertDialog } from '../../hooks/useDialog';
+import { focusAfterRender, useInlineAlertDialog } from '../../hooks/useDialog';
 
 interface PresetsSectionProps {
     presets: SettingsPreset[];
@@ -255,7 +255,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                 <>
                                                     <button
                                                         type="button"
-                                                        onClick={() => { onDelete(preset.id); setConfirmDeleteId(null); }}
+                                                        onClick={() => { onDelete(preset.id); setConfirmDeleteId(null); focusAfterRender(`#${CSS.escape(nameInputId)}`); }}
                                                         className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-red-500/15 text-[11px] font-extrabold"
                                                         style={{ color: alertTextColor(theme.text, 'error') }}
                                                         aria-label={`Confirmar borrado del perfil ${preset.name}`}
@@ -265,7 +265,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     <button
                                                         type="button"
                                                         autoFocus
-                                                        onClick={() => setConfirmDeleteId(null)}
+                                                        onClick={() => { setConfirmDeleteId(null); focusAfterRender(`[data-delete-profile="${CSS.escape(preset.id)}"]`); }}
                                                         className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-black/20 text-[11px] font-extrabold"
                                                         style={{ color: theme.sub }}
                                                         aria-label="Cancelar borrado"
@@ -286,6 +286,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        data-delete-profile={preset.id}
                                                         onClick={() => { setConfirmDeleteId(preset.id); setConfirmLoadId(null); }}
                                                         className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-black/20 hover:bg-black/40 transition-colors flex items-center justify-center active:bg-black/40"
                                                         style={{ color: alertTextColor(theme.text, 'error') }}

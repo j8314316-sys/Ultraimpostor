@@ -30,7 +30,9 @@ export const SifonDecisionView: React.FC<Props> = ({ player, theme, impostorCoun
 
     const handleConfirm = () => {
         if (!selected) return;
-        vibrate([30, 50]);
+        // En discreto, silencio: es un toque extra que solo tienen
+        // los protocolos y la vibración delataría la decisión.
+        if (!discreetMode) vibrate([30, 50]);
         onDecision(selected);
     };
 

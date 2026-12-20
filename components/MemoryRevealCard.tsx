@@ -113,11 +113,19 @@ export const MemoryRevealCard: React.FC<Props> = ({
     // memorización) y las palabras quedaban en la miniatura de
     // recientes. El tiempo visible total no cambia.
     const memorizedRef = useRef(false);
+    // Callbacks en refs: su identidad cambia en cada render del
+    // padre y re-ejecutar el efecto en los 500 ms finales
+    // cancelaba el «done» para siempre (palabras sin salida).
+    const onMemorizedRef = useRef(onMemorized);
+    onMemorizedRef.current = onMemorized;
+    const onRevealStartRef = useRef(onRevealStart);
+    onRevealStartRef.current = onRevealStart;
+    const hasDecision = !!decisionContent;
     const [paused, setPaused] = useState(false);
     const remainingMsRef = useRef(displaySeconds * 1000);
     const deadlineRef = useRef(0);
     useEffect(() => {
-        if (step !== 'reveal' || paused || decisionContent) return;
+        if (step !== 'reveal' || paused || hasDecision) return;
         const deadline = Date.now() + remainingMsRef.current;
         deadlineRef.current = deadline;
         let doneTimeout: number | undefined;
@@ -136,7 +144,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                 memorizedRef.current = true;
                 doneTimeout = window.setTimeout(() => {
                     setStep('done');
-                    onMemorized(displaySeconds * 1000);
+                    onMemorizedRef.current(displaySeconds * 1000);
                 }, 500);
             }
         };
@@ -146,7 +154,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
             clearInterval(interval);
             if (doneTimeout) clearTimeout(doneTimeout);
         };
-    }, [step, paused, displaySeconds, onMemorized, decisionContent]);
+    }, [step, paused, displaySeconds, hasDecision]);
 
     const prevDecisionRef = useRef(!!decisionContent);
     useEffect(() => {
@@ -180,12 +188,17 @@ export const MemoryRevealCard: React.FC<Props> = ({
     // ante quien tenga el móvil en ese momento. Se reanuda tocando
     // «Seguir memorizando», como el re-revelado de las demás cartas.
 
-    const handleHoldStart = () => {
+    const holdPointerIdRef = useRef<number | null>(null);
+    const handleHoldStart = (e: React.PointerEvent) => {
+        if (holdPointerIdRef.current !== null) return;
+        holdPointerIdRef.current = e.pointerId;
         setIsHolding(true);
         vibrate(50);
     };
 
-    const handleHoldEnd = () => {
+    const handleHoldEnd = (e: React.PointerEvent) => {
+        if (holdPointerIdRef.current !== null && e.pointerId !== holdPointerIdRef.current) return;
+        holdPointerIdRef.current = null;
         setIsHolding(false);
     };
 
@@ -202,14 +215,14 @@ export const MemoryRevealCard: React.FC<Props> = ({
         const timeout = window.setTimeout(() => {
             setHoldProgress(0);
             setStep('reveal');
-            onRevealStart?.();
+            onRevealStartRef.current?.();
             vibrate([50, 50]);
         }, 800);
         return () => {
             clearTimeout(timeout);
             clearInterval(interval);
         };
-    }, [isHolding, step, onRevealStart]);
+    }, [isHolding, step]);
 
     // Estado vacío: sin palabras no hay nada que memorizar; error
     // neutro con salida en vez de una cuenta atrás sobre el vacío.
@@ -243,10 +256,10 @@ export const MemoryRevealCard: React.FC<Props> = ({
     }
 
     return (
-        <div className="flex flex-col items-center justify-center w-full relative px-2 py-2">
+        <div className="flex flex-col items-center justify-center w-full h-full min-h-0 relative px-2 py-2">
             
             {step === 'hold' && (
-                <div className="w-full max-w-sm flex flex-col items-center justify-center animate-in fade-in duration-500">
+                <div className="w-full max-w-sm flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar flex flex-col items-center justify-center animate-in fade-in duration-500">
                     <div className="mb-8 relative">
                         <Brain size={80} style={{ color: readableAccent(theme) }} className="relative z-10" />
                     </div>
@@ -273,7 +286,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         onPointerLeave={handleHoldEnd}
                         onPointerCancel={handleHoldEnd}
                         onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); setStep('reveal'); onRevealStart?.(); } }}
-                        onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleHoldEnd(); } }}
+                        onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); holdPointerIdRef.current = null; setIsHolding(false); } }}
                         className={`w-24 h-24 rounded-full border-4 flex items-center justify-center touch-none transition-transform duration-150 ${isHolding ? 'scale-90' : ''}`}
                         style={{ borderColor: isHolding ? theme.accent : theme.border, backgroundColor: theme.cardBg }}
                     >
@@ -297,14 +310,14 @@ export const MemoryRevealCard: React.FC<Props> = ({
             )}
 
             {step === 'reveal' && (
-                <div ref={wordsRef} tabIndex={-1} role="group" aria-label={`Palabras de ${player.name} durante ${displaySeconds} segundos`} className="w-full max-w-sm flex flex-col py-4 animate-in zoom-in-95 duration-300">
+                <div ref={wordsRef} tabIndex={-1} role="group" aria-label={`Palabras de ${player.name} durante ${displaySeconds} segundos`} className="w-full max-w-sm h-full min-h-0 flex flex-col py-4 animate-in zoom-in-95 duration-300">
                     <div className="sr-only" role="status" aria-live="polite">
                         {paused
                             ? 'Pausado: las palabras están ocultas.'
                             : `Palabras visibles durante ${displaySeconds} segundos.`}
                     </div>
                     {/* Header */}
-                    <div className="order-1 flex flex-col items-center gap-2">
+                    <div className="order-1 shrink-0 flex flex-col items-center gap-2">
                         <div className="flex items-center gap-2 px-4 py-2 rounded-full border" style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}>
                             <Clock size={16} className={timeLeft <= 3 && !paused ? 'text-red-500 animate-pulse' : ''} style={timeLeft <= 3 && !paused ? undefined : { color: theme.text }} />
                             <span role="timer" aria-label={`Quedan ${timeLeft} segundo${timeLeft === 1 ? '' : 's'}`} className={`text-2xl font-black tabular-nums ${timeLeft <= 3 && !paused ? 'text-red-500' : ''}`} style={timeLeft <= 3 && !paused ? undefined : { color: theme.text }}>
@@ -319,12 +332,12 @@ export const MemoryRevealCard: React.FC<Props> = ({
                     {/* Decisión especial: mismo marco Memoria, sin
                         palabras ni badges hasta confirmar. */}
                     {decisionContent ? (
-                        <div className={`order-3 w-full ${decisionStretched ? 'my-2' : 'my-4'} rounded-xl border-2 overflow-hidden`}
-                            style={{ borderColor: theme.border, backgroundColor: theme.cardBg, height: decisionStretched ? 'min(588px, calc(100dvh - 14rem))' : 'min(28rem, calc(100dvh - 18rem))', transition: 'height var(--ev-dur-slow) var(--ev-ease-out), margin var(--ev-dur-slow) var(--ev-ease-out)' }}>
+                        <div className={`order-3 w-full flex-1 min-h-0 ${decisionStretched ? 'my-2' : 'my-4'} rounded-xl border-2 overflow-hidden`}
+                            style={{ borderColor: theme.border, backgroundColor: theme.cardBg, maxHeight: decisionStretched ? 588 : 448, transition: 'max-height var(--ev-dur-slow) var(--ev-ease-out), margin var(--ev-dur-slow) var(--ev-ease-out)' }}>
                             {decisionContent}
                         </div>
                     ) : paused ? (
-                        <div className="order-3 flex-1 w-full flex flex-col items-center justify-center gap-3 my-4 p-6 rounded-xl border-2 text-center"
+                        <div className="order-3 flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-3 my-4 p-6 rounded-xl border-2 text-center"
                             style={{ borderColor: theme.border, backgroundColor: theme.cardBg }}>
                             <Eye size={32} style={{ color: theme.text }} aria-hidden="true" />
                             <p className="text-sm font-bold" style={{ color: theme.text }}>
@@ -344,7 +357,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         </div>
                     ) : (<>
                     {/* Word Grid */}
-                    <ul className="order-3 flex-1 w-full flex flex-col justify-center gap-3 my-4" aria-label="Palabras a memorizar">
+                    <ul className="order-3 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y no-scrollbar w-full flex flex-col justify-center gap-3 my-4" aria-label="Palabras a memorizar">
                         {wordsToShow.map((word, index) => {
                             const isCorrect = index === correctIndex;
                             // Intensity determines visibility of highlight
@@ -401,7 +414,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
 
                     {/* Pie con la misma altura para todos: en discreto,
                         mismo color; el texto solo se lee de cerca. */}
-                    <div className={`order-4 min-h-[44px] flex items-center justify-center border p-3 rounded-lg text-center ${discreetMode ? '' : player.isImp ? 'bg-red-500/10 border-red-500/20' : ''}`}
+                    <div className={`order-4 shrink-0 min-h-[44px] flex items-center justify-center border p-3 rounded-lg text-center ${discreetMode ? '' : player.isImp ? 'bg-red-500/10 border-red-500/20' : ''}`}
                         style={discreetMode || !player.isImp ? { backgroundColor: theme.cardBg, borderColor: theme.border } : undefined}>
                         <p className="text-[10px] font-bold uppercase leading-tight"
                             style={{ color: discreetMode ? theme.text : player.isImp ? alertTextColor(theme.text, 'error') : theme.text }}>
@@ -413,7 +426,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
                         mantiene visualmente arriba): con TalkBack las
                         palabras perecederas se leen antes que Nexus/
                         Fiesta/filtraciones, con la cuenta corriendo. */}
-                    <div className={`order-2 flex flex-wrap justify-center content-start gap-2 mt-1 w-full overflow-hidden ${decisionStretched ? 'min-h-0 h-0' : 'min-h-[44px]'}`} style={{ transition: 'height var(--ev-dur-slow) var(--ev-ease-out), min-height var(--ev-dur-slow) var(--ev-ease-out)' }}>
+                    <div className={`order-2 shrink-0 flex flex-wrap justify-center content-start gap-2 mt-1 w-full overflow-hidden ${decisionStretched ? 'min-h-0 h-0' : 'min-h-[44px]'}`} style={{ transition: 'height var(--ev-dur-slow) var(--ev-ease-out), min-height var(--ev-dur-slow) var(--ev-ease-out)' }}>
                             {!paused && !decisionContent && badges.map(badge => (
                                 <span
                                     key={badge.label}
@@ -428,7 +441,7 @@ export const MemoryRevealCard: React.FC<Props> = ({
 
                     
                     {/* Progress Bar */}
-                    <div role="progressbar" aria-label="Tiempo restante para memorizar" aria-valuemin={0} aria-valuemax={displaySeconds} aria-valuenow={timeLeft} className="order-5 h-1 w-full rounded-full overflow-hidden mt-4" style={{ backgroundColor: theme.border }}>
+                    <div role="progressbar" aria-label="Tiempo restante para memorizar" aria-valuemin={0} aria-valuemax={displaySeconds} aria-valuenow={timeLeft} className="order-5 shrink-0 h-1 w-full rounded-full overflow-hidden mt-4" style={{ backgroundColor: theme.border }}>
                         <div 
                             className="h-full w-full origin-left transition-transform duration-1000 ease-linear"
                             style={{ 

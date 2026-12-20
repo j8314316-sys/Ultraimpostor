@@ -4,7 +4,7 @@ import {
     ShuffleAnimationThemeId,
     shuffleAnimationTheme,
 } from '../utils/shuffleAnimation';
-import { prefersReducedMotion } from '../hooks/useDialog';
+import { prefersReducedMotion, useDialogA11y } from '../hooks/useDialog';
 import { inkOnBackground, readableOn } from '../utils/color';
 
 /**
@@ -71,6 +71,7 @@ export const ShufflePassScene: React.FC<Props> = ({
     const palette = PALETTES[variant];
     const [finished, setFinished] = useState(false);
     const finishedRef = useRef(false);
+    const finishedAtRef = useRef(0);
     const runIdRef = useRef(0);
     const skipRef = useRef<HTMLButtonElement>(null);
     const confirmRef = useRef<HTMLButtonElement>(null);
@@ -80,8 +81,21 @@ export const ShufflePassScene: React.FC<Props> = ({
     const finishOnce = useCallback(() => {
         if (finishedRef.current) return;
         finishedRef.current = true;
+        finishedAtRef.current = Date.now();
         setFinished(true);
     }, []);
+    // Trampa de foco de diálogo modal; Escape salta la animación
+    // (no confirma el pase ni cierra lo que haya detrás).
+    const dialogRef = useDialogA11y(true, finishOnce);
+
+    // Ventana muerta tras terminar: «Saltar» y «Soy X» ocupan la
+    // misma zona; un doble toque (o tocar justo al vencer el
+    // temporizador) no debe confirmar la identidad sin querer.
+    // Misma idea que los 350 ms de la puerta neutra.
+    const handleConfirm = useCallback(() => {
+        if (Date.now() - finishedAtRef.current < 400) return;
+        onConfirm();
+    }, [onConfirm]);
 
     useEffect(() => {
         const runId = ++runIdRef.current;
@@ -116,15 +130,24 @@ export const ShufflePassScene: React.FC<Props> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Enfocar al terminar y también cuando la generación habilita
+    // el botón después (si aún estaba deshabilitado, focus() no
+    // hacía nada y el foco quedaba en el body).
     useEffect(() => {
-        if (finished) confirmRef.current?.focus({ preventScroll: true });
-    }, [finished]);
+        if (finished && confirmEnabled) {
+            confirmRef.current?.focus({ preventScroll: true });
+        }
+    }, [finished, confirmEnabled]);
 
     const ink = inkOnBackground(theme, theme.text);
     const subInk = inkOnBackground(theme, theme.sub);
 
     return (
         <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Reparto de cartas. Pasa el móvil a ${playerName}`}
             className={`ev-shuffle-scene ev-shuffle-${variant}${finished ? ' is-finished' : ''}`}
             style={{
                 background: theme.bg,
@@ -225,7 +248,7 @@ export const ShufflePassScene: React.FC<Props> = ({
                             ref={confirmRef}
                             type="button"
                             disabled={!confirmEnabled}
-                            onClick={onConfirm}
+                            onClick={handleConfirm}
                             aria-label={`Soy ${playerName}, ver mi carta`}
                             className="ev-btn ev-btn-primary min-h-[52px] px-7 text-base max-w-full break-words disabled:opacity-60"
                             style={{ borderRadius: 999, backgroundColor: theme.accent, color: readableOn(theme.accent) }}
@@ -245,6 +268,7 @@ export const ShufflePassScene: React.FC<Props> = ({
                         ref={skipRef}
                         type="button"
                         onClick={finishOnce}
+                        aria-label="Saltar la animación de reparto"
                         className="ev-btn min-h-[52px] px-6 border text-sm"
                         style={{
                             borderColor: theme.border,

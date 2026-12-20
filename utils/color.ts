@@ -203,6 +203,58 @@ export const readableAccent = (theme: {
 }): string => readableInkOnCard(theme, theme.accent);
 
 /**
+ * Acento como texto sobre su propio tinte (opción activa del
+ * segmentado, accent al 25 % sobre la tarjeta): readableAccent
+ * solo garantiza AA sobre la tarjeta desnuda y sobre el tinte
+ * caía a 3,8-4,4:1 en muchos temas. Mismo algoritmo mezclando
+ * hacia theme.text, pero contra la superficie ya teñida.
+ */
+export const readableAccentOnTint = (theme: {
+    accent: string;
+    text: string;
+    cardBg: string;
+    bg: string;
+}, tintAlpha = 0x25 / 255): string => {
+    const accent = parseColor(theme.accent);
+    const text = parseColor(theme.text);
+    if (!accent || !text) return theme.accent;
+    const stops = (theme.bg.match(/#[0-9a-fA-F]{6}/g) || [])
+        .map(hex => parseColor(hex))
+        .filter((c): c is NonNullable<typeof c> => c !== null);
+    const card = parseColor(theme.cardBg);
+    const effective = (stops.length > 0 ? stops : [{ r: 0, g: 0, b: 0, a: 1 }]).map(stop => {
+        const base = card
+            ? {
+                  r: card.r * card.a + stop.r * (1 - card.a),
+                  g: card.g * card.a + stop.g * (1 - card.a),
+                  b: card.b * card.a + stop.b * (1 - card.a),
+              }
+            : stop;
+        return {
+            r: accent.r * tintAlpha + base.r * (1 - tintAlpha),
+            g: accent.g * tintAlpha + base.g * (1 - tintAlpha),
+            b: accent.b * tintAlpha + base.b * (1 - tintAlpha),
+        };
+    });
+    const worstRatio = (c: { r: number; g: number; b: number }) =>
+        Math.min(...effective.map(bg => {
+            const [hi, lo] = [luminance(c.r, c.g, c.b), luminance(bg.r, bg.g, bg.b)]
+                .sort((x, y) => y - x);
+            return (hi + 0.05) / (lo + 0.05);
+        }));
+    let { r, g, b } = accent;
+    for (let i = 0; i < 32; i++) {
+        if (worstRatio({ r, g, b }) >= 4.65) {
+            return `#${[r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+        }
+        r += (text.r - r) * 0.12;
+        g += (text.g - g) * 0.12;
+        b += (text.b - b) * 0.12;
+    }
+    return theme.text;
+};
+
+/**
  * Igual que readableAccent pero para cualquier color usado como
  * texto sobre la tarjeta del tema (p. ej. la inicial del jugador
  * en la carta swipe: con el tinte pastel caía a ~1,1:1 en temas

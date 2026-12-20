@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.10';
+export const APP_VERSION = '12.11';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,24 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.11',
+        date: '2026-12-20',
+        notes: [
+            'El «Descanso de impostores» ahora mira de verdad las dos últimas rondas: antes leía las más antiguas del historial y descansaba a quien no tocaba.',
+            'En la animación de reparto, un doble toque al saltar ya no confirma la puerta por accidente: hay que tocar «Soy…» a propósito.',
+            'La pantalla de cartas ya no se desplaza: en cualquier método (mantener, deslizar o Memoria) la carta, el botón «Siguiente jugador» y el pie caben enteros sin hacer scroll, también con la decisión estirada.',
+            'Centinela ya no borra el historial si importas el archivo equivocado, y el historial descargado se puede volver a importar tal cual. «Reset Estadísticas» ahora borra el historial entero de verdad.',
+            'La ruptura Ciego sortea de verdad sin memoria también con dos impostores, y en Memoria la palabra secreta ya no puede aparecer disfrazada con otra grafía entre los distractores.',
+            'Con el reloj de debate en marcha la pantalla se mantiene encendida aunque apagues el reposo del reloj o revises tu carta; el primer toque en reposo sigue solo despertando, también si es un toque largo.',
+            'En tus categorías propias, una pista que contenga la palabra civil o la del impostor ya no se puede guardar, y los avisos al guardar se leen aunque todo vaya bien.',
+            'Los presets se pueden deshacer también al reabrir su pantalla, y deshacer ya no pisa tus favoritas ni tus ajustes de Fiesta tocados después.',
+            'Fiesta: la pausa de agua empieza a contar al volver a la sala, no durante el debate; Resaca también baja a agua al pasar el móvil y al cerrar la ronda, y el brindis de cierre cuenta bien las rondas de la noche.',
+            'Ajustes se lee bien en todos los temas, con Material activo el selector de temas se bloquea sin tocar el guardado, y los mensajes Fiesta ya no irrumpen sobre el reparto ni los diálogos.',
+            'Con mesas grandes el resumen Fiesta dice «Bufón ×2» en vez de repetir el nombre, y las estadísticas ya no dicen que no hay rondas cuando el historial sí las tiene.',
+            'La app arranca directamente con tu Material, fuente, contraste y texto grande, sin fogonazo inicial; buscar en ajustes y en el manual va más ligero, y en modo ligero los resplandores se funden en vez de quedar como manchas sólidas.',
+        ],
+    },
     {
         version: '12.10',
         date: '2026-12-20',

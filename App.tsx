@@ -12,18 +12,18 @@ import { useWakeLock } from './hooks/useWakeLock';
 import { useDialogA11y } from './hooks/useDialog';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { OptionalBoundary, ChunkFallback } from './components/ErrorBoundary';
-import { corruptLoadWarningMessage, resumePromptFor, sanitizeHistory, sanitizeSettings, storageWarningMessage } from './utils/persistence';
+import { corruptLoadWarningMessage, emptyHistory, parseImportedGameState, resumePromptFor, sanitizeSettings, storageWarningMessage } from './utils/persistence';
 import { applyUiFont, resolveThemeFont, sanitizeUiFont } from './utils/uiFont';
 import { applyMaterialMode, materialTheme, resolveMaterialScheme, sanitizeMaterialScheme } from './utils/material';
 import { IntroOverlay } from './components/Onboarding';
 import { shouldShowIntro } from './utils/onboarding';
-import { sanitizePlayerList } from './utils/identity';
+import { clampImpostorCount, sanitizePlayerList } from './utils/identity';
 import { clearedDebugForces } from './utils/debugForces';
 import { vibrate, setHapticsEnabled } from './utils/haptics';
 import { readableOn } from './utils/color';
 import { preloadCategoryCatalog } from './categories';
 import { isSharedStorageKey, themeColorFromBg } from './utils/pwaSupport';
-import { applySealedPreview, isSealedPreviewCurrent } from './utils/historyPreview';
+import { applySealedPreview, effectiveSealedPreview } from './utils/historyPreview';
 import { sanitizeShuffleAnimation } from './utils/shuffleAnimation';
 
 // --- LAZY IMPORTS FOR AGGRESSIVE CODE SPLITTING ---
@@ -100,9 +100,11 @@ function App() {
         () => applySealedPreview(gameState, sealedPreview),
         [gameState, sealedPreview]
     );
-    const sealedRoundId = isSealedPreviewCurrent(sealedPreview, gameState.history)
-        ? sealedPreview.roundId
-        : null;
+    // Incluye la foto de emergencia: sin foto válida pero con
+    // marca, la ronda sigue sellada a efectos de exportación y
+    // resumen de noche.
+    const sealedRoundId = effectiveSealedPreview(gameState.history, sealedPreview)
+        ?.roundId ?? null;
     const [storageWarning, setStorageWarning] = useState<string | null>(null);
     // Propias corruptas o de una versión futura: ajustes, presets,
     // conjuntos e historial no se guardan en esta sesión para no
@@ -386,7 +388,12 @@ function App() {
     const {
         partyPrompt, partyPaused, triggerPartyMessage, dismissPartyMessage,
         holdPartyMessage, pausePartyMessage, resumePartyMessage,
-    } = usePartyPrompts(visibleGameState);
+    } = usePartyPrompts(
+        visibleGameState,
+        gameState.partyState.sessionPartyRounds,
+        isShuffling || settingsOpen || categoriesOpen || howToPlayOpen ||
+            !!restoredRound || gameState.partyState.isHydrationLocked
+    );
     // Altavoz expandido no sobrevive al mensaje ni al cambio de fase:
     // el siguiente aviso no debe salir a pantalla completa sin pedirlo.
     useEffect(() => {
@@ -477,8 +484,19 @@ function App() {
     useWakeLock(
         gameState.phase === 'revealing' ||
         gameState.phase === 'architect' ||
-        gameState.phase === 'oracle'
+        gameState.phase === 'oracle' ||
+        // La escena de reparto corre aún en setup: sin esto la
+        // pantalla se dormía en la puerta «Soy X, ver mi carta».
+        isShuffling
     );
+
+    // Cerrar Centinela rearma el Konami: antes solo funcionaba una
+    // vez por sesión aunque se cerrara la consola.
+    useEffect(() => {
+        if (konamiActivated && !gameState.debugState.isEnabled) {
+            setKonamiActivated(false);
+        }
+    }, [konamiActivated, gameState.debugState.isEnabled]);
 
     useEffect(() => {
         // Debug solo en setup: el Konami no se escucha en revelado/debate.
@@ -581,9 +599,18 @@ function App() {
     }, [volume]);
 
     // Hidratación por deadline: con pestaña oculta el intervalo se
-    // estrangula y contar ticks alargaría la pausa.
+    // estrangula y contar ticks alargaría la pausa. El deadline
+    // arranca al entrar en la sala (setup), donde se pinta el
+    // diálogo: antes arrancaba al confirmar la 5ª ronda y los
+    // 15 s se consumían durante el debate, sin verse la pausa.
+    // Al bloquearse, el contador nace en 15 aunque aún estemos en
+    // resultados: entrar en la sala no debe pintar ni un fotograma
+    // de «Pausa cumplida» con el botón habilitado.
     useEffect(() => {
-        if (!gameState.partyState.isHydrationLocked) return;
+        if (gameState.partyState.isHydrationLocked) setHydrationTimer(15);
+    }, [gameState.partyState.isHydrationLocked]);
+    useEffect(() => {
+        if (!gameState.partyState.isHydrationLocked || gameState.phase !== 'setup') return;
         const deadline = Date.now() + 15000;
         setHydrationTimer(15);
         let lastShown = 15;
@@ -600,7 +627,7 @@ function App() {
         };
         const interval = window.setInterval(tick, 250);
         return () => window.clearInterval(interval);
-    }, [gameState.partyState.isHydrationLocked]);
+    }, [gameState.partyState.isHydrationLocked, gameState.phase]);
 
     const [pendingGameResult, setPendingGameResult] = useState<{ hydrationTimer: number; startsRevealing: boolean } | null>(null);
     const shuffleFailedRef = useRef(false);
@@ -654,6 +681,13 @@ function App() {
                 setPendingNextIndex(null);
                 if (gameState.settings.partyMode && result.startsRevealing) later(() => triggerPartyMessage('revealing', 0), 300);
             }
+        } catch {
+            // Generación que lanza: la escena de reparto no queda
+            // colgada esperando una ronda que nunca nació.
+            setIsShuffling(false);
+            setShuffleScene(null);
+            setPendingGameResult(null);
+            showCatalogWarning();
         } finally {
             startingRef.current = false;
         }
@@ -677,7 +711,11 @@ function App() {
     // Confirmar el pase en la escena: la puerta ya se ha hecho
     // aquí, así que el revelado no repite «Pasa el móvil a…».
     const handleShuffleComplete = () => {
-        setSkipFirstGate(true);
+        // Solo se salta la primera puerta si de verdad nació una
+        // ronda: si la generación no produjo ninguna (mesa corta,
+        // ronda ya en curso), armar el salto dejaría la siguiente
+        // ronda sin puerta de identidad.
+        if (pendingGameResult?.startsRevealing) setSkipFirstGate(true);
         completeShuffle(pendingGameResult);
     };
     const handleShuffleError = () => {
@@ -690,8 +728,18 @@ function App() {
         if (isExiting) return;
         playSoundEffect('pass');
         setIsExiting(true);
+        // Token de ronda e índice: abandonar y empezar otra ronda
+        // dentro de los 200 ms no debe avanzar la ronda nueva
+        // saltándose a su primer jugador.
+        const roundIdAtSchedule = gameStateRef.current.pendingRound?.id ?? null;
+        const indexAtSchedule = gameStateRef.current.currentPlayerIndex;
 
         later(() => {
+            if ((gameStateRef.current.pendingRound?.id ?? null) !== roundIdAtSchedule ||
+                gameStateRef.current.currentPlayerIndex !== indexAtSchedule) {
+                setIsExiting(false);
+                return;
+            }
             // Calcular desde el estado vigente sin efectos dentro del
             // updater (StrictMode puede invocarlo dos veces) y sin
             // mutar el jugador de prev: copia del jugador actual.
@@ -912,9 +960,14 @@ function App() {
                         onImportState={(stateStr) => {
                             try {
                                 if (stateStr.length > 5_000_000) return false;
-                                const imported = JSON.parse(stateStr);
-                                if (!imported || typeof imported !== 'object') throw new Error('formato');
-                                const importedPlayers = sanitizePlayerList(imported.players);
+                                // Validar antes de desellar/tocar estado:
+                                // un archivo equivocado (ajustes,
+                                // categorías, {}) no debe borrar el
+                                // historial; el historial exportado
+                                // suelto sí se puede reimportar.
+                                const imported = parseImportedGameState(JSON.parse(stateStr));
+                                if (!imported) return false;
+                                const importedPlayers = sanitizePlayerList(imported.playersRaw);
                                 actions.clearSealedPreview();
                                 invalidatePendingEvaluations();
                                 setLastDecryptedRoundId(null);
@@ -927,10 +980,13 @@ function App() {
                                     players: importedPlayers.length >= 3
                                         ? importedPlayers
                                         : prev.players,
-                                    impostorCount: typeof imported.impostorCount === 'number' &&
-                                        Number.isFinite(imported.impostorCount)
-                                        ? Math.min(5, Math.max(1, Math.round(imported.impostorCount)))
-                                        : prev.impostorCount,
+                                    // Acotado a la mesa resultante: importar
+                                    // 3 jugadores y 5 impostores dejaba el
+                                    // resumen mintiendo tras la ronda.
+                                    impostorCount: clampImpostorCount(
+                                        imported.impostorCount ?? prev.impostorCount,
+                                        (importedPlayers.length >= 3 ? importedPlayers : prev.players).length
+                                    ),
                                     gameData: [],
                                     oracleSetup: undefined,
                                     renunciaData: undefined,
@@ -943,8 +999,10 @@ function App() {
                                     // Nunca importar flags debug forzados.
                                     debugState: { ...clearedDebugForces(prev.debugState), roundWasForced: false },
                                     partyState: { ...prev.partyState, isHydrationLocked: false },
-                                    history: sanitizeHistory(imported.history),
-                                    settings: sanitizeSettings(imported.settings, prev.settings),
+                                    history: imported.history,
+                                    settings: imported.settingsRaw === undefined
+                                        ? prev.settings
+                                        : sanitizeSettings(imported.settingsRaw, prev.settings),
                                 }));
                                 return true;
                             } catch { return false; }
@@ -953,9 +1011,29 @@ function App() {
                             actions.clearSealedPreview();
                             invalidatePendingEvaluations();
                             setLastDecryptedRoundId(null);
+                            // «Borrar todo el historial» entero, no solo
+                            // playerStats/matchLogs: quedaban nightRounds
+                            // (con palabra e impostores de la ronda
+                            // sellada), contadores y derivados. La ronda
+                            // en curso también se descarta para que no
+                            // vuelva a sembrar lo borrado.
                             setGameState(prev => ({
                                 ...prev,
-                                history: { ...prev.history, playerStats: {}, matchLogs: [] }
+                                phase: 'setup',
+                                pendingRound: null,
+                                pendingNextIndex: null,
+                                currentPlayerIndex: 0,
+                                gameData: [],
+                                oracleSetup: undefined,
+                                renunciaData: undefined,
+                                sifonData: undefined,
+                                prismaData: undefined,
+                                magistradoData: undefined,
+                                isTrollEvent: false,
+                                trollScenario: null,
+                                isArchitectRound: false,
+                                partyState: { ...prev.partyState, isHydrationLocked: false },
+                                history: emptyHistory(),
                             }));
                         }}
                     />

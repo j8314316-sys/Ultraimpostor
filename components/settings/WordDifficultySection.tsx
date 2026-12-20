@@ -71,8 +71,8 @@ export const WordDifficultySection: React.FC<{
                         La dificultad se mide dentro de cada categoría que juguéis:
                         «difícil» en Objetos no es lo mismo que en Filosofía. No es un
                         filtro cerrado: el nivel pedido sale casi siempre, pero la
-                        anti-repetición sigue mandando y ninguna palabra se repite por
-                        ser del nivel. El nivel de cada ronda no se anuncia en la carta
+                        anti-repetición sigue mandando: el nivel no hace repetir
+                        palabras mientras queden sin usar en la categoría. El nivel de cada ronda no se anuncia en la carta
                         ni en resultados.
                     </p>
                 </div>

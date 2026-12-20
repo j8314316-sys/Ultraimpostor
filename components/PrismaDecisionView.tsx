@@ -31,7 +31,9 @@ export const PrismaDecisionView: React.FC<Props> = ({ player, theme, isLite, hin
         if (!selected) return;
         // Vibración neutra idéntica sea cual sea la elección: un
         // patrón distinto delataría la decisión a quien note el móvil.
-        vibrate([30, 50]);
+        // En discreto, silencio: es un toque extra que solo tienen
+        // los protocolos y la vibración delataría la decisión.
+        if (!discreetMode) vibrate([30, 50]);
         onDecision(selected);
     };
 

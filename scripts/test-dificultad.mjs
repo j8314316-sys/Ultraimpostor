@@ -77,6 +77,25 @@ check('determinista: reclasificar da lo mismo',
     JSON.stringify([...difficulty.classifyCategoryWords(data[Object.keys(data)[0]], freq)])
     === JSON.stringify([...difficulty.classifyCategoryWords(data[Object.keys(data)[0]], freq)]));
 
+// --- Caché de frecuencias: editar sin cambiar el total invalida ---
+{
+    const mk = hint => ({
+        propia: [
+            { civ: 'Uno', imp: 'Dos', hint, hints: [hint] },
+            { civ: 'Tres', imp: 'Cuatro', hint: 'Común', hints: ['Común'] },
+        ],
+    });
+    const before = difficulty.globalHintFrequency(mk('Vieja'));
+    const after = difficulty.globalHintFrequency(mk('Nueva'));
+    check('editar una pista sin cambiar el nº de pares refresca la frecuencia',
+        before.get('vieja') === 1 && !before.has('nueva') &&
+        after.get('nueva') === 1 && !after.has('vieja'));
+    check('sin cambios, la caché devuelve el mismo mapa',
+        difficulty.globalHintFrequency(mk('Nueva')) === after);
+    // Restaurar la caché al catálogo real para el resto de guardas.
+    difficulty.globalHintFrequency(data);
+}
+
 // --- Categoría pequeña: sin señal, todo normal ---
 const tiny = difficulty.classifyCategoryWords(
     [{ civ: 'Uno', imp: 'Dos', hints: ['Número'] },
@@ -165,6 +184,41 @@ check('opciones del Arquitecto con objetivo Difícil: mayoría difíciles',
     architectHard / (architectRounds * 2) > 0.7,
     `${(architectHard / (architectRounds * 2) * 100).toFixed(1)}%`);
 
+// --- Arquitecto en fallback (todo quemado): pondera, no «la primera» ---
+{
+    const easyCivs = [...objetosLevels.entries()]
+        .filter(([, info]) => info.level === 'easy').map(([civ]) => civ).slice(0, 6);
+    const hardCivs = [...objetosLevels.entries()]
+        .filter(([, info]) => info.level === 'hard').map(([civ]) => civ).slice(0, 6);
+    const allowed = new Set([...easyCivs, ...hardCivs]);
+    const allCivs = data[objetosId].map(w => w.civ);
+    const fallbackHistory = {
+        ...emptyHistory,
+        categoryExhaustion: {
+            [objetosId]: {
+                usedWords: allCivs, totalWords: allCivs.length,
+                lastReset: 0, cycleCount: 0,
+            },
+        },
+    };
+    const excluded = allCivs.filter(civ => !allowed.has(civ));
+    let hardPicks = 0;
+    let totalPicks = 0;
+    const distinct = new Set();
+    for (let i = 0; i < 500; i++) {
+        const options = selection.generateArchitectOptions(
+            [objetosId], fallbackHistory, excluded, [], 'hard');
+        for (const option of options) {
+            totalPicks++;
+            distinct.add(option.wordPair.civ);
+            if (objetosLevels.get(option.wordPair.civ)?.level === 'hard') hardPicks++;
+        }
+    }
+    check('fallback del Arquitecto pondera por nivel y no repite la primera',
+        hardPicks / totalPicks > 0.8 && distinct.size > 4,
+        `${(hardPicks / totalPicks * 100).toFixed(1)}% difíciles, ${distinct.size} distintas`);
+}
+
 // --- Automático: rampa, topes, frenos, pausa, mesa nueva ---
 const now = Date.now();
 const logAt = (minutesAgo, level, players = 6) => ({
@@ -207,6 +261,19 @@ const newTable = difficulty.autoDifficultyProbabilities(autoContext(
     { playerCount: 10 }));
 check('cambio de mesa grande: recalentamiento parcial',
     newTable.sessionRounds === 2);
+// Noche larga sin pausa (>4 h de rondas seguidas): la sesión no
+// se enfría sola; y tras pausa, dos fáciles de anoche no suprimen
+// el calentamiento.
+const longNight = difficulty.autoDifficultyProbabilities(autoContext(
+    Array.from({ length: 14 }, (_, i) => logAt(10 + i * 25, 'normal'))));
+check('noche larga sin pausa: la sesión sigue contando',
+    longNight.sessionRounds === 14 && longNight.hard > longNight.easy,
+    `sesión ${longNight.sessionRounds}`);
+const pauseAfterEasy = difficulty.autoDifficultyProbabilities(autoContext(
+    [logAt(60 * 6, 'easy'), logAt(60 * 6 + 10, 'easy')]));
+check('pausa tras dos fáciles: calienta igual, sin freno de anoche',
+    pauseAfterEasy.sessionRounds === 0 && pauseAfterEasy.easy > 0.5,
+    `F${(pauseAfterEasy.easy * 100).toFixed(0)}`);
 check('sin Pistas afloja; con protocolos de información aprieta',
     difficulty.autoDifficultyProbabilities(autoContext([], { hintMode: false })).easy > start.easy &&
     difficulty.autoDifficultyProbabilities(autoContext([], { infoProtocolCount: 2 })).hard > start.hard);

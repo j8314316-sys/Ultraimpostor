@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { X, Search, Menu, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 import { ManualSidebar } from './ManualSidebar';
@@ -36,7 +36,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   // Salida de 200ms (ev-exit-down) antes de desmontar: cerrar
   // cortaba en seco tras una entrada deslizante.
   const mounted = useDelayedUnmount(isOpen, 200);
-  const searching = searchQuery.trim().length > 0;
+  // Resultados diferidos como en Ajustes/Categorías: teclear no
+  // debe montar/resaltar todas las secciones en el mismo fotograma
+  // que el carácter. El campo responde al instante.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const searching = deferredSearchQuery.trim().length > 0;
 
   // Índice móvil: al abrir, el foco entra en su botón de cierre;
   // al cerrar (Escape, X o elegir sección) vuelve al botón Índice.
@@ -106,25 +110,27 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         ...(sub.codeBlocks ?? []).flatMap(block => [block.title ?? '', block.content]),
       ]),
     ].join('\n');
-    return matchesSearch(haystack, searchQuery);
+    return matchesSearch(haystack, deferredSearchQuery);
   };
 
   useEffect(() => {
-    if (!searchQuery.trim()) return;
+    if (!deferredSearchQuery.trim()) return;
     const first = manualSections.find(sectionMatches);
     if (first) setActiveSection(first.id);
-    // sectionMatches depende de searchQuery; basta reaccionar a la búsqueda.
+    // sectionMatches depende de la consulta diferida.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+  }, [deferredSearchQuery]);
 
-  const handleSearchChange = (next: string) => {
+  const handleSearchChange = (next: string, restorePrevious = true) => {
     if (!searchQuery.trim() && next.trim()) {
       sectionBeforeSearchRef.current = activeSection;
       // Buscar desde abajo dejaba los resultados fuera de pantalla.
       if (contentRef.current) contentRef.current.scrollTop = 0;
     }
     if (!next.trim() && sectionBeforeSearchRef.current) {
-      setActiveSection(sectionBeforeSearchRef.current);
+      // Elegir sección en el índice manda sobre la restauración:
+      // sin esto, tocar otra sección volvía a la de antes de buscar.
+      if (restorePrevious) setActiveSection(sectionBeforeSearchRef.current);
       sectionBeforeSearchRef.current = null;
     }
     setSearchQuery(next);
@@ -147,7 +153,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
       ? manualSections.filter(sectionMatches)
       : [manualSections.find(s => s.id === activeSection) ?? manualSections[0]]
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [searchQuery, activeSection]);
+  , [deferredSearchQuery, activeSection]);
 
   const activeIndex = manualSections.findIndex(s => s.id === activeSection);
   const prevSection = activeIndex > 0 ? manualSections[activeIndex - 1] : null;
@@ -166,6 +172,18 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
   };
 
   if (!mounted) return null;
+
+  // Limpiar desmonta el propio botón: el foco vuelve al campo de
+  // búsqueda visible en vez de caer a <body>.
+  const clearSearchAndFocus = (id?: string) => {
+    handleSearchChange('');
+    const target = id
+      ? document.getElementById(id)
+      : ['manual-search-mobile', 'manual-search-desktop']
+          .map(candidate => document.getElementById(candidate))
+          .find(el => el && el.getClientRects().length > 0);
+    target?.focus({ preventScroll: true });
+  };
 
   const searchField = (id: string, placeholder: string) => (
     <div
@@ -189,7 +207,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
         <button
           type="button"
           aria-label="Limpiar búsqueda"
-          onClick={() => handleSearchChange('')}
+          onClick={() => clearSearchAndFocus(id)}
           className="ev-manual-search-clear ev-btn ev-btn-ghost min-h-[44px] px-3 border text-xs shrink-0"
           style={{ color: theme.text, borderColor: theme.border, backgroundColor: theme.cardBg }}
         >
@@ -295,7 +313,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
           theme={theme}
           activeSection={activeSection}
           visitedSections={visitedSections}
-          onSectionChange={id => { setActiveSection(id); handleSearchChange(''); }}
+          onSectionChange={id => { setActiveSection(id); handleSearchChange('', false); }}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
         />
@@ -342,7 +360,7 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
               <ManualSection
                 section={section}
                 theme={theme}
-                searchQuery={searchQuery}
+                searchQuery={deferredSearchQuery}
                 headingLevel={idx === 0 ? 1 : 2}
               />
             </div>
@@ -354,11 +372,11 @@ export const ManualView: React.FC<Props> = ({ theme, onClose, isOpen }) => {
                 <Search size={32} style={{ color: theme.sub }} aria-hidden="true" />
               </div>
               <p role="status" className="text-base font-medium break-words max-w-full" style={{ color: theme.text }}>
-                Sin resultados para «{searchQuery}»
+                Sin resultados para «{deferredSearchQuery}»
               </p>
               <button
                 type="button"
-                onClick={() => handleSearchChange('')}
+                onClick={() => clearSearchAndFocus()}
                 className="ev-btn ev-btn-ghost min-h-[48px] px-5 border text-sm"
                 style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
               >

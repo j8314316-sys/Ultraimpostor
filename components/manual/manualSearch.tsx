@@ -20,14 +20,15 @@ export const matchesSearch = (text: string, query: string): boolean => {
  * acentos: se busca sobre el texto normalizado pero se marca el
  * texto original.
  */
-export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ text, query }) => {
-    const tokens = normalizeSearchText((query ?? '').trim())
-        .split(/\s+/)
-        .filter(token => token.length >= 2);
-    if (tokens.length === 0) return <>{text}</>;
+// Los textos del manual son estáticos: normalizar carácter a
+// carácter en cada tecla costaba ~7 ms en escritorio (158 nodos)
+// y plausiblemente 15-30 ms en el OnePlus. Caché por texto con
+// tope; si se llena, se vacía entera (se repuebla al buscar).
+const normalizedCache = new Map<string, { normalized: string; indexMap: number[] }>();
 
-    // Mapa índice normalizado -> índice original (la descomposición NFD
-    // puede cambiar longitudes, así que no se puede reutilizar el índice).
+const normalizedWithMap = (text: string) => {
+    const cached = normalizedCache.get(text);
+    if (cached) return cached;
     let normalized = '';
     const indexMap: number[] = [];
     for (let i = 0; i < text.length; i++) {
@@ -37,6 +38,21 @@ export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ te
             indexMap.push(i);
         }
     }
+    if (normalizedCache.size >= 512) normalizedCache.clear();
+    const entry = { normalized, indexMap };
+    normalizedCache.set(text, entry);
+    return entry;
+};
+
+export const HighlightedText: React.FC<{ text: string; query?: string }> = ({ text, query }) => {
+    const tokens = normalizeSearchText((query ?? '').trim())
+        .split(/\s+/)
+        .filter(token => token.length >= 2);
+    if (tokens.length === 0) return <>{text}</>;
+
+    // Mapa índice normalizado -> índice original (la descomposición NFD
+    // puede cambiar longitudes, así que no se puede reutilizar el índice).
+    const { normalized, indexMap } = normalizedWithMap(text);
 
     // Intervalos [inicio, fin) en el texto original, sin solapes.
     const ranges: Array<[number, number]> = [];
