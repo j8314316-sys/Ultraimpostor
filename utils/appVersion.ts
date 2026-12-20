@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.11';
+export const APP_VERSION = '12.12';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,16 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.12',
+        date: '2026-12-20',
+        notes: [
+            'Guardar un perfil ya dice la verdad: si no cabe en el dispositivo, avisa de que queda solo en esta sesión en vez de decir «guardado».',
+            'Al importar categorías propias, el aviso dice cuáles entran en juego; y borrar una mientras se importa ya no la resucita.',
+            'Si reanudas una ronda tras recargar, conserva la Memoria, la compensación de Vanguardia y las categorías con las que se repartió, aunque hayas cambiado ajustes entre medias.',
+            'El manual aclara que recorrer tu carta con el lector de pantalla la lee en voz alta: con auriculares, no en altavoz.',
+        ],
+    },
     {
         version: '12.11',
         date: '2026-12-20',

@@ -11,10 +11,12 @@
 export const shouldApplyDecision = (
     currentDecision: string | undefined,
     currentActivePlayerId: string | undefined,
-    expectedActivePlayerId?: string
+    // Obligatorio: sin identidad capturada, una invocación tardía
+    // en cascada (Sifón Integridad) resolvería al siguiente jugador.
+    expectedActivePlayerId: string
 ): boolean => {
     if (currentDecision !== 'pending') return false;
-    if (expectedActivePlayerId !== undefined && currentActivePlayerId !== expectedActivePlayerId) {
+    if (currentActivePlayerId !== expectedActivePlayerId) {
         return false;
     }
     return true;

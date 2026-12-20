@@ -56,6 +56,17 @@ export const historyWithoutRound = (
             .filter(record => record.id !== excludeRoundId),
     };
     if (!excluded) return base;
+    // Defensa en profundidad (auditoría 2026-12-20): aunque el
+    // llamador actual ya exporta desde la vista sellada, esta
+    // función debe ser segura también sobre el historial real.
+    // Contadores y marcas de la ronda excluida no salen.
+    base.roundCounter = Math.max(0, history.roundCounter - 1);
+    base.nightRoundsTotal = Math.max(0, (history.nightRoundsTotal || 0) - 1);
+    base.confirmedRoundIds = (history.confirmedRoundIds || [])
+        .filter(id => id !== excludeRoundId);
+    if (base.sealedRoundId === excludeRoundId) base.sealedRoundId = undefined;
+    base.lastStartingPlayers = (history.lastStartingPlayers || []).slice(1);
+    base.lastBartenders = (history.lastBartenders || []).slice(1);
 
     const categoryId = excluded.categoryId || excluded.category;
     const impostorKeys = new Set(excluded.impostors.map(statsKeyForName));
@@ -114,8 +125,36 @@ export const historyWithoutRound = (
                 lastTimeAsImpostor: 0,
             });
         }
+        // Métricas revertidas a antes de la ronda: sesiones, ratio
+        // y racha se reconstruyen (la racha previa es el tramo
+        // civil inicial de roleSequence ya podado); la cuarentena
+        // del impostor no sale. Sin esto, racha 0 + cuarentena
+        // identificaban a los impostores en la copia exportada.
+        const priorSequence = vault.sequenceAnalytics.roleSequence.slice(1);
+        let priorStreak = 0;
+        while (priorStreak < priorSequence.length && !priorSequence[priorStreak]) {
+            priorStreak += 1;
+        }
+        const sessions = Math.max(0, (vault.metrics.totalSessions || 0) - (excluded.isTroll ? 0 : 1));
+        const impostorTimes = Math.max(0,
+            Math.round((vault.metrics.impostorRatio || 0) * (vault.metrics.totalSessions || 0)) -
+            (isImpostor ? 1 : 0));
+        const metrics = {
+            ...vault.metrics,
+            totalSessions: sessions,
+            impostorRatio: sessions > 0 ? impostorTimes / sessions : 0,
+            civilStreak: excluded.isTroll ? vault.metrics.civilStreak : priorStreak,
+            quarantineRounds: isImpostor
+                ? 0
+                : Math.max(0, (vault.metrics.quarantineRounds || 0) - 1),
+            prismaActiveCount: undefined,
+            prismaOverloadCount: undefined,
+            prismaEclipseCount: undefined,
+            prismaEclipseWins: undefined,
+        };
         setOwnProperty(playerStats, key, {
             ...vault,
+            metrics,
             categoryDNA,
             sequenceAnalytics: {
                 ...vault.sequenceAnalytics,

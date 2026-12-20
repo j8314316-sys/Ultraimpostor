@@ -1861,6 +1861,14 @@ export const sanitizeInProgressRound = (raw: unknown): InProgressRound | null =>
         nexusMode: asBool(pendingRaw.nexusMode),
         hintMode: asBool(pendingRaw.hintMode),
         memoryModeConfig: sanitizeMemoryConfig(pendingRaw.memoryModeConfig),
+        vanguardiaCompensation: asEnum(
+            pendingRaw.vanguardiaCompensation,
+            ['second_hint', 'excluded_category'] as const,
+            'second_hint' as const
+        ),
+        selectedCategoryIds: pendingRaw.selectedCategoryIds === undefined
+            ? undefined
+            : resolveCategoryIds(pendingRaw.selectedCategoryIds, CATEGORY_ID_SET),
         rotationMode: asBool(pendingRaw.rotationMode),
         explorerMode: asBool(pendingRaw.explorerMode),
         rotationIndexAfter: pendingRaw.rotationIndexAfter === undefined

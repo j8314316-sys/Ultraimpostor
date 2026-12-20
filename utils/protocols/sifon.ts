@@ -54,7 +54,7 @@ export const applySifonDecision = (
     gameData: GamePlayer[],
     sifonData: SifonData,
     wordPair: CategoryData,
-    expectedActivePlayerId?: string
+    expectedActivePlayerId: string
 ): { updatedGameData: GamePlayer[]; updatedSifonData: SifonData } => {
 
     // Idempotencia: resuelta o dirigida a otro candidato (doble toque

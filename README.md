@@ -50,23 +50,23 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 
 ### Accesibilidad
 - Zoom permitido; texto mínimo de 11px en etiquetas; objetivos táctiles principales de al menos 44px; foco visible global.
-- Revelado por teclado y lector de pantalla (TalkBack) sin filtrar el secreto: la carta se alterna con doble toque o Enter/Espacio para poder recorrerla, los anuncios `aria-live` son neutros («Carta revelada», nunca rol ni palabra) y descifrar el resultado también funciona con doble toque. Pestañas con patrón tablist completo (flechas, Inicio/Fin).
+- Revelado por teclado y lector de pantalla (TalkBack) con anuncios automáticos neutros: la carta se alterna con doble toque o Enter/Espacio para poder recorrerla, los anuncios `aria-live` son neutros («Carta revelada», nunca rol ni palabra) y descifrar el resultado también funciona con doble toque. Pestañas con patrón tablist completo (flechas, Inicio/Fin).
 - Diálogos y drawers con `role="dialog"`, trampa de foco, Escape para cerrar, restauración del foco y contenido cerrado fuera de tabulación (`inert`).
 - Switches, selectores, steppers y slider de volumen con roles ARIA; sin botones anidados.
-- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. Los 29 temas cumplen AA (texto ≥4,5:1 sobre la tarjeta) y un test lo vigila (`npm run test:contrast`).
+- Ajustes de **texto grande** y **contraste reforzado** en Ajustes → Visual. En los 29 temas, el texto principal y secundario cumplen AA sobre la tarjeta efectiva (≥4,5:1, peor parada del fondo) y un test lo vigila (`npm run test:contrast`); no es una certificación AA de cada superficie y estado de la interfaz.
 - `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
 ### Rendimiento y sonido
 - Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; el catálogo de categorías (2.991 pares) y el motor de progresión también van diferidos y se precargan en reposo/revelado, fuera del arranque.
-- Bundle medido (2026-12-19, sobre `dist/`): arranque (entry + React + CSS) 519.076 B / 147.315 B gzip; el catálogo diferido pesa 204.395 B y el precache completo son 90 entradas (1.903.970 B, fuentes woff2 e iconos incluidos; el apple-touch-icon lo cachea iOS al instalar). El saneado de datos guardados no espera al catálogo: un manifiesto ligero (IDs, nombres y conteos) valida selección, favoritas, presets e historial al arrancar, y generar/reanudar una ronda espera a la carga con aviso si el chunk falla.
+- Precache medido tras el PR #54 (2026-12-20): 105 entradas / 2.312,81 KiB según el plugin PWA. El saneado de datos guardados no espera al catálogo: un manifiesto ligero (IDs, nombres y conteos) valida selección, favoritas, presets e historial al arrancar, y generar/reanudar una ronda espera a la carga con aviso si el chunk falla.
 - Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
 - **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.
-- Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin, pesos usados por los temas) y precacheadas: sin dependencia de Google Fonts en la primera carga ni sin conexión.
+- Fuentes auto-hospedadas vía `@fontsource` (subconjunto latin), sin dependencia de Google Fonts. Sora y las fuentes de tema van en el precache; Manrope, Plus Jakarta Sans, Figtree e Inter se cachean al elegirlas (CacheFirst), así que sin conexión y sin haberlas usado antes se ve la fuente de reserva.
 - Sonido sintetizado con WebAudio, sin archivos: ambiente generado opcional y efectos neutros idénticos para todos los roles. Solo suena tras un gesto y se pausa en segundo plano.
 
 ## PWA y uso sin conexión
 
-Entrevelo es instalable como PWA desde Ajustes → Sistema → «Instalar Entrevelo» (diálogo nativo en Android; instrucciones Compartir → Añadir a pantalla de inicio en iOS/iPadOS, con splash propio). El service worker precachea la app (JS, CSS, iconos y fuentes woff2) para funcionar sin conexión tras la primera visita, comprueba versiones nuevas cada hora y al volver a primer plano, y las actualizaciones se difieren: nunca recargan a mitad de partida; se aplican al volver a la pantalla de configuración. Si otra pestaña guarda datos, esta avisa sin pisar nada; un error de render muestra una pantalla neutra con recarga manual, sin spoilers.
+Entrevelo es instalable como PWA desde Ajustes → Sistema → «Instalar Entrevelo» (diálogo nativo en Android; instrucciones Compartir → Añadir a pantalla de inicio en iOS/iPadOS, con splash propio). El service worker precachea la app (JS, CSS, iconos y la mayoría de fuentes woff2; ver arriba) para funcionar sin conexión tras la primera visita, comprueba versiones nuevas cada hora y al volver a primer plano, y las actualizaciones se difieren: nunca recargan a mitad de partida; se aplican al volver a la pantalla de configuración. Si otra pestaña guarda datos, esta avisa sin pisar nada; un error de render muestra una pantalla neutra con recarga manual, sin spoilers.
 
 ## Datos
 
@@ -80,13 +80,13 @@ Requisitos: Node.js 18+ y npm.
 npm install
 npm run dev        # servidor de desarrollo (genera iconos PWA antes)
 npm run typecheck  # tsc --noEmit
-npm test           # cadena completa: 20 scripts (ver abajo)
+npm test           # cadena completa: 21 scripts (ver abajo)
 npm run build      # typecheck + build de producción con PWA
 npm run preview    # sirve el build de producción
 npm run simulate   # solo la simulación de balance
 ```
 
-Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`, `npm run test:performance`, `npm run test:fiesta`, `npm run test:pure`, `npm run test:combinaciones`, `npm run test:qa-interfaz`, `npm run test:accesibilidad`, `npm run test:catalogo`, `npm run test:pwa`, `npm run test:balance`, `npm run test:seguridad`, `npm run test:migracion`, `npm run test:interfaz`. La cadena `npm test` los ejecuta todos más `simulate`.
+Tests individuales: `npm run validate:categories`, `npm run test:integrity`, `npm run test:fase3`, `npm run test:fase4`, `npm run test:revision`, `npm run test:flows`, `npm run test:contrast`, `npm run test:performance`, `npm run test:fiesta`, `npm run test:pure`, `npm run test:combinaciones`, `npm run test:qa-interfaz`, `npm run test:accesibilidad`, `npm run test:catalogo`, `npm run test:pwa`, `npm run test:balance`, `npm run test:seguridad`, `npm run test:migracion`, `npm run test:interfaz`, `npm run test:dificultad`. La cadena `npm test` los ejecuta todos más `simulate`.
 
 Stack: React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + vite-plugin-pwa. Iconos Lucide. Los iconos PWA se generan en build (`scripts/generate-icons.mjs`), no se versionan binarios.
 

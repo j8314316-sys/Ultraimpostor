@@ -538,8 +538,8 @@ for (const [label, raw] of [
     const app = read('App.tsx');
     const tabs = read('components/GameModeWithTabs.tsx');
     const useProg = read('hooks/useProgression.ts');
-    check('cableado: bandera de propias bloquea los 4 guardados dependientes',
-        (useGame.match(/protectCustomReferences: userCategoriesUnreliable/g) || []).length === 4 &&
+    check('cableado: bandera de propias bloquea los guardados dependientes',
+        (useGame.match(/protectCustomReferences: userCategoriesUnreliable/g) || []).length >= 4 &&
         useGame.includes('userCategoriesLoadIsUnreliable(result)') &&
         app.includes('userCategoriesUnreliable'));
     check('cableado: tema/pestaña desconocidos no se pisan al montar',

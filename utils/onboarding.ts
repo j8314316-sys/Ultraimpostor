@@ -63,7 +63,7 @@ export const PROTOCOL_INFO: Record<string, ProtocolInfo> = {
         id: 'magistrado',
         name: 'Magistrado',
         short: 'Hay un alcalde civil que se anuncia en público y desempata.',
-        detail: 'Al terminar el revelado, en torno al 85 % de las rondas elegibles la app anuncia quién es el alcalde: todo el mundo sabe que es civil. Que no salga no significa nada (es ambiguo a propósito). Si vuestra votación empata, su voto cuenta doble para desempatar; no es un voto doble permanente. El debate sigue siendo vuestro, en la mesa.',
+        detail: 'Al terminar el revelado, en torno al 85 % de las rondas elegibles la app anuncia quién es el alcalde: todo el mundo sabe que es civil. Que no salga no demuestra nada, aunque hace algo más probable una ronda Troll si ese modo está activo. Si vuestra votación empata, su voto cuenta doble para desempatar; no es un voto doble permanente. El debate sigue siendo vuestro, en la mesa.',
     },
     renuncia: {
         id: 'renuncia',

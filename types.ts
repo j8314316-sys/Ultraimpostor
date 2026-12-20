@@ -436,6 +436,10 @@ export interface PendingRound {
     nexusMode: boolean;
     hintMode: boolean;
     memoryModeConfig?: MemoryModeConfig;
+    /** Compensación y selección vigentes al repartir: reanudar tras
+     *  cambiar ajustes en otra pestaña no cambia el contrato. */
+    vanguardiaCompensation?: VanguardiaCompensation;
+    selectedCategoryIds?: string[];
     rotationMode: boolean;
     explorerMode: boolean;
     /** Avances de rotación/explorador a aplicar solo al confirmar. */
