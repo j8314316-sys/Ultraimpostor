@@ -135,15 +135,19 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
 
 // --- Exportación sin la ronda sin descifrar: derivados podados ---
 {
-    const vault = (roleSequence, partners = []) => ({
-        metrics: {}, categoryDNA: { animales: { timesAsImpostor: 1, lastTimeAsImpostor: 999, affinityScore: 1 } },
+    const vault = (roleSequence, partners = [], metrics = {}) => ({
+        metrics, categoryDNA: { animales: { timesAsImpostor: 1, lastTimeAsImpostor: 999, affinityScore: 1 } },
         sequenceAnalytics: { roleSequence, lastImpostorPartners: partners, averageWaitTime: 0 },
     });
     const history = {
         roundCounter: 2, lastWords: ['Perro', 'Pizza'], lastCategories: ['animales', 'comida'],
         globalWordUsage: { 'animales|Perro': 1, 'comida|Pizza': 2 },
         categoryExhaustion: { animales: { usedWords: ['Perro', 'Gato'], totalWords: 10, lastReset: 0, cycleCount: 0 } },
-        playerStats: { ana: vault([true, false], ['luis']), luis: vault([false, true]), bea: vault([false]) },
+        playerStats: {
+            ana: vault([true, false], ['luis'], { totalSessions: 2, impostorRatio: 0.5, civilStreak: 0, quarantineRounds: 1 }),
+            luis: vault([false, true], [], { totalSessions: 2, impostorRatio: 0.5, civilStreak: 1, quarantineRounds: 0 }),
+            bea: vault([false]),
+        },
         pastImpostorIds: ['ana', 'bea'],
         matchLogs: [
             { id: 'r2', round: 2, word: 'Perro', category: 'Animales', categoryId: 'animales',
@@ -168,6 +172,15 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
     check('exportar sin descifrar: el historial real no se toca',
         history.lastWords[0] === 'Perro' && history.pastImpostorIds[0] === 'ana' &&
         history.playerStats.ana.sequenceAnalytics.roleSequence.length === 2);
+    check('exportar sin descifrar: métricas revertidas, sin cuarentena del impostor',
+        exported.roundCounter === 1 &&
+        exported.playerStats.ana.metrics.totalSessions === 1 &&
+        exported.playerStats.ana.metrics.impostorRatio === 0 &&
+        exported.playerStats.ana.metrics.civilStreak === 1 &&
+        exported.playerStats.ana.metrics.quarantineRounds === 0 &&
+        exported.playerStats.luis.metrics.totalSessions === 1 &&
+        exported.playerStats.luis.metrics.impostorRatio === 1 &&
+        exported.playerStats.luis.metrics.civilStreak === 0);
     check('sin ronda que excluir: historial intacto',
         historyWithoutRound(history, null).matchLogs.length === 2);
 }

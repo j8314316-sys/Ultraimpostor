@@ -59,7 +59,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
 
     const stats = useMemo(() => {
         const vaults = Object.values(gameState.history.playerStats || {});
-        // Rondas jugadas = rondas confirmadas, no la suma de sesiones
+        // Rondas repartidas = rondas confirmadas, no la suma de sesiones
         // por persona (eso contaba cada ronda una vez por jugador).
         const totalRounds = gameState.history.roundCounter || 0;
         const eligible = vaults.filter(
@@ -140,7 +140,7 @@ export const StatsSection: React.FC<StatsSectionProps> = ({ gameState, theme, se
             <ContentCard theme={theme}>
                 <div className="grid grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl border col-span-2 flex justify-between items-center" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>
-                        <span className="text-[11px] " style={{ color: theme.sub }}>Rondas jugadas</span>
+                        <span className="text-[11px] " style={{ color: theme.sub }}>Rondas repartidas</span>
                         <span className="text-xl font-black" style={{ color: theme.text }}>{stats.totalRounds}</span>
                     </div>
                     <div className="p-3 rounded-xl border flex flex-col gap-1" style={{ backgroundColor: 'rgba(255,255,255,0.02)', borderColor: withAlpha(theme.border, '40') }}>

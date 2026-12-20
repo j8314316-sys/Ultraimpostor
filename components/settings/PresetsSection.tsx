@@ -10,7 +10,7 @@ interface PresetsSectionProps {
     presets: SettingsPreset[];
     /** Configuración actual, para resumen e indicador de perfil activo. */
     currentSettings?: GameState['settings'];
-    onSave: (name: string) => boolean | void;
+    onSave: (name: string) => 'saved' | 'session' | 'rejected' | void;
     onLoad: (id: string) => { droppedCategories: number; fellBackToAll: boolean } | null | void;
     onDelete: (id: string) => void;
     theme: ThemeConfig;
@@ -106,12 +106,14 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
             return;
         }
         const saved = onSave(name);
-        if (saved === false) {
+        if (saved === 'rejected') {
             setMessage('No se pudo guardar el perfil (nombre duplicado o máximo alcanzado).');
             return;
         }
         setNewName('');
-        setMessage(`Perfil «${name}» guardado con la configuración actual.`);
+        setMessage(saved === 'session'
+            ? `Perfil «${name}» creado solo en esta sesión: no se pudo guardar en el dispositivo.`
+            : `Perfil «${name}» guardado con la configuración actual.`);
     };
 
     const confirmLoad = presets.find(preset => preset.id === confirmLoadId) || null;

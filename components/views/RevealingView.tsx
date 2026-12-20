@@ -34,8 +34,8 @@ interface Props {
     onRenunciaRoleSeen: () => void;
     onArchitectConfirm: (selection: { categoryName: string, wordPair: CategoryData }) => void;
     onArchitectRegenerate: () => void;
-    onSifonDecision: (decision: SifonDecision, expectedActivePlayerId?: string) => void;
-    onPrismaDecision: (decision: PrismaDecision, expectedActivePlayerId?: string) => void;
+    onSifonDecision: (decision: SifonDecision, expectedActivePlayerId: string) => void;
+    onPrismaDecision: (decision: PrismaDecision, expectedActivePlayerId: string) => void;
     architectOptions: [{ categoryName: string, wordPair: CategoryData }, { categoryName: string, wordPair: CategoryData }] | null;
     onAbandonRound?: () => void;
     architectRegenCount: number;
@@ -153,7 +153,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     }, [decisionHidden, firstGateOpen, transitionName]);
     const isParty = gameState.settings.partyMode;
     const discreetMode = gameState.settings.discreetRevealMode ?? true;
-    const isMemoryMode = gameState.settings.memoryModeConfig?.enabled;
+    const isMemoryMode = (gameState.pendingRound?.memoryModeConfig ?? gameState.settings.memoryModeConfig)?.enabled;
     const currentPlayer = gameState.gameData[gameState.currentPlayerIndex];
     const isLastPlayer = gameState.currentPlayerIndex === gameState.gameData.length - 1;
 
@@ -208,7 +208,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             sifonActiveId: gameState.sifonData?.activePlayerId,
             prismaActiveId: gameState.prismaData?.activePlayerId,
             prismaLite: gameState.prismaData?.isLite,
-            memoryEnabled: gameState.settings.memoryModeConfig?.enabled,
+            memoryEnabled: (gameState.pendingRound?.memoryModeConfig ?? gameState.settings.memoryModeConfig)?.enabled,
         // Memoria se explica en setup: durante la memorización no se
         // interrumpe con texto.
         }).filter(id => id !== 'memory')
@@ -300,7 +300,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             impostorCount={impostorCount}
             hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
             hasNextCandidate={getNextSifonCandidate(gameState.gameData, gameState.currentPlayerIndex) !== null}
-            onDecision={(decision) => onSifonDecision(decision, gameState.sifonData?.activePlayerId)}
+            onDecision={(decision) => gameState.sifonData && onSifonDecision(decision, gameState.sifonData.activePlayerId)}
         />
     ) : null;
 
@@ -315,7 +315,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
             theme={theme}
             isLite={gameState.prismaData?.isLite}
             hintCount={gameState.pendingRound ? realHints(gameState.pendingRound.wordPair).length : 2}
-            onDecision={(decision) => onPrismaDecision(decision, gameState.prismaData?.activePlayerId)}
+            onDecision={(decision) => gameState.prismaData && onPrismaDecision(decision, gameState.prismaData.activePlayerId)}
         />
     ) : null;
 
@@ -388,7 +388,7 @@ export const RevealingView: React.FC<Props> = React.memo(({
     const standardCard = isMemoryMode ? (
         <MemoryRevealCard
             player={currentPlayer}
-            memoryConfig={gameState.settings.memoryModeConfig}
+            memoryConfig={gameState.pendingRound?.memoryModeConfig ?? gameState.settings.memoryModeConfig}
             theme={theme}
             decisionContent={decisionContent}
             decisionStretched={decisionStretched}

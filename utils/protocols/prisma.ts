@@ -34,11 +34,11 @@ export const applyPrismaDecision = (
     gameData: GamePlayer[],
     prismaData: PrismaData,
     wordPair: CategoryData,
-    playerStats?: Record<string, InfinityVault>,
-    designatedStarter?: string,
-    _paranoiaLevel?: number,
-    last3Logs?: MatchLog[],
-    expectedActivePlayerId?: string
+    playerStats: Record<string, InfinityVault> | undefined,
+    designatedStarter: string | undefined,
+    _paranoiaLevel: number | undefined,
+    last3Logs: MatchLog[] | undefined,
+    expectedActivePlayerId: string
 ): { updatedGameData: GamePlayer[]; updatedPrismaData: PrismaData } => {
     // Idempotencia: una decisión ya resuelta no se reaplica.
     if (!shouldApplyDecision(prismaData.decision, prismaData.activePlayerId, expectedActivePlayerId)) {

@@ -166,7 +166,7 @@ export const applyRenunciaDecision = (
     const candidateId = renunciaData.candidatePlayerId;
 
     // Idempotencia: una decisión ya resuelta no se reaplica.
-    if (!shouldApplyDecision(renunciaData.decision, candidateId)) {
+    if (!shouldApplyDecision(renunciaData.decision, candidateId, candidateId)) {
         return {
             updatedGameData: gameData,
             updatedRenunciaData: renunciaData,

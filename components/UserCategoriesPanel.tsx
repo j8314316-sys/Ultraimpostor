@@ -24,6 +24,7 @@ interface Props {
         errors: ImportEntryError[];
         warnings: string[];
         persisted?: boolean;
+        enteredSelection?: string[];
     }>;
     onExportText: () => string;
 }
@@ -204,7 +205,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         busyRef.current = true;
         setBusy(true);
         try {
-        const { report, errors: importErrors, warnings: importWarnings, persisted } = await onImport(text);
+        const { report, errors: importErrors, warnings: importWarnings, persisted, enteredSelection } = await onImport(text);
         const lines: string[] = [];
         if (report.created.length > 0) {
             lines.push(`Creadas: ${report.created.join(', ')}.`);
@@ -219,6 +220,9 @@ export const UserCategoriesPanel: React.FC<Props> = ({
             lines.push(`⚠ ${error.name ? `«${error.name}»` : `Entrada ${error.index + 1}`}: ${error.message}`);
         }
         lines.push(...importWarnings.map(w => `· ${w}`));
+        if (enteredSelection && enteredSelection.length > 0) {
+            lines.push(`Entran en juego: ${enteredSelection.join(', ')}.`);
+        }
         // Tope de líneas: una importación al límite puede generar
         // miles de avisos y volcarlos enteros congelaba el panel.
         const MAX_NOTICE_LINES = 30;
@@ -326,7 +330,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                 <button
                                     type="button"
                                     onClick={() => startEdit(category)}
-                                    disabled={showForm}
+                                    disabled={showForm || busy}
                                     aria-label={showForm ? `Editar ${category.name}: cierra el formulario primero` : `Editar ${category.name}`}
                                     className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform disabled:opacity-40"
                                     style={{ borderColor: theme.border, color: theme.sub }}
@@ -376,7 +380,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
                                                     { onlyIfFocusLost: true });
                                             }, CONFIRM_WINDOW_MS);
                                         }}
-                                        disabled={showForm}
+                                        disabled={showForm || busy}
                                         data-delete-category={category.id}
                                         aria-label={showForm ? `Borrar ${category.name}: cierra el formulario primero` : `Borrar ${category.name}`}
                                         className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl border active:scale-95 transition-transform disabled:opacity-40"

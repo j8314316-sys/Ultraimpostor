@@ -76,7 +76,7 @@ interface Props {
     setVolume?: (v: number) => void;
     onOpenHowToPlay?: () => void;
     settingsPresets?: SettingsPreset[];
-    onSaveSettingsPreset?: (name: string) => void;
+    onSaveSettingsPreset?: (name: string) => 'saved' | 'session' | 'rejected' | void;
     onLoadSettingsPreset?: (id: string) => { droppedCategories: number; fellBackToAll: boolean } | null | void;
     onDeleteSettingsPreset?: (id: string) => void;
     // Fase 3: presets de experiencia, categorías propias, onboarding

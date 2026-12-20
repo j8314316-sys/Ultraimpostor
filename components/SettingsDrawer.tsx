@@ -34,7 +34,7 @@ interface Props {
     setVolume?: (v: number) => void;
     isInline?: boolean;
     settingsPresets: SettingsPreset[];
-    onSaveSettingsPreset: (name: string) => boolean | void;
+    onSaveSettingsPreset: (name: string) => 'saved' | 'session' | 'rejected' | void;
     onLoadSettingsPreset: (id: string) => { droppedCategories: number; fellBackToAll: boolean } | null | void;
     onDeleteSettingsPreset: (id: string) => void;
 }

@@ -1066,8 +1066,32 @@ ok(read('components/progression/PlayerProfileView.tsx').includes('max-h-[52dvh] 
     'ficha: héroe desplazable con texto grande y bloqueados legibles sin opacidad');
 ok(read('hooks/useGameState.ts').includes('validHints.includes(selectedHint)')
     && read('hooks/useGameState.ts').indexOf('resolveCategoryId(selection.categoryName')
-        < read('hooks/useGameState.ts').indexOf('claimDecision(`arquitecto:'),
-    'decisiones: Oráculo solo pistas reales y Arquitecto valida antes de reclamar');
+        < read('hooks/useGameState.ts').indexOf('claimDecision(`arquitecto:')
+    && read('hooks/useGameState.ts').includes('pending.architectOptions ?? []')
+    && read('hooks/useGameState.ts').indexOf('if (!isOffered) return;')
+        < read('hooks/useGameState.ts').indexOf('claimDecision(`arquitecto:')
+    && read('utils/protocols/decisionGuard.ts').includes('expectedActivePlayerId: string')
+    && !read('hooks/useGameState.ts').includes('expectedActivePlayerId ??'),
+    'decisiones: Oráculo/Arquitecto validan la oferta e identidad obligatoria en cascada');
+ok(read('hooks/useGameState.ts').includes('userCategoriesRef.current')
+    && read('hooks/useGameState.ts').includes("return result.ok ? 'saved' : 'session';")
+    && read('components/UserCategoriesPanel.tsx').includes('Entran en juego:')
+    && read('components/settings/PresetsSection.tsx').includes('solo en esta sesión'),
+    'datos: perfil honesto, categorías sin clausura vieja e importación anunciada');
+ok(read('types.ts').includes('selectedCategoryIds?: string[]')
+    && read('components/views/RevealingView.tsx').includes('pendingRound?.memoryModeConfig ??')
+    && read('hooks/useGameState.ts').includes('pending.vanguardiaCompensation ??'),
+    'restauración: la ronda conserva Memoria, compensación y selección del reparto');
+{
+    const pkg = JSON.parse(read('package.json'));
+    const chain = pkg.scripts.test.split(' && ').length;
+    ok(read('README.md').includes(`cadena completa: ${chain} scripts`)
+        && read('README.md').includes('npm run test:dificultad')
+        && read('components/manual/manualData.ts').includes('favorecen el nivel pedido')
+        && read('components/manual/manualData.ts').includes('en altavoz la oirá la mesa')
+        && !read('utils/onboarding.ts').includes('no significa nada'),
+        'textos veraces: README/manifiesto, dificultad ponderada, lector y Magistrado');
+}
 ok(read('components/Background.tsx').includes("attributeFilter: ['data-motion']")
     && read('components/Background.tsx').includes('performanceMode, reducedMotion'),
     'fondo: movimiento reducido en caliente para el canvas montado');

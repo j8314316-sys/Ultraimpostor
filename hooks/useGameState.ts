@@ -535,7 +535,15 @@ export const useGameState = () => {
             },
         });
     });
-    const [userCategories, setUserCategories] = useState<UserCategory[]>(initialUserCategories);
+    const [userCategories, setUserCategoriesState] = useState<UserCategory[]>(initialUserCategories);
+    // Espejo síncrono: tras esperar el catálogo diferido, una
+    // mutación solapada (borrar durante una importación en la
+    // primera carga) no debe resucitar desde la clausura vieja.
+    const userCategoriesRef = useRef(userCategories);
+    const setUserCategories = useCallback((next: UserCategory[]) => {
+        userCategoriesRef.current = next;
+        setUserCategoriesState(next);
+    }, []);
     // Conjuntos de categorías en fuente única: modal e inline ya no
     // tienen fotos separadas que puedan pisarse al cambiar de layout.
     const [categoryPresets, setCategoryPresets] = useState<CategoryPreset[]>(() => {
@@ -974,21 +982,30 @@ export const useGameState = () => {
      * nombre está vacío, duplicado (sin acentos/mayúsculas) o ya hay
      * 50 perfiles: nunca se borra el más antiguo en silencio.
      */
-    const saveSettingsPreset = useCallback((name: string): boolean => {
+    const saveSettingsPreset = useCallback((
+        name: string
+    ): 'saved' | 'session' | 'rejected' => {
         const trimmed = truncateText(name.trim(), 40);
-        if (!trimmed) return false;
-        if (settingsPresets.length >= 50) return false;
+        if (!trimmed) return 'rejected';
+        if (settingsPresets.length >= 50) return 'rejected';
         const key = normalizePlayerName(trimmed);
         if (settingsPresets.some(preset => normalizePlayerName(preset.name) === key)) {
-            return false;
+            return 'rejected';
         }
-        setSettingsPresets(prev => [...prev, {
+        const next = [...settingsPresets, {
             id: createPlayerId(),
             name: trimmed,
             settings: stateRef.current.settings,
             createdAt: Date.now(),
-        }]);
-        return true;
+        }];
+        // Persistencia comprobada antes de anunciar «guardado»,
+        // como en categorías propias: con cuota o referencias
+        // protegidas el perfil queda solo en esta sesión.
+        const result = saveVersioned(STORAGE_KEY_PRESETS, next, {
+            protectCustomReferences: userCategoriesUnreliable,
+        });
+        setSettingsPresets(next);
+        return result.ok ? 'saved' : 'session';
     }, [settingsPresets]);
 
     const loadSettingsPreset = useCallback((presetId: string):
@@ -1326,14 +1343,14 @@ export const useGameState = () => {
         const pending = prev.pendingRound;
         if (!pending || pending.architectRegenCount >= 3) return;
         const options = generateArchitectOptions(
-            prev.settings.selectedCategories,
+            pending.selectedCategoryIds ?? prev.settings.selectedCategories,
             prev.history,
             [...pending.architectOfferedWords, pending.initialWordPair.civ],
             [
-                ...(prev.settings.explorerMode ? (prev.history.explorerDeck || []) : []),
-                ...(prev.settings.rotationMode
+                ...(pending.explorerMode ? (prev.history.explorerDeck || []) : []),
+                ...(pending.rotationMode
                     ? [nextRotationCategory(
-                        prev.settings.selectedCategories, prev.history,
+                        pending.selectedCategoryIds ?? prev.settings.selectedCategories, prev.history,
                         prev.settings.favoriteCategories || [])].filter(
                         (c): c is string => !!c)
                     : []),
@@ -1362,6 +1379,17 @@ export const useGameState = () => {
         if (!pending) return;
         const categoryId = resolveCategoryId(selection.categoryName, CATEGORY_ID_SET);
         if (!categoryId) return;
+        // Solo vale una de las dos opciones ofrecidas en esta ronda:
+        // una selección obsoleta (regeneradas las opciones) o
+        // inventada no debe quemar una palabra no ofrecida ni
+        // saltarse enfriamiento/dificultad. Se valida antes de
+        // reclamar la clave para no bloquear la elección buena.
+        const offered = pending.architectOptions ?? [];
+        const isOffered = offered.some(option =>
+            resolveCategoryId(option.categoryName, CATEGORY_ID_SET) === categoryId &&
+            option.wordPair.civ === selection.wordPair.civ &&
+            option.wordPair.imp === selection.wordPair.imp);
+        if (!isOffered) return;
         if (!claimDecision(`arquitecto:${pending.id}`)) return;
 
         // Palabra finalmente elegida; la provisional no se quema.
@@ -1369,8 +1397,8 @@ export const useGameState = () => {
             hintMode: pending.hintMode,
             memoryModeConfig: pending.memoryModeConfig,
             oracleHint: pending.oracleHint,
-            vanguardiaCompensation: prev.settings.vanguardiaCompensation,
-            selectedCategoryIds: prev.settings.selectedCategories,
+            vanguardiaCompensation: pending.vanguardiaCompensation ?? prev.settings.vanguardiaCompensation,
+            selectedCategoryIds: pending.selectedCategoryIds ?? prev.settings.selectedCategories,
         });
 
         let oracleSetup = prev.oracleSetup;
@@ -1435,7 +1463,7 @@ export const useGameState = () => {
         // Extra de Vanguardia sorteada (no la primera del catálogo)
         // y solo con la compensación de segunda pista; con categoría
         // excluida el iniciador conserva su pista compartida.
-        const extraHint = prev.settings.vanguardiaCompensation === 'excluded_category'
+        const extraHint = (pending.vanguardiaCompensation ?? prev.settings.vanguardiaCompensation) === 'excluded_category'
             ? undefined
             : pickOracleExtraHint(realHints(pending.wordPair), selectedHint);
         // Categoría sin pistas: el Oráculo solo continuó, no eligió
@@ -1492,7 +1520,7 @@ export const useGameState = () => {
         const prev = stateRef.current;
         const pending = prev.pendingRound;
         if (!prev.renunciaData || !pending) return;
-        if (!shouldApplyDecision(prev.renunciaData.decision, prev.renunciaData.candidatePlayerId)) return;
+        if (!shouldApplyDecision(prev.renunciaData.decision, prev.renunciaData.candidatePlayerId, prev.renunciaData.candidatePlayerId)) return;
         if (!claimDecision(`renuncia:${pending.id}:${prev.renunciaData.candidatePlayerId}`)) return;
 
         const candidateRevealIndex = prev.gameData.findIndex(
@@ -1537,10 +1565,10 @@ export const useGameState = () => {
         });
     }, [setGameState]);
 
-    const handleSifonDecision = useCallback((decision: SifonDecision, expectedActivePlayerId?: string) => {
+    const handleSifonDecision = useCallback((decision: SifonDecision, expectedActivePlayerId: string) => {
         const prev = stateRef.current;
         const pending = prev.pendingRound;
-        const activeId = expectedActivePlayerId ?? prev.sifonData?.activePlayerId;
+        const activeId = expectedActivePlayerId;
         if (!prev.sifonData || !pending || !activeId) return;
         if (!shouldApplyDecision(prev.sifonData.decision, prev.sifonData.activePlayerId, activeId)) return;
         if (!claimDecision(`sifon:${pending.id}:${activeId}`)) return;
@@ -1554,10 +1582,10 @@ export const useGameState = () => {
         setGameState({ ...prev, gameData: updatedGameData, sifonData: updatedSifonData });
     }, [claimDecision, setGameState]);
 
-    const handlePrismaDecision = useCallback((decision: PrismaDecision, expectedActivePlayerId?: string) => {
+    const handlePrismaDecision = useCallback((decision: PrismaDecision, expectedActivePlayerId: string) => {
         const prev = stateRef.current;
         const pending = prev.pendingRound;
-        const activeId = expectedActivePlayerId ?? prev.prismaData?.activePlayerId;
+        const activeId = expectedActivePlayerId;
         if (!prev.prismaData || !pending || !activeId) return;
         if (!shouldApplyDecision(prev.prismaData.decision, prev.prismaData.activePlayerId, activeId)) return;
         if (!claimDecision(`prisma:${pending.id}:${activeId}`)) return;
@@ -1777,9 +1805,9 @@ export const useGameState = () => {
     const userCategoryContext = useCallback((editingId?: string) => ({
         canonicalNames: CANONICAL_NAMES,
         canonicalPairKeys: getCanonicalPairKeys(),
-        existing: userCategories,
+        existing: userCategoriesRef.current,
         editingId,
-    }), [userCategories]);
+    }), []);
 
     /**
      * Crea o edita una categoría propia. Devuelve errores/avisos.
@@ -1797,11 +1825,12 @@ export const useGameState = () => {
         persisted?: boolean;
     }> => {
         await loadCategoryCatalog();
+        const currentCategories = userCategoriesRef.current;
         const validation = validateUserCategory(input, userCategoryContext(editingId));
         if (!validation.value) {
             return { ok: false, errors: validation.errors, warnings: validation.warnings };
         }
-        if (!editingId && userCategories.length >= MAX_USER_CATEGORIES) {
+        if (!editingId && currentCategories.length >= MAX_USER_CATEGORIES) {
             return {
                 ok: false,
                 errors: [`Ya tienes ${MAX_USER_CATEGORIES} categorías propias (el máximo).`],
@@ -1812,13 +1841,13 @@ export const useGameState = () => {
         let id = editingId;
         let nextCategories: UserCategory[];
         if (editingId) {
-            nextCategories = userCategories.map(c => c.id === editingId
+            nextCategories = currentCategories.map(c => c.id === editingId
                 ? { ...c, name: validation.value!.name, pairs: validation.value!.pairs, updatedAt: now }
                 : c);
         } else {
             id = createUserCategoryId(
                 validation.value.name,
-                new Set(userCategories.map(c => c.id))
+                new Set(currentCategories.map(c => c.id))
             );
             const created: UserCategory = {
                 id: id as string,
@@ -1827,7 +1856,7 @@ export const useGameState = () => {
                 createdAt: now,
                 updatedAt: now,
             };
-            nextCategories = [...userCategories, created];
+            nextCategories = [...currentCategories, created];
         }
         // Guardado comprobado ANTES de anunciar éxito: si no cabe,
         // la categoría queda en esta sesión y el panel conserva el
@@ -1851,10 +1880,10 @@ export const useGameState = () => {
             }
         }
         return { ok: true, errors: [], warnings: validation.warnings, id, persisted };
-    }, [setGameState, userCategories, userCategoryContext]);
+    }, [setGameState, setUserCategories, userCategoryContext]);
 
     const deleteUserCategory = useCallback((id: string): boolean => {
-        const nextCategories = userCategories.filter(c => c.id !== id);
+        const nextCategories = userCategoriesRef.current.filter(c => c.id !== id);
         const persisted = persistUserCategories(nextCategories);
         setUserCategories(nextCategories);
         // Los conjuntos se podan aquí, no en el efecto del selector:
@@ -1895,14 +1924,15 @@ export const useGameState = () => {
             };
         });
         return persisted;
-    }, [setGameState, mirrorSealedHistory, userCategories]);
+    }, [setGameState, mirrorSealedHistory, setUserCategories]);
 
     const importUserCategories = useCallback(async (text: string) => {
         // Como al crear: aviso de pares duplicados con catálogo
         // cargado; sin chunk, la importación sigue igual.
         await loadCategoryCatalog();
         const parsed = parseUserCategoriesImport(text, userCategoryContext());
-        const { categories, report } = mergeUserCategories(userCategories, parsed.inputs);
+        const { categories, report } = mergeUserCategories(userCategoriesRef.current, parsed.inputs);
+        const enteredSelection: string[] = [];
         let persisted = true;
         if (parsed.inputs.length > 0) {
             persisted = persistUserCategories(categories);
@@ -1916,6 +1946,9 @@ export const useGameState = () => {
                     .map(c => c.id)
                     .filter(id => !prev.settings.selectedCategories.includes(id));
                 if (importedIds.length > 0) {
+                    enteredSelection.push(...categories
+                        .filter(c => importedIds.includes(c.id))
+                        .map(c => c.name));
                     setGameState({
                         ...prev,
                         settings: {
@@ -1929,12 +1962,12 @@ export const useGameState = () => {
                 }
             }
         }
-        return { report, errors: parsed.errors, warnings: parsed.warnings, persisted };
-    }, [setGameState, userCategories, userCategoryContext]);
+        return { report, errors: parsed.errors, warnings: parsed.warnings, persisted, enteredSelection };
+    }, [setGameState, setUserCategories, userCategoryContext]);
 
     const exportUserCategoriesText = useCallback(
-        (): string => exportUserCategories(userCategories),
-        [userCategories]
+        (): string => exportUserCategories(userCategoriesRef.current),
+        []
     );
 
     // --- Onboarding contextual (Fase 3) ---
