@@ -137,6 +137,7 @@ const ENUM_KEYS: Record<string, readonly string[]> = {
     // (revisión general 2026-12-19).
     uiFont: ['sora', 'manrope', 'jakarta', 'figtree', 'inter'],
     shuffleAnimation: ['sealed', 'orbit', 'illusionist', 'dossier', 'none'],
+    starterAnimation: ['veil', 'spotlight', 'seal', 'none'],
     materialScheme: ['auto', 'light', 'dark'],
 };
 

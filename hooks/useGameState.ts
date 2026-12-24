@@ -147,6 +147,7 @@ export const DEFAULT_SETTINGS: GameState['settings'] = {
     passPhoneMode: true,
     shuffleEnabled: false,
     shuffleAnimation: 'none',
+    starterAnimation: 'none',
     impostorEffects: true,
     revealMethod: 'hold',
     swipeSensitivity: 'medium',
