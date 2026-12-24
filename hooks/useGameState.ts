@@ -60,6 +60,7 @@ import {
     undoExperiencePreset,
 } from '../utils/experiencePresets';
 import { resolveCategoryId, resolveCategoryIds } from '../utils/categoryId';
+import { planImportSelection } from '../utils/importSelection';
 import { calculatePartyIntensity } from '../utils/partyLogic';
 import { shuffleArray } from '../utils/utils/helpers';
 import {
@@ -109,6 +110,16 @@ import {
     sealedRoundIdOf,
     withSealedProgressions,
 } from '../utils/historyPreview';
+import {
+    DebateClockState,
+    NeutralDebateState,
+    buildRestoredDebateGameData,
+    clearNeutralDebate,
+    debateDisplaySettingsOf,
+    isNeutralDebateCurrent,
+    loadNeutralDebate,
+    saveNeutralDebate,
+} from '../utils/debateRestore';
 
 /**
  * Ajustes de fábrica. Se exporta para que la sección Sistema
@@ -242,7 +253,7 @@ export const savePerfSnapshot = (snapshot: PerfSnapshot | null): void => {
 };
 
 const CANONICAL_NAMES = Object.values(CANONICAL_CATEGORY_NAMES);
-// Perezoso: normalizar los 2.991 pares al cargar el módulo costaba
+// Perezoso: normalizar los 3.031 pares al cargar el módulo costaba
 // en cada arranque y solo hace falta al validar/importar categorías
 // propias. Se construye una vez, la primera vez que se pide CON el
 // catálogo cargado (crear/importar esperan a loadCategoryCatalog);
@@ -487,17 +498,52 @@ const loadRestoredRound = (): InProgressRound | null => {
     }
     return round;
 };
+const initialRestoredRound = loadRestoredRound();
+
+// Debate neutro restaurado (lote A): solo si no hay revelado en
+// curso, la copia sigue siendo la última ronda confirmada y continúa
+// sellada sin descifrar. La pantalla que se restaura es la neutra
+// (quién empieza, reloj, «Descifrar»); el reparto se reconstruye en
+// memoria desde el log ya guardado y no se enseña hasta descifrar,
+// con la foto sellada mandando en toda superficie visible. Una
+// copia obsoleta se retira para que no resucite más tarde.
+const initialNeutralDebate = ((): {
+    debate: NeutralDebateState;
+    gameData: NonNullable<ReturnType<typeof buildRestoredDebateGameData>>;
+} | null => {
+    const { debate, futureVersion } = loadNeutralDebate();
+    if (!debate) return null;
+    const gameData = !initialRestoredRound &&
+        isNeutralDebateCurrent(debate, initialHistory)
+        ? buildRestoredDebateGameData(debate, initialHistory.matchLogs[0])
+        : null;
+    if (!gameData) {
+        if (!futureVersion) clearNeutralDebate();
+        return null;
+    }
+    return { debate, gameData };
+})();
 
 const INITIAL_STATE: GameState = {
-    phase: 'setup',
-    players: withProfileIds(initialSession.players),
-    gameData: [],
-    impostorCount: initialSession.impostorCount,
+    phase: initialNeutralDebate ? 'results' : 'setup',
+    players: initialNeutralDebate
+        ? initialNeutralDebate.debate.players
+        : withProfileIds(initialSession.players),
+    gameData: initialNeutralDebate?.gameData ?? [],
+    impostorCount: initialNeutralDebate
+        ? initialNeutralDebate.debate.impostorCount
+        : initialSession.impostorCount,
     currentPlayerIndex: 0,
-    startingPlayer: '',
-    isTrollEvent: false,
-    trollScenario: null,
-    isArchitectRound: false,
+    startingPlayer: initialNeutralDebate?.debate.startingPlayer ?? '',
+    isTrollEvent: initialNeutralDebate
+        ? !!initialHistory.matchLogs[0]?.isTroll
+        : false,
+    trollScenario: initialNeutralDebate
+        ? (initialHistory.matchLogs[0]?.trollScenario as GameState['trollScenario']) ?? null
+        : null,
+    isArchitectRound: initialNeutralDebate
+        ? !!initialHistory.matchLogs[0]?.architect
+        : false,
     history: {
         ...initialHistory,
         setupStartTime: Date.now(),
@@ -514,7 +560,12 @@ const INITIAL_STATE: GameState = {
         forceImpostorIds: [],
         roundWasForced: false,
     },
-    partyState: { intensity: 'aperitivo', consecutiveHardcoreRounds: 0, isHydrationLocked: false, sessionPartyRounds: 0 },
+    partyState: {
+        intensity: 'aperitivo',
+        consecutiveHardcoreRounds: 0,
+        isHydrationLocked: initialNeutralDebate?.debate.hydrationLocked ?? false,
+        sessionPartyRounds: initialNeutralDebate?.debate.partySessionRounds ?? 0,
+    },
     theme: 'luminous',
     pendingRound: null,
 };
@@ -554,7 +605,17 @@ export const useGameState = () => {
     const [gameState, setGameStateRaw] = useState<GameState>(INITIAL_STATE);
     const [sealedPreview, setSealedPreviewRaw] =
         useState<SealedRoundPreview | null>(initialSealedPreview);
-    const [restoredRound, setRestoredRoundRaw] = useState<InProgressRound | null>(() => loadRestoredRound());
+    const [restoredRound, setRestoredRoundRaw] = useState<InProgressRound | null>(initialRestoredRound);
+    // Debate neutro vigente (confirmado sin descifrar): datos de mesa
+    // sin roles, para restaurar la pantalla al recargar y para que
+    // resultados pinte con los ajustes congelados de la ronda.
+    const [neutralDebate, setNeutralDebateRaw] =
+        useState<NeutralDebateState | null>(initialNeutralDebate?.debate ?? null);
+    const neutralDebateRef = useRef(neutralDebate);
+    const setNeutralDebate = useCallback((debate: NeutralDebateState | null) => {
+        neutralDebateRef.current = debate;
+        setNeutralDebateRaw(debate);
+    }, []);
     // Espejo síncrono: reanudar espera al catálogo y al volver debe
     // poder comprobar si la mesa descartó la ronda mientras tanto.
     const restoredRoundRef = useRef(restoredRound);
@@ -593,11 +654,19 @@ export const useGameState = () => {
     }, []);
     /** Desella (descifrar, empezar otra, importar/resetear). Con
      *  roundId solo desella si es esa ronda: un aviso tardío de una
-     *  ronda anterior no debe destapar la vigente. */
-    const clearSealedPreview = useCallback((roundId?: string) => {
+     *  ronda anterior no debe destapar la vigente. La copia neutra
+     *  del debate cae con el sellado; al descifrar se conserva solo
+     *  en memoria (keepDebateInMemory) para que el resumen siga
+     *  pintando con los ajustes congelados, sin resucitar al recargar. */
+    const clearSealedPreview = useCallback((
+        roundId?: string,
+        keepDebateInMemory = false
+    ) => {
         if (roundId && sealedPreviewRef.current?.roundId !== roundId &&
             sealedRoundIdOf(stateRef.current.history) !== roundId) return;
         clearSealedRoundPreview();
+        clearNeutralDebate();
+        if (!keepDebateInMemory) setNeutralDebate(null);
         setSealedPreview(null);
         // La marca atómica cae con la foto: descifrar o empezar otra
         // cierra la ronda también en el historial persistido.
@@ -607,7 +676,7 @@ export const useGameState = () => {
                 history: { ...prev.history, sealedRoundId: undefined },
             }));
         }
-    }, [setSealedPreview, setGameState]);
+    }, [setSealedPreview, setGameState, setNeutralDebate]);
     /** La progresión en memoria anterior a evaluar sustituye a la de
      *  disco capturada al confirmar (puede ir por detrás). */
     const attachSealedProgressions = useCallback((
@@ -1647,6 +1716,40 @@ export const useGameState = () => {
         const sessionPartyRounds = prev.settings.partyMode
             ? (prev.partyState.sessionPartyRounds ?? 0) + 1
             : (prev.partyState.sessionPartyRounds ?? 0);
+        const hydrationLocked = prev.settings.partyMode &&
+            sessionPartyRounds % 5 === 0;
+        // Debate neutro (lote A): copia de mesa sin palabra ni roles
+        // para restaurar quién empieza/reloj/«Descifrar» si la app
+        // se recarga en el debate. Solo en confirmación real: un
+        // duplicado no reinicia el reloj. Si no cabe en disco, el
+        // debate de esta sesión sigue igual y la foto sellada
+        // protege la recarga como hasta ahora.
+        if (!result.alreadyConfirmed && result.log?.id === pending.id) {
+            const debate: NeutralDebateState = {
+                roundId: pending.id,
+                startingPlayer: prev.startingPlayer,
+                players: prev.players.map(player => ({
+                    id: player.id,
+                    name: player.name,
+                    ...(player.avatarIdx !== undefined
+                        ? { avatarIdx: player.avatarIdx }
+                        : {}),
+                    ...(player.profileId ? { profileId: player.profileId } : {}),
+                })),
+                impostorCount: prev.impostorCount,
+                clock: {
+                    accumulatedSeconds: 0,
+                    startedAt: Date.now(),
+                    manuallyPaused: false,
+                },
+                displaySettings: debateDisplaySettingsOf(prev.settings),
+                partySessionRounds: sessionPartyRounds,
+                hydrationLocked,
+                createdAt: Date.now(),
+            };
+            saveNeutralDebate(debate);
+            setNeutralDebate(debate);
+        }
         setGameState({
             ...prev,
             gameData: finalGameData ?? prev.gameData,
@@ -1659,11 +1762,27 @@ export const useGameState = () => {
             partyState: {
                 ...prev.partyState,
                 sessionPartyRounds,
-                isHydrationLocked: prev.settings.partyMode && sessionPartyRounds % 5 === 0,
+                isHydrationLocked: hydrationLocked,
             },
         });
         return true;
-    }, [setGameState, setSealedPreview]);
+    }, [setGameState, setSealedPreview, setNeutralDebate]);
+
+    /** Reloj del debate: pausar/reanudar actualiza la copia neutra
+     *  para que recargar no pierda ni gane tiempo. Tras descifrar la
+     *  copia ya se retiró de disco y no se resucita. */
+    const updateDebateClock = useCallback((clock: DebateClockState) => {
+        const current = neutralDebateRef.current;
+        if (!current) return;
+        if (current.clock.accumulatedSeconds === clock.accumulatedSeconds &&
+            current.clock.startedAt === clock.startedAt &&
+            current.clock.manuallyPaused === clock.manuallyPaused) return;
+        const next = { ...current, clock };
+        setNeutralDebate(next);
+        if (isNeutralDebateCurrent(next, stateRef.current.history)) {
+            saveNeutralDebate(next);
+        }
+    }, [setNeutralDebate]);
 
     /** Abandonar sin confirmar: no quema palabra ni mueve contadores.
      *  Salir tras confirmar tampoco desella la foto previa: solo
@@ -1674,6 +1793,11 @@ export const useGameState = () => {
         // sin respaldo, no es de esta ronda: queda intacta.
         removeStoredInProgressRound();
         setRestoredRound(null);
+        // Salir del debate sin descifrar retira la copia neutra (no
+        // resucita al reabrir) pero NO desella la foto previa: las
+        // estadísticas visibles siguen siendo las anteriores.
+        clearNeutralDebate();
+        setNeutralDebate(null);
         setGameState({
             ...prev,
             phase: 'setup',
@@ -1691,7 +1815,7 @@ export const useGameState = () => {
             trollScenario: null,
             history: { ...prev.history, setupStartTime: Date.now() },
         });
-    }, [setGameState, setRestoredRound]);
+    }, [setGameState, setRestoredRound, setNeutralDebate]);
 
     /**
      * Reanuda la ronda restaurada (tras la pantalla neutra anti-spoiler).
@@ -1739,13 +1863,25 @@ export const useGameState = () => {
         setRestoredRound(null);
     }, [setRestoredRound]);
 
-    const recordRoundDuration = useCallback((durationSeconds: number) => {
+    const recordRoundDuration = useCallback((
+        durationSeconds: number,
+        roundId?: string
+    ) => {
         const prev = stateRef.current;
         const pending = prev.pendingRound;
-        // Solo rondas confirmadas, una vez por ronda.
-        if (!pending?.confirmed) return;
-        if (recordedDurationForRef.current === pending.id) return;
-        recordedDurationForRef.current = pending.id;
+        // Solo rondas confirmadas, una vez por ronda. Tras recargar
+        // en debate no hay pendingRound: vale el log confirmado si
+        // es la ronda que se acaba de descifrar.
+        const confirmedId = pending?.confirmed
+            ? pending.id
+            : roundId &&
+                prev.history.matchLogs[0]?.id === roundId &&
+                (prev.history.confirmedRoundIds || []).includes(roundId)
+                ? roundId
+                : null;
+        if (!confirmedId) return;
+        if (recordedDurationForRef.current === confirmedId) return;
+        recordedDurationForRef.current = confirmedId;
         const cappedDuration = Math.min(Math.max(0, durationSeconds), 3600);
         const newDurations = [...(prev.history.lastRoundDurations || []), cappedDuration].slice(-3);
         // consecutiveNormalRounds ya se actualizó al confirmar la ronda
@@ -1931,38 +2067,50 @@ export const useGameState = () => {
         // cargado; sin chunk, la importación sigue igual.
         await loadCategoryCatalog();
         const parsed = parseUserCategoriesImport(text, userCategoryContext());
+        // IDs que ya existían antes de importar (canónicas + propias
+        // previas): distinguen selección completa de parcial.
+        const existingCategoryIds = [...CATEGORY_ID_SET];
         const { categories, report } = mergeUserCategories(userCategoriesRef.current, parsed.inputs);
-        const enteredSelection: string[] = [];
+        let enteredSelection: string[] = [];
+        let notSelectedSelection: string[] = [];
         let persisted = true;
         if (parsed.inputs.length > 0) {
             persisted = persistUserCategories(categories);
             setUserCategories(categories);
+            // Importar no reescribe la selección (lote A): con una
+            // parcial, lo nuevo queda sin seleccionar y lo fusionado
+            // en una desmarcada sigue desmarcado; sin filtro entra
+            // todo y con la completa explícita se mantiene «todas».
+            const importedNames = new Set([
+                ...report.created,
+                ...report.mergedInto.map(m => m.name),
+            ].map(name => normalizeCategoryKey(name)));
+            const imported = categories.filter(c =>
+                importedNames.has(normalizeCategoryKey(c.name)));
             const prev = stateRef.current;
-            if (prev.settings.selectedCategories.length > 0) {
-                const importedIds = categories
-                    .filter(c => parsed.inputs.some(
-                        i => normalizeCategoryKey(i.name) === normalizeCategoryKey(c.name)
-                    ))
-                    .map(c => c.id)
-                    .filter(id => !prev.settings.selectedCategories.includes(id));
-                if (importedIds.length > 0) {
-                    enteredSelection.push(...categories
-                        .filter(c => importedIds.includes(c.id))
-                        .map(c => c.name));
-                    setGameState({
-                        ...prev,
-                        settings: {
-                            ...prev.settings,
-                            selectedCategories: [
-                                ...prev.settings.selectedCategories,
-                                ...importedIds,
-                            ],
-                        },
-                    });
-                }
+            const plan = planImportSelection(
+                prev.settings.selectedCategories,
+                existingCategoryIds,
+                imported
+            );
+            enteredSelection = plan.enteredSelection;
+            notSelectedSelection = plan.notSelectedSelection;
+            if (plan.nextSelected.length !== prev.settings.selectedCategories.length ||
+                plan.nextSelected.some((id, i) =>
+                    id !== prev.settings.selectedCategories[i])) {
+                setGameState({
+                    ...prev,
+                    settings: {
+                        ...prev.settings,
+                        selectedCategories: plan.nextSelected,
+                    },
+                });
             }
         }
-        return { report, errors: parsed.errors, warnings: parsed.warnings, persisted, enteredSelection };
+        return {
+            report, errors: parsed.errors, warnings: parsed.warnings,
+            persisted, enteredSelection, notSelectedSelection,
+        };
     }, [setGameState, setUserCategories, userCategoryContext]);
 
     const exportUserCategoriesText = useCallback(
@@ -2010,6 +2158,7 @@ export const useGameState = () => {
         handlePrismaDecision,
         recordRoundDuration,
         confirmCurrentRound,
+        updateDebateClock,
         abandonRound,
         resumeRestoredRound,
         discardRestoredRound,
@@ -2032,7 +2181,7 @@ export const useGameState = () => {
         handleArchitectRegenerate, handleOracleConfirm, handleOracleSelection,
         handleRenunciaDecision, handleRenunciaRoleSeen, handleSifonDecision,
         handlePrismaDecision, recordRoundDuration, confirmCurrentRound,
-        abandonRound, resumeRestoredRound, discardRestoredRound, applyPreset,
+        updateDebateClock, abandonRound, resumeRestoredRound, discardRestoredRound, applyPreset,
         undoPreset, upsertUserCategory, deleteUserCategory,
         importUserCategories, exportUserCategoriesText, markProtocolExplained,
         dismissIntro, clearSealedPreview, attachSealedProgressions,
@@ -2054,6 +2203,7 @@ export const useGameState = () => {
         architectRegenCount,
         currentWordPair,
         restoredRound,
+        neutralDebate,
         userCategoriesUnreliable,
         userCategoriesDroppedOnLoad,
         userCategoriesDroppedBackupFailed,

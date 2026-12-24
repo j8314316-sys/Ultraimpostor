@@ -499,7 +499,7 @@ console.log('\n== CATEGORÍA PROPIA EN EL REPARTO ==');
         categories.CATEGORIES_DATA['custom:familia'].length === 3 &&
         categories.categoryDisplayName('custom:familia') === 'Familia' &&
         categoryId.resolveCategoryId('custom:familia', categories.CATEGORY_ID_SET) === 'custom:familia' &&
-        categories.CANONICAL_CATEGORY_IDS.length === 52);
+        categories.CANONICAL_CATEGORY_IDS.length === 53);
 
     const history = persistence.emptyHistory();
     const selection = wordSelection.selectLexiconWord(['custom:familia'], history, {});
@@ -551,7 +551,7 @@ console.log('\n== CATEGORÍA PROPIA EN EL REPARTO ==');
     check('al borrarla, el saneado retira su ID sin romper el resto',
         afterDelete.selectedCategories.length === 0 &&
         !categories.CATEGORY_ID_SET.has('custom:familia') &&
-        categories.CATEGORY_IDS.length === 52);
+        categories.CATEGORY_IDS.length === 53);
 }
 
 console.log('\n== RESUMEN DE LA NOCHE ==');

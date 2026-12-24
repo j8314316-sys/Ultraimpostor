@@ -10,6 +10,10 @@
 export function impostorHintLabel(word: string | undefined | null): string {
     const text = (word || '').trim();
     if (!text || text.startsWith('ERES')) return 'Impostor sin pista';
+    // Debate restaurado tras recargar: la pista vista no se persiste
+    // (solo datos neutros), así que no se inventa ni se dice que no
+    // hubiera pista.
+    if (/^PISTA NO RECUPERADA/i.test(text)) return 'Pista no recuperada tras recargar';
     if (/^MODO FANTASMA/i.test(text)) return 'Modo fantasma — sin pistas';
     if (/sin pista en esta categoría/i.test(text)) return 'Sin pista en esta categoría';
     if (/te ha robado la pista/i.test(text)) return text;

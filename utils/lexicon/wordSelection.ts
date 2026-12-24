@@ -783,7 +783,7 @@ export const generateVanguardHints = (pair: CategoryData): string => {
 };
 /**
  * Recorta la telemetría de selección para persistirla: guardar los
- * pesos y probabilidades de las 52 categorías en cada uno de los 100
+ * pesos y probabilidades de las 53 categorías en cada uno de los 100
  * matchLogs es el grueso del historial. Se conservan las 8 categorías
  * de mayor peso (y la elegida, si se conoce) con su probabilidad.
  */

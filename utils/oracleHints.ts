@@ -7,6 +7,16 @@ import { CATEGORIES_DATA } from '../categories';
  * continuar sin pista: inventar «Ruido»/categoría como pista
  * entregaba información falsa al impostor (revisión 2026-12-19).
  */
+/**
+ * Espera tras elegir pista en la carta del Oráculo. En modo discreto
+ * es cero: los 1.200 ms de «transmisión» solo los sufría ese jugador
+ * y la mesa podía leer quién tardó (firma temporal, lote A aprobado
+ * por Jose el 2026-12-24). Fuera de discreto se conserva la espera
+ * de siempre; no cambia ni la información ni la frecuencia.
+ */
+export const oracleConfirmDelayMs = (discreetMode: boolean): number =>
+    discreetMode ? 0 : 1200;
+
 export const buildOracleOptions = (category: string, realWord: string): string[] => {
     const pair = (CATEGORIES_DATA[category] || []).find(c => c.civ === realWord);
     const candidates = [

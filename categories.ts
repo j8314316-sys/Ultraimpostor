@@ -7,7 +7,7 @@ export type { CategoryMergeStats };
 /**
  * Registro ligero de categorías (arranque) + catálogo diferido.
  *
- * Antes este módulo importaba los 2.991 pares (base + extensiones +
+ * Antes este módulo importaba los 3.031 pares (base + extensiones +
  * stubs) y el chunk `data-categories` (~207 kB / ~65 KiB gzip)
  * viajaba en el modulepreload inicial: parseo y ejecución antes del
  * primer render en el OnePlus 9. Ahora el arranque solo conoce el

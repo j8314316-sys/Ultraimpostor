@@ -150,9 +150,9 @@ const loaded = await categories.loadCategoryCatalog();
 unsubscribe();
 const totalPairs = Object.values(categories.CANONICAL_CATEGORIES_DATA)
     .reduce((sum, pairs) => sum + pairs.length, 0);
-check('carga del catálogo: ok, notifica y trae los 2.991 pares',
+check('carga del catálogo: ok, notifica y trae los 3.031 pares',
     loaded === true && categories.isCategoryCatalogLoaded() &&
-    notified === 1 && totalPairs === 2991);
+    notified === 1 && totalPairs === 3031);
 check('tras cargar: propia intacta y al final del orden de IDs',
     categories.CATEGORIES_DATA['custom:familia'].length === 2 &&
     categories.CATEGORY_IDS[categories.CATEGORY_IDS.length - 1] === 'custom:familia' &&

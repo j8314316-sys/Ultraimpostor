@@ -40,7 +40,8 @@ const CATEGORY_AFFINITY_GROUPS_BY_NAME: Record<string, string[]> = {
         "Objetos cotidianos", "Marcas y logotipos", "Moda (Inditex)", "Vida Nocturna",
         "Aficiones y actividades", "Juegos de Mesa Clásicos", "Papelería y Oficina",
         "Colores y formas", "Emociones y sentimientos", "Emociones Complejas",
-        "Herramientas de Bricolaje", "Instrumentos de Cuerda", "Electrodomésticos Pequeños", "Fiestas Populares"
+        "Herramientas de Bricolaje", "Instrumentos de Cuerda", "Electrodomésticos Pequeños", "Fiestas Populares",
+        "Navidad en la mesa"
     ],
     'sports': [
         "Deportes", "Deportes de Raqueta", "Superhéroes"
@@ -533,7 +534,7 @@ const CURATED_COLLECTIONS_BY_NAME: CuratedCollection[] = [
         description: "Gastronomía y tradiciones locales.",
         vibe: "Cálido, tradicional, ideal para cenas.",
         icon: "Utensils",
-        categories: ["Gastronomía Regional", "Cocina y gastronomía", "Comidas y bebidas", "Fiestas Populares"]
+        categories: ["Gastronomía Regional", "Cocina y gastronomía", "Comidas y bebidas", "Fiestas Populares", "Navidad en la mesa"]
     },
     {
         id: "digital",

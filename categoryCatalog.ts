@@ -1,5 +1,5 @@
 /**
- * Catálogo canónico completo (2.991 pares): SOLO se carga con import
+ * Catálogo canónico completo (3.031 pares): SOLO se carga con import
  * dinámico desde categories.ts (`loadCategoryCatalog`), en reposo o
  * al necesitarlo. Nada eager debe importar este archivo: arrastraría
  * el chunk `data-categories` (~207 kB) de vuelta al modulepreload de
@@ -812,6 +812,60 @@ const BASE_CATEGORIES: Record<string, CategoryData[]> = {
 };
 
 /**
+ * «Navidad en la mesa» (2026-12-24): categoría oficial nacida
+ * del pack importable de la misma mesa. Va como fuente final
+ * para no desplazar el orden del catálogo existente. Único
+ * ajuste al pack: «Cordero asado / Cochinillo» era el invertido
+ * del par ya canónico «Cochinillo / Cordero Asado»
+ * (Gastronomía Regional) y el validador prohíbe la misma ronda
+ * por dos puertas; el señuelo pasa a «Pavo relleno».
+ */
+const NAVIDAD_EN_LA_MESA: Record<string, CategoryData[]> = {
+    "Navidad en la mesa": [
+        { civ: "Belén", imp: "Portal", hints: ["Figuras", "Musgo", "Río"] },
+        { civ: "Árbol de Navidad", imp: "Guirnalda", hints: ["Luces", "Bolas", "Estrella"] },
+        { civ: "Papá Noel", imp: "Rey Mago", hints: ["Barba", "Regalos", "Trineo"] },
+        { civ: "Reyes Magos", imp: "Pajes", hints: ["Cabalgata", "Caramelos", "Camellos"] },
+        { civ: "Turrón duro", imp: "Turrón blando", hints: ["Almendra", "Tableta", "Dulce"] },
+        { civ: "Mazapán", imp: "Polvorón", hints: ["Almendra", "Horno", "Figuritas"] },
+        { civ: "Polvorón", imp: "Mantecado", hints: ["Manteca", "Azúcar", "Envoltorio"] },
+        { civ: "Roscón de Reyes", imp: "Panettone", hints: ["Corona", "Haba", "Enero"] },
+        { civ: "Uvas de Nochevieja", imp: "Campanadas", hints: ["Doce", "Reloj", "Brindis"] },
+        { civ: "Campanadas", imp: "Cuenta atrás", hints: ["Medianoche", "Reloj", "Televisión"] },
+        { civ: "Villancico", imp: "Zambomba", hints: ["Coro", "Pandereta", "Letra"] },
+        { civ: "Pandereta", imp: "Zambomba", hints: ["Sonajas", "Ritmo", "Mano"] },
+        { civ: "Lotería de Navidad", imp: "El Gordo", hints: ["Décimo", "Bombo", "Niños"] },
+        { civ: "Décimo", imp: "Participación", hints: ["Papel", "Premio", "Compartir"] },
+        { civ: "Cesta de Navidad", imp: "Aguinaldo", hints: ["Jamón", "Vino", "Caja"] },
+        { civ: "Jamón ibérico", imp: "Lomo embuchado", hints: ["Pata", "Cuchillo", "Curado"] },
+        { civ: "Marisco", imp: "Centollo", hints: ["Bandeja", "Pelar", "Mar"] },
+        { civ: "Cordero asado", imp: "Pavo relleno", hints: ["Horno", "Fuente", "Familia"] },
+        { civ: "Sopa de galets", imp: "Escudella", hints: ["Caldo", "Pasta", "Cuchara"] },
+        { civ: "Cava", imp: "Champán", hints: ["Burbujas", "Brindis", "Botella"] },
+        { civ: "Sidra", imp: "Mosto", hints: ["Manzana", "Burbujas", "Escanciar"] },
+        { civ: "Muérdago", imp: "Acebo", hints: ["Puerta", "Beso", "Hojas"] },
+        { civ: "Estrella de Navidad", imp: "Cometa", hints: ["Punta", "Brillo", "Cielo"] },
+        { civ: "Guirnalda", imp: "Espumillón", hints: ["Puerta", "Luces", "Brillo"] },
+        { civ: "Bola de Navidad", imp: "Campanilla", hints: ["Cristal", "Colgar", "Árbol"] },
+        { civ: "Calcetín de Navidad", imp: "Zapato", hints: ["Chimenea", "Regalos", "Colgar"] },
+        { civ: "Chimenea", imp: "Estufa", hints: ["Leña", "Humo", "Calor"] },
+        { civ: "Nieve", imp: "Escarcha", hints: ["Blanco", "Frío", "Copo"] },
+        { civ: "Muñeco de nieve", imp: "Iglú", hints: ["Zanahoria", "Bufanda", "Bolas"] },
+        { civ: "Trineo", imp: "Reno", hints: ["Nieve", "Tirar", "Navidad"] },
+        { civ: "Reno", imp: "Camello", hints: ["Cuernos", "Regalos", "Viaje"] },
+        { civ: "Elfo", imp: "Duende", hints: ["Taller", "Ayudante", "Orejas"] },
+        { civ: "Taller de juguetes", imp: "Fábrica", hints: ["Elfos", "Regalos", "Martillo"] },
+        { civ: "Carta a los Reyes", imp: "Lista de deseos", hints: ["Papel", "Buzón", "Zapatos"] },
+        { civ: "Cabalgata", imp: "Desfile", hints: ["Carrozas", "Caramelos", "Calle"] },
+        { civ: "Caramelos", imp: "Confeti", hints: ["Lanzar", "Bolsa", "Dulces"] },
+        { civ: "Nochebuena", imp: "Nochevieja", hints: ["Cena", "Familia", "Diciembre"] },
+        { civ: "Cena de empresa", imp: "Comida familiar", hints: ["Compañeros", "Brindis", "Reserva"] },
+        { civ: "Amigo invisible", imp: "Sorteo", hints: ["Papelito", "Regalo", "Secreto"] },
+        { civ: "Calendario de adviento", imp: "Cuenta atrás", hints: ["Ventanitas", "Chocolate", "Diciembre"] },
+    ]
+};
+
+/**
  * SISTEMA DE FUSIÓN CANÓNICA (Fase 2)
  * -----------------------------------
  * Base + custom se fusionan por ID estable (slug), no por nombre
@@ -841,7 +895,7 @@ const buildCanonicalCategories = (): {
     let pairsBeforeDedup = 0;
     let pairsAfterDedup = 0;
 
-    for (const source of [BASE_CATEGORIES, CUSTOM_CATEGORIES, STUB_CATEGORY_EXPANSIONS]) {
+    for (const source of [BASE_CATEGORIES, CUSTOM_CATEGORIES, STUB_CATEGORY_EXPANSIONS, NAVIDAD_EN_LA_MESA]) {
         for (const [displayName, pairs] of Object.entries(source)) {
             sourceCategories += 1;
             const id = slugifyCategory(displayName);

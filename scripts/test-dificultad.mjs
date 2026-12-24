@@ -47,9 +47,9 @@ for (const [id, words] of Object.entries(data)) {
         categoriesWithAllLevels++;
     }
 }
-check('catálogo completo clasificado', pairs === 2991 && Object.keys(data).length === 52,
+check('catálogo completo clasificado', pairs === 3031 && Object.keys(data).length === 53,
     `${pairs} pares, ${Object.keys(data).length} categorías`);
-check('toda categoría tiene los tres niveles', categoriesWithAllLevels === 52);
+check('toda categoría tiene los tres niveles', categoriesWithAllLevels === 53);
 check('terciles dentro de cada categoría (desviación ≤ redondeo, < 3 puntos)',
     worstShareDeviation < 0.03, `máx ${(worstShareDeviation * 100).toFixed(1)} pp`);
 check('distribución global ~33/33/33',

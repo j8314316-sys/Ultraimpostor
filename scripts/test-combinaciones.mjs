@@ -438,8 +438,8 @@ console.log('\n== TEXTOS QUE NO MIENTEN (guardas estáticas) ==');
         setup.includes('85 % de las rondas elegibles') &&
         read('utils/onboarding.ts').includes('85 % de las rondas elegibles'));
     const readme = read('README.md');
-    check('README coherente: 2.991 pares, favoritas, instalar, lector, scripts nuevos',
-        readme.includes('2.991 pares') &&
+    check('README coherente: 3.031 pares, favoritas, instalar, lector, scripts nuevos',
+        readme.includes('3.031 pares') &&
         readme.includes('Solo favoritas') &&
         readme.includes('Instalar Entrevelo') &&
         readme.includes('lector de pantalla') &&

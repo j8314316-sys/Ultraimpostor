@@ -486,7 +486,7 @@ check('impostor-shake finita y apagada en modo ligero',
         results.includes('aria-live="polite"'));
     check('reposo del reloj: solo en debate, sin modal, ajuste con defecto activado',
         results.includes('!isDecrypted && !showReReveal') &&
-        results.includes('gameState.settings.clockRestEnabled ?? true') &&
+        results.includes('settings.clockRestEnabled ?? true') &&
         read('hooks/useGameState.ts').includes('clockRestEnabled: true') &&
         read('utils/persistence.ts').includes('clockRestEnabled: asBool(s.clockRestEnabled, true)') &&
         read('components/settings/SystemSection.tsx').includes('Reposo del reloj'));

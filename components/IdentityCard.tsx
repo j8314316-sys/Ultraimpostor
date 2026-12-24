@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { GamePlayer, ThemeConfig } from '../types';
 import { Fingerprint, Lock, Play, ArrowRight, Eye, EyeOff, MousePointerClick } from 'lucide-react';
-import { buildOracleOptions } from '../utils/oracleHints';
+import { buildOracleOptions, oracleConfirmDelayMs } from '../utils/oracleHints';
 import { readableOn } from '../utils/color';
 import { RoleContent } from './RoleContent';
 import { revealImpostorEffect } from '../utils/effects';
@@ -377,17 +377,25 @@ export const IdentityCard: React.FC<Props> = ({
 
     const handleOracleOptionSelect = (hint: string) => {
         if (oracleSelectionMade || isTransmitting) return;
-        setIsTransmitting(true);
         if (!discreetMode) vibrate([50, 100, 50]);
         if (oracleTimerRef.current) window.clearTimeout(oracleTimerRef.current);
-        oracleTimerRef.current = window.setTimeout(() => {
+        const finish = () => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
             isHoldingRef.current = false;
             setIsHolding(false);
             onRevealEnd();
             if (onOracleConfirm) onOracleConfirm(hint);
-        }, 1200);
+        };
+        // En discreto no hay espera de transmisión: era una firma
+        // temporal que solo marcaba a este jugador (lote A).
+        const delayMs = oracleConfirmDelayMs(discreetMode);
+        if (delayMs === 0) {
+            finish();
+            return;
+        }
+        setIsTransmitting(true);
+        oracleTimerRef.current = window.setTimeout(finish, delayMs);
     };
 
     const isButtonVisible = ((readyForNext || afterDecision) && !isHolding && !isDragging && !decisionOpen) && (!player.isOracle || oracleSelectionMade);

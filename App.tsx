@@ -88,7 +88,7 @@ function App() {
     const {
         gameState, sealedPreview, setGameState, savedPlayers, settingsPresets, categoryPresets, setCategoryPresets,
         architectOptions, architectRegenCount,
-        restoredRound, userCategories, userCategoriesUnreliable, userCategoriesDroppedOnLoad, userCategoriesDroppedBackupFailed, onboarding, activeExperiencePreset, actions
+        restoredRound, neutralDebate, userCategories, userCategoriesUnreliable, userCategoriesDroppedOnLoad, userCategoriesDroppedBackupFailed, onboarding, activeExperiencePreset, actions
     } = useGameState();
     const gameStateRef = useRef(gameState);
     gameStateRef.current = gameState;
@@ -1147,13 +1147,22 @@ function App() {
                         onBack={handleBackToSetup}
                         onReplay={handleReplay}
                         getPlayerProgression={getPlayerProgression}
-                        onRoundComplete={actions.recordRoundDuration}
+                        onRoundComplete={duration => actions.recordRoundDuration(
+                            duration,
+                            gameState.pendingRound?.id ?? latestConfirmedRoundId ?? undefined)}
+                        debateClock={neutralDebate?.clock}
+                        debateDisplaySettings={neutralDebate?.displaySettings}
+                        restoredDebate={!!neutralDebate && !gameState.pendingRound}
+                        onDebateClockChange={actions.updateDebateClock}
                         onDecrypted={() => {
                             // Descifrar desella: desde este render
                             // las superficies enseñan el estado ya
-                            // actualizado de esta ronda.
+                            // actualizado de esta ronda. La copia
+                            // neutra del debate se retira de disco y
+                            // queda solo en memoria para el resumen.
                             actions.clearSealedPreview(
-                                gameState.pendingRound?.id ?? latestConfirmedRoundId ?? undefined);
+                                gameState.pendingRound?.id ?? latestConfirmedRoundId ?? undefined,
+                                true);
                             setResultsDecrypted(true);
                             setLastDecryptedRoundId(
                                 gameState.pendingRound?.id ?? latestConfirmedRoundId);

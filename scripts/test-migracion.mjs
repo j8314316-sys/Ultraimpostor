@@ -360,10 +360,10 @@ check('guardado de montaje: sobre v2 y selección/favoritas en disco',
     eq(diskSettings.data.favoriteCategories, ['personas-famosas-y-marcas', 'custom:familia']));
 
 // --- Chunk diferido + reapertura ------------------------------------
-check('carga del catálogo diferido: 2.991 pares',
+check('carga del catálogo diferido: 3.031 pares',
     await categories.loadCategoryCatalog() === true &&
     Object.values(categories.CANONICAL_CATEGORIES_DATA)
-        .reduce((sum, pairs) => sum + pairs.length, 0) === 2991);
+        .reduce((sum, pairs) => sum + pairs.length, 0) === 3031);
 
 const second = boot(storage);
 check('reapertura: selección, favoritas, presets y conjuntos intactos',

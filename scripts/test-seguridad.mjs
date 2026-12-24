@@ -25,6 +25,7 @@ const categories = await importTs('categories.ts');
 const { buildHistoryCsv, historyWithoutRound } = await importTs('utils/historyExport.ts');
 const { validateUserCategory } = await importTs('utils/userCategories.ts');
 const preview = await importTs('utils/historyPreview.ts');
+const debateRestore = await importTs('utils/debateRestore.ts');
 const { generateGameData } = await importTs('utils/gameLogic.ts');
 const { confirmRound } = await importTs('utils/roundTransaction.ts');
 // Catálogo diferido: el escenario de vista previa genera una ronda real.
@@ -284,6 +285,59 @@ console.log('== SEGURIDAD Y PRIVACIDAD ==');
         preview.sanitizeSealedRoundPreview(null) === null &&
         preview.sanitizeSealedRoundPreview({ roundId: 3 }) === null &&
         preview.sanitizeSealedRoundPreview({ roundId: 'x' }) === null);
+
+    // Lote A: recargar en debate restaura la pantalla neutra desde
+    // una copia SIN palabra ni roles (lista blanca: ni un almacén
+    // manipulado cuela secretos), descifrar reconstruye desde el
+    // log ya guardado y salir sin descifrar deja la foto intacta.
+    {
+        const realSealed = { ...real, sealedRoundId: generated.pendingRound.id };
+        const now = Date.now();
+        const debate = debateRestore.sanitizeNeutralDebate({
+            roundId: generated.pendingRound.id,
+            startingPlayer: generated.designatedStarter,
+            players,
+            impostorCount: 2,
+            clock: { accumulatedSeconds: 90, startedAt: now - 30_000, manuallyPaused: false },
+            displaySettings: { hintMode: true, partyMode: false, word: 'secreto' },
+            partySessionRounds: 0,
+            hydrationLocked: false,
+            createdAt: now - 120_000,
+            // Campos prohibidos que un almacén manipulado intentara colar:
+            word: generated.pendingRound.wordPair.civ,
+            impostors: ['Ana', 'Luis'],
+            gameData: generated.players,
+        }, now);
+        const debateJson = JSON.stringify(debate);
+        check('debate neutro: copia sin palabra, impostores ni roles',
+            !!debate &&
+            !debateJson.includes(generated.pendingRound.wordPair.civ) &&
+            !('word' in debate) && !('impostors' in debate) &&
+            !('gameData' in debate) &&
+            debate.players.every(p => !('isImp' in p) && !('word' in p)) &&
+            debateRestore.debateClockSeconds(debate.clock, now) === 120);
+        check('debate neutro: vigente solo sellado y como última confirmada',
+            debateRestore.isNeutralDebateCurrent(debate, realSealed) &&
+            !debateRestore.isNeutralDebateCurrent(debate, real) &&
+            !debateRestore.isNeutralDebateCurrent(debate, otherHistory));
+        const restoredData = debateRestore.buildRestoredDebateGameData(
+            debate, realSealed.matchLogs[0]);
+        check('debate neutro: descifrar tras recargar reconstruye palabra e impostores',
+            restoredData?.filter(p => p.isImp).map(p => p.name).join() === 'Ana,Luis' &&
+            restoredData.every(p => p.realWord === generated.pendingRound.wordPair.civ) &&
+            restoredData.filter(p => p.isImp)
+                .every(p => p.word === debateRestore.RESTORED_HINT_UNKNOWN) &&
+            restoredData.every(p => p.viewTime === 0));
+        check('debate neutro: salir sin descifrar no mueve estadísticas visibles',
+            JSON.stringify(preview.applySealedPreview(stateLike(realSealed), sealed).history) ===
+                JSON.stringify(before));
+        const useGame = read('hooks/useGameState.ts');
+        const progression = read('hooks/useProgression.ts');
+        check('debate neutro: confirmar guarda, salir retira sin desellar, progresión no reevalúa',
+            useGame.includes('saveNeutralDebate(debate)') &&
+            useGame.includes('clearNeutralDebate();\n        setNeutralDebate(null);') &&
+            progression.includes('if (!gameState.pendingRound || gameState.pendingRound.id !== matchLog.id) return;'));
+    }
 
     // Diagnóstico: tamaños sensibles fuera siempre (presencia y
     // longitud delatarían la ronda sellada).

@@ -25,6 +25,12 @@ import { categoryDisplayName } from '../../categories';
 import { vibrate } from '../../utils/haptics';
 import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
 import { impostorHintLabel } from '../../utils/resultsLabels';
+import {
+    DebateClockState,
+    DebateDisplaySettings,
+    RESTORED_HINT_UNKNOWN,
+    debateClockSeconds,
+} from '../../utils/debateRestore';
 
 interface Props {
     gameState: GameState;
@@ -37,6 +43,14 @@ interface Props {
     onDecrypted?: () => void;
     /** Pausa el reloj ambiental (p. ej. anuncio del Magistrado abierto). */
     timerPaused?: boolean;
+    /** Reloj del debate neutro: al recargar sigue donde iba. */
+    debateClock?: DebateClockState;
+    /** Ajustes de presentación congelados al confirmar la ronda. */
+    debateDisplaySettings?: DebateDisplaySettings;
+    /** Debate restaurado tras recargar: sin revisar cartas (no se
+     *  persistieron) y con la pista vista como desconocida. */
+    restoredDebate?: boolean;
+    onDebateClockChange?: (clock: DebateClockState) => void;
 }
 
 // --- DÍGITO DEL RELOJ: directo, sin flip ni retraso de 300 ms ---
@@ -74,15 +88,31 @@ const AmbientClock: React.FC<{
     onSeconds: (seconds: number) => void;
     /** Avisa de la pausa manual: el wake lock solo se pide en marcha. */
     onPausedChange: (paused: boolean) => void;
-}> = memo(({ theme, pausedExternally, onSeconds, onPausedChange }) => {
-    const [seconds, setSeconds] = useState(0);
-    const [manuallyPaused, setManuallyPaused] = useState(false);
+    /** Estado neutro al montar (debate restaurado tras recargar). */
+    initialClock?: DebateClockState;
+    /** Pausar/reanudar actualiza la copia neutra del debate. */
+    onClockChange?: (clock: DebateClockState) => void;
+}> = memo(({ theme, pausedExternally, onSeconds, onPausedChange, initialClock, onClockChange }) => {
+    const [seconds, setSeconds] = useState(() =>
+        initialClock ? debateClockSeconds(initialClock) : 0);
+    const [manuallyPaused, setManuallyPaused] =
+        useState(initialClock?.manuallyPaused ?? false);
     useEffect(() => { onPausedChange(manuallyPaused); }, [manuallyPaused, onPausedChange]);
     const onSecondsRef = useRef(onSeconds);
     onSecondsRef.current = onSeconds;
+    const onClockChangeRef = useRef(onClockChange);
+    onClockChangeRef.current = onClockChange;
     // Por marcas de tiempo, no contando ticks: con la pestaña oculta
-    // setInterval se estrangula y el reloj se quedaba atrás.
-    const accumulatedRef = useRef(0);
+    // setInterval se estrangula y el reloj se quedaba atrás. Al
+    // restaurar, el tramo en marcha ya transcurrido se suma una vez
+    // y el efecto de abajo rearma startedAt a ahora; la copia en
+    // disco sigue dando el mismo total hasta la próxima pausa.
+    const accumulatedRef = useRef(initialClock
+        ? initialClock.accumulatedSeconds +
+            (initialClock.startedAt !== null && !initialClock.manuallyPaused
+                ? Math.max(0, Date.now() - initialClock.startedAt) / 1000
+                : 0)
+        : 0);
     const startedAtRef = useRef<number | null>(null);
 
     useEffect(() => {
@@ -91,9 +121,19 @@ const AmbientClock: React.FC<{
                 accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000;
                 startedAtRef.current = null;
             }
+            onClockChangeRef.current?.({
+                accumulatedSeconds: accumulatedRef.current,
+                startedAt: null,
+                manuallyPaused,
+            });
             return;
         }
         startedAtRef.current = Date.now();
+        onClockChangeRef.current?.({
+            accumulatedSeconds: accumulatedRef.current,
+            startedAt: startedAtRef.current,
+            manuallyPaused: false,
+        });
         const tick = () => {
             const total = Math.floor(accumulatedRef.current +
                 (startedAtRef.current ? (Date.now() - startedAtRef.current) / 1000 : 0));
@@ -358,12 +398,29 @@ const ReRevealModal: React.FC<{
     );
 };
 
-export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete, onDecrypted, timerPaused = false }) => {
+export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onReplay, getPlayerProgression, onRoundComplete, onDecrypted, timerPaused = false, debateClock, debateDisplaySettings, restoredDebate = false, onDebateClockChange }) => {
+    // Presentación de ESTA ronda con sus ajustes congelados al
+    // confirmar: cambiar ajustes en otra pestaña (o recargar en
+    // debate) no reescribe qué protocolos se jugaron. Revisar una
+    // carta no se ofrece tras recargar: las cartas no se persistieron.
+    const settings: GameState['settings'] = debateDisplaySettings
+        ? {
+            ...gameState.settings,
+            ...debateDisplaySettings,
+            memoryModeConfig: {
+                ...gameState.settings.memoryModeConfig,
+                enabled: debateDisplaySettings.memoryEnabled,
+            },
+            allowReReveal: restoredDebate
+                ? false
+                : gameState.settings.allowReReveal,
+        }
+        : gameState.settings;
     const impostors = gameState.gameData.filter(p => p.isImp);
     const civilWord = gameState.gameData.find(p => !p.isImp)?.realWord || "???";
     const isTroll = gameState.isTrollEvent;
     const trollScenario = gameState.trollScenario;
-    const isParty = gameState.settings.partyMode;
+    const isParty = settings.partyMode;
     const lastLog = gameState.history.matchLogs[0] || {};
     
     const formatTime = (totalSeconds: number) => {
@@ -373,12 +430,12 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     };
 
     const activeProtocols: { name: string; icon: React.ReactNode }[] = [];
-    if (gameState.settings.hintMode) activeProtocols.push({ name: 'Pistas', icon: <Compass size={12} /> });
-    if (gameState.settings.trollMode && isTroll) activeProtocols.push({ name: 'Troll', icon: <Ghost size={12} /> });
-    if (gameState.settings.partyMode) activeProtocols.push({ name: 'Fiesta', icon: <Beer size={12} /> });
-    if (gameState.settings.memoryModeConfig?.enabled) activeProtocols.push({ name: 'Memoria', icon: <Activity size={12} /> });
-    if (gameState.settings.architectMode && gameState.gameData.some(p => p.isArchitect)) activeProtocols.push({ name: 'Arquitecto', icon: <FileText size={12} /> });
-    if (gameState.settings.protocolMagistrado && gameState.gameData.some(p => p.isAlcalde)) activeProtocols.push({ name: 'Magistrado', icon: <Crown size={12} /> });
+    if (settings.hintMode) activeProtocols.push({ name: 'Pistas', icon: <Compass size={12} /> });
+    if (settings.trollMode && isTroll) activeProtocols.push({ name: 'Troll', icon: <Ghost size={12} /> });
+    if (settings.partyMode) activeProtocols.push({ name: 'Fiesta', icon: <Beer size={12} /> });
+    if (settings.memoryModeConfig?.enabled) activeProtocols.push({ name: 'Memoria', icon: <Activity size={12} /> });
+    if (settings.architectMode && gameState.gameData.some(p => p.isArchitect)) activeProtocols.push({ name: 'Arquitecto', icon: <FileText size={12} /> });
+    if (settings.protocolMagistrado && gameState.gameData.some(p => p.isAlcalde)) activeProtocols.push({ name: 'Magistrado', icon: <Crown size={12} /> });
     // Renuncia cuenta también si se aceptó o se transfirió, no solo al rechazar.
     const renunciaDecisionLabel = lastLog.renunciaDecision === 'accept'
         ? 'aceptó el rol'
@@ -393,24 +450,24 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
             icon: <AlertTriangle size={12} />
         });
     }
-    if (gameState.settings.useSifonMode && (gameState.gameData.some(p => p.isSiphoner) || lastLog.sifonTriggered)) activeProtocols.push({ name: 'Sifón', icon: <Network size={12} /> });
+    if (settings.useSifonMode && (gameState.gameData.some(p => p.isSiphoner) || lastLog.sifonTriggered)) activeProtocols.push({ name: 'Sifón', icon: <Network size={12} /> });
     const prismaChoice = gameState.gameData.find(p => p.prismaChoice)?.prismaChoice ?? lastLog.prismaDecision;
     const prismaChoiceLabel = prismaChoice === 'overload'
         ? 'Sobrecarga'
         : prismaChoice === 'eclipse'
             ? 'Eclipse'
             : null;
-    if ((gameState.settings.usePrismaMode || gameState.settings.usePrismaLiteMode) && (prismaChoice || lastLog.prismaTriggered)) {
-        const base = gameState.settings.usePrismaLiteMode && !gameState.settings.usePrismaMode ? 'Prisma Lite' : 'Prisma';
+    if ((settings.usePrismaMode || settings.usePrismaLiteMode) && (prismaChoice || lastLog.prismaTriggered)) {
+        const base = settings.usePrismaLiteMode && !settings.usePrismaMode ? 'Prisma Lite' : 'Prisma';
         activeProtocols.push({
             name: prismaChoiceLabel ? `${base}: ${prismaChoiceLabel}` : base,
             icon: <Sparkles size={12} />
         });
     }
     // Nexus solo existe si al final quedan 2 o más impostores que conocerse.
-    if (gameState.settings.nexusMode && impostors.length > 1) activeProtocols.push({ name: 'Nexus', icon: <Zap size={12} /> });
-    if (gameState.settings.oracleMode && gameState.gameData.some(p => p.isOracle)) activeProtocols.push({ name: 'Oráculo', icon: <Eye size={12} /> });
-    if (gameState.settings.vanguardiaMode && gameState.gameData.some(p => p.isVanguardia)) activeProtocols.push({ name: 'Vanguardia', icon: <Flame size={12} /> });
+    if (settings.nexusMode && impostors.length > 1) activeProtocols.push({ name: 'Nexus', icon: <Zap size={12} /> });
+    if (settings.oracleMode && gameState.gameData.some(p => p.isOracle)) activeProtocols.push({ name: 'Oráculo', icon: <Eye size={12} /> });
+    if (settings.vanguardiaMode && gameState.gameData.some(p => p.isVanguardia)) activeProtocols.push({ name: 'Vanguardia', icon: <Flame size={12} /> });
 
     // viewTime se registra en milisegundos; se pinta en segundos.
     const viewTimeSeconds = (viewTimeMs: number) => viewTimeMs / 1000;
@@ -420,7 +477,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const getSuspicionLevel = (time: number): { label: string, color: string, dotColor: string } => {
         if (time === 0) return { label: "-", color: theme.sub, dotColor: '' };
         // En Memoria todos miran el mismo tiempo efectivo: sin etiqueta.
-        if (gameState.settings.memoryModeConfig?.enabled) {
+        if (settings.memoryModeConfig?.enabled) {
             return { label: "Memoria", color: theme.sub, dotColor: '' };
         }
         if (time > avgViewTime * 1.5) return { label: "Con calma", color: theme.sub, dotColor: '' };
@@ -430,7 +487,9 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     
     const [isDecrypted, setIsDecrypted] = useState(false);
     const [isHoldingDecrypt, setIsHoldingDecrypt] = useState(false);
-    const frozenTimerRef = useRef(0);
+    const frozenTimerRef = useRef(
+        debateClock ? debateClockSeconds(debateClock) : 0
+    );
     const [showMenuConfirm, setShowMenuConfirm] = useState(false);
     const confirmTimeoutRef = useRef<number | null>(null);
     const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
@@ -447,7 +506,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     // Con el anuncio del Magistrado abierto tampoco: el velo
     // entraba tras él y al cerrarlo el debate ya estaba atenuado.
     const clockRestEnabled = !isDecrypted && !showReReveal && !timerPaused &&
-        (gameState.settings.clockRestEnabled ?? true);
+        (settings.clockRestEnabled ?? true);
     const clockRest = useClockRest(clockRestEnabled);
     // Pantalla encendida con el reloj en marcha, independiente del
     // reposo (noche 2026-12-20): apagar «Reposo del reloj» quita el
@@ -666,6 +725,8 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         pausedExternally={timerPaused}
                         onSeconds={seconds => { frozenTimerRef.current = seconds; }}
                         onPausedChange={handleClockPausedChange}
+                        initialClock={debateClock}
+                        onClockChange={onDebateClockChange}
                     />
 
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
@@ -797,7 +858,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                             >
                                 {showMenuConfirm ? '¿Seguro? Salir sin revelar' : 'Salir sin revelar'}
                             </button>
-                            {gameState.settings.allowReReveal && (
+                            {settings.allowReReveal && (
                                 <button
                                     type="button"
                                     onClick={() => { setShowReReveal(true); vibrate(20); }}
@@ -1137,7 +1198,9 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                                 <span className="text-xs font-bold block break-words" style={{ color: theme.text }}>
                                                     {!isImp
                                                         ? (player.realWord || player.word || '—')
-                                                        : player.word ? player.word.replace(/^PISTAS?:\s*/i, 'Pista: ') : '—'}
+                                                        : player.word === RESTORED_HINT_UNKNOWN
+                                                            ? 'No recuperada tras recargar'
+                                                            : player.word ? player.word.replace(/^PISTAS?:\s*/i, 'Pista: ') : '—'}
                                                 </span>
                                             </div>
                                         </div>

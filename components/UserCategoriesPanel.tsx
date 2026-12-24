@@ -25,6 +25,7 @@ interface Props {
         warnings: string[];
         persisted?: boolean;
         enteredSelection?: string[];
+        notSelectedSelection?: string[];
     }>;
     onExportText: () => string;
 }
@@ -205,7 +206,7 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         busyRef.current = true;
         setBusy(true);
         try {
-        const { report, errors: importErrors, warnings: importWarnings, persisted, enteredSelection } = await onImport(text);
+        const { report, errors: importErrors, warnings: importWarnings, persisted, enteredSelection, notSelectedSelection } = await onImport(text);
         const lines: string[] = [];
         if (report.created.length > 0) {
             lines.push(`Creadas: ${report.created.join(', ')}.`);
@@ -222,6 +223,9 @@ export const UserCategoriesPanel: React.FC<Props> = ({
         lines.push(...importWarnings.map(w => `· ${w}`));
         if (enteredSelection && enteredSelection.length > 0) {
             lines.push(`Entran en juego: ${enteredSelection.join(', ')}.`);
+        }
+        if (notSelectedSelection && notSelectedSelection.length > 0) {
+            lines.push(`Quedan sin seleccionar, tu selección no cambia: ${notSelectedSelection.join(', ')}. Márcalas en el selector si quieres que entren.`);
         }
         // Tope de líneas: una importación al límite puede generar
         // miles de avisos y volcarlos enteros congelaba el panel.

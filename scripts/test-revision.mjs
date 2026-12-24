@@ -172,7 +172,7 @@ console.log('\n== PISTAS QUE DELATAN ==');
 console.log('\n== ALCANZABILIDAD Y CURVA XP ==');
 {
     const d01 = medals.MEDALS.find(m => m.id === 'd01');
-    check('d01 oro ≤ 52 categorías canónicas',
+    check('d01 oro ≤ 53 categorías canónicas',
         d01.gold <= categories.CANONICAL_CATEGORY_IDS.length, `oro=${d01.gold}`);
     const goldPossible = medals.MEDALS.filter(m => m.gold !== null).length;
     const t75 = trophies.TROPHIES.find(t => t.id === 't75');
@@ -441,7 +441,7 @@ console.log('\n== PERSISTENCIA ROBUSTA ==');
             },
         }],
     });
-    check('telemetría de 52 categorías recortada al sanear (≤9)',
+    check('telemetría de 53 categorías recortada al sanear (≤9)',
         Object.keys(hist.matchLogs[0].categorySelectionTelemetry.weights).length <= 9);
 
     // Tope de perfiles por lastSeenAt

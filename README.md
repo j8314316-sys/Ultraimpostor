@@ -26,7 +26,7 @@ La app **solo reparte y revela roles en secreto**. La partida —pistas, debate,
 - **Puerta neutra**: antes de la primera carta siempre, y entre cartas si «pasar el teléfono» está activo; espera el toque de quien recibe, no avanza sola, y sobrevive a una recarga nombrando a quien recibe.
 - Dos métodos de revelado: mantener pulsado o deslizar, con alternativa de teclado/lector de pantalla que alterna mostrar/ocultar (Enter/Espacio o doble toque, sin mantener) y botón explícito «Mostrar carta» en el método swipe.
 - **INFINITUM**: selección de impostor con memoria (paranoia, cuarentena, sinergias) para repartos equilibrados a lo largo de la noche, sin que la app dirija la partida.
-- 52 categorías canónicas con ID estable y 2.991 pares civil/impostor (ninguna baja de 25 pares; el validador lo exige), sin palabras civiles duplicadas dentro de una categoría ni pares repetidos entre categorías (tampoco invertidos) (también lo exige el validador), y anti-repetición configurable; favoritos (con «Solo favoritas» de un toque y deshacer), bloqueos temporales, presets de categorías y colecciones.
+- 53 categorías canónicas con ID estable y 3.031 pares civil/impostor (ninguna baja de 25 pares; el validador lo exige), sin palabras civiles duplicadas dentro de una categoría ni pares repetidos entre categorías (tampoco invertidos) (también lo exige el validador), y anti-repetición configurable; favoritos (con «Solo favoritas» de un toque y deshacer), bloqueos temporales, presets de categorías y colecciones.
 
 ### Protocolos (opcionales, combinables)
 Renuncia, Nexus, Magistrado, Arquitecto, Oráculo, Sifón, Prisma (y Prisma Lite), Vanguardia, modo Memoria, eventos troll y modo fiesta (120 mensajes, bebida siempre opt-in). Varios son probabilísticos a propósito: el Magistrado se anuncia en torno al 85 % de las rondas elegibles (su ausencia no delata un Troll) y el receptor de una Renuncia se elige fuera de la cuarentena de INFINITUM, para no repetir impostor de una ronda a la siguiente. Cada protocolo se explica la primera vez que le toca a alguien, en su carta o en la configuración, con acceso al manual integrado.
@@ -46,7 +46,7 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 ### Integridad de datos
 - **Ronda transaccional**: generar una ronda no confirma nada; estadísticas, historial y exhaustión de palabra se aplican una sola vez al completar el revelado, con el estado final de los protocolos. Abandonar antes no quema la palabra.
 - **Persistencia versionada** en `localStorage`: datos saneados al cargar, migraciones desde formatos antiguos, respaldo de claves corruptas y poda si se llena el almacenamiento.
-- **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol.
+- **Restauración anti-spoiler**: si la app se recarga a mitad de revelado, vuelve con una pantalla neutra «pasa el móvil a…» sin mostrar ningún rol; si se recarga en el debate, vuelve a la pantalla neutra de quién empieza, reloj y «Descifrar» (solo se persisten datos neutros de mesa, nunca palabra ni roles, y la vista previa histórica sigue sellada hasta descifrar).
 
 ### Accesibilidad
 - Zoom permitido; texto mínimo de 11px en etiquetas; objetivos táctiles principales de al menos 44px; foco visible global.
@@ -57,7 +57,7 @@ XP, niveles, prestigio, medallas, trofeos y coleccionables por presencia, varied
 - `prefers-reduced-motion` respetado en CSS, fondo canvas y confetti.
 
 ### Rendimiento y sonido
-- Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; el catálogo de categorías (2.991 pares) y el motor de progresión también van diferidos y se precargan en reposo/revelado, fuera del arranque.
+- Vistas con lazy loading; confetti en chunk diferido que solo se descarga al disparar un efecto; el catálogo de categorías (3.031 pares) y el motor de progresión también van diferidos y se precargan en reposo/revelado, fuera del arranque.
 - Precache medido tras el PR #54 (2026-12-20): 105 entradas / 2.312,81 KiB según el plugin PWA. El saneado de datos guardados no espera al catálogo: un manifiesto ligero (IDs, nombres y conteos) valida selección, favoritas, presets e historial al arrancar, y generar/reanudar una ronda espera a la carga con aviso si el chunk falla.
 - Arrastre de cartas sin re-render por movimiento (refs + transform directo); reloj ambiental con estado local; fondo canvas con DPR acotado y sin reiniciar partículas al cambiar de jugador o fase.
 - **Modo ligero** con preferencia Automático/Siempre/Nunca: en automático mide el frame time y se activa solo si el dispositivo va lento de forma sostenida, con histéresis.

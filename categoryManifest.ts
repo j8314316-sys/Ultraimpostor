@@ -2,7 +2,7 @@
  * Manifiesto ligero del catálogo canónico (noche 2026-12-13/14).
  *
  * Solo IDs, nombres visibles y conteos: lo que el arranque necesita
- * para sanear referencias guardadas sin parsear los 2.991 pares de
+ * para sanear referencias guardadas sin parsear los 3.031 pares de
  * categoryCatalog.ts (~207 kB). Desde el bloque extra de la mañana
  * 2026-12-14 SÍ sustituye al catálogo en el arranque: categories.ts
  * construye su registro ligero desde aquí y los pares entran con
@@ -73,6 +73,7 @@ export const CANONICAL_CATEGORY_MANIFEST: readonly CategoryManifestEntry[] = [
     { id: "juegos-de-mesa-clasicos", name: "Juegos de Mesa Clásicos", pairs: 27, civs: 27 },
     { id: "vida-nocturna", name: "Vida Nocturna", pairs: 26, civs: 26 },
     { id: "personas-famosas-y-marcas", name: "Personas famosas y marcas", pairs: 59, civs: 59 },
+    { id: "navidad-en-la-mesa", name: "Navidad en la mesa", pairs: 40, civs: 40 },
 ];
 
 export const CANONICAL_CATEGORY_ID_SET: ReadonlySet<string> = new Set(
