@@ -5,7 +5,7 @@ import { importTs } from './ts-loader.mjs';
 
 const categoriesMod = await importTs('categories.ts');
 await categoriesMod.loadCategoryCatalog();
-const { buildOracleOptions } = await importTs('utils/oracleHints.ts');
+const { buildOracleOptions, oracleConfirmDelayMs } = await importTs('utils/oracleHints.ts');
 const { parseColor, withAlpha, readableOn, contrastRatio, alertTextColor, readableOnDark, readableAccent } = await importTs('utils/color.ts');
 const { normalizeSearchText, matchesSearchText } = await importTs('utils/searchText.ts');
 const { matchesSearch: matchesSettings, SECTION_KEYWORDS, searchNotices, hasSearchResults } = await importTs('components/settings/settingsUtils.ts');
@@ -22,6 +22,7 @@ const { resolveCategoryIdsWithReport } = await importTs('utils/categoryId.ts');
 const { pickHints, impostorHintWord, generateVanguardHints, NO_CATEGORY_HINT } = await importTs('utils/lexicon/wordSelection.ts');
 const { impostorHintLabel } = await importTs('utils/resultsLabels.ts');
 const { nightSummaryShareText } = await importTs('utils/nightSummary.ts');
+const { planImportSelection } = await importTs('utils/importSelection.ts');
 
 let failures = 0;
 const check = (name, cond) => {
@@ -40,6 +41,45 @@ for (const [cat, word] of [['animales', 'Perro'], ['comidas-y-bebidas', 'Pizza']
 check('oráculo sin par real: ninguna pista inventada',
     buildOracleOptions('comida', 'Pizza').length === 0 &&
     buildOracleOptions('animales', 'PalabraInexistente').length === 0);
+// Lote A (2026-12-24): en discreto elegir pista no impone espera
+// (firma temporal); fuera de discreto se conserva la de siempre.
+// Hold y swipe pasan por la misma función, sin 1200 suelto.
+check('oráculo en discreto: sin espera al elegir pista; fuera, 1200 ms',
+    oracleConfirmDelayMs(true) === 0 && oracleConfirmDelayMs(false) === 1200 &&
+    ['components/IdentityCard.tsx', 'components/SwipeRevealCard.tsx'].every(rel => {
+        const src = fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+        return src.includes('oracleConfirmDelayMs(') && !src.includes('1200');
+    }));
+// Lote A (2026-12-24): importar no reescribe la selección. Parcial:
+// intacta y lo nuevo/fusionado en desmarcada queda fuera; completa
+// explícita: «todas» se mantiene añadiendo solo lo nuevo; sin
+// filtro: lista intacta y entra todo.
+{
+    const existing = ['animales', 'custom:vieja', 'custom:desmarcada'];
+    const imported = [
+        { id: 'custom:nueva', name: 'Nueva' },
+        { id: 'custom:desmarcada', name: 'Desmarcada' },
+        { id: 'custom:vieja', name: 'Vieja' },
+    ];
+    const partial = planImportSelection(['animales', 'custom:vieja'], existing, imported);
+    const complete = planImportSelection(existing, existing, [imported[0]]);
+    const unfiltered = planImportSelection([], existing, imported);
+    const panel = fs.readFileSync(
+        new URL('../components/UserCategoriesPanel.tsx', import.meta.url), 'utf8');
+    check('importar con selección parcial: no la toca ni reactiva desmarcadas',
+        JSON.stringify(partial.nextSelected) === JSON.stringify(['animales', 'custom:vieja']) &&
+        JSON.stringify(partial.enteredSelection) === JSON.stringify(['Vieja']) &&
+        JSON.stringify(partial.notSelectedSelection) === JSON.stringify(['Nueva', 'Desmarcada']) &&
+        panel.includes('Quedan sin seleccionar, tu selección no cambia'));
+    check('importar con selección completa/sin filtro: entra en juego con coherencia',
+        JSON.stringify(complete.nextSelected) ===
+            JSON.stringify([...existing, 'custom:nueva']) &&
+        JSON.stringify(complete.enteredSelection) === JSON.stringify(['Nueva']) &&
+        complete.notSelectedSelection.length === 0 &&
+        unfiltered.nextSelected.length === 0 &&
+        unfiltered.enteredSelection.length === 3 &&
+        unfiltered.notSelectedSelection.length === 0);
+}
 // Color: parseo y contraste en casos borde.
 check('parseColor hex/rgba/inválido',
     parseColor('#ff0000')?.r === 255 &&

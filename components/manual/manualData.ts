@@ -90,7 +90,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'La ronda, en cuatro pasos',
-        content: '1. Preparación: nombres, número de impostores, categorías y protocolos.\n2. Revelado: pasad el móvil; cada uno mira su carta en secreto.\n3. Mesa: describid, preguntad y sospechad en persona. La app solo muestra un reloj ambiental opcional y una sugerencia de quién podría empezar.\n4. Cierre: cuando la mesa lo decida, mantened pulsado para ver la palabra y los impostores… o salid sin revelar, si preferís dejar el misterio.',
+        content: '1. Preparación: nombres, número de impostores, categorías y protocolos.\n2. Revelado: pasad el móvil; cada uno mira su carta en secreto.\n3. Mesa: describid, preguntad y sospechad en persona. La app solo muestra un reloj ambiental opcional y una sugerencia de quién podría empezar.\n4. Cierre: cuando la mesa lo decida, mantened pulsado para ver la palabra y los impostores… o salid sin revelar, si preferís dejar el misterio. Si la app se recarga durante el debate, vuelve a esa misma pantalla neutra —quién empieza, reloj y «Descifrar»— sin mostrar ningún rol.',
       },
       {
         title: 'Gestos',
@@ -183,7 +183,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Oráculo',
-        content: 'Un civil que, en su turno y dentro de su carta, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia con segunda pista), además de la elegida recibe una extra sorteada; con categoría excluida conserva la elegida y sabe una categoría a la que la palabra no pertenece.\n\nRequiere el modo Pistas. Para que la pista llegue a tiempo, el Oráculo siempre va antes del primer impostor en el orden de revelado y con al menos un jugador de margen, nunca justo delante; su aparición es probabilística, así que si el impostor va de los primeros puede no haber Oráculo esa ronda, y que no salga no demuestra dónde va el impostor. Nadie anuncia quién es el Oráculo ni qué pista eligió; como mucho, la mesa puede fijarse en quién tardó más en su turno.',
+        content: 'Un civil que, en su turno y dentro de su carta, elige en secreto qué pista recibirán los impostores entre las candidatas de la palabra (tres en el catálogo; menos si vuestra categoría propia tiene menos pistas, y ninguna si no tiene): una generosa ayuda a disimular; una críptica los deja más vendidos. Si el iniciador sugerido es impostor (Vanguardia con segunda pista), además de la elegida recibe una extra sorteada; con categoría excluida conserva la elegida y sabe una categoría a la que la palabra no pertenece.\n\nRequiere el modo Pistas. Para que la pista llegue a tiempo, el Oráculo siempre va antes del primer impostor en el orden de revelado y con al menos un jugador de margen, nunca justo delante; su aparición es probabilística, así que si el impostor va de los primeros puede no haber Oráculo esa ronda, y que no salga no demuestra dónde va el impostor. Nadie anuncia quién es el Oráculo ni qué pista eligió. En modo discreto elegir no añade ninguna espera: su turno no tarda más por ser el Oráculo.',
       },
       {
         title: 'Magistrado (alcalde)',
@@ -334,7 +334,7 @@ export const manualSections: ManualSection[] = [
       },
       {
         title: 'Categorías propias y conjuntos',
-        content: 'Podéis crear categorías de vuestra mesa (la familia, el curro, vuestro barrio), importarlas y exportarlas en JSON, y guardar selecciones como conjuntos reutilizables. Las categorías propias entran en el reparto como una más, también en el estado sin filtro.',
+        content: 'Podéis crear categorías de vuestra mesa (la familia, el curro, vuestro barrio), importarlas y exportarlas en JSON, y guardar selecciones como conjuntos reutilizables. Las categorías propias entran en el reparto como una más, también en el estado sin filtro. Importar no cambia vuestra selección: si teníais solo algunas categorías marcadas, las importadas quedan sin seleccionar hasta que las marquéis en el selector; sin filtro, o con todas marcadas, entran en juego.',
       }
     ]
   },

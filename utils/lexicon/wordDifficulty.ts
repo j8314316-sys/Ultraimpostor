@@ -38,7 +38,7 @@ import { CategoryData, GameState, WordDifficultyLevel, WordDifficultySetting } f
  * palabras no tienen señal para terciles: todo normal, y el ajuste
  * degrada a «como siempre» en esa categoría en vez de forzar.
  *
- * Medido sobre el catálogo canónico (2.991 pares, 52 categorías) y
+ * Medido sobre el catálogo canónico (3.031 pares, 53 categorías) y
  * revisado a ojo por categoría en docs/DIFICULTAD-PALABRA.md.
  */
 
@@ -84,7 +84,7 @@ const editDistance = (a: string, b: string): number => {
  * por nº total de pares dejaba la caché obsoleta al editar una
  * categoría propia sin cambiar el total, hasta recargar la app.
  * La huella recorre el catálogo una vez por selección de palabra
- * (2.991 pares: coste despreciable frente a clasificar).
+ * (3.031 pares: coste despreciable frente a clasificar).
  */
 let cachedFrequency: { fingerprint: number; freq: Map<string, number> } | null = null;
 

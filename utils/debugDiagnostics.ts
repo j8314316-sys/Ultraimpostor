@@ -82,6 +82,8 @@ const SENSITIVE_STORAGE_KEYS = [
     'impostor_progression_v1',
     'impostor_sealed_round_preview_v1',
     'impostor_in_progress_round_v1',
+    // Debate neutro: su presencia dice que hay ronda sin descifrar.
+    'impostor_neutral_debate_v1',
 ];
 
 /** Tamaños por clave sin leer valores a ningún informe. */

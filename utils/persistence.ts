@@ -409,6 +409,7 @@ const STORAGE_LABELS: Record<string, string> = {
     impostor_game_history_v2: 'el historial',
     impostor_progression_v1: 'la progresión',
     impostor_in_progress_round_v1: 'la ronda en curso',
+    impostor_neutral_debate_v1: 'el debate en curso',
     impostor_user_categories_v1: 'tus categorías propias',
     impostor_settings_persist_v1: 'los ajustes',
     impostor_settings_presets: 'los perfiles de ajustes',
@@ -777,7 +778,7 @@ const sanitizeMatchLog = (raw: unknown): MatchLog | null => {
             : asInt(log.leteoGrade, 0, 0, 3) as MatchLog['leteoGrade'],
         entropyLevel: entropyRaw > 1 ? entropyRaw / 10 : entropyRaw,
         // Telemetría capada también al sanear (logs antiguos con los
-        // pesos de las 52 categorías se recortan al cargar).
+        // pesos de las 53 categorías se recortan al cargar).
         telemetry: sanitizeSelectionTelemetry(log.telemetry),
         affectsINFINITUM: optBool(log.affectsINFINITUM),
         renunciaTriggered: optBool(log.renunciaTriggered),

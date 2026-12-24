@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.12';
+export const APP_VERSION = '12.13';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,16 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.13',
+        date: '2026-12-24',
+        notes: [
+            'Nueva categoría oficial «Navidad en la mesa», con 40 palabras de estas fechas: belén, turrón, campanadas, amigo invisible… También entra en la colección «Sabor de España».',
+            'Si recargáis la app en pleno debate, vuelve la pantalla de siempre —quién puede empezar, el reloj donde iba y «Descifrar»— sin enseñar ningún rol hasta que la mesa decida descifrar.',
+            'En modo discreto, elegir la pista del Oráculo ya no añade una espera que delate a quién le tocó decidir: su turno tarda lo mismo que los demás.',
+            'Importar categorías propias ya no toca vuestra selección: si solo teníais algunas marcadas, las importadas quedan sin seleccionar hasta que las marquéis; sin filtro, o con todas marcadas, entran en juego.',
+        ],
+    },
     {
         version: '12.12',
         date: '2026-12-20',

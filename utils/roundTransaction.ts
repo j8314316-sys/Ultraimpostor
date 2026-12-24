@@ -357,7 +357,7 @@ const buildMatchLog = (
         renunciaTransferredTo: nameOf(final.renunciaData?.transferredToId),
         renunciaTelemetry: pending.renunciaTelemetry,
         magistrado: final.magistradoData?.alcaldePlayerName,
-        // Telemetría recortada al guardar: no 52 pesos × 100 logs.
+        // Telemetría recortada al guardar: no 53 pesos × 100 logs.
         categorySelectionTelemetry: trimCategorySelectionTelemetry(
             pending.categorySelectionTelemetry, pending.categoryId
         ),

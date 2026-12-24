@@ -80,8 +80,8 @@ score = 0,35·rareza de pistas + 0,20·ambigüedad + 0,20·rareza de
   menos ayuda (categorías propias).
 
 Nivel = tercio de la puntuación dentro de la categoría (empates por
-orden alfabético). Medido sobre el catálogo canónico: 2.991 pares,
-52 categorías, **997 fáciles / 997 normales / 997 difíciles**, toda
+orden alfabético). Medido sobre el catálogo canónico: 3.031 pares,
+53 categorías, **1.010 fáciles / 1.011 normales / 1.010 difíciles**, toda
 categoría con los tres niveles y desviación máxima de 2,7 puntos
 por redondeo en la categoría más pequeña (Zodiaco, 25 palabras:
 8/9/8).
@@ -151,6 +151,7 @@ mano).
 | Juegos de Mesa Clásicos | 27 | 9/9/9 | Dominó, Tabú, Twister | Carcassonne, Hundir la flota, Serpientes y escaleras |
 | Vida Nocturna | 26 | 9/8/9 | Madrugada, Verbena, After | Nochevieja, Guardarropa, Improvisación |
 | Personas famosas y marcas | 59 | 20/19/20 | Zara, Elvis, Diana | Velázquez, Banderas, Zuckerberg |
+| Navidad en la mesa | 40 | 13/14/13 | Nieve, Marisco, Décimo | Muñeco de nieve, Calendario de adviento, Calcetín de Navidad |
 
 ## Automático
 

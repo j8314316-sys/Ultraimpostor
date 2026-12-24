@@ -85,10 +85,12 @@ export function useProgression(
         }
         if (matchLog.id === lastEvaluatedLogId.current) return;
         // Solo rondas confirmadas en esta sesión de revelado: el log
-        // debe ser el de la pendingRound confirmada o estar registrado.
-        const confirmedIds = gameState.history.confirmedRoundIds || [];
-        if (gameState.pendingRound && gameState.pendingRound.id !== matchLog.id) return;
-        if (!gameState.pendingRound && !confirmedIds.includes(matchLog.id)) return;
+        // debe ser el de la pendingRound confirmada. Sin pendingRound
+        // es el debate restaurado tras recargar (lote A): no se
+        // reevalúa con datos reconstruidos sin tiempos ni protocolos
+        // por jugador, ni se sustituye la foto sellada de progresión
+        // por la ya evaluada, que filtraría antes de descifrar.
+        if (!gameState.pendingRound || gameState.pendingRound.id !== matchLog.id) return;
         lastEvaluatedLogId.current = matchLog.id;
         const epoch = epochRef.current;
 

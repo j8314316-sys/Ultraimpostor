@@ -4,7 +4,7 @@ import { readableOn, readableAccent, readableInkOnCard } from '../utils/color';
 import { GamePlayer, ThemeConfig, GameState } from '../types';
 import { ChevronUp } from 'lucide-react';
 import { RoleContent } from './RoleContent';
-import { buildOracleOptions } from '../utils/oracleHints';
+import { buildOracleOptions, oracleConfirmDelayMs } from '../utils/oracleHints';
 import { revealImpostorEffect } from '../utils/effects';
 import { playSoundEffect } from '../utils/audio';
 import { prefersReducedMotion } from '../hooks/useDialog';
@@ -326,14 +326,24 @@ export const SwipeRevealCard: React.FC<SwipeRevealCardProps> = ({
         // Fase 2: la pista elegida se propaga de verdad a los impostores
         // (antes el swipe la descartaba y nunca llegaba).
         onOracleConfirm?.(hint);
-        setIsTransmitting(true);
-        if (!(settings.discreetRevealMode ?? true)) vibrate([50, 100, 50]);
-        later(() => {
+        const discreetMode = settings.discreetRevealMode ?? true;
+        if (!discreetMode) vibrate([50, 100, 50]);
+        const finish = () => {
             setIsTransmitting(false);
             setOracleSelectionMade(true);
             setIsExiting(true);
             later(() => onRevealComplete(totalViewTime.current), 280);
-        }, 1200);
+        };
+        // En discreto no hay espera de transmisión: era una firma
+        // temporal que solo marcaba a este jugador (lote A). La
+        // salida de 280 ms es la misma que la de cualquier carta.
+        const delayMs = oracleConfirmDelayMs(discreetMode);
+        if (delayMs === 0) {
+            finish();
+            return;
+        }
+        setIsTransmitting(true);
+        later(finish, delayMs);
     };
 
     const handleProceed = () => {
