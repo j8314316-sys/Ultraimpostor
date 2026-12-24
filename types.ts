@@ -37,6 +37,9 @@ export type UiFontId = 'sora' | 'manrope' | 'jakarta' | 'figtree' | 'inter';
 /** Animación de reparto elegida (guía v1.0): cuatro temas o ninguna. */
 export type ShuffleAnimationId = 'sealed' | 'orbit' | 'illusionist' | 'dossier' | 'none';
 
+/** Animación de «Puede empezar X»: tres temas o ninguna (de fábrica). */
+export type StarterAnimationId = 'veil' | 'spotlight' | 'seal' | 'none';
+
 /** Esquema del modo Material Design (M3): automático sigue la luz del tema guardado. */
 export type MaterialScheme = 'auto' | 'light' | 'dark';
 
@@ -219,6 +222,8 @@ export interface ExperienceConfigSnapshot {
     shuffleEnabled: boolean;
     /** Estilo de reparto gobernado junto a shuffleEnabled. */
     shuffleAnimation?: ShuffleAnimationId;
+    /** Animación de «Puede empezar X»; 'none' = como siempre. */
+    starterAnimation?: StarterAnimationId;
     discreetRevealMode: boolean;
     selectedCategories: string[];
     renunciaMode: boolean;
@@ -567,6 +572,7 @@ export interface GameState {
         /** Tema de la animación de reparto; 'none' = sin animación.
          *  shuffleEnabled se conserva como espejo para el modo ligero. */
         shuffleAnimation?: ShuffleAnimationId;
+        starterAnimation?: StarterAnimationId;
         impostorEffects: boolean;
         revealMethod: 'hold' | 'swipe';
         swipeSensitivity: 'low' | 'medium' | 'high';

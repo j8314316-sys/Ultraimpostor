@@ -22,6 +22,8 @@ import {
     CLOCK_REST_SHIFT_TRANSITION_MS,
 } from '../../utils/clockRest';
 import { categoryDisplayName } from '../../categories';
+import { StarterName } from '../StarterName';
+import { sanitizeStarterAnimation, starterAnimationTheme } from '../../utils/starterAnimation';
 import { vibrate } from '../../utils/haptics';
 import { readableOn, withAlpha, alertTextColor, readableAccent } from '../../utils/color';
 import { impostorHintLabel } from '../../utils/resultsLabels';
@@ -92,7 +94,9 @@ const AmbientClock: React.FC<{
     initialClock?: DebateClockState;
     /** Pausar/reanudar actualiza la copia neutra del debate. */
     onClockChange?: (clock: DebateClockState) => void;
-}> = memo(({ theme, pausedExternally, onSeconds, onPausedChange, initialClock, onClockChange }) => {
+    /** Reposo: solo quedan los dígitos; controles y avisos se funden. */
+    resting?: boolean;
+}> = memo(({ theme, pausedExternally, onSeconds, onPausedChange, initialClock, onClockChange, resting }) => {
     const [seconds, setSeconds] = useState(() =>
         initialClock ? debateClockSeconds(initialClock) : 0);
     const [manuallyPaused, setManuallyPaused] =
@@ -201,7 +205,7 @@ const AmbientClock: React.FC<{
                 <ClockDigit value={ss % 10} theme={theme} compact={hh > 0} />
             </div>
             {(pausedExternally || manuallyPaused) && (
-                <p className="text-xs font-semibold text-center" style={{ color: theme.text }} role="status">
+                <p className="text-xs font-semibold text-center transition-opacity" style={{ color: theme.text, opacity: resting ? 0 : 1, transitionDuration: `${resting ? CLOCK_REST_FADE_IN_MS : CLOCK_REST_FADE_OUT_MS}ms` }} role="status">
                     {pausedExternally
                         ? 'Reloj en pausa por un anuncio de la app'
                         : 'Reloj en pausa porque lo pausaste tú'}
@@ -211,8 +215,8 @@ const AmbientClock: React.FC<{
                 type="button"
                 onClick={() => setManuallyPaused(paused => !paused)}
                 disabled={pausedExternally}
-                className="ev-btn ev-btn-ghost min-h-[48px] px-4 border text-xs"
-                style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg }}
+                className="ev-btn ev-btn-ghost min-h-[48px] px-4 border text-xs transition-opacity"
+                style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.cardBg, opacity: resting ? 0 : 1, transitionDuration: `${resting ? CLOCK_REST_FADE_IN_MS : CLOCK_REST_FADE_OUT_MS}ms`, pointerEvents: resting ? 'none' : undefined }}
                 aria-pressed={manuallyPaused}
             >
                 {manuallyPaused ? <Play size={11} /> : <Pause size={11} />}
@@ -508,6 +512,30 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
     const clockRestEnabled = !isDecrypted && !showReReveal && !timerPaused &&
         (settings.clockRestEnabled ?? true);
     const clockRest = useClockRest(clockRestEnabled);
+    // Reposo centrado (Jose, 2026-12-24): al caer el velo todo
+    // desaparece con fundido y solo queda el reloj, que viaja al
+    // centro de la pantalla; al despertar vuelve todo con el
+    // fundido corto. El desplazamiento se mide (FLIP) para que el
+    // reloj acabe centrado sea cual sea el alto útil, sin saltos
+    // de layout: el hueco en el flujo se conserva.
+    const clockWrapRef = useRef<HTMLDivElement>(null);
+    const [restClockShift, setRestClockShift] = useState(0);
+    useEffect(() => {
+        if (!clockRest.resting) {
+            setRestClockShift(0);
+            return;
+        }
+        const el = clockWrapRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
+        setRestClockShift(Math.round(dy));
+    }, [clockRest.resting]);
+    const restFadeStyle: React.CSSProperties = {
+        opacity: clockRest.resting ? 0 : 1,
+        transition: `opacity ${clockRest.resting ? CLOCK_REST_FADE_IN_MS : CLOCK_REST_FADE_OUT_MS}ms var(--ev-ease-in-out)`,
+        pointerEvents: clockRest.resting ? 'none' : undefined,
+    };
     // Pantalla encendida con el reloj en marcha, independiente del
     // reposo (noche 2026-12-20): apagar «Reposo del reloj» quita el
     // atenuado, no la promesa del manual de pantalla encendida en
@@ -720,6 +748,14 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                 >
 
                 <div className="flex-1 w-full flex flex-col items-center justify-center gap-6 sm:gap-10 px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-6">
+                    <div
+                        ref={clockWrapRef}
+                        className="relative z-50"
+                        style={{
+                            transform: clockRest.resting ? `translateY(${restClockShift}px)` : undefined,
+                            transition: `transform ${clockRest.resting ? CLOCK_REST_FADE_IN_MS : CLOCK_REST_FADE_OUT_MS}ms var(--ev-ease-in-out)`,
+                        }}
+                    >
                     <AmbientClock
                         theme={theme}
                         pausedExternally={timerPaused}
@@ -727,16 +763,26 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         onPausedChange={handleClockPausedChange}
                         initialClock={debateClock}
                         onClockChange={onDebateClockChange}
+                        resting={clockRest.resting}
                     />
+                    </div>
 
                     {/* NUEVO DISEÑO MINIMALISTA TIPOGRÁFICO */}
-                    <div className="relative w-full max-w-sm sm:max-w-md flex flex-col items-center justify-center animate-in zoom-in-95 fade-in duration-500 my-8 sm:my-12">
+                    <div className="relative w-full max-w-sm sm:max-w-md flex flex-col items-center justify-center animate-in zoom-in-95 fade-in duration-500 my-8 sm:my-12" style={restFadeStyle} aria-hidden={clockRest.resting || undefined}>
                         <p className="ev-eyebrow mb-3" style={{ color: readableAccent(theme) }}>
                             Puede empezar
                         </p>
-                        <h2 
+                        {starterAnimationTheme(sanitizeStarterAnimation(settings.starterAnimation)) ? (
+                            <StarterName
+                                name={gameState.startingPlayer || "Nadie"}
+                                tableNames={gameState.players.map(p => p.name)}
+                                theme={theme}
+                                variant={starterAnimationTheme(sanitizeStarterAnimation(settings.starterAnimation))!.id}
+                            />
+                        ) : (
+                        <h2
                             className="text-5xl sm:text-6xl font-extrabold leading-tight tracking-tight text-center break-words w-full"
-                            style={{ 
+                            style={{
                                 color: theme.text,
                                 fontFamily: theme.font,
                                 textShadow: `0 0 50px ${theme.accent}60, 0 4px 15px rgba(0,0,0,0.5)`
@@ -744,6 +790,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         >
                             {gameState.startingPlayer || "Nadie"}
                         </h2>
+                        )}
                         {isParty && (
                             <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-pink-500/30 bg-pink-500/10 animate-in zoom-in duration-300" style={{ color: alertTextColor(theme.text, 'party') }}>
                                 <Beer size={14} />
@@ -752,12 +799,27 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                         )}
                     </div>
 
-                    <div className="w-full max-w-xs sm:max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+                    <div className="w-full max-w-xs sm:max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))]" style={restFadeStyle} aria-hidden={clockRest.resting || undefined}>
+                        {/* Aura de «Descifrar» (Jose, 2026-12-24):
+                            resplandor del acento del tema alrededor
+                            del botón, idéntico siempre —no depende
+                            de roles ni del reparto—. Va fuera del
+                            botón (que recorta su interior) y detrás
+                            de él, sin desplazar layout ni tapar el
+                            anillo; el pulso es solo opacidad/escala
+                            y se para en reposo, ligero y movimiento
+                            reducido (ver .decrypt-aura). */}
+                        <div className="relative">
+                        <span
+                            aria-hidden="true"
+                            className={`decrypt-aura ${isHoldingDecrypt ? 'is-holding' : ''}`}
+                            style={{ background: `radial-gradient(ellipse closest-side, ${theme.accent}59 0%, ${theme.accent}26 45%, transparent 72%)` }}
+                        />
                         <button
                             type="button"
                             aria-label="Descifrar: mantén pulsado para revelar la palabra y los impostores, o pulsa Enter para revelarlos directamente"
                             onClick={e => { if (e.detail === 0) decryptNow(); }}
-                            className="md-decrypt group relative w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
+                            className="md-decrypt group relative z-10 w-full h-20 sm:h-24 rounded-3xl overflow-hidden touch-none select-none active:scale-[0.98] transition-transform"
                             onPointerDown={handlePointerDown}
                             onPointerUp={handlePointerUpOrLeave}
                             onPointerLeave={handlePointerUpOrLeave}
@@ -842,6 +904,7 @@ export const ResultsView: React.FC<Props> = ({ gameState, theme, onBack, onRepla
                                 </div>
                             </div>
                         </button>
+                        </div>
                         <div className="mt-3 text-center transition-opacity duration-300" style={{ opacity: isHoldingDecrypt ? 0 : 1 }}>
                             <button
                                 type="button"

@@ -411,6 +411,29 @@ ok(!read('components/Background.tsx').includes('animate-[pulse_8s_infinite]') &&
     css.includes('@keyframes aura-blob-pulse') &&
     css.includes('var(--aura-opacity'),
     'aura: pulso alrededor de la opacidad base, sin pulse genérico a 0,5');
+ok(results.includes('decrypt-aura') && results.includes('theme.accent}59') &&
+    css.includes('@keyframes decrypt-aura-pulse') &&
+    css.includes('[data-perf="low"] .decrypt-aura') &&
+    css.includes('[data-motion="reduced"] .decrypt-aura') &&
+    css.includes('prefers-reduced-motion: reduce') &&
+    css.includes('.decrypt-aura,') &&
+    read('material.css').includes('[data-material="on"] .decrypt-aura'),
+    'descifrar: aura del acento tras el botón, quieta en reposo/ligero/movimiento reducido y terciaria en Material');
+const starterAnim = read('utils/starterAnimation.ts');
+const starterName = read('components/StarterName.tsx');
+ok(starterAnim.includes("'veil'") && starterAnim.includes("'spotlight'") &&
+    starterAnim.includes("'seal'") && starterAnim.includes("'none'") &&
+    starterAnim.includes('sanitizeStarterAnimation') &&
+    !/isImpostor|gameData|secretWord/.test(starterName) &&
+    starterName.includes('Agente') === false &&
+    results.includes('StarterName') &&
+    read('components/settings/SensorialSection.tsx').includes('Animación de «Puede empezar»') &&
+    read('hooks/useGameState.ts').includes("starterAnimation: 'none'"),
+    'puede empezar: tres animaciones seleccionables, ninguna de fábrica, escena solo con nombre público');
+ok(results.includes('restClockShift') && results.includes('restFadeStyle') &&
+    results.includes('resting={clockRest.resting}') &&
+    results.includes('window.innerHeight / 2'),
+    'reposo: todo se funde y solo queda el reloj centrado, primer toque despierta');
 
 const drawer = read('components/SettingsDrawer.tsx');
 ok(drawer.includes('sticky top-0 z-30') && drawer.includes('--ev-settings-header-h')

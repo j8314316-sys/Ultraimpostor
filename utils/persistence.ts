@@ -44,6 +44,7 @@ import {
 } from '../types';
 import { sanitizeMemoryTimeMultiplier } from './memoryTime';
 import { sanitizeShuffleAnimation } from './shuffleAnimation';
+import { sanitizeStarterAnimation } from './starterAnimation';
 import {
     CATEGORIES_DATA,
     CATEGORY_ID_SET,
@@ -1316,6 +1317,7 @@ export const sanitizeSettings = (
         shuffleAnimation: sanitizeShuffleAnimation(
             s.shuffleAnimation, bool('shuffleEnabled')
         ),
+        starterAnimation: sanitizeStarterAnimation(s.starterAnimation),
         impostorEffects: bool('impostorEffects'),
         revealMethod: asEnum(s.revealMethod, ['hold', 'swipe'] as const, defaults.revealMethod),
         swipeSensitivity: asEnum(

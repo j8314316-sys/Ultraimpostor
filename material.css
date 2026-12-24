@@ -1375,6 +1375,10 @@
 [data-material="on"] .md-decrypt {
   border-radius: 999px;
 }
+/* El aura sigue al terciario M3, como el relleno del botón. */
+[data-material="on"] .decrypt-aura {
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--md-tertiary) 35%, transparent) 0%, color-mix(in srgb, var(--md-tertiary) 15%, transparent) 45%, transparent 72%) !important;
+}
 [data-material="on"] .md-decrypt-bg {
   background-color: var(--md-tertiary-container) !important;
   border: none !important;

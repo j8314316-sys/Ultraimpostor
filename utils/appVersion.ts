@@ -1,5 +1,5 @@
 /** Versión visible de la app: fuente única para setup, Centinela y diagnóstico. */
-export const APP_VERSION = '12.13';
+export const APP_VERSION = '12.14';
 
 export interface ReleaseNotesEntry {
     version: string;
@@ -23,6 +23,15 @@ export interface ReleaseNotesEntry {
  * test exige que la primera entrada coincida con APP_VERSION.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
+    {
+        version: '12.14',
+        date: '2026-12-24',
+        notes: [
+            '«Descifrar» tiene un aura: un resplandor suave del color del tema rodea el botón en la pantalla del reloj y respira despacio; en reposo, en modo ligero o con movimiento reducido se queda quieto.',
+            '«Puede empezar» puede entrar con animación, a elegir en Ajustes → Sonido y efectos: el velo se abre, foco de mesa o sello que cae. De fábrica sigue sin animación, como siempre, y dura lo mismo salga quien salga.',
+            'En el reposo del reloj ahora todo desaparece con un fundido y solo queda el reloj en el centro de la pantalla; al tocar, todo vuelve como estaba.',
+        ],
+    },
     {
         version: '12.13',
         date: '2026-12-24',

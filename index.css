@@ -48,6 +48,127 @@
   animation: aura-blob-pulse 8s ease-in-out infinite;
 }
 
+/* Aura de «Descifrar» (Jose, 2026-12-24): resplandor radial del
+   acento del tema tras el botón, sin blur ni sombra grande —el
+   degradado ya funde a transparente antes del borde, así que no
+   se corta contra ningún contenedor—. Pulso barato de solo
+   opacidad y escala (sin repintar el degradado); se para en
+   reposo (data-idle y .ev-clock-rest), en ligero y con
+   movimiento reducido, quedando el resplandor quieto. Al
+   mantener pulsado sube la opacidad: es gesto del usuario, no
+   depende de roles. */
+@keyframes decrypt-aura-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+.decrypt-aura {
+  position: absolute;
+  inset: -2rem -1.5rem;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: decrypt-aura-pulse 4s ease-in-out infinite;
+  transition: opacity 300ms ease;
+}
+.decrypt-aura.is-holding {
+  opacity: 1 !important;
+}
+[data-perf="low"] .decrypt-aura {
+  animation: none !important;
+  opacity: 0.7;
+}
+[data-motion="reduced"] .decrypt-aura {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decrypt-aura {
+    animation: none !important;
+  }
+}
+
+/* Animaciones de «Puede empezar X» (Jose, 2026-12-24): solo
+   transform/opacity, coreografía fija e idéntica salga quien
+   salga. El componente ni las monta en ligero/movimiento
+   reducido; estas reglas son la segunda red. */
+@keyframes starter-veil-left {
+  0%, 35% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(-102%); opacity: 0.9; }
+}
+@keyframes starter-veil-right {
+  0%, 35% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(102%); opacity: 0.9; }
+}
+.starter-veil {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 51%;
+  pointer-events: none;
+  animation-duration: 1600ms;
+  animation-timing-function: cubic-bezier(.65, 0, .35, 1);
+  animation-fill-mode: both;
+}
+.starter-veil-left { left: 0; animation-name: starter-veil-left; border-radius: 24px 0 0 24px; }
+.starter-veil-right { right: 0; animation-name: starter-veil-right; border-radius: 0 24px 24px 0; }
+@keyframes starter-veil-eye {
+  0%, 20% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15); }
+}
+.starter-veil-eye {
+  position: absolute;
+  left: 50%; top: 50%;
+  pointer-events: none;
+  animation: starter-veil-eye 1600ms ease-in-out both;
+}
+@keyframes starter-spot-name {
+  from { opacity: 0.35; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+.starter-spot-name { animation: starter-spot-name 120ms ease-out; }
+@keyframes starter-spot-ring {
+  0%, 70% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+  88% { opacity: 0.9; }
+  100% { opacity: 0.55; transform: translate(-50%, -50%) scale(1); }
+}
+.starter-spot-ring {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: min(78%, 300px); height: 92%;
+  border: 2px solid;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: starter-spot-ring 1900ms ease-out both;
+}
+@keyframes starter-seal-name {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  45%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.starter-seal-name { animation: starter-seal-name 1500ms cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes starter-seal-drop {
+  0%, 40% { opacity: 0; transform: translate(-50%, -160%) scale(1.5) rotate(-14deg); }
+  62% { opacity: 1; transform: translate(-50%, -50%) scale(0.92) rotate(-8deg); }
+  74% { transform: translate(-50%, -54%) scale(1.04) rotate(-8deg); }
+  88%, 100% { opacity: 0.92; transform: translate(-50%, -50%) scale(1) rotate(-8deg); }
+}
+.starter-seal {
+  position: absolute;
+  left: 82%; top: 50%;
+  width: 52px; height: 52px;
+  border-radius: 50% 46% 54% 48%;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+  animation: starter-seal-drop 1500ms cubic-bezier(.16, 1, .3, 1) both;
+}
+[data-perf="low"] .starter-veil,
+[data-perf="low"] .starter-veil-eye,
+[data-perf="low"] .starter-spot-ring,
+[data-perf="low"] .starter-seal,
+[data-motion="reduced"] .starter-veil,
+[data-motion="reduced"] .starter-veil-eye,
+[data-motion="reduced"] .starter-spot-ring,
+[data-motion="reduced"] .starter-seal {
+  display: none !important;
+}
+
 /* Stop all looping/pulse animations — the costliest CSS */
 [data-perf="low"] .animate-ping,
 [data-perf="low"] .animate-pulse,
@@ -158,6 +279,7 @@
 [data-idle="true"]:not([data-perf="low"]) .animate-shimmer-sweep,
 [data-idle="true"]:not([data-perf="low"]) .animate-spin-slow,
 [data-idle="true"]:not([data-perf="low"]) .aura-blob-pulse,
+[data-idle="true"]:not([data-perf="low"]) .decrypt-aura,
 [data-idle="true"]:not([data-perf="low"]) [style*="infinite"],
 [data-idle="true"]:not([data-perf="low"]) [class*="animate-["] {
   animation-play-state: paused !important;

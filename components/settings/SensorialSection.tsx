@@ -9,6 +9,11 @@ import {
     SHUFFLE_ANIMATION_IDS, SHUFFLE_ANIMATION_THEMES,
     sanitizeShuffleAnimation, ShuffleAnimationId,
 } from '../../utils/shuffleAnimation';
+import {
+    STARTER_ANIMATION_IDS, STARTER_ANIMATION_THEMES,
+    sanitizeStarterAnimation, StarterAnimationId,
+} from '../../utils/starterAnimation';
+import { StarterName } from '../StarterName';
 
 const ShufflePassScene = lazy(() =>
     import('../ShufflePassScene').then(m => ({ default: m.ShufflePassScene }))
@@ -28,6 +33,7 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
     gameState, theme, volume, setVolume, onUpdateSettings, searchQuery = ''
 }) => {
     const [previewOpen, setPreviewOpen] = useState(false);
+    const [starterPreviewKey, setStarterPreviewKey] = useState(0);
     if (!matchesSearch(searchQuery, SECTION_KEYWORDS.sensorial)) return null;
     // shuffleEnabled es el espejo que apagan el modo ligero y los
     // presets: si está apagado, el selector enseña «Sin animación»
@@ -38,6 +44,8 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
         )
         : 'none';
     const shuffleTheme = SHUFFLE_ANIMATION_THEMES.find(t => t.id === shuffleAnimation);
+    const starterAnimation = sanitizeStarterAnimation(gameState.settings.starterAnimation);
+    const starterTheme = STARTER_ANIMATION_THEMES.find(t => t.id === starterAnimation);
     const chooseShuffleAnimation = (id: ShuffleAnimationId) => {
         // Se aplica a la ronda siguiente: la escena en curso (si la
         // hubiera) conserva el tema con el que empezó.
@@ -146,6 +154,55 @@ export const SensorialSection: React.FC<Props & { searchQuery?: string }> = ({
                         />
                     </Suspense>
                 )}
+                <div className="py-3 border-b" style={{ borderColor: withAlpha(theme.border, '40') }}>
+                    <div className="flex items-center gap-3 mb-2">
+                        <span style={{ color: readableAccent(theme) }}><Sparkles size={16} /></span>
+                        <div className="min-w-0">
+                            <span className="text-sm font-bold block" style={{ color: theme.text }}>
+                                Animación de «Puede empezar»
+                            </span>
+                            <span className="text-[11px] block" style={{ color: theme.sub }}>
+                                {starterTheme
+                                    ? `${starterTheme.label}: ${starterTheme.description}`
+                                    : 'Sin animación: el nombre aparece como siempre.'}
+                                {' '}Dura lo mismo salga quien salga y se salta tocando el nombre.
+                            </span>
+                        </div>
+                    </div>
+                    <SegmentedControl
+                        options={STARTER_ANIMATION_IDS}
+                        value={starterAnimation}
+                        onChange={(id: StarterAnimationId) => onUpdateSettings({ starterAnimation: id })}
+                        labels={{
+                            veil: 'Velo', spotlight: 'Foco', seal: 'Sello', none: 'Sin animación',
+                        }}
+                        theme={theme}
+                        ariaLabel="Animación de Puede empezar"
+                        wrap
+                    />
+                    {starterTheme && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setStarterPreviewKey(k => k + 1)}
+                                className="ev-btn ev-btn-ghost min-h-[44px] px-4 mt-2 border text-xs"
+                                style={{ borderColor: theme.border, color: theme.text }}
+                            >
+                                Previsualizar con un nombre de prueba
+                            </button>
+                            <div className="mt-3 px-2 py-4 rounded-2xl border" style={{ borderColor: withAlpha(theme.border, '40') }}>
+                                <p className="ev-eyebrow mb-2 text-center" style={{ color: readableAccent(theme) }}>Puede empezar</p>
+                                <StarterName
+                                    key={`${starterTheme.id}-${starterPreviewKey}`}
+                                    name="Agente de prueba"
+                                    tableNames={['Ana', 'Luis', 'Marta', 'Agente de prueba', 'Pablo']}
+                                    theme={theme}
+                                    variant={starterTheme.id}
+                                />
+                            </div>
+                        </>
+                    )}
+                </div>
                 <SettingRow
                     icon={<Sparkles size={16} />}
                     title="Efectos de impostor"
